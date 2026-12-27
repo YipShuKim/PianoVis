@@ -24,12 +24,12 @@ struct SheetMusicView: View {
         self.settings = settings
         self.isEnglish = isEnglish
         self.onSeekBeat = onSeekBeat
-        self.cachedLayout = CachedScoreLayout.layout(for: song)
+        self.cachedLayout = CachedScoreLayout.layout(for: song, mode: settings.handMode)
     }
 
     #if DEBUG
     nonisolated static func auditBuildLayout(for song: SongDefinition) -> Int {
-        CachedScoreLayout.layout(for: song).notes.count
+        CachedScoreLayout.layout(for: song).segments.count
     }
     #endif
 
@@ -42,6 +42,26 @@ struct SheetMusicView: View {
             isEnglish: isEnglish,
             onSeekBeat: onSeekBeat
         )
+        .overlay(alignment: .topLeading) {
+            let left = settings.handMode != .right
+            let right = settings.handMode != .left
+            let shifted = (left && cachedLayout.shifts.leftCount > 0) || (right && cachedLayout.shifts.rightCount > 0)
+            HStack(spacing: 4) {
+                if settings.noteBadgeMode == .finger && shifted {
+                    Circle().strokeBorder(Color(hex: 0x0D9488), lineWidth: 1.4).frame(width: 8, height: 8)
+                    Text(isEnglish ? "Shift" : "移位")
+                }
+                if (left && cachedLayout.crossedHands.contains(.left)) || (right && cachedLayout.crossedHands.contains(.right)) {
+                    Circle().fill(Color(hex: 0x9333EA)).frame(width: 6, height: 6)
+                    Text(isEnglish ? "Cross" : "跨手")
+                }
+            }
+            .font(.system(size: 9, weight: .medium))
+            .foregroundColor(Color(hex: 0x44403C))
+            .padding(.leading, 8)
+            .padding(.top, 6)
+            .allowsHitTesting(false)
+        }
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -63,6 +83,124 @@ private struct BeamGroup: Sendable {
     let isSixteenth: Bool
 }
 
+/// 谱面分段保留原始音符。滚奏共用谱面横坐标，亮起时间仍由每个音自己的起拍决定。
+struct SheetSegment: Sendable {
+    let note: NoteEvent
+    let beat: Double
+    let endBeat: Double
+    let step: Int
+    let rolled: Bool
+    var chord: Range<Int> = 0..<0
+    var stemUp = false
+    var duration = 0.0
+    var headOffset: CGFloat = 0
+    var accidentalOffset: CGFloat = 0
+    var nextTie: Int?
+    var nextCross: Int?
+    var continuation: Bool { beat > note.startBeat + 1e-6 }
+
+    static func layout(
+        sortedNotes: [NoteEvent], bars: [Double], meter: TimeSignature,
+        changes: [TimeSignatureChange], key: KeySignature
+    ) -> [SheetSegment] {
+        func nextBar(_ beat: Double) -> Int {
+            CachedScoreLayout.lowerBound(bars, target: beat + 1e-6)
+        }
+
+        var anchors: [String: Double] = [:]
+        for hand in [Hand.left, .right] {
+            let clusters = LeadMelodyExtractor.groupSameHandRolledOnsets(sortedNotes.filter { $0.hand == hand })
+            for group in clusters where group.maxStart - group.minStart > 0.025 {
+                guard nextBar(group.minStart) == nextBar(group.maxStart),
+                      let firstEnd = group.notes.map(\.endBeat).min(),
+                      group.notes.allSatisfy({ $0.endBeat - firstEnd <= 0.35 + 1e-6 }) else { continue }
+                for note in group.notes { anchors[note.id] = group.minStart }
+            }
+        }
+
+        var result: [SheetSegment] = []
+        result.reserveCapacity(sortedNotes.count)
+        for note in sortedNotes {
+            let step = CachedScoreLayout.diatonicStep(midi: note.midi, accidental: note.accidental, usesFlats: key.sharps < 0)
+            var cursor = note.startBeat
+            while cursor < note.endBeat - 0.005 {
+                let bar = nextBar(cursor)
+                let start = bar > 0 ? bars[bar - 1] : 0
+                var end = bar < bars.count ? min(bars[bar], note.endBeat) : note.endBeat
+                // 八六拍小节开头的两拍半写成附点四分音符与四分音符相连。
+                if cursor - start <= 0.02 && (2.35...2.65).contains(end - cursor) {
+                    let signature = changes.last(where: { $0.beat <= cursor + 1e-6 })?.timeSignature ?? meter
+                    if signature.numerator == 6 && signature.denominator == 8 { end = start + 1.5 }
+                }
+                let anchor = cursor == note.startBeat ? anchors[note.id] : nil
+                result.append(SheetSegment(note: note, beat: anchor ?? cursor, endBeat: end,
+                                           step: step, rolled: anchor != nil))
+                cursor = end
+            }
+        }
+        result.sort { a, b in
+            if a.beat != b.beat { return a.beat < b.beat }
+            if a.note.hand != b.note.hand { return a.note.hand == .left }
+            return a.step < b.step
+        }
+
+        // 二度音程的符头交错排列，琶音线和延音线都按实际符头位置绘制。
+        var start = 0
+        while start < result.count {
+            let first = result[start]
+            var end = start + 1
+            while end < result.count && result[end].beat == first.beat && result[end].note.hand == first.note.hand {
+                end += 1
+            }
+            let chord = start..<end
+            let stemUp = result[chord].reduce(0) { $0 + $1.step } < (first.note.hand == .right ? 34 : 22) * chord.count
+            let duration = (result[chord].map(\.endBeat).min() ?? first.endBeat) - first.beat
+            var lane = 0
+            for i in chord {
+                result[i].chord = chord
+                result[i].stemUp = stemUp
+                result[i].duration = duration
+                if i > start, result[i].step - result[i - 1].step == 1, result[i - 1].headOffset == 0 {
+                    result[i].headOffset = stemUp ? 0.96 : -0.96
+                }
+                if !result[i].continuation && result[i].note.accidental != nil {
+                    result[i].accidentalOffset = min(0, result[i].headOffset) - 1.2 - CGFloat(lane % 2) * 0.95
+                    lane += 1
+                }
+            }
+            start = end
+        }
+
+        var continuations: [String: Int] = [:]
+        var cross: Int?
+        for i in result.indices.reversed() {
+            let seg = result[i]
+            result[i].nextTie = continuations.removeValue(forKey: seg.note.id)
+            if seg.continuation {
+                continuations[seg.note.id] = i
+            } else if seg.note.isCrossover == true {
+                if let cross, result[cross].note.hand != seg.note.hand, result[cross].beat - seg.beat <= 1.6 {
+                    result[i].nextCross = cross
+                }
+                cross = i
+            }
+        }
+        return result
+    }
+
+    /// 外声部向和弦外侧弯，内声部优先朝较大的音程间隙弯。
+    static func tieDirection(at i: Int, in segments: [SheetSegment]) -> CGFloat {
+        let seg = segments[i]
+        if seg.chord.count == 1 { return seg.note.hand == .left || seg.step >= 34 || !seg.stemUp ? -1 : 1 }
+        if i == seg.chord.lowerBound { return 1 }
+        if i + 1 == seg.chord.upperBound { return -1 }
+        let above = segments[i + 1].step - seg.step
+        let below = seg.step - segments[i - 1].step
+        if above != below { return above > below ? -1 : 1 }
+        return 2 * (i - seg.chord.lowerBound) >= seg.chord.count ? -1 : 1
+    }
+}
+
 private final class CachedScoreLayout: @unchecked Sendable {
     private static let pitchClassToDiatonic = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6]
 
@@ -72,10 +210,12 @@ private final class CachedScoreLayout: @unchecked Sendable {
         return cache
     }()
 
-    let notes: [NoteEvent]
+    let segments: [SheetSegment]
+    let shifts: HandPositionShift.Result
+    let crossedHands: Set<Hand>
+    let trebleExtension: CGFloat
+    let bassExtension: CGFloat
     let noteStartBeats: [Double]
-    let noteEndBeats: [Double]
-    let noteDiatonicSteps: [Int]
     let noteBeamIndex: [Int]
     let maxNoteDuration: Double
 
@@ -94,13 +234,11 @@ private final class CachedScoreLayout: @unchecked Sendable {
     let measureBarNumbers: [Int]
 
     let totalBeats: Double
-    let usesFlats: Bool
 
     init(
-        notes: [NoteEvent],
+        segments: [SheetSegment],
+        shifts: HandPositionShift.Result,
         noteStartBeats: [Double],
-        noteEndBeats: [Double],
-        noteDiatonicSteps: [Int],
         noteBeamIndex: [Int],
         maxNoteDuration: Double,
         beams: [BeamGroup],
@@ -113,13 +251,17 @@ private final class CachedScoreLayout: @unchecked Sendable {
         dynamicBeats: [Double],
         measureBarBeats: [Double],
         measureBarNumbers: [Int],
-        totalBeats: Double,
-        usesFlats: Bool
+        totalBeats: Double
     ) {
-        self.notes = notes
+        self.segments = segments
+        // 按全曲最高和最低音预留加线和圆圈指法的位置，翻页时谱表保持不动。
+        let high = segments.lazy.filter { $0.note.hand == .right }.map(\.step).max() ?? 38
+        let low = segments.lazy.filter { $0.note.hand == .left }.map(\.step).min() ?? 18
+        trebleExtension = CGFloat(max(0, high - 38)) / 2
+        bassExtension = CGFloat(max(0, 18 - low)) / 2
+        self.shifts = shifts
+        self.crossedHands = Set(segments.lazy.filter { $0.note.isCrossover == true }.map { $0.note.hand })
         self.noteStartBeats = noteStartBeats
-        self.noteEndBeats = noteEndBeats
-        self.noteDiatonicSteps = noteDiatonicSteps
         self.noteBeamIndex = noteBeamIndex
         self.maxNoteDuration = maxNoteDuration
         self.beams = beams
@@ -133,15 +275,14 @@ private final class CachedScoreLayout: @unchecked Sendable {
         self.measureBarBeats = measureBarBeats
         self.measureBarNumbers = measureBarNumbers
         self.totalBeats = totalBeats
-        self.usesFlats = usesFlats
     }
 
-    static func layout(for song: SongDefinition) -> CachedScoreLayout {
-        let key = song.id as NSString
+    static func layout(for song: SongDefinition, mode: HandPracticeMode = .both) -> CachedScoreLayout {
+        let key = "\(song.id)|\(mode.rawValue)" as NSString
         if let existing = layoutCache.object(forKey: key) {
             return existing
         }
-        let built = buildLayout(for: song)
+        let built = buildLayout(for: song, mode: mode)
         layoutCache.setObject(built, forKey: key)
         return built
     }
@@ -160,7 +301,7 @@ private final class CachedScoreLayout: @unchecked Sendable {
         return low
     }
 
-    private static func diatonicStep(midi: Int, accidental: String?, usesFlats: Bool) -> Int {
+    static func diatonicStep(midi: Int, accidental: String?, usesFlats: Bool) -> Int {
         let octave = (midi / 12) - 1
         let pc = ((midi % 12) + 12) % 12
         var base = pitchClassToDiatonic[pc]
@@ -172,39 +313,47 @@ private final class CachedScoreLayout: @unchecked Sendable {
         return octave * 7 + base
     }
 
-    private static func buildLayout(for song: SongDefinition) -> CachedScoreLayout {
-        let notes = song.score.notes.sorted { lhs, rhs in
+    private static func buildLayout(for song: SongDefinition, mode: HandPracticeMode) -> CachedScoreLayout {
+        let notes = HandPlanner.plannedHands(for: song, mode: mode).displayNotes.sorted { lhs, rhs in
             if lhs.startBeat != rhs.startBeat {
                 return lhs.startBeat < rhs.startBeat
             }
             return lhs.midi < rhs.midi
         }
-        let usesFlats = song.meta.keySignature.sharps < 0
         let pickup = song.score.pickupBeats ?? song.meta.pickupBeats ?? 0
         let beatsPerBar = max(1.0, MusicTheory.beatsPerMeasure(song.meta.timeSignature))
         let totalBeats = max(1.0, song.score.totalBeats)
 
-        var noteStartBeats: [Double] = []
-        var noteEndBeats: [Double] = []
-        var noteDiatonicSteps: [Int] = []
-        noteStartBeats.reserveCapacity(notes.count)
-        noteEndBeats.reserveCapacity(notes.count)
-        noteDiatonicSteps.reserveCapacity(notes.count)
-        var maxNoteDuration = 0.0
-
-        var buckets: [String: [Int]] = [:]
-        for (idx, note) in notes.enumerated() {
-            let effectiveDuration = max(0.1, note.durationBeats)
-            noteStartBeats.append(note.startBeat)
-            noteEndBeats.append(note.startBeat + effectiveDuration)
-            noteDiatonicSteps.append(diatonicStep(midi: note.midi, accidental: note.accidental, usesFlats: usesFlats))
-            if effectiveDuration > maxNoteDuration {
-                maxNoteDuration = effectiveDuration
+        var measureBarBeats: [Double] = []
+        var measureBarNumbers: [Int] = []
+        let maxBarCount = max(0, Int(ceil((totalBeats - pickup) / beatsPerBar)) + 2)
+        measureBarBeats.reserveCapacity(maxBarCount)
+        measureBarNumbers.reserveCapacity(maxBarCount)
+        let changes = (song.timeSignatureChanges ?? []).sorted { $0.beat < $1.beat }
+        var change = 0
+        var beat = pickup
+        var barLength = beatsPerBar
+        while beat < totalBeats - 1e-6 {
+            while change < changes.count && changes[change].beat <= beat + 1e-6 {
+                barLength = max(0.25, MusicTheory.beatsPerMeasure(changes[change].timeSignature))
+                change += 1
             }
+            measureBarBeats.append(beat)
+            measureBarNumbers.append(measureBarBeats.count)
+            let nextChange = change < changes.count ? changes[change].beat : totalBeats
+            beat = min(beat + barLength, nextChange)
+        }
 
-            if note.durationBeats <= 0.6 {
-                let beatBucket = Int(floor(note.startBeat * 1.0001))
-                let key = "\(note.hand.rawValue)-\(beatBucket)"
+        let segments = SheetSegment.layout(sortedNotes: notes, bars: measureBarBeats, meter: song.meta.timeSignature,
+                                           changes: changes, key: song.meta.keySignature)
+        let noteStartBeats = segments.map(\.beat)
+        var maxNoteDuration = 0.0
+        var buckets: [String: [Int]] = [:]
+        for (idx, seg) in segments.enumerated() {
+            maxNoteDuration = max(maxNoteDuration, seg.endBeat - seg.beat)
+            if seg.duration <= 0.6 && idx == seg.chord.lowerBound {
+                let beatBucket = Int(floor(seg.beat * 1.0001))
+                let key = "\(seg.note.hand.rawValue)-\(beatBucket)"
                 buckets[key, default: []].append(idx)
             }
         }
@@ -222,17 +371,19 @@ private final class CachedScoreLayout: @unchecked Sendable {
                 }
             }
             guard onsetRepresentatives.count >= 2 else { continue }
-            let hand = notes[onsetRepresentatives[0]].hand
+            let hand = segments[onsetRepresentatives[0]].note.hand
             var stepSum = 0
             var minStep = Int.max
             var maxStep = Int.min
             var isSixteenth = true
             for i in onsetRepresentatives {
-                let step = noteDiatonicSteps[i]
-                stepSum += step
-                if step < minStep { minStep = step }
-                if step > maxStep { maxStep = step }
-                if notes[i].durationBeats > 0.3 { isSixteenth = false }
+                let chord = segments[i].chord
+                let low = segments[i].step
+                let high = segments[chord.upperBound - 1].step
+                stepSum += (high + low) / 2
+                minStep = min(minStep, low)
+                maxStep = max(maxStep, high)
+                if segments[i].duration > 0.3 { isSixteenth = false }
             }
             let avgStep = Double(stepSum) / Double(onsetRepresentatives.count)
             let centerStep: Double = hand == .right ? 34.0 : 22.0
@@ -263,7 +414,7 @@ private final class CachedScoreLayout: @unchecked Sendable {
             return lhs.lastStartBeat < rhs.lastStartBeat
         }
 
-        var noteBeamIndex = Array(repeating: -1, count: notes.count)
+        var noteBeamIndex = Array(repeating: -1, count: segments.count)
         var beamFirstBeats: [Double] = []
         beamFirstBeats.reserveCapacity(beams.count)
         var maxBeamSpanBeats = 0.0
@@ -293,31 +444,10 @@ private final class CachedScoreLayout: @unchecked Sendable {
         let dynamics = song.score.dynamics.sorted { $0.beat < $1.beat }
         let dynamicBeats = dynamics.map(\.beat)
 
-        var measureBarBeats: [Double] = []
-        var measureBarNumbers: [Int] = []
-        let maxBarCount = max(0, Int(ceil((totalBeats - pickup) / beatsPerBar)) + 2)
-        measureBarBeats.reserveCapacity(maxBarCount)
-        measureBarNumbers.reserveCapacity(maxBarCount)
-        let changes = (song.timeSignatureChanges ?? []).sorted { $0.beat < $1.beat }
-        var change = 0
-        var beat = pickup
-        var barLength = beatsPerBar
-        while beat < totalBeats - 1e-6 {
-            while change < changes.count && changes[change].beat <= beat + 1e-6 {
-                barLength = max(0.25, MusicTheory.beatsPerMeasure(changes[change].timeSignature))
-                change += 1
-            }
-            measureBarBeats.append(beat)
-            measureBarNumbers.append(measureBarBeats.count)
-            let nextChange = change < changes.count ? changes[change].beat : totalBeats
-            beat = min(beat + barLength, nextChange)
-        }
-
         return CachedScoreLayout(
-            notes: notes,
+            segments: segments,
+            shifts: HandPositionShift.detect(notes, handMode: mode),
             noteStartBeats: noteStartBeats,
-            noteEndBeats: noteEndBeats,
-            noteDiatonicSteps: noteDiatonicSteps,
             noteBeamIndex: noteBeamIndex,
             maxNoteDuration: maxNoteDuration,
             beams: beams,
@@ -330,8 +460,7 @@ private final class CachedScoreLayout: @unchecked Sendable {
             dynamicBeats: dynamicBeats,
             measureBarBeats: measureBarBeats,
             measureBarNumbers: measureBarNumbers,
-            totalBeats: totalBeats,
-            usesFlats: usesFlats
+            totalBeats: totalBeats
         )
     }
 }
@@ -474,18 +603,25 @@ private struct StaffMetrics: Equatable, Sendable {
     let noteRy: CGFloat
     let stemHeight: CGFloat
 
-    init(size: CGSize, paged: Bool) {
+    init(size: CGSize, paged: Bool, layout: CachedScoreLayout) {
         self.size = size
         let isTight = size.height < 210
         let normalScale: CGFloat = size.height < 190 ? 74 : 82
         // On phones fit four beats when noteheads still have room.
         let compactScale = floor((size.width - Self.headerWidth) * 0.76 / 4)
         let beatScale = paged ? min(normalScale, max(50, compactScale)) : normalScale
-        let lineSpacing = min(max(size.height * (isTight ? 0.035 : 0.037), 6.6), 12.2)
+        let upper = layout.trebleExtension
+        let lower = layout.bassExtension
+        let pedalSpace: CGFloat = layout.pedalEvents.isEmpty ? 0 : 13
+        let available = size.height - 34 - pedalSpace
+        let normalSpacing = min(max(size.height * (isTight ? 0.035 : 0.037), 6.6), 12.2)
+        let lineSpacing = min(normalSpacing, max(3.0, available / (11.8 + upper + lower)))
         let staffHeight = lineSpacing * 4
-        let gapBetweenStaves = min(max(size.height * (isTight ? 0.135 : 0.145), lineSpacing * 3.8), lineSpacing * 6.0)
+        let gapLimit = available - lineSpacing * (8 + upper + lower)
+        let gapBetweenStaves = max(lineSpacing * 3.8, min(size.height * (isTight ? 0.135 : 0.145), gapLimit, lineSpacing * 6))
         let totalHeight = staffHeight * 2 + gapBetweenStaves
-        let trebleTop = max(lineSpacing * 3.8, (size.height - totalHeight) * 0.48)
+        let trebleTop = max(17 + upper * lineSpacing, min((size.height - totalHeight) * 0.48,
+                                size.height - totalHeight - lower * lineSpacing - 17 - pedalSpace))
         let trebleBottom = trebleTop + staffHeight
         let bassTop = trebleBottom + gapBetweenStaves
         let bassBottom = bassTop + staffHeight
@@ -503,7 +639,7 @@ private struct StaffMetrics: Equatable, Sendable {
         self.bassTop = bassTop
         self.bassBottom = bassBottom
         self.barNumY = max(9.5, min(trebleTop - lineSpacing * 3.25, 16.0))
-        self.pedY = min(size.height - 10, max(bassBottom + lineSpacing * 3.8, size.height - 16))
+        self.pedY = size.height - 7
         self.dynY = (trebleBottom + bassTop) * 0.5
         self.noteRx = lineSpacing * 0.60
         self.noteRy = lineSpacing * 0.44
@@ -526,6 +662,7 @@ private struct TileRenderConfig: Sendable {
     let metrics: StaffMetrics
     let renderScale: CGFloat
     let handMode: HandPracticeMode
+    let isEnglish: Bool
     let badgeMode: NoteBadgeMode
     let solfegeSystem: SolfegeSystem
     let showPedal: Bool
@@ -672,6 +809,66 @@ private enum SheetTileRenderer {
     }
 
     // MARK: Static Background / Staff / Playhead / Header / Active Sprites
+
+    private static func drawAnnotations(
+        _ chord: ArraySlice<SheetSegment>, at center: CGFloat, outerY: CGFloat, bottomLimit: CGFloat,
+        labelEnd: inout [Hand: CGFloat],
+        font: UIFont, config: TileRenderConfig, in cg: CGContext
+    ) {
+        let attacks = chord.filter { !$0.continuation }
+        guard let first = attacks.first else { return }
+        let cross = attacks.contains { $0.note.isCrossover == true }
+        let shift = config.badgeMode == .finger && attacks.contains { config.layout.shifts.shiftedNoteIds.contains($0.note.id) }
+        var labels: [String] = []
+        if config.badgeMode != .none {
+            if config.badgeMode != .finger && attacks.count >= 3,
+               let symbol = ChordSymbolDetector.detectChordSymbol(midis: attacks.map { $0.note.midi }, keySignature: config.keySignature) {
+                labels.append(symbol)
+            } else {
+                for seg in attacks {
+                    let label = MusicTheory.formatNoteBadge(note: seg.note, mode: config.badgeMode,
+                                                            keySignature: config.keySignature, solfegeSystem: config.solfegeSystem)
+                    if !label.isEmpty && !labels.contains(label) { labels.append(label) }
+                }
+            }
+        }
+        let badge = labels.joined(separator: "·")
+        let sign: CGFloat = first.note.hand == .right ? -1 : 1
+        let radius = font.pointSize * 0.76
+        let width = (badge as NSString).size(withAttributes: [.font: font]).width
+        let half = shift ? (badge.count == 1 ? radius : max(radius, width * 0.5 + 3.75)) : width * 0.5
+        // 相邻但不能合写为滚奏的音符分别标注，避免两个指法叠在一起。
+        let hand = first.note.hand
+        let extent = cross ? max(12, half) : half
+        let x = max(center, min(center + extent + 4, (labelEnd[hand] ?? -.infinity) + extent + 1.5))
+        labelEnd[hand] = x + extent
+        let extra: CGFloat = cross && !badge.isEmpty ? 14 : 0
+        let rawY = outerY + sign * (radius + (shift ? 6 : 4))
+        let y = max(radius + extra + 1, min(rawY, bottomLimit - radius - extra - 1))
+        if !badge.isEmpty {
+            if shift {
+                let rect = CGRect(x: x - half, y: y - radius, width: 2 * half, height: 2 * radius)
+                cg.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
+                cg.setFillColor(SheetPalette.cgColor(0xF0FDFA))
+                cg.setStrokeColor(SheetPalette.cgColor(0x0D9488))
+                cg.setLineWidth(1.15)
+                cg.drawPath(using: .fillStroke)
+            }
+            let color = shift ? SheetPalette.cgColor(0x115E59) : SheetPalette.noteInk
+            drawText(badge, font: font, color: color, at: CGPoint(x: x, y: y), anchor: .center, in: cg)
+        }
+        if cross {
+            let cy = y + sign * extra
+            let rect = CGRect(x: x - 12, y: cy - 6, width: 24, height: 12)
+            cg.addPath(CGPath(roundedRect: rect, cornerWidth: 6, cornerHeight: 6, transform: nil))
+            cg.setFillColor(SheetPalette.cgColor(0xF5F3FF))
+            cg.setStrokeColor(SheetPalette.cgColor(0x9333EA, alpha: 0.58))
+            cg.setLineWidth(0.95)
+            cg.drawPath(using: .fillStroke)
+            drawText(config.isEnglish ? "Cross" : "跨手", font: UIFont.systemFont(ofSize: 7.5, weight: .bold),
+                     color: SheetPalette.cgColor(0x7E22CE), at: CGPoint(x: x, y: cy), anchor: .center, in: cg)
+        }
+    }
 
     static func renderBackground(size: CGSize, scale: CGFloat) -> CGImage? {
         guard size.width > 1, size.height > 1 else { return nil }
@@ -1048,12 +1245,15 @@ private enum SheetTileRenderer {
                     var right = downbeat - metrics.lineSpacing
                     var left = right - 3 * metrics.lineSpacing
                     var idx = CachedScoreLayout.lowerBound(cached.noteStartBeats, target: beat - 1)
-                    while idx < cached.notes.count && cached.noteStartBeats[idx] < beat + 0.5 {
+                    while idx < cached.segments.count && cached.noteStartBeats[idx] < beat + 0.5 {
                         let noteX = localX(cached.noteStartBeats[idx])
                         if noteX < downbeat - 0.001 {
                             left = max(left, noteX + metrics.noteRx + 2)
-                        } else if accidentalSymbol(for: cached.notes[idx]) != nil {
-                            right = min(right, noteX - 1.9 * metrics.lineSpacing)
+                        } else {
+                            let seg = cached.segments[idx]
+                            let leftEdge = min(seg.headOffset - 0.95, seg.accidentalOffset - 0.6)
+                            let inset = seg.rolled ? leftEdge - 0.9 : leftEdge - 0.1
+                            right = min(right, noteX + inset * metrics.lineSpacing)
                         }
                         idx += 1
                     }
@@ -1167,21 +1367,58 @@ private enum SheetTileRenderer {
             let stemHeight = metrics.stemHeight
             let noteOvalRect = CGRect(x: -noteRx, y: -noteRy, width: noteRx * 2, height: noteRy * 2)
 
-            var idx = CachedScoreLayout.lowerBound(cached.noteStartBeats, target: tileStartBeat - edgeMarginBeats)
-            while idx < cached.notes.count {
+            let unit = metrics.lineSpacing / 10
+            // 延音线可能从上一块谱面延伸过来，需要从最早可能跨界的音符开始。
+            var labelEnd: [Hand: CGFloat] = [:]
+            let searchBeat = tileStartBeat - max(edgeMarginBeats, cached.maxNoteDuration, 1.6)
+            var idx = CachedScoreLayout.lowerBound(cached.noteStartBeats, target: searchBeat)
+            while idx < cached.segments.count {
                 let startBeat = cached.noteStartBeats[idx]
                 if startBeat > tileEndBeat + edgeMarginBeats { break }
 
-                let note = cached.notes[idx]
+                let seg = cached.segments[idx]
+                let note = seg.note
                 let handMatches = config.handMode == .both
                     || (config.handMode == .right && note.hand == .right)
                     || (config.handMode == .left && note.hand == .left)
 
-                let x = localX(startBeat)
-                let step = cached.noteDiatonicSteps[idx]
+                let center = localX(startBeat)
+                let x = center + seg.headOffset * metrics.lineSpacing
+                let step = seg.step
                 let y = metrics.yForDiatonic(step, hand: note.hand)
 
                 let fillColor: CGColor = handMatches ? SheetPalette.noteInk : SheetPalette.noteInkDim
+
+                if let target = seg.nextTie {
+                    let next = cached.segments[target]
+                    let direction = SheetSegment.tieDirection(at: idx, in: cached.segments)
+                    let x1 = x + 5.5 * unit
+                    let x2 = localX(next.beat) + (next.headOffset * 10 - 5.5) * unit
+                    let arcY = y + direction * 4 * unit
+                    let depth = min(18 * unit, max(7.5 * unit, 5.5 * unit + abs(x2 - x1) * 0.032))
+                    let controlY = arcY + direction * depth
+                    cg.setStrokeColor(fillColor)
+                    cg.setLineWidth(1.35 * unit)
+                    cg.move(to: CGPoint(x: x1, y: arcY))
+                    cg.addCurve(to: CGPoint(x: x2, y: arcY),
+                                control1: CGPoint(x: x1 + (x2 - x1) * 0.25, y: controlY),
+                                control2: CGPoint(x: x1 + (x2 - x1) * 0.75, y: controlY))
+                    cg.strokePath()
+                }
+                if config.handMode == .both, let target = seg.nextCross {
+                    let next = cached.segments[target]
+                    let x2 = localX(next.beat) + next.headOffset * metrics.lineSpacing
+                    let y2 = metrics.yForDiatonic(next.step, hand: next.note.hand)
+                    cg.saveGState()
+                    cg.setLineDash(phase: 0, lengths: [3, 3])
+                    cg.setStrokeColor(SheetPalette.cgColor(0x9333EA, alpha: 0.78))
+                    cg.setLineWidth(1.3 * unit)
+                    cg.move(to: CGPoint(x: x, y: y))
+                    cg.addQuadCurve(to: CGPoint(x: x2, y: y2),
+                                    control: CGPoint(x: (x + x2) / 2 + 10 * unit, y: (y + y2) / 2))
+                    cg.strokePath()
+                    cg.restoreGState()
+                }
 
                 // Ledger lines
                 let bottomLineStep = note.hand == .right ? 30 : 18
@@ -1214,19 +1451,19 @@ private enum SheetTileRenderer {
                 }
 
                 // Accidental
-                if let accSymbol = accidentalSymbol(for: note) {
+                if !seg.continuation, let accSymbol = accidentalSymbol(for: note) {
                     drawText(
                         accSymbol,
                         font: accFont,
                         color: fillColor,
-                        at: CGPoint(x: x - noteRx * 1.72, y: y),
+                        at: CGPoint(x: center + seg.accidentalOffset * metrics.lineSpacing, y: y),
                         anchor: .center,
                         in: cg
                     )
                 }
 
                 // Hollow / solid tilted notehead
-                let isHollow = note.durationBeats >= 1.9
+                let isHollow = seg.duration >= 1.9
                 cg.saveGState()
                 cg.translateBy(x: x, y: y)
                 cg.rotate(by: noteTiltRadians)
@@ -1242,27 +1479,55 @@ private enum SheetTileRenderer {
                 }
                 cg.restoreGState()
 
-                // Standalone stem + flag
-                let isWhole = note.durationBeats >= 3.8
+                // 同手和弦共用一条符干、一组指法标记和一条琶音线。
+                guard idx == seg.chord.lowerBound else {
+                    idx += 1
+                    continue
+                }
+                let chord = cached.segments[seg.chord]
+                let bottomY = y
+                let topY = metrics.yForDiatonic(cached.segments[seg.chord.upperBound - 1].step, hand: note.hand)
+                if chord.contains(where: { $0.rolled }) {
+                    let leftEdge = chord.reduce(CGFloat.zero) { edge, head in
+                        min(edge, head.headOffset - 0.95, head.accidentalOffset - 0.6)
+                    }
+                    let waveX = center + (leftEdge - 0.45) * metrics.lineSpacing
+                    let waveY = topY - 4 * unit
+                    let span = max(16.5 * unit, bottomY - topY + 8 * unit)
+                    let halfWaves = max(3, Int((span / (5.5 * unit)).rounded()))
+                    let stepY = span / CGFloat(halfWaves)
+                    cg.saveGState()
+                    cg.setLineWidth(1.45 * unit)
+                    cg.setStrokeColor(fillColor)
+                    cg.setLineCap(.round)
+                    cg.move(to: CGPoint(x: waveX, y: waveY))
+                    for i in 0..<halfWaves {
+                        let dx: CGFloat = i % 2 == 0 ? -2.1 : 2.1
+                        cg.addQuadCurve(to: CGPoint(x: waveX, y: waveY + CGFloat(i + 1) * stepY),
+                                        control: CGPoint(x: waveX + dx * unit, y: waveY + (CGFloat(i) + 0.5) * stepY))
+                    }
+                    cg.strokePath()
+                    cg.restoreGState()
+                }
+
+                let isWhole = seg.duration >= 3.8
                 let beamIdx = cached.noteBeamIndex[idx]
-                let flags = note.durationBeats <= 0.3 ? 2 : (note.durationBeats <= 0.6 ? 1 : 0)
+                let flags = seg.duration <= 0.3 ? 2 : (seg.duration <= 0.6 ? 1 : 0)
                 let standaloneHeight = flags > 0 ? metrics.lineSpacing * 3.5 : stemHeight
                 if !isWhole && beamIdx < 0 {
-                    let centerStep = note.hand == .right ? 34 : 22
-                    let stemUp = step < centerStep
-                    let stemX = stemUp ? (x + noteRx * 0.88) : (x - noteRx * 0.88)
-                    let stemEndY = stemUp ? (y - standaloneHeight) : (y + standaloneHeight)
+                    let stemUp = seg.stemUp
+                    let stemX = center + (stemUp ? noteRx : -noteRx) * 0.88
+                    let stemEndY = stemUp ? (topY - standaloneHeight) : (bottomY + standaloneHeight)
 
                     cg.setStrokeColor(fillColor)
                     cg.setLineWidth(1.3)
-                    cg.move(to: CGPoint(x: stemX, y: y))
+                    cg.move(to: CGPoint(x: stemX, y: stemUp ? bottomY : topY))
                     cg.addLine(to: CGPoint(x: stemX, y: stemEndY))
                     cg.strokePath()
 
                     if flags > 0 {
                         cg.saveGState()
                         cg.translateBy(x: stemX, y: stemEndY)
-                        let unit = metrics.lineSpacing / 10
                         cg.scaleBy(x: unit, y: stemUp ? unit : -unit)
                         cg.setFillColor(fillColor)
                         for _ in 0..<flags {
@@ -1277,45 +1542,18 @@ private enum SheetTileRenderer {
                     }
                 }
 
-                // Non-overlapping note badges (fingering, solfege, pitch, jianpu)
-                if handMatches && config.badgeMode != .none {
-                    let badge = MusicTheory.formatNoteBadge(
-                        note: note,
-                        mode: config.badgeMode,
-                        keySignature: config.keySignature,
-                        solfegeSystem: config.solfegeSystem
-                    )
-                    if !badge.isEmpty {
-                        let rawBadgeY: CGFloat
-                        if note.hand == .right {
-                            let baseBadgeY: CGFloat
-                            if beamIdx >= 0 && cached.beams[beamIdx].stemUp {
-                                let beam = cached.beams[beamIdx]
-                                let extremeY = metrics.yForDiatonic(beam.maxDiatonicStep, hand: beam.hand) - stemHeight
-                                baseBadgeY = extremeY - metrics.lineSpacing * 1.12
-                            } else if !isWhole && beamIdx < 0 && step < 34 {
-                                baseBadgeY = y - standaloneHeight - metrics.lineSpacing * 0.95
-                            } else {
-                                baseBadgeY = y - metrics.lineSpacing * 1.55
-                            }
-                            rawBadgeY = min(baseBadgeY, metrics.trebleTop - metrics.lineSpacing * 0.85)
-                            let clampedY = max(7.5, rawBadgeY)
-                            drawText(badge, font: badgeFont, color: fillColor, at: CGPoint(x: x, y: clampedY), anchor: .center, in: cg)
-                        } else {
-                            if beamIdx >= 0 && !cached.beams[beamIdx].stemUp {
-                                let beam = cached.beams[beamIdx]
-                                let extremeY = metrics.yForDiatonic(beam.minDiatonicStep, hand: beam.hand) + stemHeight
-                                rawBadgeY = extremeY + metrics.lineSpacing * 1.05
-                            } else if !isWhole && beamIdx < 0 && step >= 22 {
-                                rawBadgeY = y + standaloneHeight + metrics.lineSpacing * 1.0
-                            } else {
-                                rawBadgeY = max(y + metrics.lineSpacing * 1.45, metrics.bassBottom + metrics.lineSpacing * 1.05)
-                            }
-                            let maxSafeBassY = drawPedal ? (metrics.pedY - 10) : (tileHeight - 7)
-                            let clampedY = min(maxSafeBassY, rawBadgeY)
-                            drawText(badge, font: badgeFont, color: fillColor, at: CGPoint(x: x, y: clampedY), anchor: .center, in: cg)
-                        }
-                    }
+                if handMatches && (config.badgeMode != .none || chord.contains(where: { $0.note.isCrossover == true })) {
+                    let beam = beamIdx >= 0 ? cached.beams[beamIdx] : nil
+                    let up = beam?.stemUp ?? seg.stemUp
+                    let spanTop = beam.map { metrics.yForDiatonic($0.maxDiatonicStep, hand: note.hand) } ?? topY
+                    let spanBottom = beam.map { metrics.yForDiatonic($0.minDiatonicStep, hand: note.hand) } ?? bottomY
+                    let height = beam == nil ? standaloneHeight : stemHeight
+                    let top = min(metrics.trebleTop, spanTop - (!isWhole && up ? height : 0))
+                    let bottom = max(metrics.bassBottom, spanBottom + (!isWhole && !up ? height : 0))
+                    drawAnnotations(chord, at: center, outerY: note.hand == .right ? top : bottom,
+                                    bottomLimit: drawPedal && !cached.pedalEvents.isEmpty ? metrics.pedY - 6 : tileHeight,
+                                    labelEnd: &labelEnd, font: badgeFont,
+                                    config: config, in: cg)
                 }
 
                 idx += 1
@@ -1348,7 +1586,9 @@ private enum SheetTileRenderer {
                 var lastStemX: CGFloat = 0
                 let lastPos = beam.noteIndices.count - 1
                 for (pos, noteIdx) in beam.noteIndices.enumerated() {
-                    let ny = metrics.yForDiatonic(cached.noteDiatonicSteps[noteIdx], hand: beam.hand)
+                    let group = cached.segments[noteIdx].chord
+                    let base = beam.stemUp ? group.lowerBound : group.upperBound - 1
+                    let ny = metrics.yForDiatonic(cached.segments[base].step, hand: beam.hand)
                     let sx = localX(cached.noteStartBeats[noteIdx]) + stemOffsetX
                     if pos == 0 { firstStemX = sx }
                     if pos == lastPos { lastStemX = sx }
@@ -1660,7 +1900,7 @@ private final class SheetMusicHostView: UIView {
             layoutSeekHintPill()
         }
 
-        if songChanged || settingsChanged {
+        if songChanged || settingsChanged || languageChanged {
             rebuildRenderConfiguration(rebuildStaticSizeLayers: false, rebuildHeader: songChanged)
             renderLiveFrame(force: true)
         } else if tileConfig == nil && bounds.width > 1 && bounds.height > 1 {
@@ -1769,7 +2009,8 @@ private final class SheetMusicHostView: UIView {
         let scale = currentDisplayScale()
         lastRenderScale = scale
         let paged = SheetPages.enabled(bpm: song.meta.bpm, tempoScale: settings.tempoScale)
-        let metrics = StaffMetrics(size: size, paged: paged)
+        let metrics = StaffMetrics(size: size, paged: paged, layout: cachedLayout)
+        let refreshLayers = rebuildStaticSizeLayers || currentMetrics != metrics
         pages = paged ? SheetPages(
             bars: cachedLayout.measureBarBeats,
             total: cachedLayout.totalBeats,
@@ -1799,7 +2040,7 @@ private final class SheetMusicHostView: UIView {
         }
         lastActiveCount = 0
 
-        if rebuildStaticSizeLayers {
+        if refreshLayers {
             let fullRect = CGRect(origin: .zero, size: size)
             backgroundLayer.frame = fullRect
             backgroundLayer.contentsScale = scale
@@ -1849,7 +2090,7 @@ private final class SheetMusicHostView: UIView {
             }
         }
 
-        if rebuildHeader || rebuildStaticSizeLayers || headerLayer.contents == nil {
+        if rebuildHeader || refreshLayers || headerLayer.contents == nil {
             headerLayer.frame = CGRect(x: 0, y: 0, width: StaffMetrics.headerWidth, height: size.height)
             headerLayer.contentsScale = scale
             let heightBucket = Int(round(size.height * 2.0))
@@ -1868,7 +2109,7 @@ private final class SheetMusicHostView: UIView {
         let heightBucket = Int(round(size.height * 2.0))
         let beatScaleBucket = Int(round(metrics.beatScale * 10.0))
         let scaleBucket = Int(round(scale * 10.0))
-        let prefix = "\(song.id)|h\(heightBucket)|b\(beatScaleBucket)|s\(scaleBucket)|hm\(settings.handMode.rawValue)|bm\(settings.noteBadgeMode.rawValue)|ss\(settings.solfegeSystem.rawValue)|p\(settings.showPedal ? 1 : 0)|d\(settings.showDynamics ? 1 : 0)"
+        let prefix = "\(song.id)|h\(heightBucket)|b\(beatScaleBucket)|s\(scaleBucket)|hm\(settings.handMode.rawValue)|bm\(settings.noteBadgeMode.rawValue)|ss\(settings.solfegeSystem.rawValue)|p\(settings.showPedal ? 1 : 0)|d\(settings.showDynamics ? 1 : 0)|en\(isEnglish ? 1 : 0)"
 
         tileConfig = TileRenderConfig(
             songId: song.id,
@@ -1877,6 +2118,7 @@ private final class SheetMusicHostView: UIView {
             metrics: metrics,
             renderScale: scale,
             handMode: settings.handMode,
+            isEnglish: isEnglish,
             badgeMode: settings.noteBadgeMode,
             solfegeSystem: settings.solfegeSystem,
             showPedal: settings.showPedal,
@@ -2103,22 +2345,22 @@ private final class SheetMusicHostView: UIView {
         var idx = CachedScoreLayout.lowerBound(cached.noteStartBeats, target: searchStart)
         var activeCount = 0
 
-        while idx < cached.notes.count {
+        while idx < cached.segments.count {
             let startBeat = cached.noteStartBeats[idx]
             if startBeat > currentBeat { break }
-            let endBeat = cached.noteEndBeats[idx]
-            if endBeat >= currentBeat {
-                let note = cached.notes[idx]
+            let seg = cached.segments[idx]
+            if seg.endBeat > currentBeat && seg.note.startBeat <= currentBeat {
+                let note = seg.note
                 let handMatches = config.handMode == .both
                     || (config.handMode == .right && note.hand == .right)
                     || (config.handMode == .left && note.hand == .left)
 
                 if handMatches {
-                    let localX = (playheadX + CGFloat(startBeat - currentBeat) * beatScale) - clipMinX
+                    let localX = playheadX + CGFloat(startBeat - currentBeat) * beatScale + seg.headOffset * metrics.lineSpacing - clipMinX
                     if localX >= -halfSide && localX <= clipWidth + halfSide {
-                        let y = metrics.yForDiatonic(cached.noteDiatonicSteps[idx], hand: note.hand)
+                        let y = metrics.yForDiatonic(seg.step, hand: note.hand)
                         let isRight = note.hand == .right
-                        let isHollow = note.durationBeats >= 1.9
+                        let isHollow = seg.duration >= 1.9
                         let kind: UInt8 = isRight ? (isHollow ? 2 : 1) : (isHollow ? 4 : 3)
 
                         let noteLayer: ActiveNoteLayer

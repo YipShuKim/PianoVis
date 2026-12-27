@@ -484,19 +484,13 @@ public enum MidiFileParser {
     }
 
     private static func buildPedalEvents(segments: [RawPedalSegment], trimTicks: Int, ppq: Int) -> [PedalEvent] {
-        guard !segments.isEmpty else { return [] }
-        let sorted = segments.sorted { $0.startTick < $1.startTick }
-        var result: [PedalEvent] = []
-        for seg in sorted {
-            let startBeat = roundBeat(max(0.0, Double(seg.startTick - trimTicks) / Double(ppq)))
-            let endBeat = roundBeat(max(startBeat + 0.05, Double(seg.endTick - trimTicks) / Double(ppq)))
-            if let last = result.last, startBeat <= last.endBeat + 0.02 {
-                result[result.count - 1] = PedalEvent(startBeat: last.startBeat, endBeat: max(last.endBeat, endBeat))
-            } else {
-                result.append(PedalEvent(startBeat: startBeat, endBeat: endBeat))
-            }
-        }
-        return result
+        // 保留原始时值，避免把短促换踏误当作连续踩踏。
+        PlaybackEngine.separatePedalChanges(segments.map { segment in
+            PedalEvent(
+                startBeat: Double(max(0, segment.startTick - trimTicks)) / Double(ppq),
+                endBeat: Double(max(0, segment.endTick - trimTicks)) / Double(ppq)
+            )
+        })
     }
 
     private static func buildDynamics(notes: [NoteEvent]) -> [DynamicEvent] {

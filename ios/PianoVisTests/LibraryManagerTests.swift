@@ -6,7 +6,7 @@ import XCTest
 @testable import PianoVis
 
 final class LibraryManagerTests: XCTestCase {
-    private let builtInSongCount = 996
+    private let builtInSongCount = 1002
     private var tempDir: URL!
     private var exportedURLs: [URL] = []
 

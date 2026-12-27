@@ -107,11 +107,6 @@ public final class LiveFrameState {
 
 private let beatEps: Double = 1e-6
 
-private struct PedalTransition: Sendable {
-    let beat: Double
-    let active: Bool
-}
-
 private final class DisplayLinkProxy: NSObject {
     weak var owner: PlaybackEngine?
 
@@ -165,7 +160,6 @@ public final class PlaybackEngine: ObservableObject {
     private var lastSnapshotPublishTime: CFTimeInterval = 0
 
     private var maxNoteDuration: Double = 0
-    private var pedalTransitions: [PedalTransition] = []
     private var scorePedalActive: Bool = false
 
     // Monotonic session tracking so telemetry from previous engines/songs never collides.
@@ -221,9 +215,8 @@ public final class PlaybackEngine: ObservableObject {
     struct PreparedSong: Sendable {
         let song: SongDefinition
         fileprivate let maxNoteDuration: Double
-        fileprivate let pedals: [PedalTransition]
         fileprivate let leads: [LeadMelodyNote]
-        fileprivate let timeline: CompiledSequencerTimeline
+        let timeline: CompiledSequencerTimeline
     }
 
     // This step only reads the score. The live engine and audio state stay on the caller's thread.
@@ -234,7 +227,7 @@ public final class PlaybackEngine: ObservableObject {
             }
             return lhs.midi < rhs.midi
         }
-        let sortedPedals = song.pedalEvents.sorted { $0.startBeat < $1.startBeat }
+        let sortedPedals = separatePedalChanges(song.pedalEvents)
         let sortedDynamics = song.dynamics.sorted { $0.beat < $1.beat }
 
         let normalizedScore = SongScore(
@@ -247,14 +240,12 @@ public final class PlaybackEngine: ObservableObject {
         )
         let normalizedSong = SongDefinition(meta: song.meta, score: normalizedScore)
 
-        let pedals = buildPedalTransitions(sortedPedals)
         let leads = LeadMelodyExtractor.extract(from: normalizedSong)
         return PreparedSong(
             song: normalizedSong,
             maxNoteDuration: sortedNotes.reduce(0.0) { max($0, $1.durationBeats) },
-            pedals: pedals,
             leads: leads,
-            timeline: buildRealtimeTimeline(song: normalizedSong, pedalTransitions: pedals, leads: leads)
+            timeline: buildRealtimeTimeline(song: normalizedSong, leads: leads)
         )
     }
 
@@ -274,7 +265,6 @@ public final class PlaybackEngine: ObservableObject {
         let normalizedSong = prepared.song
         self.song = normalizedSong
         maxNoteDuration = prepared.maxNoteDuration
-        pedalTransitions = prepared.pedals
         leadMelodyNotes = prepared.leads
         activeLeadNote = nil
         audio.loadSequencerTimeline(prepared.timeline)
@@ -753,7 +743,6 @@ public final class PlaybackEngine: ObservableObject {
 
     private static func buildRealtimeTimeline(
         song: SongDefinition,
-        pedalTransitions: [PedalTransition],
         leads: [LeadMelodyNote]
     ) -> CompiledSequencerTimeline {
         var rtNotes: [RTNoteEvent] = []
@@ -769,12 +758,6 @@ public final class PlaybackEngine: ObservableObject {
                     detuneCents: Float(note.detuneCents ?? 0.0)
                 )
             )
-        }
-
-        var rtPedals: [RTPedalEvent] = []
-        rtPedals.reserveCapacity(pedalTransitions.count)
-        for tr in pedalTransitions {
-            rtPedals.append(RTPedalEvent(beat: tr.beat, active: tr.active))
         }
 
         var rtLeads: [RTLeadEvent] = []
@@ -818,7 +801,7 @@ public final class PlaybackEngine: ObservableObject {
 
         return CompiledSequencerTimeline(
             notes: rtNotes,
-            pedals: rtPedals,
+            pedals: buildPedalTransitions(song.pedalEvents),
             leads: rtLeads,
             metronomes: rtMetronomes,
             totalBeats: song.totalBeats,
@@ -1069,24 +1052,35 @@ public final class PlaybackEngine: ObservableObject {
         return false
     }
 
-    private static func buildPedalTransitions(_ pedals: [PedalEvent]) -> [PedalTransition] {
-        guard !pedals.isEmpty else { return [] }
-        var merged: [PedalEvent] = []
-        for event in pedals {
-            if event.endBeat <= event.startBeat + beatEps { continue }
-            if let last = merged.last, event.startBeat <= last.endBeat + beatEps {
-                if event.endBeat > last.endBeat {
-                    merged[merged.count - 1] = PedalEvent(startBeat: last.startBeat, endBeat: event.endBeat)
-                }
+    /// 只有实际重叠的区间才是同一次踩踏。共享端点表示在这一拍换踏。
+    static func separatePedalChanges(_ pedals: [PedalEvent]) -> [PedalEvent] {
+        var holds: [PedalEvent] = []
+        for event in pedals.sorted(by: { $0.startBeat < $1.startBeat }) {
+            guard event.endBeat > event.startBeat + beatEps else { continue }
+            if let last = holds.last, event.startBeat < last.endBeat - beatEps {
+                holds[holds.count - 1] = PedalEvent(startBeat: last.startBeat, endBeat: max(last.endBeat, event.endBeat))
             } else {
-                merged.append(event)
+                holds.append(event)
             }
         }
-        var transitions: [PedalTransition] = []
-        transitions.reserveCapacity(merged.count * 2)
-        for item in merged {
-            transitions.append(PedalTransition(beat: item.startBeat, active: true))
-            transitions.append(PedalTransition(beat: item.endBeat, active: false))
+        // 换踏前后各留最多 0.04 拍，让恰在此时松开的琴键止音。短踏最多缩短四分之一。
+        for i in holds.indices.dropFirst() {
+            let previous = holds[i - 1], next = holds[i]
+            guard next.startBeat - previous.endBeat <= beatEps else { continue }
+            let lift = min(0.04, (previous.endBeat - previous.startBeat) / 4)
+            let press = min(0.04, (next.endBeat - next.startBeat) / 4)
+            holds[i - 1] = PedalEvent(startBeat: previous.startBeat, endBeat: previous.endBeat - lift)
+            holds[i] = PedalEvent(startBeat: next.startBeat + press, endBeat: next.endBeat)
+        }
+        return holds
+    }
+
+    private static func buildPedalTransitions(_ pedals: [PedalEvent]) -> [RTPedalEvent] {
+        var transitions: [RTPedalEvent] = []
+        transitions.reserveCapacity(pedals.count * 2)
+        for item in pedals {
+            transitions.append(RTPedalEvent(beat: item.startBeat, active: true))
+            transitions.append(RTPedalEvent(beat: item.endBeat, active: false))
         }
         return transitions
     }

@@ -34,6 +34,16 @@ struct PlannedContact: Sendable {
         self.reassigned = reassigned
     }
 
+    func contactEnd(_ mode: HandPracticeMode) -> Double {
+        mode == .both ? release : min(release, endBeat)
+    }
+
+    var event: NoteEvent {
+        NoteEvent(id: id, midi: midi, startBeat: startBeat, durationBeats: durationBeats,
+                  velocity: velocity, hand: hand, finger: finger, accidental: accidental,
+                  isCrossover: isCrossover, detuneCents: detuneCents)
+    }
+
     var endBeat: Double {
         startBeat + durationBeats
     }
@@ -55,7 +65,22 @@ struct PlannedSongHands: Sendable {
     let displayNotes: [NoteEvent]
 }
 
-/// Score-level dynamic programming fingering & pose planner ported from `src/scene/TranslucentHands3D.ts`.
+// 每个琴键只能有一次实际触键。两手交接时，后起的音符接管该键。
+struct HandContactFrame {
+    private(set) var notes: [NoteEvent] = []
+    private(set) var contactIds: [Int: String] = [:]
+
+    mutating func add(_ note: NoteEvent) {
+        if contactIds[note.midi] != nil, let i = notes.firstIndex(where: { $0.midi == note.midi }) {
+            guard notes[i].startBeat < note.startBeat else { return }
+            notes[i] = note
+        } else {
+            notes.append(note)
+        }
+        contactIds[note.midi] = note.id
+    }
+}
+
 enum HandPlanner {
     // Anatomical non-crossing lateral reach windows from wrist in white-key widths (RH; mirrored for LH).
     static let reachMin: [Float] = [0, -3.55, -1.55, -0.65, 0.35, 1.35]
@@ -103,8 +128,27 @@ enum HandPlanner {
         return groups
     }
 
-    static func hasConcertFingering(songId: String) -> Bool {
-        songId == "la-campanella" || songId == "mxl-la-campanella"
+    // 由右手连续快速折返八度的密度决定是否提前换手，导入的乐谱也按同样的规则处理。
+    static func hasConcertFingering(_ notes: [NoteEvent]) -> Bool {
+        guard notes.count >= 400 else { return false }
+        var steps = 0, leaps = 0, returns = 0
+        var previous: NoteEvent?
+        var priorMidi: Int?
+        for note in notes where note.hand == .right {
+            if let previous {
+                let gap = note.startBeat - previous.startBeat
+                if gap > 0.005 {
+                    steps += 1
+                    if gap <= 0.35, abs(note.midi - previous.midi) >= 12 {
+                        leaps += 1
+                        if priorMidi == note.midi { returns += 1 }
+                    }
+                }
+            }
+            priorMidi = previous?.midi
+            previous = note
+        }
+        return steps >= 100 && leaps * 10 >= steps * 3 && returns >= 180
     }
 
     static func smoothstep(_ x: Double, _ minEdge: Double, _ maxEdge: Double) -> Double {
@@ -191,7 +235,7 @@ enum HandPlanner {
         pedalEvents: [PedalEvent],
         mode: HandPracticeMode
     ) -> PlannedSongHands {
-        let filteredNotes: [NoteEvent]
+        var filteredNotes: [NoteEvent]
         switch mode {
         case .both:
             filteredNotes = allNotes
@@ -201,6 +245,9 @@ enum HandPlanner {
             filteredNotes = allNotes.filter { $0.hand == .right }
         }
 
+        if filteredNotes.indices.dropFirst().contains(where: { filteredNotes[$0].startBeat < filteredNotes[$0 - 1].startBeat }) {
+            filteredNotes.sort { $0.startBeat < $1.startBeat }
+        }
         var beatSet = Set<Double>()
         beatSet.reserveCapacity(filteredNotes.count * 2)
         for note in filteredNotes {
@@ -219,7 +266,12 @@ enum HandPlanner {
         var effectiveActive: [NoteEvent] = []
 
         var cursor = 0
-        for beat in sortedBeats {
+        var pedal = 0
+        var lastBeat = -Double.infinity
+        for beat in sortedBeats where beat - lastBeat > HandReach.beatEps {
+            lastBeat = beat
+            while pedal < pedalEvents.count && pedalEvents[pedal].endBeat <= beat { pedal += 1 }
+            let first = cursor
             while cursor < filteredNotes.count && filteredNotes[cursor].startBeat <= beat + 1e-6 {
                 active.append(filteredNotes[cursor])
                 cursor += 1
@@ -232,6 +284,11 @@ enum HandPlanner {
                 }
                 idx -= 1
             }
+            if mode == .both && first < cursor {
+                let last = filteredNotes[first].hand == .left ? rightPoses.last : leftPoses.last
+                HandReach.keepShortRepeat(beat: beat, notes: filteredNotes, first: first, cursor: cursor,
+                                          active: active, last: last, rescuedHandById: &rescuedHandById)
+            }
             effectiveActive.removeAll(keepingCapacity: true)
             for note in active {
                 if let overrideHand = rescuedHandById[note.id], overrideHand != note.hand {
@@ -243,8 +300,11 @@ enum HandPlanner {
             HandReach.resolvePhysicalTwoHandNotes(
                 activeNotes: effectiveActive,
                 outLeft: &resolvedLeft,
-                outRight: &resolvedRight
+                outRight: &resolvedRight,
+                pedalActive: pedal < pedalEvents.count && pedalEvents[pedal].startBeat <= beat
             )
+            if mode == .left { resolvedRight.removeAll(keepingCapacity: true) }
+            if mode == .right { resolvedLeft.removeAll(keepingCapacity: true) }
             keptActive.removeAll(keepingCapacity: true)
             for note in resolvedLeft {
                 keptActive.insert(note.id)
@@ -270,11 +330,12 @@ enum HandPlanner {
             addPose(poses: &rightPoses, hand: .right, notes: resolvedRight, beat: beat)
         }
 
+        let concertFingering = hasConcertFingering(allNotes)
         planFingers(
             poses: &leftPoses,
             hand: .left,
             sign: -1,
-            songId: songId,
+            concertFingering: concertFingering,
             bpm: bpm,
             pedalEvents: pedalEvents,
             otherPoses: &rightPoses
@@ -283,16 +344,19 @@ enum HandPlanner {
             poses: &rightPoses,
             hand: .right,
             sign: 1,
-            songId: songId,
+            concertFingering: concertFingering,
             bpm: bpm,
             pedalEvents: pedalEvents,
             otherPoses: &leftPoses
         )
 
-        if hasConcertFingering(songId: songId) && mode == .both {
+        if concertFingering && mode == .both {
             planHandOffs(poses: &leftPoses, other: rightPoses, sign: -1)
             planHandOffs(poses: &rightPoses, other: leftPoses, sign: 1)
         }
+
+        smoothDepth(&leftPoses, bpm: bpm)
+        smoothDepth(&rightPoses, bpm: bpm)
 
         var attacks: [String: Int] = [:]
         var assignedHands: [String: Hand] = [:]
@@ -410,6 +474,23 @@ enum HandPlanner {
             rightPoses: rightPoses,
             displayNotes: displayNotes
         )
+    }
+
+    // 两次黑键之间的单个白键可以在稍深处弹奏，避免手腕先退出再立即前伸。
+    static func smoothDepth(_ poses: inout [PlannedHandPose], bpm: Double) {
+        for i in poses.indices.dropFirst().dropLast() {
+            let prev = poses[i - 1], cur = poses[i], next = poses[i + 1]
+            guard cur.notes.count == 1, let n = cur.notes.first, n.finger != 1,
+                  !PianoStageMetrics.keySpec(for: n.midi).isBlack,
+                  n.finger == 5 || ![2, 7, 9].contains(n.midi % 12),
+                  prev.notes.contains(where: { PianoStageMetrics.keySpec(for: $0.midi).isBlack }),
+                  next.notes.contains(where: { PianoStageMetrics.keySpec(for: $0.midi).isBlack }),
+                  cur.beat - (prev.notes.map(\.release).max() ?? prev.beat) <= 0.65 * bpm / 60,
+                  next.beat - n.release <= 0.65 * bpm / 60 else { continue }
+            // 白键保留指腹与邻近黑键的间距，小指可以随腕部向里多移一些。
+            let depth = max(prev.blackShift, next.blackShift)
+            poses[i].blackShift = max(n.finger == 5 ? -0.24 : -0.16, depth)
+        }
     }
 
     private static func addPose(
@@ -705,6 +786,11 @@ enum HandPlanner {
         func step(_ idx: Int) -> Double {
             pitch(idx + 1) - pitch(idx)
         }
+        func repeatStep(_ idx: Int) -> Bool {
+            guard idx + 1 < poses.count else { return false }
+            let dt = poses[idx + 1].beat - poses[idx].beat
+            return rapid(idx) || (abs(dt * 3 - 1) < 0.001 && dt * 60 <= 0.22 * bpm)
+        }
         func rapid(_ idx: Int) -> Bool {
             idx >= 0 && idx + 1 < poses.count
                 && (poses[idx + 1].beat - poses[idx].beat) * 60.0 <= 0.18 * bpm
@@ -717,6 +803,33 @@ enum HandPlanner {
                 let target = start + j
                 if target >= 0 && target < attacks.count, let attack = attacks[target] {
                     hints[attack.id] = finger
+                }
+            }
+        }
+
+        // 整段单声部都在白键上时，按白键间距确定五指位。
+        let singleWhite = poses.count >= 8 && poses.indices.allSatisfy {
+            poses[$0].notes.count == 1 && attacks[$0] != nil && !PianoStageMetrics.keySpec(for: poses[$0].notes[0].midi).isBlack
+        }
+        let keys = singleWhite ? poses.map { Int((PianoStageMetrics.keySpec(for: $0.notes[0].midi).x / PianoStageMetrics.whiteKeyPitch + 0.5).rounded()) } : []
+        if singleWhite, let low = keys.min(), let high = keys.max(),
+           poses.indices.dropFirst().allSatisfy({ poses[$0].beat - poses[$0 - 1].beat >= 0.49 }) {
+            let octaveTurns = sign > 0 && high - low == 7 && keys.indices.allSatisfy { i in
+                keys[i] - low <= 4 || (keys[i] == high && i > 0 && i + 1 < keys.count && keys[i - 1] == low && keys[i + 1] == low)
+            }
+            if high - low == 4 || octaveTurns {
+                suggest(0, keys.map { sign > 0 ? min(5, 1 + $0 - low) : 5 - ($0 - low) })
+                return hints
+            }
+            if sign < 0 {
+                for k in 0..<(keys.count - 2) {
+                    guard (k == 0 || poses[k].beat - poses[k - 1].beat >= 1),
+                          (k + 3 == keys.count || poses[k + 3].beat - poses[k + 2].beat >= 1),
+                          poses[k + 2].beat - poses[k].beat == 1 else { continue }
+                    let span = keys[k + 2] - keys[k], mid = keys[k + 1] - keys[k]
+                    if (span == 4 && mid == 2) || (span == 5 && (2...3).contains(mid)) {
+                        suggest(k, [5, mid == 2 ? 3 : 2, 1])
+                    }
                 }
             }
         }
@@ -754,14 +867,25 @@ enum HandPlanner {
                 && pitch(i + 1) - pitch(i) >= 5.0
                 && pitch(i + 1) - pitch(i) <= 12.0 {
                 let upperGap = pitch(i + 1) - pitch(i + 2)
-                suggest(i, [5, 1, upperGap <= 2.0 ? 2 : 3, 1])
+                let highBlack = PianoStageMetrics.keySpec(for: Int(pitch(i + 1))).isBlack
+                let top = highBlack && pitch(i + 1) - pitch(i) <= 5 ? 2 : 1
+                let middle = top == 2 ? (upperGap <= 2 ? 3 : 4)
+                    : (upperGap <= 2 || (pitch(i + 2) - pitch(i) == 5 && upperGap <= 4) ? 2 : 3)
+                var last = 1
+                if highBlack && pitch(i + 4).isFinite {
+                    let nextWhite = !PianoStageMetrics.keySpec(for: Int(pitch(i + 4))).isBlack
+                    let midWhite = !PianoStageMetrics.keySpec(for: Int(pitch(i + 2))).isBlack
+                    let gap = abs(pitch(i + 4) - pitch(i + 1))
+                    if (upperGap <= 5 && gap <= 5 && (midWhite || nextWhite)) || (!rapid(i) && nextWhite && gap <= 3) { last = 2 }
+                }
+                suggest(i, [5, top, middle, last])
                 i += 3
                 continue
             }
 
-            if stepI == 0 && rapid(i) {
+            if stepI == 0 && repeatStep(i) {
                 var end = i + 1
-                while step(end) == 0 && rapid(end) {
+                while step(end) == 0 && repeatStep(end) {
                     end += 1
                 }
                 let count = end - i + 1
@@ -769,7 +893,12 @@ enum HandPlanner {
                     let prevGrouped = i > 0 && step(i - 1) == 0 && poses[i].beat - poses[i - 1].beat <= 0.55
                     let nextGrouped = end + 1 < poses.count && step(end) == 0 && poses[end + 1].beat - poses[end].beat <= 0.55
                     let grouped = poses[i].notes.count > 1 || prevGrouped || nextGrouped
-                    let rotation = (count % 3 == 0 && !grouped) ? [3, 2, 1] : [4, 3, 2, 1]
+                    let fourPerBeat = count % 4 == 0 && abs(poses[i + 1].beat - poses[i].beat - 0.25) < 0.001
+                    let nearWhite = [i - 1, end + 1].contains { k in
+                        poses.indices.contains(k) && poses[k].notes.contains { abs($0.midi - note.midi) <= 4 && !PianoStageMetrics.keySpec(for: $0.midi).isBlack }
+                    }
+                    let rotation = PianoStageMetrics.keySpec(for: note.midi).isBlack && nearWhite
+                        ? [4, 3, 2] : (count % 3 == 0 && !grouped && !fourPerBeat ? [3, 2, 1] : [4, 3, 2, 1])
                     var rotIndex = 0
                     for k in i...end {
                         if rotation[rotIndex] == 1
@@ -881,6 +1010,31 @@ enum HandPlanner {
             fast: fast,
             hints: &hints
         )
+        for i in poses.indices.dropLast(2) {
+            let chord = poses[i + 2]
+            guard let a = attacks[i], let b = attacks[i + 1], poses[i].notes.count == 1,
+                  poses[i + 1].notes.count == 2, poses[i + 1].notes.contains(where: { $0.id == a.id }),
+                  chord.beat - poses[i].beat <= 1, chord.notes.allSatisfy({ $0.startBeat == chord.beat }),
+                  let low = chord.notes.first, let high = chord.notes.last, high.midi - low.midi >= 7 else { continue }
+            let inner = sign > 0 ? low : high
+            if (1...2).contains((a.midi - b.midi) * sign) && (1...2).contains((b.midi - inner.midi) * sign)
+                && [a, b, inner].allSatisfy({ !PianoStageMetrics.keySpec(for: $0.midi).isBlack }) {
+                suggest(i, [3, 2])
+            }
+        }
+        for i in stride(from: 0, through: keys.count - 16, by: 8) {
+            let direction = keys[i + 8] - keys[i]
+            guard abs(direction) == 1 else { continue }
+            let shape = keys[i..<(i + 8)].map { ($0 - keys[i]) * direction }
+            guard Set(shape).count == 5, let pivot = shape.lastIndex(of: 4), shape.indices.allSatisfy({ j in
+                (0...4).contains(shape[j]) && keys[i + 8 + j] - keys[i + j] == direction && fast(i + j) && (j == 7 || fast(i + 8 + j))
+            }) else { continue }
+            let digits = shape.indices.map { j in sign == direction ? shape[j] + 1 : 5 - shape[j] + (j > pivot ? 1 : 0) }
+            if digits.allSatisfy({ $0 <= 5 }) {
+                suggest(i, digits)
+                suggest(i + 8, digits)
+            }
+        }
         return hints
     }
 
@@ -1127,16 +1281,74 @@ enum HandPlanner {
         }
     }
 
+    private static func isPlayableGrip(_ notes: [PlannedContact], sign: Int) -> Bool {
+        guard let first = notes.first, let last = notes.last else { return false }
+        for i in notes.indices.dropFirst() where (notes[i].finger - notes[i - 1].finger) * sign <= 0 { return false }
+        let span = last.midi - first.midi
+        let width = PianoStageMetrics.keySpec(for: last.midi).x - PianoStageMetrics.keySpec(for: first.midi).x
+        let thumb = notes.contains { $0.finger == 1 }
+        if notes.count < 5 && ((width >= PianoStageMetrics.whiteKeyPitch * 5 && !thumb)
+            || (span >= 10 && (!thumb || !notes.contains { $0.finger == 5 }))) { return false }
+        if notes.count == 2 {
+            let lo = min(first.finger, last.finger)
+            let hi = max(first.finger, last.finger)
+            if (2...5).contains(span) && lo == 1 && hi == 5 { return false }
+            if (3...5).contains(span) && lo >= 3 && hi == lo + 1 { return false }
+            if span >= 5 && hi == 2 { return false }
+            if span <= 4 && notes.contains(where: {
+                ($0.finger == 1 || $0.finger == 5) && PianoStageMetrics.keySpec(for: $0.midi).isBlack
+            }) { return false }
+        }
+        return true
+    }
+
+    // 分解和弦须逐次向同一侧增加音符，并在最后一音落下后共同保持。
+    private static func brokenChordSteps(_ poses: [PlannedHandPose]) -> [Bool] {
+        var result = [Bool](repeating: false, count: poses.count)
+        for end in poses.indices.dropFirst(2) {
+            let peak = poses[end]
+            let notes = peak.notes
+            guard (3...5).contains(notes.count),
+                  notes.last!.midi - notes[0].midi <= HandReach.brokenChordMaxSpanSemitones,
+                  let earliest = notes.map(\.startBeat).min(),
+                  let latest = notes.map(\.startBeat).max(),
+                  abs(latest - peak.beat) < 1e-6,
+                  latest - earliest <= HandReach.brokenChordMaxSpreadBeats + 1e-6,
+                  let firstEnd = notes.map(\.endBeat).min(), let lastEnd = notes.map(\.endBeat).max(),
+                  lastEnd - firstEnd <= HandReach.rolledChordMaxEndDiffBeats + 1e-6 else { continue }
+            var start = end
+            var direction = 0
+            var longestStep = 0.0
+            while start > 0 {
+                let prev = poses[start - 1], cur = poses[start]
+                let step = cur.beat - prev.beat
+                guard step <= HandReach.brokenChordMaxStepBeats + 1e-6,
+                      peak.beat - prev.beat <= HandReach.brokenChordMaxSpreadBeats + 1e-6,
+                      cur.notes.count > prev.notes.count, let low = prev.notes.first, let high = prev.notes.last,
+                      prev.notes.allSatisfy({ n in cur.notes.contains { $0.id == n.id } }) else { break }
+                let added = cur.notes.filter { n in !prev.notes.contains { $0.id == n.id } }
+                if direction >= 0 && added.allSatisfy({ $0.midi > high.midi }) { direction = 1 }
+                else if direction <= 0 && added.allSatisfy({ $0.midi < low.midi }) { direction = -1 }
+                else { break }
+                longestStep = max(longestStep, step)
+                start -= 1
+            }
+            if end - start >= 2 && firstEnd - peak.beat >= max(HandReach.rolledChordMinOverlapBeats, longestStep * 1.15) - 1e-6 {
+                for i in start..<end { result[i] = true }
+            }
+        }
+        return result
+    }
+
     private static func planFingers(
         poses: inout [PlannedHandPose],
         hand: Hand,
         sign: Int,
-        songId: String,
+        concertFingering: Bool,
         bpm: Double,
         pedalEvents: [PedalEvent],
         otherPoses: inout [PlannedHandPose]
     ) {
-        let concertFingering = hasConcertFingering(songId: songId)
         if !concertFingering && hand == .left && !otherPoses.isEmpty && !poses.isEmpty {
             separateInnerVoices(left: &poses, right: &otherPoses)
         }
@@ -1227,6 +1439,7 @@ enum HandPlanner {
             }
         }
 
+        let brokenSteps = brokenChordSteps(poses)
         var isRollBuildup = [UInt8](repeating: 0, count: poses.count)
         var isRollBridge = [UInt8](repeating: 0, count: poses.count)
         if poses.count >= 2 {
@@ -1271,16 +1484,7 @@ enum HandPlanner {
                 if f < 1 || f > 5 { return false }
             }
             if ns.count >= 2 {
-                for k in 1..<ns.count {
-                    if sign * (ns[k].finger - ns[k - 1].finger) <= 0 { return false }
-                }
-                if ns.count == 2 {
-                    let span = ns[1].midi - ns[0].midi
-                    let loF = min(ns[0].finger, ns[1].finger)
-                    let hiF = max(ns[0].finger, ns[1].finger)
-                    if span >= 2 && span <= 5 && loF == 1 && hiF == 5 { return false }
-                    if span >= 3 && span <= 5 && ((loF == 3 && hiF == 4) || (loF == 4 && hiF == 5)) { return false }
-                }
+                if !isPlayableGrip(ns, sign: sign) { return false }
                 // Check single-note <-> chord transitions for inverted edge fingers.
                 let edgeIdx = sign == 1 ? (ns.count - 1) : 0
                 let innerIdx = sign == 1 ? 0 : (ns.count - 1)
@@ -1403,6 +1607,10 @@ enum HandPlanner {
             var across = false
             var insideFinger = 0
             var adjacentToCrossing = false
+            var adjacentInner = false
+            var closeDyads = false
+            var approachesThumb = false
+            let inner = sign > 0 ? 0 : notes.count - 1
 
             if !otherPoses.isEmpty {
                 while otherCursor < otherPoses.count
@@ -1413,7 +1621,18 @@ enum HandPlanner {
                 for oi in otherCursor..<otherPoses.count {
                     let op = otherPoses[oi]
                     if op.beat >= maxRelease - 1e-6 && op.beat > pose.beat + 1e-6 { break }
+                    if notes.count == 2 && op.notes.count == 2 && op.beat == pose.beat
+                        && op.notes[1].midi - op.notes[0].midi <= 4 && notes[1].midi - notes[0].midi <= 4
+                        && (1...2).contains((notes[inner].midi - op.notes[1 - inner].midi) * sign)
+                        && notes.allSatisfy({ $0.startBeat == pose.beat && $0.isCrossover != true })
+                        && op.notes.allSatisfy({ $0.startBeat == pose.beat && $0.isCrossover != true }) {
+                        closeDyads = true
+                    }
                     if op.beat > pose.beat + 1e-6 {
+                        if notes.count == 2 && op.beat < min(notes[0].release, notes[1].release)
+                            && op.notes.contains(where: { $0.startBeat == op.beat && (1...2).contains((notes[inner].midi - $0.midi) * sign) }) {
+                            approachesThumb = true
+                        }
                         for on in op.notes {
                             let om = Double(on.midi)
                             if om > otherHandMaxMidi { otherHandMaxMidi = om }
@@ -1453,6 +1672,9 @@ enum HandPlanner {
                             && notes.count == 1
                             && (on.midi - notes[0].midi) * sign >= 2 {
                             across = true
+                        } else if notes.count == 1 && on.release > pose.beat + 1e-6
+                                    && (0...3).contains((notes[0].midi - on.midi) * sign) {
+                            adjacentInner = true
                         }
                         if phrase ? (on.release > pose.beat) : (on.release >= pose.beat - 0.15) {
                             let om = Double(on.midi)
@@ -1482,6 +1704,7 @@ enum HandPlanner {
             let connected = 1.0 - smoothstep(rest, 0.5, 1.5)
             let isTightRollStep = prevPose.map { pose.beat - $0.beat <= rollStepMax } ?? false
             let isBuildupTransition: Bool = {
+                if pi > 0 && brokenSteps[pi - 1] { return true }
                 guard isTightRollStep, let p = prevPose else { return false }
                 return p.notes.allSatisfy { pn in notes.contains(where: { $0.id == pn.id }) }
                     && notes.count > p.notes.count
@@ -1514,6 +1737,12 @@ enum HandPlanner {
             }()
             let leap = (single && abs(jump) >= 7) || nextSingleLeap
 
+            let gapSemi = sign > 0 ? Double(notes[inner].midi) - otherHandMaxMidi : otherHandMinMidi - Double(notes[inner].midi)
+            let innerBlack = PianoStageMetrics.keySpec(for: notes[inner].midi).isBlack
+            let closeThumb = approachesThumb && (1...2).contains(gapSemi) && (3...4).contains(spanSemitones)
+                && innerBlack && !PianoStageMetrics.keySpec(for: notes[1 - inner].midi).isBlack
+                && notes[inner].finger == 1 && notes[1 - inner].finger == 3
+                && notes.allSatisfy { $0.startBeat == pose.beat && $0.durationBeats >= 1 }
             var nextChoices: [FingeringChoice] = []
             let countKey = min(5, notes.count)
             nextChoices.reserveCapacity(fingeringTable[countKey].count)
@@ -1538,6 +1767,9 @@ enum HandPlanner {
                     } else if finger < (notes[0].durationBeats <= 0.15 ? 4 : 3) {
                         spanSoftPenalty += 65.0
                     }
+                } else if adjacentInner && notes[0].startBeat == pose.beat && !concertFingering && fingers[0] >= 3
+                            && (abs(jump) >= 10 || (gapSemi < -1 && !across)) {
+                    spanSoftPenalty += 22
                 }
 
                 if notes.count == 3
@@ -1649,7 +1881,15 @@ enum HandPlanner {
                     }
                 }
 
-                if notes.count == 1 || (notes.count == 2 && spanSemitones <= 5) {
+                // 两手同时弹相邻三度时让拇指靠近键面，窄双音则收起拇指。
+                if closeDyads && !concertFingering && fingers[1 - inner] == 3 {
+                    let outerBlack = PianoStageMetrics.keySpec(for: notes[1 - inner].midi).isBlack
+                    let preferred = spanSemitones >= 3 && (!innerBlack || outerBlack) ? 1 : 2
+                    if fingers[inner] == preferred { spanSoftPenalty -= 80 }
+                }
+                if closeThumb && fingers[inner] == 1 && fingers[1 - inner] == 3 {
+                    spanSoftPenalty -= 64
+                } else if notes.count == 1 || (notes.count == 2 && spanSemitones <= 5) {
                     for j in 0..<notes.count {
                         if !PianoStageMetrics.keySpec(for: notes[j].midi).isBlack { continue }
                         if fingers[j] == 1 {
@@ -1664,10 +1904,7 @@ enum HandPlanner {
                     let isRight = hand == .right
                     let innerNote = isRight ? notes[0] : notes[notes.count - 1]
                     let innerFinger = isRight ? fingers[0] : fingers[notes.count - 1]
-                    let gapSemi = isRight
-                        ? (Double(innerNote.midi) - otherHandMaxMidi)
-                        : (otherHandMinMidi - Double(innerNote.midi))
-                    let innerIsBlack = PianoStageMetrics.keySpec(for: innerNote.midi).isBlack
+                    let innerIsBlack = innerBlack
                     if gapSemi < -1 && notes.count == 1 && innerFinger == 1 && innerIsBlack {
                         spanSoftPenalty += 18.0
                     }
@@ -1884,9 +2121,9 @@ enum HandPlanner {
                                         } else if isTightRollStep {
                                             tightWeight = (notes.count == 2 && spanSemitones >= 8 && pose.beat - p.beat < 0.06)
                                                 ? 4000.0
-                                                : 8000.0
+                                                : (notes[j].release - pose.beat > 0.14 ? 8500 : 8000)
                                         } else {
-                                            tightWeight = 240.0
+                                            tightWeight = dtPose <= 0.18 && notes[j].release - pose.beat > 0.05 ? 2400 : 240
                                         }
                                         penalty += tightWeight
                                     } else {
@@ -1982,9 +2219,9 @@ enum HandPlanner {
             pi -= 1
         }
 
-        planTransfers(poses: &poses, sign: sign, songId: songId, bpm: bpm, pedalEvents: pedalEvents)
+        planTransfers(poses: &poses, sign: sign, concertFingering: concertFingering, bpm: bpm, pedalEvents: pedalEvents)
         if !otherPoses.isEmpty && !concertFingering {
-            clearInterleavedChords(poses: &poses, other: otherPoses, sign: sign)
+            clearInterleavedChords(poses: &poses, other: otherPoses, sign: sign, bpm: bpm, pedalEvents: pedalEvents)
             repositionHolds(poses: &poses, other: otherPoses, sign: sign, bpm: bpm)
         }
     }
@@ -2017,7 +2254,7 @@ enum HandPlanner {
             }
             let nextPose = i + 1 < poses.count ? poses[i + 1] : nil
             let end = min(held.release, nextPose?.beat ?? .infinity)
-            if end - free < bpm * 0.035 / 60.0 || free <= p.beat + 1e-6 {
+            if min(free - p.beat, end - free) < bpm * 0.035 / 60.0 || free <= p.beat + 1e-6 {
                 continue
             }
             if let next = nextPose,
@@ -2041,7 +2278,10 @@ enum HandPlanner {
             if gap > 6.0 { continue }
 
             let spec = PianoStageMetrics.keySpec(for: held.midi)
-            let finger = spec.isBlack ? 2 : 1
+            let longChange = !spec.isBlack && held.finger == 5 && gap > 2
+                && p.notes.last!.midi - p.notes[0].midi < 12
+                && abs(p.x - (spec.x - Float(sign) * fingerSpreadX[1])) > 4 * PianoStageMetrics.whiteKeyPitch
+            let finger = longChange ? 3 : (spec.isBlack ? 2 : 1)
             let x = spec.x - Float(sign) * fingerSpreadX[finger]
             if free - p.beat <= HandReach.rolledChordMaxStepBeats && end - free < 0.5 {
                 continue
@@ -2069,7 +2309,7 @@ enum HandPlanner {
     private static func clearInterleavedChords(
         poses: inout [PlannedHandPose],
         other: [PlannedHandPose],
-        sign: Int
+        sign: Int, bpm: Double, pedalEvents: [PedalEvent]
     ) {
         let signFloat = Float(sign)
         let pitch = PianoStageMetrics.whiteKeyPitch
@@ -2079,8 +2319,43 @@ enum HandPlanner {
             while cursor < other.count && other[cursor].beat < pBeat {
                 cursor += 1
             }
+            // 换手前给接手的和弦留出空间。没有踏板覆盖时只松开即将重击的键。
+            let stop = poses[i].notes.map(\.release).max() ?? pBeat
+            let next = i + 1 < poses.count ? poses[i + 1] : nil
+            if (next?.beat ?? .infinity) > stop + 0.06 && stop - pBeat >= 0.16 {
+                let lead = min((stop - pBeat) * 0.4, bpm / 60 * 0.17)
+                for q in other[cursor...] {
+                    if q.beat > stop + 0.16 { break }
+                    let point = q.beat - lead
+                    guard q.beat >= stop - 0.051, point >= pBeat else { continue }
+                    let arriving = q.notes.filter { $0.startBeat == q.beat }
+                    let radius = arriving.count >= 2 && q.beat <= stop + 0.08 ? 2 : 0
+                    guard poses[i].notes.contains(where: { n in
+                        n.release > point && arriving.contains { abs($0.midi - n.midi) <= radius }
+                    }) else { continue }
+                    let covered = pedalEvents.contains { $0.startBeat <= point && $0.endBeat >= stop }
+                    for k in poses[i].notes.indices {
+                        let n = poses[i].notes[k]
+                        if covered {
+                            poses[i].notes[k].release = min(n.release, point)
+                        } else if q.beat > stop && arriving.contains(where: { $0.midi == n.midi }) {
+                            poses[i].notes[k].release = min(n.release, max(point, q.beat - bpm / 60 * 0.075))
+                        }
+                    }
+                }
+            }
             if poses[i].notes.count == 1 {
                 let n = poses[i].notes[0]
+                if next?.notes.contains(where: { $0.id == n.id }) != true {
+                    for q in other[cursor...] {
+                        if q.beat >= n.release { break }
+                        if q.beat > pBeat + 0.05 && n.release - q.beat <= 0.015 && q.notes.count >= 2
+                            && q.notes[0].midi < n.midi && n.midi < q.notes.last!.midi {
+                            poses[i].notes[0].release = q.beat - 0.002
+                            break
+                        }
+                    }
+                }
                 let spec = PianoStageMetrics.keySpec(for: n.midi)
                 if spec.isBlack && n.finger == 5 {
                     let startJ = max(0, cursor - 1)
@@ -2176,10 +2451,10 @@ enum HandPlanner {
         }
     }
 
-    private static func planTransfers(
+    static func planTransfers(
         poses: inout [PlannedHandPose],
         sign: Int,
-        songId: String,
+        concertFingering: Bool,
         bpm: Double,
         pedalEvents: [PedalEvent]
     ) {
@@ -2190,7 +2465,6 @@ enum HandPlanner {
             PianoStageMetrics.keySpec(for: note.midi).x * signFloat / pitch
         }
 
-        let concertFingering = hasConcertFingering(songId: songId)
         if concertFingering {
             for i in 0..<(poses.count - 1) {
                 let pose = poses[i]
@@ -2236,21 +2510,45 @@ enum HandPlanner {
                 }
             }
 
+            let travelWindow = (nextBeat - poseBeat) * 0.85
+            let next = poses[i + 1]
+            if next.notes.count >= 2 && abs(next.x - poses[i].x) > pitch * 3.5
+                && next.notes.contains(where: { $0.startBeat == nextBeat }) {
+                for k in poses[i].notes.indices {
+                    let held = poses[i].notes[k]
+                    guard let target = next.notes.first(where: { $0.id == held.id }),
+                          abs(held.finger - target.finger) >= 3,
+                          i + 2 >= poses.count || !poses[i + 2].notes.contains(where: { $0.id == held.id }) else { continue }
+                    let grip = next.notes.filter { $0.id != held.id }
+                    // 普通双音保持到谱面结束。只有拇指大跳后原键还要重击时才提前换位。
+                    if grip.count == 1 {
+                        guard travelWindow >= 0.095 * bpm / 60, held.finger == 1, held.isCrossover != true,
+                              reattackLiftById.contains(held.id), grip[0].finger == 1, grip[0].isCrossover != true,
+                              abs(grip[0].midi - held.midi) >= 7 else { continue }
+                    }
+                    let earliest = nextBeat - min(travelWindow, 0.235 * bpm / 60)
+                    guard pedalEvents.contains(where: { $0.startBeat <= earliest && $0.endBeat >= target.release }),
+                          grip.allSatisfy({ $0.startBeat == nextBeat }), isPlayableGrip(grip, sign: sign) else { continue }
+                    if grip.count >= 3 && grip.last!.midi - grip[0].midi >= 8 && !grip.contains(where: { $0.finger == 5 }) { continue }
+                    poses[i + 1].notes = grip
+                    poses[i].notes[k].release = min(held.release, nextBeat)
+                    break
+                }
+            }
+
             let end = poses[i].notes.map(\.release).max() ?? poseBeat
             let gap = nextBeat - end
             while pedalIdx < pedalEvents.count && pedalEvents[pedalIdx].endBeat < nextBeat {
                 pedalIdx += 1
             }
-            if gap > 1e-6 && gap <= 0.5
+            if gap > 1e-6 && gap <= 0.055
                 && pedalIdx < pedalEvents.count
                 && pedalEvents[pedalIdx].startBeat <= end {
                 for k in 0..<poses[i].notes.count {
                     let n = poses[i].notes[k]
                     if reattackLiftById.contains(n.id) { continue }
                     if n.release < end - 1e-6 { continue }
-                    if gap <= 0.055 {
-                        poses[i].notes[k].release = nextBeat
-                    }
+                    poses[i].notes[k].release = nextBeat
                 }
             }
 
@@ -2286,19 +2584,21 @@ enum HandPlanner {
 
             let dist = abs(poses[i + 1].x - poses[i].x) / pitch
             let travelSeconds = 0.095 + min(0.14, Double(dist) * 0.012)
-            let travel = min((nextBeat - poseBeat) * 0.85, travelSeconds * bpm / 60.0)
+            let travel = min(travelWindow, travelSeconds * bpm / 60.0)
             poses[i].travel = travel
 
             let nextXAfter = poses[i + 1].x
             let nextSpreadAfter = poses[i + 1].spread
             let nextBlackShift = poses[i + 1].blackShift
             let poseBlackShift = poses[i].blackShift
+            let toBlackThumb = nextNotes.contains { $0.finger == 1 && $0.startBeat == nextBeat && PianoStageMetrics.keySpec(for: $0.midi).isBlack }
+                && !poses[i].notes.contains { $0.finger == 1 && PianoStageMetrics.keySpec(for: $0.midi).isBlack }
 
             for k in 0..<poses[i].notes.count {
                 let n = poses[i].notes[k]
                 let dest = nextNotes.first(where: { $0.finger == n.finger })
                 if dest?.midi == n.midi
-                    || (n.reassigned && nextNotes.contains(where: { $0.id == n.id })) {
+                    || nextNotes.contains(where: { $0.id == n.id }) {
                     continue
                 }
                 let reach = (keyPos(n) - nextXAfter * signFloat / pitch) / nextSpreadAfter
@@ -2308,7 +2608,7 @@ enum HandPlanner {
                 let lift = max(
                     dest != nil ? 0.65 : 0.0,
                     overflow > 0.001 ? min(0.92, 0.55 + Double(overflow) * 0.25) : 0.0,
-                    dist > 1.2 ? 0.72 : 0.0,
+                    dist > 1.2 || toBlackThumb ? 0.72 : 0.0,
                     blackBackout ? 0.80 : 0.0
                 )
                 if lift > 0.0 {
@@ -2345,16 +2645,15 @@ final class TranslucentHands3DNode: SCNNode {
 
     // Natural relaxed pianist C-arch resting tip offsets relative to each knuckle (aligned meters)
     private static let restCurveLocal: [Int: SIMD3<Float>] = [
-        1: SIMD3<Float>(0.018, -0.006, -0.077),
-        2: SIMD3<Float>(-0.004, -0.013, -0.075),
-        3: SIMD3<Float>(-0.008, -0.014, -0.080),
-        4: SIMD3<Float>(-0.016, -0.013, -0.074),
-        5: SIMD3<Float>(-0.016, -0.009, -0.060),
+        1: SIMD3<Float>(0.016, -0.006, -0.077),
+        2: SIMD3<Float>(-0.004, -0.014, -0.068),
+        3: SIMD3<Float>(-0.007, -0.017, -0.073),
+        4: SIMD3<Float>(-0.014, -0.014, -0.068),
+        5: SIMD3<Float>(-0.014, -0.010, -0.056),
     ]
-    private static let tuckedThumbLocal = SIMD3<Float>(0.014, -0.010, -0.077)
-    private static let tuckedPinkyLocal = SIMD3<Float>(-0.009, -0.013, -0.060)
+    private static let tuckedThumbLocal = SIMD3<Float>(0.013, -0.010, -0.076)
+    private static let tuckedPinkyLocal = SIMD3<Float>(-0.009, -0.012, -0.056)
 
-    // Active fingertip pad elevation above depressed key surface (scene units)
     private static let activeTipYPad: [Int: Float] = [
         1: 0.090,
         2: 0.080,
@@ -2400,18 +2699,18 @@ final class TranslucentHands3DNode: SCNNode {
     private static let crossingLiftY: Float = 0.44
     private static let crossingUpperShiftZ: Float = -0.18
     private static let crossingLowerShiftZ: Float = 0.08
-    private static let minAdjTipGapX: Float = 0.14
+    private static let minAdjTipGapX: Float = PianoStageMetrics.whiteKeyPitch * 0.62
     private static let phalanxCapsuleR: [Int: (Float, Float, Float)] = [
-        1: (0.145, 0.125, 0.105),
-        2: (0.118, 0.102, 0.090),
-        3: (0.124, 0.108, 0.096),
-        4: (0.118, 0.102, 0.090),
-        5: (0.100, 0.086, 0.076),
+        1: (0.130, 0.095, 0.088),
+        2: (0.092, 0.082, 0.076),
+        3: (0.092, 0.082, 0.078),
+        4: (0.085, 0.076, 0.074),
+        5: (0.076, 0.070, 0.064),
     ]
     private static let palmCollisionSpheres: [(x: Float, y: Float, z: Float, r: Float)] = [
-        (0.0, 0.02, 0.10, 0.34),
-        (-0.34, 0.01, -0.05, 0.28),
-        (0.34, 0.01, -0.05, 0.26),
+        (0, -0.08, -0.05, 0.25),
+        (-0.28, -0.10, -0.45, 0.21),
+        (0.18, -0.08, -0.62, 0.21),
     ]
 
     private static func thumbMinReachForNotes(_ notes: [PlannedContact]) -> Float {
@@ -2555,6 +2854,10 @@ final class TranslucentHands3DNode: SCNNode {
         let reachLut: [Float]
         let restYaw: Float
 
+        var minJointX: Float { min(lastJ0World.x, lastJ1World.x, lastJ2World.x, lastTipWorld.x) }
+        var maxJointX: Float { max(lastJ0World.x, lastJ1World.x, lastJ2World.x, lastTipWorld.x) }
+        var strikePoint = SIMD3<Float>.zero
+        var contact: PlannedContact?
         var currentTipLocal: SIMD3<Float>
         var targetTipLocal: SIMD3<Float>
         var lastJ0Aligned: SIMD3<Float>
@@ -2674,6 +2977,8 @@ final class TranslucentHands3DNode: SCNNode {
         var nextBeatDist: Double = .infinity
         var idleYieldParkX: Float? = nil
         var lastBeat: Double = -.infinity
+        var continuous = false
+        var resetPose = true
         var lastIsPlaying: Bool = false
         var lastSongId: String = ""
         var holdFingerprint: UInt64 = 0
@@ -2802,8 +3107,10 @@ final class TranslucentHands3DNode: SCNNode {
     private var plannedSong: SongDefinition?
     private var plannedMode: HandPracticeMode = .both
     private var lastPass4UpperHand: Hand? = nil
+    private var heldClearance: (left: UInt64, right: UInt64, leftPalm: PalmPlacement, rightPalm: PalmPlacement)?
 
-    // Reusable scratch buffers for fallback when no planned song is loaded
+    private var displayNotes: [NoteEvent] = []
+    private var waterfallNotes: [NoteEvent] = []
     private var fallbackLeftScratch: [NoteEvent] = []
     private var fallbackRightScratch: [NoteEvent] = []
 
@@ -2853,9 +3160,7 @@ final class TranslucentHands3DNode: SCNNode {
         plannedSong = song
         plannedMode = .both
         lastPass4UpperHand = nil
-        let planned = HandPlanner.plannedHands(for: song, mode: .both)
-        leftRig.poses = planned.leftPoses
-        rightRig.poses = planned.rightPoses
+        loadPoses(song, mode: .both)
         leftRig.poseIndex = -1
         rightRig.poseIndex = -1
         leftRig.motion = 0
@@ -2920,13 +3225,83 @@ final class TranslucentHands3DNode: SCNNode {
         return count > 0 ? (sum / Float(count)) : fallback
     }
 
-    // MARK: - 60/120fps Kinematic Update
+    private func loadPoses(_ song: SongDefinition, mode: HandPracticeMode) {
+        let planned = HandPlanner.plannedHands(for: song, mode: mode)
+        plannedMode = mode
+        heldClearance = nil
+        leftRig.poses = planned.leftPoses
+        rightRig.poses = planned.rightPoses
+        displayNotes = planned.displayNotes
+        // 只有音柱跟随实际松键时间，播放和五线谱继续使用原谱时值。
+        var ends: [String: Double] = [:]
+        for poses in [planned.leftPoses, planned.rightPoses] {
+            for pose in poses {
+                for n in pose.notes { ends[n.id] = n.contactEnd(mode) }
+            }
+        }
+        waterfallNotes = displayNotes.map { n in
+            guard let end = ends[n.id], end > n.startBeat, end != n.endBeat else { return n }
+            return NoteEvent(id: n.id, midi: n.midi, startBeat: n.startBeat, durationBeats: end - n.startBeat,
+                             velocity: n.velocity, hand: n.hand, finger: n.finger, accidental: n.accidental,
+                             isCrossover: n.isCrossover, detuneCents: n.detuneCents)
+        }
+    }
+
+    func notesForWaterfall(showHands: Bool) -> [NoteEvent] {
+        showHands ? waterfallNotes : displayNotes
+    }
+
+    func contactFrame(at currentBeat: Double, activeNotes: [NoteEvent], pedalActive: Bool,
+                      settings: VisualizerSettings) -> HandContactFrame {
+        if let song = plannedSong, plannedMode != settings.handMode {
+            loadPoses(song, mode: settings.handMode)
+        }
+        if !settings.showHands {
+            HandReach.resolvePhysicalTwoHandNotes(activeNotes: activeNotes, outLeft: &fallbackLeftScratch,
+                                                  outRight: &fallbackRightScratch, pedalActive: pedalActive)
+        }
+        var frame = HandContactFrame()
+        let beat = currentBeat + HandReach.beatEps
+        for rig in [leftRig, rightRig] {
+            let poses = rig.poses
+            var lo = 0
+            var hi = poses.count
+            while lo < hi {
+                let mid = (lo + hi) >> 1
+                if poses[mid].beat <= beat { lo = mid + 1 } else { hi = mid }
+            }
+            rig.poseIndex = lo - 1
+            let pose = lo > 0 ? poses[lo - 1] : nil
+            let next = lo < poses.count ? poses[lo] : nil
+            rig.motion = 0
+            rig.upcomingContacts.removeAll(keepingCapacity: true)
+            rig.upcomingBeat = nil
+            if let pose, let next {
+                let arrival = pose.clearBy ?? next.beat
+                rig.motion = Float(HandPlanner.smoothstep(beat, arrival - pose.travel, arrival))
+            }
+            if settings.handMode == .left && rig.hand == .right || settings.handMode == .right && rig.hand == .left { continue }
+            if let next, next.beat - currentBeat <= 1.6 {
+                rig.upcomingBeat = next.beat
+                rig.upcomingContacts = next.notes
+            }
+            if settings.showHands {
+                if let pose {
+                    for n in pose.notes where beat < n.contactEnd(settings.handMode) { frame.add(n.event) }
+                }
+            } else {
+                for n in rig.hand == .left ? fallbackLeftScratch : fallbackRightScratch {
+                    frame.add(pose?.notes.first(where: { $0.id == n.id })?.event ?? n.withHand(rig.hand))
+                }
+            }
+        }
+        return frame
+    }
 
     func update(
         dt: Float,
         currentBeat: Double,
-        allNotes: [NoteEvent],
-        activeNotes: [NoteEvent],
+        contacts: HandContactFrame,
         keyboard: PianoKeyboard3DNode,
         settings: VisualizerSettings,
         isPlaying: Bool = true,
@@ -2938,14 +3313,7 @@ final class TranslucentHands3DNode: SCNNode {
             return
         }
         isHidden = false
-        idleBreathPhase += dt * 1.45
-
-        if let song = plannedSong, plannedMode != settings.handMode {
-            let planned = HandPlanner.plannedHands(for: song, mode: settings.handMode)
-            leftRig.poses = planned.leftPoses
-            rightRig.poses = planned.rightPoses
-            plannedMode = settings.handMode
-        }
+        if isPlaying { idleBreathPhase += dt * 1.45 }
 
         let effectiveBpm = max(1.0, (plannedSong?.meta.bpm ?? 120.0) * settings.tempoScale)
         let leftVisible = handsEnabled && (settings.handMode == .both || settings.handMode == .left)
@@ -2953,20 +3321,13 @@ final class TranslucentHands3DNode: SCNNode {
         leftRig.isMuted = !leftVisible
         rightRig.isMuted = !rightVisible
 
-        resolveRigContacts(
-            rig: leftRig,
-            currentBeat: currentBeat,
-            allNotes: allNotes,
-            activeNotes: activeNotes,
-            settings: settings
-        )
-        resolveRigContacts(
-            rig: rightRig,
-            currentBeat: currentBeat,
-            allNotes: allNotes,
-            activeNotes: activeNotes,
-            settings: settings
-        )
+        for rig in [leftRig, rightRig] {
+            rig.activeContacts.removeAll(keepingCapacity: true)
+            guard rig.poseIndex >= 0 else { continue }
+            for n in rig.poses[rig.poseIndex].notes where contacts.contactIds[n.midi] == n.id {
+                rig.activeContacts.append(n)
+            }
+        }
 
         computeTargetPalmPose(
             rig: leftRig,
@@ -3009,7 +3370,6 @@ final class TranslucentHands3DNode: SCNNode {
             keyboard: keyboard,
             settings: settings,
             isPlaying: isPlaying,
-            keySignature: keySignature,
             visible: leftVisible,
             dt: dt
         )
@@ -3021,13 +3381,15 @@ final class TranslucentHands3DNode: SCNNode {
             keyboard: keyboard,
             settings: settings,
             isPlaying: isPlaying,
-            keySignature: keySignature,
             visible: rightVisible,
             dt: dt
         )
 
         if leftVisible && rightVisible {
             enforceTwoHand3DClearance(left: leftRig, right: rightRig, isPlaying: isPlaying)
+        }
+        for rig in [leftRig, rightRig] {
+            updateOverlays(rig: rig, settings: settings, isPlaying: isPlaying, keySignature: keySignature, dt: dt)
         }
     }
 
@@ -3056,105 +3418,10 @@ final class TranslucentHands3DNode: SCNNode {
                 hash ^= UInt64(byte)
                 hash &*= prime
             }
-            hash ^= 0x2C
+            hash ^= UInt64(truncatingIfNeeded: contact.finger)
             hash &*= prime
         }
         return hash
-    }
-
-    private func resolveRigContacts(
-        rig: HandRigState,
-        currentBeat: Double,
-        allNotes: [NoteEvent],
-        activeNotes: [NoteEvent],
-        settings: VisualizerSettings
-    ) {
-        rig.activeContacts.removeAll(keepingCapacity: true)
-        rig.upcomingContacts.removeAll(keepingCapacity: true)
-        rig.upcomingBeat = nil
-
-        let poses = rig.poses
-        if !poses.isEmpty {
-            let beat = currentBeat + 1e-6
-            var lo = 0
-            var hi = poses.count
-            while lo < hi {
-                let mid = (lo + hi) >> 1
-                if poses[mid].beat <= beat {
-                    lo = mid + 1
-                } else {
-                    hi = mid
-                }
-            }
-            rig.poseIndex = lo - 1
-            let pose = rig.poseIndex >= 0 ? poses[rig.poseIndex] : nil
-            let next = lo < poses.count ? poses[lo] : nil
-            let arrival = pose?.clearBy ?? next?.beat
-            if let pose, let arrival {
-                rig.motion = Float(HandPlanner.smoothstep(beat, arrival - pose.travel, arrival))
-            } else {
-                rig.motion = 0.0
-            }
-
-            let rigMatchesMode = settings.handMode == .both
-                || (settings.handMode == .left && rig.hand == .left)
-                || (settings.handMode == .right && rig.hand == .right)
-            if rigMatchesMode {
-                if settings.showHands {
-                    if let pose {
-                        for n in pose.notes {
-                            let release = settings.handMode == .both ? n.release : min(n.release, n.endBeat)
-                            if beat < release {
-                                rig.activeContacts.append(n)
-                            }
-                        }
-                    }
-                } else {
-                    HandReach.resolvePhysicalTwoHandNotes(
-                        activeNotes: activeNotes,
-                        outLeft: &fallbackLeftScratch,
-                        outRight: &fallbackRightScratch
-                    )
-                    let activeList = rig.hand == .right ? fallbackRightScratch : fallbackLeftScratch
-                    for n in activeList {
-                        if let matched = pose?.notes.first(where: { $0.id == n.id }) {
-                            rig.activeContacts.append(matched)
-                        } else {
-                            rig.activeContacts.append(PlannedContact(note: n, hand: rig.hand, release: n.endBeat))
-                        }
-                    }
-                }
-
-                if let next, next.beat - currentBeat <= 1.6 {
-                    rig.upcomingBeat = next.beat
-                    rig.upcomingContacts.append(contentsOf: next.notes)
-                }
-            }
-            return
-        }
-
-        // Fallback if alignToSong was not called before update
-        HandReach.resolvePhysicalTwoHandNotes(
-            activeNotes: activeNotes,
-            outLeft: &fallbackLeftScratch,
-            outRight: &fallbackRightScratch
-        )
-        let activeList = rig.hand == .right ? fallbackRightScratch : fallbackLeftScratch
-        for note in activeList {
-            rig.activeContacts.append(PlannedContact(note: note, hand: rig.hand, release: note.endBeat))
-        }
-
-        let lookaheadEnd = currentBeat + 1.6
-        var scanIdx = binarySearchStartBeat(notes: allNotes, targetBeat: currentBeat + 0.001)
-        while scanIdx < allNotes.count {
-            let note = allNotes[scanIdx]
-            if note.startBeat > lookaheadEnd { break }
-            if note.hand == rig.hand && rig.upcomingContacts.count < 8 {
-                if rig.upcomingBeat == nil { rig.upcomingBeat = note.startBeat }
-                rig.upcomingContacts.append(PlannedContact(note: note, hand: rig.hand, release: note.endBeat))
-            }
-            scanIdx += 1
-        }
     }
 
     private func computeTargetPalmPose(
@@ -3175,6 +3442,9 @@ final class TranslucentHands3DNode: SCNNode {
         let curSongId = plannedSong?.id ?? ""
         let songChanged = rig.lastSongId != curSongId
         let beatJump = !prevBeat.isFinite || abs(currentBeat - prevBeat) > 1.25 || currentBeat < prevBeat - 0.05
+        rig.resetPose = songChanged || beatJump
+        rig.continuous = isPlaying && !songChanged && !beatJump && currentBeat > prevBeat
+            && (currentBeat - prevBeat) * 60 / effectiveBpm < Double(dt) * 2 + 0.01
         rig.lastBeat = currentBeat
         rig.lastIsPlaying = isPlaying
         rig.lastSongId = curSongId
@@ -3316,7 +3586,13 @@ final class TranslucentHands3DNode: SCNNode {
 
             let targetX = pose.x + (next.x - pose.x) * moveT
             let targetSpread = pose.spread + (next.spread - pose.spread) * moveT
-            let blackShiftZ = pose.blackShift + (next.blackShift - pose.blackShift) * moveT
+            // 纵深与横向共用乐谱时钟，白键转黑键时提前准备，不等松键才突然向前。
+            var depthT = moveT
+            if next.blackShift < pose.blackShift && next.beat > pose.beat {
+                let lead = min((next.beat - pose.beat) * 0.85, max(pose.travel, effectiveBpm * 0.19 / 60))
+                depthT = max(moveT, Float(HandPlanner.smoothstep(currentBeat, next.beat - lead, next.beat)))
+            }
+            let blackShiftZ = pose.blackShift + (next.blackShift - pose.blackShift) * depthT
             rig.crossoverArc = 4.0 * moveT * (1.0 - moveT) * min(
                 1.0,
                 abs(next.x - pose.x) / (5.0 * PianoStageMetrics.whiteKeyPitch)
@@ -3469,6 +3745,41 @@ final class TranslucentHands3DNode: SCNNode {
 
     // MARK: - Pass 2 Two-Hand Collision Avoidance (#114 / #115 / #118 / #122)
 
+    // 以松键和下一次落键为起止点，让交叉或撤回的手沿同一条弧线移动。
+    private func planCrossingFlight(_ rig: HandRigState, over other: HandRigState,
+                                    beat: Double, bpm: Double) -> Bool {
+        guard !rig.hasActive, rig.poseIndex >= 0, rig.poseIndex + 1 < rig.poses.count else { return false }
+        let from = rig.poses[rig.poseIndex], to = rig.poses[rig.poseIndex + 1]
+        guard let start = from.notes.map(\.release).max(), beat >= start, beat < to.beat,
+              !from.notes.contains(where: { n in to.notes.contains { $0.midi == n.midi } }) else { return false }
+        let duration = (to.beat - start) * 60 / bpm
+        guard duration > 0.02, duration <= 1.5 else { return false }
+        let otherX = other.plannedX
+        let gap0 = (from.x - otherX) * rig.sign, gap1 = (to.x - otherX) * rig.sign
+        let distance = abs(to.x - from.x)
+        guard (gap0 <= 0.38) != (gap1 <= 0.38)
+                || (min(gap0, gap1) < 0.20 && distance > PianoStageMetrics.whiteKeyPitch * 1.5)
+                || (max(gap0, gap1) <= 0.38 && distance > PianoStageMetrics.whiteKeyPitch * 2) else { return false }
+        let surface = PianoStageMetrics.whiteKeyTopY
+        let under = other.targetPalmPosition.y >= surface + 0.68 && gap1 > gap0 + 0.45
+            && !from.notes.contains { $0.isCrossover == true }
+        let delayed = !under && gap0 > 0.50 && gap1 <= 0.38 && duration >= 0.35
+        let progress = Float((beat - start) / (to.beat - start))
+        let t = delayed ? max(0, (progress - 0.30) / 0.70) : progress
+        let smooth = HandPlanner.smoothstepFloat(t, 0, 1)
+        let arc = sin(Float.pi * t)
+        let baseY = surface + 0.40
+        let y = under ? max(surface + Self.palmMinYOffset, min(baseY, other.targetPalmPosition.y - 0.35))
+            : min(max(baseY + 0.80 * arc, other.targetPalmPosition.y + 0.72 * arc), surface + (delayed ? 1.18 : 1.48))
+        let depth = from.blackShift + (to.blackShift - from.blackShift) * smooth
+        let z = PianoStageMetrics.keyFrontZ + 1.20 + depth + (under ? 0.28 : -0.22) * arc
+        rig.plannedX = from.x + (to.x - from.x) * smooth
+        rig.targetPalmPosition = SIMD3(rig.plannedX, y, min(PianoStageMetrics.keyFrontZ + 1.45, z))
+        rig.targetYaw = 0
+        rig.idleYieldParkX = nil
+        return true
+    }
+
     private func applyTwoHandCollisionAvoidance(
         left: HandRigState,
         right: HandRigState,
@@ -3495,6 +3806,12 @@ final class TranslucentHands3DNode: SCNNode {
             return
         }
 
+        if isPlaying && (!left.hasActive || !right.hasActive) {
+            if left.targetPalmPosition.x - right.targetPalmPosition.x >= 0.78 * (left.targetSpreadX + right.targetSpreadX) { return }
+            let leftFlying = planCrossingFlight(left, over: right, beat: currentBeat, bpm: effectiveBpm)
+            let rightFlying = planCrossingFlight(right, over: left, beat: currentBeat, bpm: effectiveBpm)
+            if leftFlying || rightFlying { return }
+        }
         let rawLeft = left.targetPalmPosition.x
         let rawRight = right.targetPalmPosition.x
         var leftInnerX = rawLeft + (left.hasActive ? 0.80 : 0.74) * left.targetSpreadX
@@ -3536,7 +3853,20 @@ final class TranslucentHands3DNode: SCNNode {
         }
 
         let innerOverlap = leftInnerX - rightInnerX + innerPad
-        let deficit = max(minSepX - gap, innerOverlap)
+        var deficit = max(minSepX - gap, innerOverlap)
+        if isPlaying && singleIdle {
+            let free = leftYields ? left : right
+            if free.poseIndex >= 0 && free.poseIndex + 1 < free.poses.count {
+                let p = free.poses[free.poseIndex], next = free.poses[free.poseIndex + 1]
+                let end = p.notes.map(\.release).max() ?? p.beat
+                let seconds = Float(60 / effectiveBpm)
+                let room = max(0, min(Float(currentBeat - end), Float(free.nextBeatDist)) * seconds)
+                let speed = abs(next.x - p.x) / (PianoStageMetrics.whiteKeyPitch * max(0.22, Float(next.beat - end) * seconds))
+                let sameKey = p.notes.contains { n in next.notes.contains { $0.midi == n.midi } }
+                let ease = min(1, room / 0.085) * (1 - HandPlanner.smoothstepFloat(speed, 9, 18))
+                deficit *= sameKey ? 0 : ease * (1 - HandPlanner.smoothstepFloat(free.targetPalmPosition.y, 0.86, 1.15))
+            }
+        }
 
         func computeParkBlend(_ rig: HandRigState, _ rawX: Float, _ parkX: Float) -> Float {
             let releaseBeats = min(1.2, 0.45 + Double(abs(rawX - parkX)) * 0.35)
@@ -3681,7 +4011,15 @@ final class TranslucentHands3DNode: SCNNode {
             currentBeat: currentBeat,
             effectiveBpm: effectiveBpm
         )
-        if leftPlanted {
+        if !leftPlanted && !rightPlanted && left.activeContacts.count != right.activeContacts.count
+            && min(left.activeContacts.count, right.activeContacts.count) == 1
+            && !left.activeContacts.contains(where: { $0.finger == 1 })
+            && !right.activeContacts.contains(where: { $0.finger == 1 }) {
+            let clearance = 1.40 + 0.30 * (left.targetSpreadX + right.targetSpreadX - 2)
+            let pivot = min(0.10, max(0, clearance - gap))
+            if left.activeContacts.count == 1 { pushL = min(maxPushL, pivot) }
+            else { pushR = min(maxPushR, pivot) }
+        } else if leftPlanted {
             pushR = min(deficit, maxPushR)
             pushL = min(max(0.0, deficit - pushR), maxPushL)
         } else if rightPlanted {
@@ -3745,7 +4083,6 @@ final class TranslucentHands3DNode: SCNNode {
         keyboard: PianoKeyboard3DNode,
         settings: VisualizerSettings,
         isPlaying: Bool,
-        keySignature: KeySignature?,
         visible: Bool,
         dt: Float
     ) {
@@ -3849,6 +4186,7 @@ final class TranslucentHands3DNode: SCNNode {
 
         let plannedX = rig.plannedX
         let isPlantedHold = isPlaying && rig.hasActive && rig.holdDurationSec > 0.08
+        let priorPosition = rig.palmPosition
         let isIdleParked = isPlaying && !rig.hasActive && rig.idleYield > 0.25 && rig.idleYieldParkX != nil
         if isIdleParked {
             let movingAway = rig.sign * (rig.targetPalmPosition.x - rig.palmPosition.x) > 0.0
@@ -3862,6 +4200,22 @@ final class TranslucentHands3DNode: SCNNode {
                 : ((isPlantedHold && abs(targetColX) < abs(rig.collisionX)) ? 0.38 : 0.05)
             rig.collisionX += (targetColX - rig.collisionX) * (1.0 - exp(-dt / colTau))
             rig.palmPosition.x = plannedX + rig.collisionX
+        }
+
+        if rig.continuous && rig.poseIndex >= 0 && rig.poseIndex + 1 < rig.poses.count {
+            let p = rig.poses[rig.poseIndex], next = rig.poses[rig.poseIndex + 1]
+            let pitch = PianoStageMetrics.whiteKeyPitch
+            let stride = pitch * 60 * dt
+            let dx = rig.palmPosition.x - priorPosition.x
+            let rapid = abs(next.x - p.x) > pitch * 48 * Float((next.beat - p.beat) * 60 / effectiveBpm)
+            if abs(dx) > stride && !rapid && rig.reattackPalmLiftY == 0 {
+                let x = priorPosition.x + (dx > 0 ? stride : -stride)
+                let reachable = active.allSatisfy { n in
+                    let distance = (PianoStageMetrics.keySpec(for: n.midi).x - x) * rig.sign / (pitch * rig.targetSpreadX)
+                    return (HandPlanner.reachMin[n.finger]...HandPlanner.reachMax[n.finger]).contains(distance)
+                }
+                if reachable && (!hasActive || abs(x - plannedX) <= 2.5 * pitch) { rig.palmPosition.x = x }
+            }
         }
 
         let palmMovingDown = rig.targetPalmPosition.y < rig.palmPosition.y - 1e-4
@@ -3888,6 +4242,15 @@ final class TranslucentHands3DNode: SCNNode {
         rig.currentRoll += (rig.targetRoll - rig.currentRoll) * rotRate
         rig.currentSpreadX += (rig.targetSpreadX - rig.currentSpreadX) * (1.0 - exp(-dt / 0.09))
 
+        if rig.resetPose {
+            rig.palmPosition = rig.targetPalmPosition
+            rig.collisionX = rig.palmPosition.x - plannedX
+            rig.currentSpreadX = rig.targetSpreadX
+            rig.currentPitch = rig.targetPitch
+            rig.currentRoll = rig.targetRoll
+            rig.smoothYaw = 0
+            rig.currentYaw = 0
+        }
         let palmQuat = simd_normalize(
             simd_quatf(angle: rig.currentYaw, axis: SIMD3<Float>(0, 1, 0)) *
             simd_quatf(angle: rig.currentPitch, axis: SIMD3<Float>(1, 0, 0)) *
@@ -3905,6 +4268,7 @@ final class TranslucentHands3DNode: SCNNode {
         for chain in rig.chains {
             let f = chain.finger
             let activeNote = activeByFinger[f]
+            chain.contact = activeNote
             let upcomingNote = upcomingByFinger[f]
             let prepIdleCeiling: Float = (activeNote == nil && upcomingNote != nil && settings.showDynamics && secondsToAttack <= 0.28)
                 ? (0.025 + (Self.idleHoverMarginBase - 0.025) * PianoStageMetrics.mapDynamicIntensity(upcomingNote!.velocity))
@@ -3949,10 +4313,9 @@ final class TranslucentHands3DNode: SCNNode {
                         whiteAdjZShift += f == 3 ? -0.07 : ((f == 2 || f == 4) ? 0.07 : 0.0)
                     }
                 }
-                semitonePushX = max(
-                    -PianoStageMetrics.whiteKeyPitch * 0.24,
-                    min(PianoStageMetrics.whiteKeyPitch * 0.24, semitonePushX)
-                )
+                let whiteChord = active.count >= 3 && active.allSatisfy { !PianoStageMetrics.keySpec(for: $0.midi).isBlack }
+                let limit = PianoStageMetrics.whiteKeyPitch * (!chain.isThumb && whiteChord ? 0.19 : 0.215)
+                semitonePushX = max(-limit, min(limit, semitonePushX))
 
                 let strikeZ: Float
                 if spec.isBlack {
@@ -3977,6 +4340,7 @@ final class TranslucentHands3DNode: SCNNode {
 
                 let strikeY = keyboard.keyTopSurfaceY(for: note.midi) + (Self.activeTipYPad[f] ?? 0.082)
                 let worldTarget = SIMD3<Float>(spec.x + semitonePushX, strikeY, strikeZ)
+                chain.strikePoint = worldTarget
                 chain.targetTipLocal = worldToAlignedLocal(
                     worldPoint: worldTarget,
                     palmPos: rig.palmPosition,
@@ -4011,6 +4375,9 @@ final class TranslucentHands3DNode: SCNNode {
                     invPalmQuat: invPalmQuat,
                     spreadX: rig.currentSpreadX
                 )
+                let prepare = 1 - HandPlanner.smoothstepFloat(secondsToAttack, 0.015, 0.24)
+                let rest = relaxedTip(chain, rig: rig, fade: HandPlanner.smoothstepFloat(secondsToAttack, 0.02, 0.18))
+                hoverLocal = rest + (hoverLocal - rest) * prepare
                 applyCloseHandIdleTuck(
                     tipLocal: &hoverLocal,
                     finger: f,
@@ -4022,12 +4389,7 @@ final class TranslucentHands3DNode: SCNNode {
                 chain.targetTipLocal = hoverLocal
             } else {
                 chain.isActive = false
-                let curve = idleFingerCurve(finger: f, active: active)
-                var restLocal = SIMD3<Float>(
-                    chain.restPosAligned[0].x + curve.x * (-rig.sign),
-                    chain.restPosAligned[0].y + curve.y + rig.restFactor * 0.008,
-                    chain.restPosAligned[0].z + curve.z
-                )
+                var restLocal = relaxedTip(chain, rig: rig, fade: 1)
                 applyCloseHandIdleTuck(
                     tipLocal: &restLocal,
                     finger: f,
@@ -4036,45 +4398,36 @@ final class TranslucentHands3DNode: SCNNode {
                     hasUpcoming: false,
                     secondsToAttack: secondsToAttack
                 )
-                let worldRest = alignedLocalToWorld(
-                    localPoint: restLocal,
-                    palmPos: rig.palmPosition,
-                    palmQuat: palmQuat,
-                    spreadX: rig.currentSpreadX
-                )
-                let surfaceY = keySurfaceHeightAt(x: worldRest.x, z: worldRest.z, radiusX: 0.085, radiusZ: 0.095)
-                let minSafeY = surfaceY + (Self.fingerTipSkinRadius[f] ?? 0.094) + hoverMargin
-                if worldRest.y < minSafeY {
-                    let liftedWorld = SIMD3<Float>(worldRest.x, minSafeY, worldRest.z)
-                    restLocal = worldToAlignedLocal(
-                        worldPoint: liftedWorld,
-                        palmPos: rig.palmPosition,
-                        invPalmQuat: invPalmQuat,
-                        spreadX: rig.currentSpreadX
-                    )
-                }
                 chain.targetTipLocal = restLocal
             }
 
-            let tipTau: Float
-            if chain.isActive {
-                let movingDown = chain.targetTipLocal.y < chain.currentTipLocal.y - 1e-4
-                if movingDown && rig.showDynamics {
-                    let dyn = PianoStageMetrics.mapDynamicIntensity(Double(chain.targetVelocity))
-                    tipTau = 0.036 + (0.009 - 0.036) * dyn
-                } else {
-                    tipTau = movingDown ? 0.018 : 0.024
-                }
-            } else {
-                tipTau = 0.060
-            }
-            let tipRate = 1.0 - exp(-dt / tipTau)
+            // 落键直接使用本帧键面高度，离键后才逐渐回到弯曲手型。
+            let tipRate: Float = chain.isActive || rig.resetPose || !isPlaying ? 1 : 1 - exp(-dt / 0.060)
             chain.currentTipLocal += (chain.targetTipLocal - chain.currentTipLocal) * tipRate
+            if !chain.isActive {
+                let world = alignedLocalToWorld(localPoint: chain.currentTipLocal, palmPos: rig.palmPosition,
+                                                palmQuat: palmQuat, spreadX: rig.currentSpreadX)
+                let surface = keySurfaceHeightAt(x: world.x, z: world.z, radiusX: 0.085, radiusZ: 0.095)
+                let height = surface + (Self.fingerTipSkinRadius[f] ?? 0.094) + hoverMargin
+                if world.y < height {
+                    chain.currentTipLocal = worldToAlignedLocal(worldPoint: SIMD3(world.x, height, world.z),
+                        palmPos: rig.palmPosition, invPalmQuat: invPalmQuat, spreadX: rig.currentSpreadX)
+                }
+            }
 
             solveAndCommitFingerIK(rig: rig, chain: chain, targetTipAligned: chain.currentTipLocal)
             cacheChainWorldJoints(rig: rig, chain: chain, palmQuat: palmQuat)
+        }
+    }
 
-            // Update active fingertip glow aura & floating circular finger badge matching Web TranslucentHands3D.ts
+    // 两手避让完成后，再按最终指尖位置更新光晕和指法。
+    private func updateOverlays(rig: HandRigState, settings: VisualizerSettings, isPlaying: Bool,
+                                keySignature: KeySignature?, dt: Float) {
+        guard !rig.palmNode.isHidden else { return }
+        let visible = !rig.isMuted
+        for chain in rig.chains {
+            let f = chain.finger
+            let activeNote = chain.contact
             let idx = f - 1
             if idx >= 0 && idx < 5 {
                 let targetGlow: Float = chain.isActive
@@ -4086,18 +4439,8 @@ final class TranslucentHands3DNode: SCNNode {
                     chain.currentGlow = targetGlow
                 }
 
-                let tipWorld = alignedLocalToWorld(
-                    localPoint: chain.lastTipAligned,
-                    palmPos: rig.palmPosition,
-                    palmQuat: palmQuat,
-                    spreadX: rig.currentSpreadX
-                )
-                let j1World = alignedLocalToWorld(
-                    localPoint: chain.lastJ1Aligned,
-                    palmPos: rig.palmPosition,
-                    palmQuat: palmQuat,
-                    spreadX: rig.currentSpreadX
-                )
+                let tipWorld = chain.lastTipWorld
+                let j1World = chain.lastJ1World
 
                 let auraNode = rig.auraNodes[idx]
                 if visible && chain.currentGlow > 0.025 {
@@ -4340,6 +4683,32 @@ final class TranslucentHands3DNode: SCNNode {
         }
     }
 
+    private func relaxedTip(_ chain: FingerChain, rig: HandRigState, fade: Float) -> SIMD3<Float> {
+        let f = chain.finger, base = chain.restPosAligned[0]
+        let curve = idleFingerCurve(finger: f, active: rig.activeContacts)
+        var offset = SIMD3<Float>(-rig.sign * curve.x, curve.y + rig.restFactor * 0.008, curve.z)
+        if !chain.isThumb {
+            var ratio: Float = f == 5 ? 0.868 : 0.860
+            var white = 99, black = 99
+            for note in rig.activeContacts {
+                let d = abs(note.finger - f)
+                if PianoStageMetrics.keySpec(for: note.midi).isBlack { black = min(black, d) }
+                else { white = min(white, d) }
+            }
+            if white <= 3 && black > 1 {
+                let w: Float = (white == 1 ? 1 : (white == 2 ? 0.82 : 0.48)) * fade
+                ratio -= 0.014 * w
+                offset.y -= 0.002 * w
+            } else if rig.activeContacts.filter({ abs($0.finger - f) == 1 }).count == 2 {
+                ratio -= 0.010 * fade
+            }
+            let length = (chain.lengths.0 + chain.lengths.1 + chain.lengths.2) * ratio
+            let z2 = length * length - offset.x * offset.x - offset.y * offset.y
+            if z2 > 0.00048 { offset.z = -sqrt(z2) }
+        }
+        return base + offset
+    }
+
     private func applyCloseHandIdleTuck(
         tipLocal: inout SIMD3<Float>,
         finger: Int,
@@ -4357,6 +4726,24 @@ final class TranslucentHands3DNode: SCNNode {
         )
         // Retract the thumb first. Fade the curl before the next strike.
         let attackFade: Float = hasUpcoming ? HandPlanner.smoothstepFloat(secondsToAttack, 0.0, 0.12) : 1.0
+        if finger == 1 && (rig.activeMeanX - otherRig.activeMeanX) * rig.sign >= -Self.crossingTriggerGapX {
+            let pitch = PianoStageMetrics.whiteKeyPitch
+            let tip = alignedLocalToWorld(localPoint: tipLocal, palmPos: rig.palmPosition,
+                                          palmQuat: palmQuaternion(for: rig), spreadX: rig.currentSpreadX)
+            let distance = otherRig.activeContacts.reduce(Float.infinity) {
+                min($0, (tip.x - PianoStageMetrics.keySpec(for: $1.midi).x) * rig.sign)
+            }
+            let proximity = HandPlanner.smoothstepFloat(pitch * 1.65 - distance, 0, pitch * 1.15) * attackFade
+            var move = proximity * pitch * 0.78
+            if !rig.hasCrossover, let index = rig.activeContacts.first(where: { $0.finger == 2 }) {
+                let limit = (PianoStageMetrics.keySpec(for: index.midi).x - tip.x) * rig.sign - pitch * 0.69
+                move = min(move, max(0, limit))
+            }
+            tipLocal.x += rig.sign * move / (Self.handScale * rig.currentSpreadX)
+            tipLocal.y += proximity * 0.002
+            tipLocal.z += proximity * 0.012
+            return
+        }
         let tuck = tight * (finger == 1 ? 0.6 : 0.25) * attackFade
         tipLocal.x += rig.sign * tuck * 0.008
         tipLocal.y += tuck * 0.006
@@ -4472,22 +4859,29 @@ final class TranslucentHands3DNode: SCNNode {
     private func solveAndCommitFingerIK(
         rig: HandRigState,
         chain: FingerChain,
-        targetTipAligned: SIMD3<Float>
+        targetTipAligned: SIMD3<Float>,
+        commit: Bool = true
     ) {
         let j0 = chain.restPosAligned[0]
-        let delta = targetTipAligned - j0
+        var delta = targetTipAligned - j0
         let l0 = chain.lengths.0
         let l1 = chain.lengths.1
         let l2 = chain.lengths.2
         let totalLen = l0 + l1 + l2
-        let maxTotal = totalLen * 0.996
-        let minTotal = chain.reachLut[64]
-
-        let rawYaw = atan2(delta.x, max(0.004, -delta.z))
+        let maxTotal = totalLen * 0.992
+        let minTotal = max(chain.reachLut[64] + 0.0015, chain.isActive ? 0.022 : totalLen * 0.72)
+        if chain.isActive && simd_length(delta) < minTotal {
+            let depth = minTotal * minTotal - delta.x * delta.x - delta.y * delta.y
+            if depth > 1e-6 { delta.z = -sqrt(depth) }
+        }
+        let horizontal = hypot(delta.x, delta.z)
+        let rawYaw = horizontal > (chain.isActive ? 0.0005 : 0.008)
+            ? atan2(delta.x, -delta.z) : (chain.isActive ? 0 : chain.restYaw)
         let maxSplay = chain.isActive
             ? (Self.activeMaxSplayRad[chain.finger] ?? 0.45)
             : (Self.idleMaxSplayRad[chain.finger] ?? 0.24)
-        let yawOffset = max(-maxSplay, min(maxSplay, rawYaw - chain.restYaw))
+        let angle = rawYaw - chain.restYaw
+        let yawOffset = max(-maxSplay, min(maxSplay, atan2(sin(angle), cos(angle))))
         let yaw = chain.restYaw + yawOffset
 
         let sinY = sin(yaw)
@@ -4504,12 +4898,22 @@ final class TranslucentHands3DNode: SCNNode {
 
         var rTotal = hypot(sFwd, sUp)
         if rTotal > maxTotal {
-            let k = maxTotal / max(1e-5, rTotal)
-            sFwd *= k
-            sUp *= k
+            // 接近伸展极限时优先保留指腹落键高度。
+            if chain.isActive && abs(sUp) < maxTotal * 0.96 && rTotal <= maxTotal * 1.14 {
+                sFwd = (sFwd >= 0 ? 1 : -1) * sqrt(max(1e-6, maxTotal * maxTotal - sUp * sUp))
+            } else {
+                let k = maxTotal / rTotal
+                sFwd *= k
+                sUp *= k
+            }
             rTotal = maxTotal
         } else if rTotal < minTotal {
-            if rTotal < 1e-4 {
+            if (chain.isActive || sUp < 0) && abs(sUp) < minTotal * 0.95 {
+                sFwd = sqrt(max(1e-6, minTotal * minTotal - sUp * sUp))
+            } else if !chain.isActive && sUp < 0 {
+                sUp = -minTotal * 0.95
+                sFwd = sqrt(max(1e-6, minTotal * minTotal - sUp * sUp))
+            } else if rTotal < 1e-4 {
                 sFwd = minTotal * 0.85
                 sUp = -minTotal * 0.52
             } else {
@@ -4581,13 +4985,17 @@ final class TranslucentHands3DNode: SCNNode {
         let tipFwd = j2Fwd + l2 * cos(theta2)
         let tipUp = j2Up + l2 * sin(theta2)
 
-        let j1 = j0 + forwardDir * j1Fwd + upDir * j1Up
+        var j1 = j0 + forwardDir * j1Fwd + upDir * j1Up
+        if chain.isThumb && !chain.isActive {
+            j1 -= SIMD3<Float>(cosY, 0, sinY) * (rig.sign * 0.002)
+        }
         let j2 = j0 + forwardDir * j2Fwd + upDir * j2Up
         let tip = j0 + forwardDir * tipFwd + upDir * tipUp
         chain.lastJ0Aligned = j0
         chain.lastJ1Aligned = j1
         chain.lastJ2Aligned = j2
         chain.lastTipAligned = tip
+        if !commit { return }
 
         let dir0 = simd_normalize(j1 - j0)
         let dir1 = simd_normalize(j2 - j1)
@@ -4664,6 +5072,11 @@ final class TranslucentHands3DNode: SCNNode {
         let fR: Int
     }
 
+    var handPenetration: Float {
+        let hit = findWorstTwoHandCollision(left: leftRig, right: rightRig)
+        return hit.worstPen
+    }
+
     private func findWorstTwoHandCollision(left: HandRigState, right: HandRigState) -> TwoHandCollisionHit {
         let qL = palmQuaternion(for: left)
         let qR = palmQuaternion(for: right)
@@ -4690,15 +5103,23 @@ final class TranslucentHands3DNode: SCNNode {
             let sLArr = segs(cL)
             for j in 0..<min(5, right.chains.count) {
                 let cR = right.chains[j]
-                if abs(cL.lastTipWorld.x - cR.lastTipWorld.x) > 1.35 && abs(cL.lastJ0World.x - cR.lastJ0World.x) > 1.35 {
-                    continue
-                }
                 guard let rR = Self.phalanxCapsuleR[cR.finger] else { continue }
+                var padding: Float = 0
+                if cL.isThumb && cR.isThumb && (!cL.isActive || !cR.isActive) {
+                    let l2 = left.chains[1].isActive, r2 = right.chains[1].isActive
+                    let canTuck = (l2 && r2) || (cL.isActive && r2 && right.activeContacts.count == 1)
+                        || (cR.isActive && l2 && left.activeContacts.count == 1)
+                    padding = canTuck ? 0.02 : (left.hasActive && right.hasActive ? 0.10 : 0.08)
+                } else if !cL.isActive && !cR.isActive && cL.finger + cR.finger == 3 {
+                    padding = 0.10
+                }
+                let gap = rL.0 + rR.0 + padding
+                if cL.minJointX > cR.maxJointX + gap || cR.minJointX > cL.maxJointX + gap { continue }
                 let rRArr = [rR.0, rR.1, rR.2]
                 let sRArr = segs(cR)
                 for sL in 0..<3 {
                     for sR in 0..<3 {
-                        let pen = rLArr[sL] + rRArr[sR] - Self.segSegDist3D(sLArr[sL].0, sLArr[sL].1, sRArr[sR].0, sRArr[sR].1)
+                        let pen = rLArr[sL] + rRArr[sR] + padding - Self.segSegDist3D(sLArr[sL].0, sLArr[sL].1, sRArr[sR].0, sRArr[sR].1)
                         if pen > worstPen {
                             worstPen = pen
                             kind = 0
@@ -4783,6 +5204,124 @@ final class TranslucentHands3DNode: SCNNode {
         cacheChainWorldJoints(rig: rig, chain: ch, palmQuat: palmQuat)
     }
 
+    private struct PalmPlacement {
+        var center: SIMD3<Float>
+        var spread: Float
+        var depth: Float
+        var pitch: Float
+        var splay: Float = 0
+    }
+
+    // 同时检查两手的指节间距和按键位置。试算时只更新关节坐标，不写入模型。
+    private func placePalm(_ rig: HandRigState, _ placement: PalmPlacement, commit: Bool) -> Float {
+        rig.currentPitch = placement.pitch
+        rig.palmPosition = placement.center
+        rig.currentSpreadX = placement.spread
+        if commit {
+            rig.palmNode.simdOrientation = palmQuaternion(for: rig)
+            rig.palmNode.simdPosition = placement.center
+            rig.palmNode.simdScale = SIMD3(placement.spread, 1, 1)
+        }
+        let rotation = palmQuaternion(for: rig)
+        var error: Float = 0
+        for chain in rig.chains {
+            var local = chain.currentTipLocal
+            if chain.isActive {
+                var target = chain.strikePoint
+                if let contact = chain.contact {
+                    let spec = PianoStageMetrics.keySpec(for: contact.midi)
+                    let deep = !chain.isThumb || [0, 4, 5, 11].contains(contact.midi % 12)
+                    let back = spec.isBlack ? PianoStageMetrics.keyBackZ + 0.125
+                        : (deep ? PianoStageMetrics.keyBackZ + 0.24 : PianoStageMetrics.blackKeyFrontZ + 0.125)
+                    let front = spec.isBlack ? PianoStageMetrics.blackKeyFrontZ - 0.075 : PianoStageMetrics.keyFrontZ - 0.05
+                    target.z = max(back, min(front, target.z + placement.depth))
+                    if !spec.isBlack && target.z < PianoStageMetrics.blackKeyFrontZ + 0.10 {
+                        switch contact.midi % 12 {
+                        case 0, 5: target.x -= 0.05
+                        case 4, 11: target.x += 0.05
+                        case 7: target.x -= 0.0097
+                        case 9: target.x += 0.0097
+                        default: break
+                        }
+                    }
+                }
+                local = worldToAlignedLocal(worldPoint: target, palmPos: placement.center,
+                                            invPalmQuat: rotation.inverse, spreadX: placement.spread)
+            }
+            if !chain.isActive && placement.depth != 0 {
+                local = relaxedTip(chain, rig: rig, fade: 1)
+                if placement.depth > 0 {
+                    let tip = alignedLocalToWorld(localPoint: local, palmPos: rig.palmPosition,
+                                                  palmQuat: rotation, spreadX: placement.spread)
+                    // 下方手指弯曲后会靠近黑键，留出指腹厚度和转腕余量。
+                    let y = PianoStageMetrics.whiteKeyTopY + PianoStageMetrics.blackKeyHeight
+                        + (Self.fingerTipSkinRadius[chain.finger] ?? 0.094) + 0.065
+                    local = worldToAlignedLocal(worldPoint: SIMD3(tip.x + rig.sign * placement.splay, y, PianoStageMetrics.keyFrontZ - 0.19),
+                                                palmPos: rig.palmPosition, invPalmQuat: rotation.inverse, spreadX: placement.spread)
+                }
+            }
+            solveAndCommitFingerIK(rig: rig, chain: chain, targetTipAligned: local, commit: commit)
+            cacheChainWorldJoints(rig: rig, chain: chain, palmQuat: rotation)
+            if chain.isActive {
+                let miss = simd_abs(chain.lastTipWorld - chain.strikePoint)
+                let black = chain.contact.map { PianoStageMetrics.keySpec(for: $0.midi).isBlack } ?? false
+                let edge = black ? PianoStageMetrics.blackKeyFrontZ : PianoStageMetrics.keyFrontZ
+                error = max(error, miss.x - 0.06, miss.y - 0.03, chain.lastTipWorld.z - edge + 0.02,
+                            PianoStageMetrics.keyBackZ + 0.02 - chain.lastTipWorld.z)
+            } else {
+                let tip = chain.lastTipWorld
+                let height = keySurfaceHeightAt(x: tip.x, z: tip.z, radiusX: 0.08, radiusZ: 0.08)
+                error = max(error, height + 0.072 - tip.y)
+            }
+            if commit { chain.currentTipLocal = local }
+        }
+        return error
+    }
+
+    private func separateHeldChords(left: HandRigState, right: HandRigState) -> Bool {
+        // 两手各按一组交错的键时，一只手沿键面深入，另一只手留在琴键前沿。
+        guard left.activeContacts.count >= 2, right.activeContacts.count >= 2,
+              let highest = left.activeContacts.last, let lowest = right.activeContacts.first,
+              highest.midi > lowest.midi else {
+            heldClearance = nil
+            return false
+        }
+        let l = Self.computeHoldFingerprint(left.activeContacts)
+        let r = Self.computeHoldFingerprint(right.activeContacts)
+        let baseL = PalmPlacement(center: left.palmPosition, spread: left.currentSpreadX, depth: 0, pitch: left.currentPitch)
+        let baseR = PalmPlacement(center: right.palmPosition, spread: right.currentSpreadX, depth: 0, pitch: right.currentPitch)
+
+        func fits(_ a: PalmPlacement, _ b: PalmPlacement) -> Bool {
+            guard placePalm(left, a, commit: false) == 0, placePalm(right, b, commit: false) == 0,
+                  handPenetration <= 0.006 else { return false }
+            _ = placePalm(left, a, commit: true)
+            _ = placePalm(right, b, commit: true)
+            heldClearance = (l, r, a, b)
+            return true
+        }
+        if let held = heldClearance, held.left == l, held.right == r, !left.resetPose, !right.resetPose,
+           fits(held.leftPalm, held.rightPalm) { return true }
+        heldClearance = nil
+        let floor = PianoStageMetrics.whiteKeyTopY + Self.palmMinYOffset
+        let front = PianoStageMetrics.keyFrontZ
+        for upper in [left, right] {
+            let lower = upper === left ? right : left
+            // 以四分之一白键宽为单位微调横向位置，给交错的拇指和中指留出空隙。
+            let pitch = PianoStageMetrics.whiteKeyPitch
+            let offset = pitch / 4
+            for (dx, splay): (Float, Float) in [(offset, pitch), (0, pitch), (offset, 0)] {
+                let down = PalmPlacement(center: SIMD3(lower.targetPalmPosition.x - lower.sign * offset, floor, front + 1.19),
+                                         spread: HandPlanner.maxPalmSpreadX, depth: 0.08, pitch: -0.04, splay: splay)
+                let up = PalmPlacement(center: SIMD3(upper.targetPalmPosition.x + upper.sign * dx, floor + 0.46, front - 0.26),
+                                       spread: HandPlanner.maxPalmSpreadX, depth: -1.16, pitch: 0)
+                if upper === left ? fits(up, down) : fits(down, up) { return true }
+            }
+        }
+        _ = placePalm(left, baseL, commit: false)
+        _ = placePalm(right, baseR, commit: false)
+        return false
+    }
+
     private func liftPalmInPlace(rig: HandRigState, deltaY: Float, deltaZ: Float) {
         let prevPos = rig.palmPosition
         rig.palmPosition.y = max(PianoStageMetrics.whiteKeyTopY + Self.palmMinYOffset, min(PianoStageMetrics.whiteKeyTopY + 1.25, rig.palmPosition.y + deltaY))
@@ -4794,7 +5333,7 @@ final class TranslucentHands3DNode: SCNNode {
         let invPalmQuat = palmQuat.inverse
         for ch in rig.chains {
             if ch.isActive {
-                let keptWorld = ch.lastTipWorld
+                let keptWorld = ch.strikePoint
                 ch.currentTipLocal = worldToAlignedLocal(
                     worldPoint: keptWorld,
                     palmPos: rig.palmPosition,
@@ -4815,9 +5354,17 @@ final class TranslucentHands3DNode: SCNNode {
         let isTrueCrossing = left.hasActive
             && right.hasActive
             && left.activeMeanX > right.activeMeanX + Self.crossingTriggerGapX
+        if isPlaying && (!left.hasActive || !right.hasActive)
+            && left.palmPosition.x - right.palmPosition.x >= 0.78 * (left.currentSpreadX + right.currentSpreadX) { return }
         if !isTrueCrossing && right.palmPosition.x - left.palmPosition.x > 3.1 {
             lastPass4UpperHand = nil
             return
+        }
+
+        if left.hasActive && right.hasActive && (heldClearance != nil || handPenetration > 0.006) {
+            if separateHeldChords(left: left, right: right) { return }
+        } else {
+            heldClearance = nil
         }
 
         let leftPlanted = isPlaying && left.hasActive && left.holdDurationSec > 0.08 && left.holdDurationSec > right.holdDurationSec + 0.06
@@ -4870,19 +5417,5 @@ final class TranslucentHands3DNode: SCNNode {
                 liftPalmInPlace(rig: lower, deltaY: -0.04 * stepRamp, deltaZ: zStep * 0.65)
             }
         }
-    }
-
-    private func binarySearchStartBeat(notes: [NoteEvent], targetBeat: Double) -> Int {
-        var lo = 0
-        var hi = notes.count
-        while lo < hi {
-            let mid = (lo + hi) >> 1
-            if notes[mid].startBeat < targetBeat {
-                lo = mid + 1
-            } else {
-                hi = mid
-            }
-        }
-        return lo
     }
 }

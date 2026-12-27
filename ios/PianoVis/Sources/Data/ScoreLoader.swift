@@ -122,7 +122,7 @@ public actor ScoreLoader {
             return lhs.midi < rhs.midi
         }
         let assignedNotes = HandReach.assignRolledVoices(sortedNotes)
-        let sortedPedals = score.pedalEvents.sorted { $0.startBeat < $1.startBeat }
+        let sortedPedals = PlaybackEngine.separatePedalChanges(score.pedalEvents)
         let sortedDynamics = score.dynamics.sorted { $0.beat < $1.beat }
         let total = score.totalBeats > 0 ? score.totalBeats : max(1.0, fallbackTotalBeats)
 
@@ -166,6 +166,9 @@ enum HandReach {
     static let rolledChordTightStepBeats: Double = 0.12
     /// Maximum total onset spread (beats) from the first to last note of a rolled chord.
     static let rolledChordMaxSpreadBeats: Double = 0.30
+    static let brokenChordMaxStepBeats = 0.55
+    static let brokenChordMaxSpreadBeats = 1.6
+    static let brokenChordMaxSpanSemitones = 12
     /// Maximum release-time difference (beats) for rolled chord tones held together as one chord.
     static let rolledChordMaxEndDiffBeats: Double = 0.25
     /// Minimum shared sustain overlap (beats) after the latest onset for monotonically rolled chords.
@@ -186,11 +189,175 @@ enum HandReach {
         var highIdx: Int = -1
     }
 
-    /// Restores a quiet ascending accompaniment split by a pitch-based hand boundary.
+    /// 先恢复被音高分界拆散的声部，再按实际能按住的键位分手。
     static func assignRolledVoices(_ notes: [NoteEvent]) -> [NoteEvent] {
-        guard notes.count >= 4 else { return notes }
+        guard notes.count > 1 else { return notes }
+        var out = notes
+        restoreSplitLines(&out)
+        restoreRolledAccompaniment(&out)
+        restoreSplitDyads(&out)
+        restoreSustainedOctaveTop(&out)
+        restoreArpeggioTop(&out)
+        restoreWideVoices(&out)
+        return out
+    }
 
-        var result = notes
+    /// 整首曲子都按音高分手且没有跨手标记时，找回持续音下被拆散的八分音符。
+    private static func restoreSplitLines(_ notes: inout [NoteEvent]) {
+        var lower = Int.min
+        var upper = Int.max
+        for n in notes {
+            guard n.isCrossover != true, n.startBeat.truncatingRemainder(dividingBy: 0.5) == 0,
+                  n.durationBeats.truncatingRemainder(dividingBy: 0.5) == 0 else { return }
+            if n.hand == .left { lower = max(lower, n.midi) }
+            else { upper = min(upper, n.midi) }
+            if lower >= upper { return }
+        }
+        guard lower != Int.min, upper != Int.max else { return }
+
+        var fixes: [[Int]] = []
+        var leftEnd = -Double.infinity
+        for (i, hold) in notes.enumerated() {
+            if hold.hand == .left {
+                if hold.durationBeats > 0.5 { leftEnd = max(leftEnd, hold.endBeat) }
+                continue
+            }
+            guard hold.durationBeats >= 1.5, hold.startBeat >= leftEnd else { continue }
+            var j = i
+            while j > 0 && notes[j - 1].startBeat == hold.startBeat { j -= 1 }
+            var line: [Int] = []
+            while j < notes.count && notes[j].startBeat < hold.endBeat {
+                if j != i {
+                    if notes[j].durationBeats != 0.5 { break }
+                    if let last = line.last, notes[last].endBeat != notes[j].startBeat { break }
+                    line.append(j)
+                }
+                j += 1
+            }
+            // 末尾出现和弦时，无法确定哪一个音属于伴奏。
+            guard j == notes.count || notes[j].startBeat >= hold.endBeat,
+                  line.count >= 3, let last = line.last, notes[last].endBeat == hold.endBeat else { continue }
+            let pitches = line.map { notes[$0].midi }
+            guard let low = pitches.min(), let high = pitches.max() else { continue }
+            if hold.midi < low, leftEnd == hold.startBeat, line.allSatisfy({ notes[$0].hand == .right }) {
+                fixes.append([i])
+            } else if hold.midi > high, high - low <= 12, notes[line[0]].hand == .left {
+                // 阿尔贝蒂低音的第四音可能正好与下一句旋律同时落键。
+                if line.count == 3, pitches[0] < pitches[2], pitches[2] < pitches[1] {
+                    while j < notes.count && notes[j].startBeat == hold.endBeat {
+                        if notes[j].midi == high && notes[j].durationBeats == 0.5 { line.append(j) }
+                        j += 1
+                    }
+                }
+                if line.contains(where: { notes[$0].hand == .right }) { fixes.append(line) }
+            }
+        }
+        guard fixes.count >= 2 else { return }
+        for i in notes.indices where i >= 2 && i + 3 < notes.count {
+            guard notes[i].hand == .right, notes[i - 2].hand == .left, notes[i + 2].hand == .left else { continue }
+            let parallel = [-2, 0, 2].allSatisfy { offset in
+                let a = notes[i + offset], b = notes[i + offset + 1]
+                return b.hand == .right && a.startBeat == notes[i].startBeat + Double(offset) * 0.25
+                    && a.startBeat == b.startBeat && a.durationBeats == 0.5 && b.durationBeats == 0.5
+                    && b.midi - a.midi == 12
+            }
+            if parallel { fixes.append([i]) }
+        }
+        for i in fixes.joined() where notes[i].hand != .left { notes[i] = notes[i].withHand(.left) }
+    }
+
+    /// 声部之间相距太远时，把同时起落的持续音和另一声部的短音分给不同的手。
+    private static func restoreWideVoices(_ notes: inout [NoteEvent]) {
+        guard notes.contains(where: { $0.hand == .left }), notes.contains(where: { $0.hand == .right }) else { return }
+        var until = -Double.infinity
+        for i in notes.indices {
+            let start = notes[i].startBeat
+            let free = start >= until - beatEps
+            until = max(until, notes[i].endBeat)
+            if !free { continue }
+            var end = until
+            var j = i + 1
+            while j < notes.count && notes[j].startBeat == start {
+                end = max(end, notes[j].endBeat)
+                j += 1
+            }
+            guard (0.8...4).contains(end - start) else { continue }
+            var held: [Int] = []
+            var line: [Int] = []
+            j = i
+            while j < notes.count && notes[j].startBeat < end - beatEps {
+                let n = notes[j]
+                if n.isCrossover == true || n.endBeat > end + beatEps { break }
+                if n.startBeat == start && n.endBeat == end {
+                    held.append(j)
+                } else if n.durationBeats <= (end - start) * 0.5,
+                          line.isEmpty || n.durationBeats == notes[line[0]].durationBeats {
+                    line.append(j)
+                } else { break }
+                j += 1
+            }
+            guard j == notes.count || notes[j].startBeat >= end - beatEps,
+                  (1...2).contains(held.count), let first = line.first else { continue }
+            let a = notes[held[0]], b = notes[held[held.count - 1]]
+            let upper = notes[first].midi > max(a.midi, b.midi)
+            let edge = upper ? max(a.midi, b.midi) : min(a.midi, b.midi)
+            guard abs(a.midi - b.midi) <= 5,
+                  line.allSatisfy({ upper ? notes[$0].midi > edge : notes[$0].midi < edge }) else { continue }
+
+            // 两次短双音可能按不同的音高顺序记录。
+            var repeated = false
+            if line.count == 4 {
+                let p = notes[line[0]], q = notes[line[1]], r = notes[line[2]], s = notes[line[3]]
+                repeated = p.startBeat == start && q.startBeat == start && r.startBeat == (start + end) / 2
+                    && s.startBeat == r.startBeat && abs(p.midi - q.midi) <= 5
+                    && ((p.midi == r.midi && q.midi == s.midi) || (p.midi == s.midi && q.midi == r.midi))
+            }
+            if !repeated && zip(line, line.dropFirst()).contains(where: { prev, next in
+                notes[next].startBeat < notes[prev].endBeat - beatEps || abs(notes[next].midi - notes[prev].midi) > 7
+            }) { continue }
+
+            // 旋律刚结束就重复的双音也留给原手，除非同一时段还有别的音。
+            var x: NoteEvent?, y: NoteEvent?
+            if held.count == 2, j < notes.count, notes[j].startBeat - end <= handAnchorWindowBeats {
+                for n in notes[j...] {
+                    if n.startBeat != notes[j].startBeat { break }
+                    if n.isCrossover == true { x = nil; y = nil; break }
+                    if n.midi == a.midi { x = n }
+                    else if n.midi == b.midi { y = n }
+                }
+            }
+            let restatement: Bool
+            if let x, let y { restatement = abs(x.durationBeats - y.durationBeats) <= handAnchorWindowBeats }
+            else { restatement = false }
+            let splitChord = restatement && a.hand != b.hand && abs(notes[first].midi - edge) >= 7
+            let single = line.count == 1 && notes[first].startBeat == start
+            let minGap = single ? maxHandSpanSemitones + 1 : (repeated ? 12 : 13)
+            guard splitChord || held.contains(where: { h in
+                line.contains { notes[h].hand == notes[$0].hand && abs(notes[h].midi - notes[$0].midi) >= minGap }
+            }) else { continue }
+            if restatement, j + 2 >= notes.count || notes[j + 2].startBeat >= max(notes[j].endBeat, notes[j + 1].endBeat) - beatEps {
+                held.append(contentsOf: [j, j + 1])
+            }
+            let holding: Hand = upper ? .left : .right
+            let moving: Hand = upper ? .right : .left
+            for k in held where notes[k].hand != holding { notes[k] = notes[k].withHand(holding) }
+            for k in line where notes[k].hand != moving { notes[k] = notes[k].withHand(moving) }
+        }
+    }
+
+    private static func hasLaterLeftAttack(
+        _ notes: [NoteEvent], after idx: Int, start: Double, end: Double, top: Int? = nil
+    ) -> Bool {
+        let busyStart = start + handAnchorWindowBeats + beatEps
+        let busyEnd = end - (top == nil ? rolledChordMaxEndDiffBeats : 0) - beatEps
+        for n in notes[(idx + 1)...] {
+            if n.startBeat >= busyEnd { break }
+            if n.startBeat > busyStart && (n.hand == .left || n.midi <= (top ?? Int.min)) { return true }
+        }
+        return false
+    }
+
+    private static func restoreRolledAccompaniment(_ notes: inout [NoteEvent]) {
         var heldUntil = -Double.infinity
 
         for idx in 0..<(notes.count - 1) {
@@ -260,20 +427,12 @@ enum HandReach {
             }
 
             for replaceIdx in (idx + 2)..<endIdx where notes[replaceIdx].hand == .right {
-                result[replaceIdx] = notes[replaceIdx].withHand(.left)
+                notes[replaceIdx] = notes[replaceIdx].withHand(.left)
             }
         }
+    }
 
-        // Pass 2: Restore quiet accompaniment dyads / continuous 8th-note arpeggios
-        // split across C4 by a pitch cutoff while the right hand holds a louder,
-        // higher melody note. Keeps LH/RH practice views and 3D hands consistent.
-        var out = result
-        func setLeft(_ idx: Int) {
-            if out[idx].hand != .left {
-                out[idx] = out[idx].withHand(.left)
-            }
-        }
-
+    private static func restoreSplitDyads(_ out: inout [NoteEvent]) {
         struct BeatGroup {
             let beat: Double
             var indices: [Int]
@@ -291,12 +450,13 @@ enum HandReach {
 
         var activeRight: [NoteEvent] = []
         var activeLeft: [NoteEvent] = []
+        var lastBassGroup: [Int] = []
         var prevLeftBeat = -Double.infinity
         var prevLeftMaxEnd = -Double.infinity
         var prevLeftMaxMidi = Int.min
         var prevLeftVel = 0.0
 
-        for group in groups {
+        for (groupIndex, group) in groups.enumerated() {
             let beat = group.beat
             let indices = group.indices
             activeRight.removeAll { $0.endBeat <= beat + beatEps }
@@ -319,7 +479,51 @@ enum HandReach {
 
             var movedToLeft: [Int] = []
 
-            if !leftIdx.isEmpty && !rightIdx.isEmpty && topHeldMidi > Int.min {
+            if activeLeft.isEmpty, activeRight.isEmpty, leftIdx.count >= 2, rightIdx.count >= 3 {
+                // 低音八度比上方和弦更弱、更长。只在起音时把它交给左手。
+                let chord = indices.map { out[$0] }.sorted { $0.midi < $1.midi }
+                let bass = chord[0]
+                let top = bass.midi + 12
+                if let split = chord.firstIndex(where: { $0.midi > top }),
+                   split > leftIdx.count, split <= 4, chord.count - split >= 2,
+                   bass.durationBeats >= 0.75, chord[split - 1].midi == top,
+                   chord.indices.allSatisfy({ k in
+                       let n = chord[k]
+                       guard n.isCrossover != true, k == 0 || n.midi > chord[k - 1].midi,
+                             n.hand == (k < leftIdx.count ? .left : .right) else { return false }
+                       if k < split {
+                           return abs(n.velocity - bass.velocity) <= 0.05 && abs(n.endBeat - bass.endBeat) <= 0.08
+                       }
+                       return n.velocity >= bass.velocity + 0.1 && n.endBeat < bass.endBeat - 0.2
+                   }),
+                   !hasLaterLeftAttack(out, after: indices[0], start: beat, end: bass.endBeat, top: top) {
+                    movedToLeft = rightIdx.filter { out[$0].midi <= top }
+                }
+            } else if activeLeft.isEmpty, activeRight.isEmpty, leftIdx.count == 1, rightIdx.count == 2,
+                      beat - prevLeftMaxEnd <= 0.08 + beatEps, beat - prevLeftBeat <= 1,
+                      groupIndex + 1 < groups.count, groups[groupIndex + 1].indices.count == 1 {
+                // 伴奏的两个音都要重现，旋律还要在它们松开前单独换音，避免拆开右手和弦。
+                let bass = out[leftIdx[0]]
+                rightIdx.sort { out[$0].midi < out[$1].midi }
+                let inner = out[rightIdx[0]], top = out[rightIdx[1]]
+                let next = out[groups[groupIndex + 1].indices[0]]
+                let repeatsBass = [bass, inner].allSatisfy { key in
+                    lastBassGroup.contains { i in
+                        let n = out[i]
+                        return n.hand == .left && n.isCrossover != true && n.midi == key.midi
+                            && beat - n.endBeat <= 0.08 + beatEps
+                    }
+                }
+                if repeatsBass, next.hand == .right, next.isCrossover != true, next.midi > inner.midi,
+                   next.startBeat >= top.endBeat - beatEps, next.startBeat < inner.endBeat - beatEps,
+                   inner.midi == prevLeftMaxMidi, inner.midi > bass.midi, inner.midi - bass.midi <= maxRescueGapSemitones,
+                   inner.startBeat == bass.startBeat, inner.durationBeats == bass.durationBeats, inner.velocity == bass.velocity,
+                   top.midi >= inner.midi + 2, top.velocity >= inner.velocity + 0.08,
+                   !indices.contains(where: { out[$0].isCrossover == true }),
+                   !hasLaterLeftAttack(out, after: rightIdx[0], start: beat, end: inner.endBeat, top: inner.midi) {
+                    movedToLeft.append(rightIdx[0])
+                }
+            } else if !leftIdx.isEmpty && !rightIdx.isEmpty && topHeldMidi > Int.min {
                 // Sub-rule 2a: simultaneous split accompaniment dyad under held RH melody.
                 var lMin = Int.max
                 var lMax = Int.min
@@ -349,6 +553,19 @@ enum HandReach {
                 var curMax = lMax
                 for idx in sortedRight {
                     let n = out[idx]
+                    // 高音持续而低音即将越过内声部时，让左手从一开始就按住内声部。
+                    if activeLeft.isEmpty, activeRight.count == 1, leftIdx.count == 1, rightIdx.count == 1,
+                       topHeldMidi - n.midi > maxHandSpanSemitones, n.midi <= maxLeftRescueMidi,
+                       let last = indices.last, last + 1 < out.count {
+                        let bass = out[leftIdx[0]], next = out[last + 1]
+                        if next.hand == .left, ![bass, n, next, activeRight[0]].contains(where: { $0.isCrossover == true }),
+                           bass.midi < n.midi, n.midi < next.midi, n.midi - bass.midi <= maxRescueGapSemitones,
+                           next.midi - bass.midi <= maxCrossBeatSpanSemitones, next.startBeat == bass.endBeat,
+                           next.startBeat < n.endBeat, n.endBeat <= min(next.endBeat, activeRight[0].endBeat) {
+                            movedToLeft.append(idx)
+                            break
+                        }
+                    }
                     let nextMinVel = min(curMinVel, n.velocity)
                     let nextMaxVel = max(curMaxVel, n.velocity)
                     let hasHigherHeld = activeRight.contains { h in
@@ -421,7 +638,7 @@ enum HandReach {
             }
 
             for idx in movedToLeft {
-                setLeft(idx)
+                out[idx] = out[idx].withHand(.left)
             }
 
             var finalLeftCount = 0
@@ -441,16 +658,16 @@ enum HandReach {
                 }
             }
             if finalLeftCount > 0 {
+                lastBassGroup = indices
                 prevLeftBeat = beat
                 prevLeftMaxEnd = maxEnd
                 prevLeftMaxMidi = maxMidi
                 prevLeftVel = velSum / Double(finalLeftCount)
             }
         }
+    }
 
-        // Pass 3: Restore sustained LH open-octave/power-chord tops (rolled or simultaneous)
-        // split across a pitch cutoff while RH moves far above (>= 11 semitones, or >= 10 with
-        // a simultaneous octave+ upper voice) so RH physically cannot hold the note.
+    private static func restoreSustainedOctaveTop(_ out: inout [NoteEvent]) {
         var activeLhIdx: [Int] = []
         for idx in 0..<out.count {
             let r = out[idx]
@@ -549,18 +766,7 @@ enum HandReach {
                 if !rollStepOk { continue }
             }
 
-            // LH availability guard: no new LH attack before release, and earlier sustains stay within span/polyphony.
-            var lhBusy = false
-            let busyEnd = rEnd - rolledChordMaxEndDiffBeats - beatEps
-            j = idx + 1
-            while j < out.count && out[j].startBeat < busyEnd {
-                if out[j].hand == .left && out[j].startBeat > rStart + handAnchorWindowBeats + beatEps {
-                    lhBusy = true
-                    break
-                }
-                j += 1
-            }
-            if lhBusy { continue }
+            if hasLaterLeftAttack(out, after: idx, start: rStart, end: rEnd) { continue }
 
             var earlierCount = 0
             var combinedMin = lMinMidi
@@ -606,13 +812,12 @@ enum HandReach {
             }
             if !impossibleForRh { continue }
 
-            setLeft(idx)
+            out[idx] = r.withHand(.left)
             activeLhIdx.append(idx)
         }
+    }
 
-        // Pass 4: Restore sustained mid-register arpeggio top notes split onto RH when they
-        // immediately continue a preceding LH 8th-note arpeggio, LH stays idle throughout the
-        // sustain, and RH plays >= 2 moving strictly-higher onset groups reaching far above.
+    private static func restoreArpeggioTop(_ out: inout [NoteEvent]) {
         for idx in 0..<out.count {
             let r = out[idx]
             if r.hand != .right || r.isCrossover == true || r.midi > maxLeftRescueMidi || r.durationBeats < 1.0 {
@@ -680,18 +885,7 @@ enum HandReach {
                 }
                 j -= 1
             }
-            if !lhBusy {
-                let busyEnd = rEnd - rolledChordMaxEndDiffBeats - beatEps
-                j = idx + 1
-                while j < out.count && out[j].startBeat < busyEnd {
-                    if out[j].hand == .left && out[j].startBeat > rStart + handAnchorWindowBeats + beatEps {
-                        lhBusy = true
-                        break
-                    }
-                    j += 1
-                }
-            }
-            if lhBusy { continue }
+            if lhBusy || hasLaterLeftAttack(out, after: idx, start: rStart, end: rEnd) { continue }
 
             // 4. Unplayable moving higher RH voice during sustain.
             let scanStart = rStart + handAnchorWindowBeats + beatEps
@@ -725,10 +919,49 @@ enum HandReach {
             if lowerRhConflict || upperGroupCount < 2 { continue }
             if maxRhMidi < r.midi + 10 && !(hasUpperChord && maxRhMidi >= r.midi + 9) { continue }
 
-            setLeft(idx)
+            out[idx] = r.withHand(.left)
         }
+    }
 
-        return out
+    /// 重复的短音可交给刚弹过该键且已空闲的手，不挪动仍在按键的手。
+    static func keepShortRepeat(
+        beat: Double, notes: [NoteEvent], first: Int, cursor: Int, active: [NoteEvent],
+        last: PlannedHandPose?, rescuedHandById: inout [String: Hand]
+    ) {
+        guard (1...2).contains(cursor - first), let last else { return }
+        let hand: Hand = notes[first].hand == .left ? .right : .left
+        guard !active.contains(where: { $0.isCrossover == true || (rescuedHandById[$0.id] ?? $0.hand) == hand }) else { return }
+        let sign = hand == .right ? 1 : -1
+        let recent = last.notes.filter { $0.isCrossover != true && beat - $0.release <= handAnchorWindowBeats }
+        guard !recent.isEmpty else { return }
+        let fresh = notes[first..<cursor].sorted { $0.midi < $1.midi }
+        let held = active.filter { $0.startBeat < beat - beatEps && $0.endBeat >= beat + 0.15 - beatEps }
+        func crosses(_ n: NoteEvent) -> Bool {
+            active.contains { $0.startBeat < beat - beatEps && (n.midi - $0.midi) * sign <= 0 }
+        }
+        let tooWide = fresh.count == 2 && fresh[1].midi - fresh[0].midi > maxHandSpanSemitones
+        let pair = fresh.count == 2 && last.notes.count == 2 && fresh[0].durationBeats == fresh[1].durationBeats
+            && fresh[1].midi - fresh[0].midi <= 5 && fresh.indices.allSatisfy {
+                !crosses(fresh[$0]) && last.notes[$0].isCrossover != true && abs(fresh[$0].midi - last.notes[$0].midi) <= 2
+            }
+        for n in fresh where n.durationBeats <= 0.5 {
+            if !pair && (crosses(n) || fresh.contains(where: { ($0.midi - n.midi) * sign > 0 })) { continue }
+            let repeated = recent.contains { $0.midi == n.midi }
+            let far = held.contains { (n.midi - $0.midi) * sign >= 12 }
+            let near = held.count >= 2 && recent.contains { abs(n.midi - $0.midi) <= 2 }
+            let across = fresh.count == 2 || last.notes.contains { $0.isCrossover != true && (n.midi - $0.midi) * sign >= 5 }
+            var returns = false
+            for next in notes[cursor...] {
+                if next.startBeat > beat + 0.5 + beatEps { break }
+                if next.hand != hand { continue }
+                if next.startBeat < beat + n.durationBeats - beatEps { return }
+                if next.midi == n.midi && next.isCrossover != true { returns = true }
+            }
+            if (repeated && (tooWide || (returns && (!held.isEmpty || across)))) || (far && (repeated || near)) {
+                for note in pair ? fresh : [n] { rescuedHandById[note.id] = hand }
+                return
+            }
+        }
     }
 
     private static func dedupHand(
@@ -824,7 +1057,22 @@ enum HandReach {
             }
         }
 
-        var cutoff = baseCutoff
+        let anchor = (anchorCount, anchorMinMidi, anchorMaxMidi, anchorMinStart, anchorMinEnd, anchorMaxEnd)
+        let rolled = chainAnchorCutoff(buckets, latestBeat: latestBeat, anchor: anchor, broken: false)
+        guard buckets.count >= 2, anchorMaxMidi - anchorMinMidi <= brokenChordMaxSpanSemitones else { return rolled }
+        return min(rolled, chainAnchorCutoff(buckets, latestBeat: latestBeat, anchor: anchor, broken: true))
+    }
+
+    /// 从最后落键的一组音往前找。慢速分解和弦须同向、同时收尾，并至少分三次落键。
+    private static func chainAnchorCutoff(
+        _ buckets: [OnsetBucket], latestBeat: Double,
+        anchor: (Int, Int, Int, Double, Double, Double), broken: Bool
+    ) -> Double {
+        var (anchorCount, anchorMinMidi, anchorMaxMidi, anchorMinStart, anchorMinEnd, anchorMaxEnd) = anchor
+        let maxStep = broken ? brokenChordMaxStepBeats : rolledChordMaxStepBeats
+        let maxSpread = broken ? brokenChordMaxSpreadBeats : rolledChordMaxSpreadBeats
+        let maxSpan = broken ? brokenChordMaxSpanSemitones : maxHandSpanSemitones
+        var cutoff = latestBeat - handAnchorWindowBeats
         var totalStep = 0.0
         var rollDir = 0 // +1 ascending roll, -1 descending roll
 
@@ -850,12 +1098,11 @@ enum HandReach {
             }
 
             let step = anchorMinStart - bMaxStart
-            if step > rolledChordMaxStepBeats + beatEps { break }
-            if latestBeat - bMinStart > rolledChordMaxSpreadBeats + beatEps { break }
+            if step > maxStep + beatEps || latestBeat - bMinStart > maxSpread + beatEps { break }
 
             let nextMinMidi = min(bMinMidi, anchorMinMidi)
             let nextMaxMidi = max(bMaxMidi, anchorMaxMidi)
-            if nextMaxMidi - nextMinMidi > maxHandSpanSemitones { break }
+            if nextMaxMidi - nextMinMidi > maxSpan { break }
 
             let nextMinEnd = min(bMinEnd, anchorMinEnd)
             let nextMaxEnd = max(bMaxEnd, anchorMaxEnd)
@@ -874,7 +1121,7 @@ enum HandReach {
                 isMonotonic && nextMinEnd - latestBeat >= rolledChordMinOverlapBeats - beatEps
 
             if !endsMatch && !sustainedTogether { break }
-            if step > rolledChordTightStepBeats + beatEps && (!endsMatch || !sustainedTogether) { break }
+            if (broken || step > rolledChordTightStepBeats + beatEps) && (!endsMatch || !sustainedTogether) { break }
 
             anchorCount += bLen
             anchorMinMidi = nextMinMidi
@@ -884,7 +1131,7 @@ enum HandReach {
             anchorMaxEnd = nextMaxEnd
             rollDir = nextRollDir
             totalStep += step
-            if totalStep <= Double(bucketIdx + 1) * rolledChordTightStepBeats + beatEps {
+            if broken ? bucketIdx >= 1 : totalStep <= Double(bucketIdx + 1) * rolledChordTightStepBeats + beatEps {
                 cutoff = anchorMinStart - beatEps
             }
         }
@@ -892,11 +1139,33 @@ enum HandReach {
         return cutoff
     }
 
-    static func handNeedsRelief(_ sorted: [NoteEvent]) -> Bool {
+    /// 八度内可用一指弹新音，其余手指保留真正的长音，连奏时的短暂重叠不算。
+    private static func canKeepHeldOctave(_ notes: [NoteEvent]) -> Bool {
+        guard notes.count <= 3 else { return false }
+        var earliest = Double.infinity, latest = -Double.infinity
+        for n in notes {
+            earliest = min(earliest, n.startBeat)
+            latest = max(latest, n.startBeat)
+        }
+        var attacks = 0
+        for n in notes {
+            if n.startBeat >= latest - handAnchorWindowBeats {
+                attacks += 1
+            } else if n.startBeat > earliest + handAnchorWindowBeats || n.durationBeats < 0.8
+                        || n.endBeat < latest + 0.15 - beatEps {
+                return false
+            }
+        }
+        return attacks == 1
+    }
+
+    static func handNeedsRelief(_ sorted: [NoteEvent], allowHeldOctave: Bool = true) -> Bool {
         let len = sorted.count
         if len <= 1 { return false }
-        if len > maxHandPolyphony { return true }
-        if sorted[len - 1].midi - sorted[0].midi > maxHandSpanSemitones { return true }
+        let span = sorted[len - 1].midi - sorted[0].midi
+        if len > maxHandPolyphony || span > maxHandSpanSemitones { return true }
+        if span <= maxCrossBeatSpanSemitones { return false }
+        if allowHeldOctave && span <= 12 && canKeepHeldOctave(sorted) { return false }
 
         let cutoff = computeUnifiedAnchorCutoff(sorted)
         var anchorMin = Int.max
@@ -967,6 +1236,8 @@ enum HandReach {
 
         var dstMin = dst[0].midi
         var dstMax = dst[dst.count - 1].midi
+        let originalMin = dstMin, originalMax = dstMax
+        let single = dst.count == 1
         var dstLatestBeat = -Double.infinity
         for note in dst where note.startBeat > dstLatestBeat {
             dstLatestBeat = note.startBeat
@@ -1010,15 +1281,13 @@ enum HandReach {
                 if nextDstMin <= edge { break }
             }
 
-            let nearestGap = isSrcRight ? (candidate.midi - dstMax) : (dstMin - candidate.midi)
-            if nearestGap > maxRescueGapSemitones { break }
-            // Do not tether a passing sixteenth to a distant, longer chord tone.
-            // A sixth or wider would pull the moving hand back across its run.
-            if nearestGap >= 8
-                && dst.count == 1
-                && dst[0].durationBeats <= 0.25
-                && candidate.durationBeats >= 2.0 * dst[0].durationBeats {
-                break
+            // 连续接手多个音时，始终以接手前的位置判断距离，避免把快速经过音拉回远处。
+            let gap = isSrcRight ? candidate.midi - originalMax : originalMin - candidate.midi
+            if gap > maxRescueGapSemitones { break }
+            if single {
+                if gap >= 5, dst[0].durationBeats <= 0.25,
+                   candidate.durationBeats >= (gap >= 8 ? 2 : 3) * dst[0].durationBeats { break }
+                if gap >= 8 && !isSrcRight && candidate.midi > maxLeftRescueMidi { break }
             }
 
             let isSimultaneousWithDst = abs(candidate.startBeat - dstLatestBeat) <= handAnchorWindowBeats
@@ -1055,13 +1324,14 @@ enum HandReach {
 
     private static func resolveSingleHandWholeChords(
         src: [NoteEvent],
-        out: inout [NoteEvent]
+        out: inout [NoteEvent],
+        allowHeldOctave: Bool
     ) {
         out.removeAll(keepingCapacity: true)
         let len = src.count
         if len == 0 { return }
 
-        if !handNeedsRelief(src) {
+        if !handNeedsRelief(src, allowHeldOctave: allowHeldOctave) {
             out.append(contentsOf: src)
             return
         }
@@ -1114,6 +1384,15 @@ enum HandReach {
                     keptMin = nextMin
                     keptMax = nextMax
                 }
+            }
+        }
+
+        // 优先保留能多按几个键的低音和弦，避免较强的短音挤掉整组低音。
+        if earlier.isEmpty, src[0].hand == .left, src.count > out.count + 1,
+           src.allSatisfy({ $0.startBeat == src[0].startBeat }), !out.contains(where: { $0.id == src[0].id }) {
+            let bass = src.prefix(maxHandPolyphony).prefix { $0.midi - src[0].midi <= maxHandSpanSemitones }
+            if bass.count < src.count, bass.count > out.count, src[0].endBeat > src[bass.count].endBeat {
+                out = Array(bass)
             }
         }
 
@@ -1188,11 +1467,12 @@ enum HandReach {
         sortByMidiAsc(&out)
     }
 
-    /// Resolves physically playable left/right contacts from active notes.
+    /// 仅返回手指实际按住的音。踏板能延长声音，双手交错时也不强留跨拍八度。
     static func resolvePhysicalTwoHandNotes(
         activeNotes: [NoteEvent],
         outLeft: inout [NoteEvent],
-        outRight: inout [NoteEvent]
+        outRight: inout [NoteEvent],
+        pedalActive: Bool = false
     ) {
         outLeft.removeAll(keepingCapacity: true)
         outRight.removeAll(keepingCapacity: true)
@@ -1211,7 +1491,8 @@ enum HandReach {
         tryRescueEdgeNotes(src: &rightRaw, dst: &leftRaw, isSrcRight: true)
         tryRescueEdgeNotes(src: &leftRaw, dst: &rightRaw, isSrcRight: false)
 
-        resolveSingleHandWholeChords(src: leftRaw, out: &outLeft)
-        resolveSingleHandWholeChords(src: rightRaw, out: &outRight)
+        let allowHeldOctave = !pedalActive && (leftRaw.last?.midi ?? Int.min) < (rightRaw.first?.midi ?? Int.max)
+        resolveSingleHandWholeChords(src: leftRaw, out: &outLeft, allowHeldOctave: allowHeldOctave)
+        resolveSingleHandWholeChords(src: rightRaw, out: &outRight, allowHeldOctave: allowHeldOctave)
     }
 }

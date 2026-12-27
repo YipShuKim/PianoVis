@@ -30,6 +30,7 @@
 		A37F16AED8E50D81DBDC9888 /* SongPreviewPack.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8B1771240C2CA4F8B29F1B5 /* SongPreviewPack.swift */; };
 		2F70E82205B0EBCB7B4F8D22 /* LeadMelodyExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90504C2D35804B8EF3DF27F7 /* LeadMelodyExtractor.swift */; };
 		7162848D72B782FDF11DFF86 /* PlaybackEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6BE2BC4E266CF3B3F814487 /* PlaybackEngine.swift */; };
+		E7B3EDD667AECB1BB4536450 /* HandPositionShift.swift in Sources */ = {isa = PBXBuildFile; fileRef = F22C19F383622B605C5E7BCB /* HandPositionShift.swift */; };
 		CA5CB7FDEBC822453B5222AD /* MusicTheory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ED7D56319F6991498725E67 /* MusicTheory.swift */; };
 		4BA1DF50528848633508AF53 /* PianoModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222BB941BD2021727608E796 /* PianoModels.swift */; };
 		221A4D9E8765646842E6369A /* PlaylistQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D6D0AAAABF5092BA8B1055 /* PlaylistQueue.swift */; };
@@ -53,9 +54,13 @@
 		E72080FD71128C6786C1756C /* AdaptiveLayoutAndOrientationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88699AC5A5D2456E5DE1EE6F /* AdaptiveLayoutAndOrientationTests.swift */; };
 		A9B3F2010F981BFC978C8C45 /* BackgroundPlaybackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B1453B3202A07A9A3925D5F /* BackgroundPlaybackTests.swift */; };
 		EDB21D5B50BAFF66C654C3DA /* CatalogOrderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 399100F9F9BD8FCE44F33F77 /* CatalogOrderingTests.swift */; };
+		D2FFCBB638785EBFA02DD85B /* HandPlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51C4B3AA2610430D7593D8C2 /* HandPlannerTests.swift */; };
+		16FAA3840FF5CEB6BAE84DC4 /* HandPositionShiftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51FC61D85CBC4E5D24C3F5A8 /* HandPositionShiftTests.swift */; };
+		7C0887F54B078C2552EBC942 /* HandReachTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95CD3F380BC02644104DA51E /* HandReachTests.swift */; };
 		F7729EBFF9D492F7253CF13D /* ICloudSyncManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FD7BB6913FB61B59330317A /* ICloudSyncManagerTests.swift */; };
 		7D67BA5ED2635F54FDB0DE84 /* LibraryManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A42DE4CDB73E4692B376375 /* LibraryManagerTests.swift */; };
 		36AAB4B12952CB4E6E5B06A7 /* MidiParserAndStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3326EE63D5D5658E66DA96B /* MidiParserAndStoreTests.swift */; };
+		88877AF4ADA777974982D84F /* PedalAndRetriggerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 443327BCF908A91646B505BF /* PedalAndRetriggerTests.swift */; };
 		3C987EE83DAEC125D48CBB49 /* PlaybackAndMusicTheoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED01FE155FED274EC1D0738F /* PlaybackAndMusicTheoryTests.swift */; };
 		B775041761F402A7C64FE297 /* PlaylistQueueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67B72009298F56B8CC830804 /* PlaylistQueueTests.swift */; };
 		080A86B0A7A76983033061F1 /* StageCameraAndTransitionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98582E0A50760F9C6F10F669 /* StageCameraAndTransitionTests.swift */; };
@@ -102,6 +107,7 @@
 		E8B1771240C2CA4F8B29F1B5 /* SongPreviewPack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SongPreviewPack.swift"; sourceTree = "<group>"; };
 		90504C2D35804B8EF3DF27F7 /* LeadMelodyExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LeadMelodyExtractor.swift"; sourceTree = "<group>"; };
 		B6BE2BC4E266CF3B3F814487 /* PlaybackEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaybackEngine.swift"; sourceTree = "<group>"; };
+		F22C19F383622B605C5E7BCB /* HandPositionShift.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HandPositionShift.swift"; sourceTree = "<group>"; };
 		0ED7D56319F6991498725E67 /* MusicTheory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MusicTheory.swift"; sourceTree = "<group>"; };
 		222BB941BD2021727608E796 /* PianoModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PianoModels.swift"; sourceTree = "<group>"; };
 		B3D6D0AAAABF5092BA8B1055 /* PlaylistQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaylistQueue.swift"; sourceTree = "<group>"; };
@@ -125,9 +131,13 @@
 		88699AC5A5D2456E5DE1EE6F /* AdaptiveLayoutAndOrientationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AdaptiveLayoutAndOrientationTests.swift"; sourceTree = "<group>"; };
 		6B1453B3202A07A9A3925D5F /* BackgroundPlaybackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BackgroundPlaybackTests.swift"; sourceTree = "<group>"; };
 		399100F9F9BD8FCE44F33F77 /* CatalogOrderingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CatalogOrderingTests.swift"; sourceTree = "<group>"; };
+		51C4B3AA2610430D7593D8C2 /* HandPlannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HandPlannerTests.swift"; sourceTree = "<group>"; };
+		51FC61D85CBC4E5D24C3F5A8 /* HandPositionShiftTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HandPositionShiftTests.swift"; sourceTree = "<group>"; };
+		95CD3F380BC02644104DA51E /* HandReachTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HandReachTests.swift"; sourceTree = "<group>"; };
 		8FD7BB6913FB61B59330317A /* ICloudSyncManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ICloudSyncManagerTests.swift"; sourceTree = "<group>"; };
 		9A42DE4CDB73E4692B376375 /* LibraryManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryManagerTests.swift"; sourceTree = "<group>"; };
 		C3326EE63D5D5658E66DA96B /* MidiParserAndStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MidiParserAndStoreTests.swift"; sourceTree = "<group>"; };
+		443327BCF908A91646B505BF /* PedalAndRetriggerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PedalAndRetriggerTests.swift"; sourceTree = "<group>"; };
 		ED01FE155FED274EC1D0738F /* PlaybackAndMusicTheoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaybackAndMusicTheoryTests.swift"; sourceTree = "<group>"; };
 		67B72009298F56B8CC830804 /* PlaylistQueueTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaylistQueueTests.swift"; sourceTree = "<group>"; };
 		98582E0A50760F9C6F10F669 /* StageCameraAndTransitionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StageCameraAndTransitionTests.swift"; sourceTree = "<group>"; };
@@ -282,6 +292,7 @@
 		D40CDA4BC33432C558328A29 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				F22C19F383622B605C5E7BCB,
 				0ED7D56319F6991498725E67,
 				222BB941BD2021727608E796,
 				B3D6D0AAAABF5092BA8B1055,
@@ -326,9 +337,13 @@
 				88699AC5A5D2456E5DE1EE6F,
 				6B1453B3202A07A9A3925D5F,
 				399100F9F9BD8FCE44F33F77,
+				51C4B3AA2610430D7593D8C2,
+				51FC61D85CBC4E5D24C3F5A8,
+				95CD3F380BC02644104DA51E,
 				8FD7BB6913FB61B59330317A,
 				9A42DE4CDB73E4692B376375,
 				C3326EE63D5D5658E66DA96B,
+				443327BCF908A91646B505BF,
 				ED01FE155FED274EC1D0738F,
 				67B72009298F56B8CC830804,
 				98582E0A50760F9C6F10F669,
@@ -467,6 +482,7 @@
 				A37F16AED8E50D81DBDC9888 /* SongPreviewPack.swift in Sources */,
 				2F70E82205B0EBCB7B4F8D22 /* LeadMelodyExtractor.swift in Sources */,
 				7162848D72B782FDF11DFF86 /* PlaybackEngine.swift in Sources */,
+				E7B3EDD667AECB1BB4536450 /* HandPositionShift.swift in Sources */,
 				CA5CB7FDEBC822453B5222AD /* MusicTheory.swift in Sources */,
 				4BA1DF50528848633508AF53 /* PianoModels.swift in Sources */,
 				221A4D9E8765646842E6369A /* PlaylistQueue.swift in Sources */,
@@ -497,9 +513,13 @@
 				E72080FD71128C6786C1756C /* AdaptiveLayoutAndOrientationTests.swift in Sources */,
 				A9B3F2010F981BFC978C8C45 /* BackgroundPlaybackTests.swift in Sources */,
 				EDB21D5B50BAFF66C654C3DA /* CatalogOrderingTests.swift in Sources */,
+				D2FFCBB638785EBFA02DD85B /* HandPlannerTests.swift in Sources */,
+				16FAA3840FF5CEB6BAE84DC4 /* HandPositionShiftTests.swift in Sources */,
+				7C0887F54B078C2552EBC942 /* HandReachTests.swift in Sources */,
 				F7729EBFF9D492F7253CF13D /* ICloudSyncManagerTests.swift in Sources */,
 				7D67BA5ED2635F54FDB0DE84 /* LibraryManagerTests.swift in Sources */,
 				36AAB4B12952CB4E6E5B06A7 /* MidiParserAndStoreTests.swift in Sources */,
+				88877AF4ADA777974982D84F /* PedalAndRetriggerTests.swift in Sources */,
 				3C987EE83DAEC125D48CBB49 /* PlaybackAndMusicTheoryTests.swift in Sources */,
 				B775041761F402A7C64FE297 /* PlaylistQueueTests.swift in Sources */,
 				080A86B0A7A76983033061F1 /* StageCameraAndTransitionTests.swift in Sources */,
@@ -587,7 +607,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = PianoVis/PianoVis.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_PREVIEWS = NO;
@@ -618,7 +638,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = PianoVis/PianoVis.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_PREVIEWS = NO;
@@ -647,7 +667,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -675,7 +695,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;

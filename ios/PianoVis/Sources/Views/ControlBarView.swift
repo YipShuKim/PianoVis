@@ -820,6 +820,7 @@ struct ControlBarView: View {
                     HapticsManager.selection()
                     onUpdateSettings {
                         $0.noteBadgeMode = mode
+                        $0.showLyricsBar = (mode != .none)
                         $0.showFingering = (mode != .none)
                     }
                 } label: {

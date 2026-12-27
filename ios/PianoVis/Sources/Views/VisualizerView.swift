@@ -31,6 +31,7 @@ struct VisualizerView: View {
 
     @State private var manualActiveNotes: Set<Int> = []
     @State private var manualPedal = false
+    @State private var hasHandShifts = false
     @State private var showSettings = false
     @State private var showSongInfo = false
     @State private var showPlaylist = false
@@ -189,6 +190,11 @@ struct VisualizerView: View {
         .transaction { $0.animation = nil }
         .statusBarHidden(false)
         .onAppear(perform: bootstrap)
+        .task(id: "\(song.id)|\(settings.handMode.rawValue)|\(settings.noteBadgeMode.rawValue)") {
+            guard settings.noteBadgeMode == .finger else { hasHandShifts = false; return }
+            let notes = HandPlanner.plannedHands(for: song, mode: settings.handMode).displayNotes
+            hasHandShifts = HandPositionShift.detect(notes, handMode: settings.handMode).totalCount > 0
+        }
         .onDisappear(perform: teardown)
         .onChange(of: engine.snapshot.isPlaying) { playing in
             UIApplication.shared.isIdleTimerDisabled = playing
@@ -1022,71 +1028,45 @@ struct VisualizerView: View {
     @ViewBuilder
     private func stageTopLeftStack(showWaterfallHUD: Bool, compact: Bool) -> some View {
         if showWaterfallHUD {
-            VStack(alignment: .leading, spacing: 6) {
-                // Legend + Live Velocity Meter
-                VStack(alignment: .leading, spacing: compact ? 5 : 6) {
-                    HStack(spacing: compact ? 8 : 11) {
-                        legendItem(color: theme.leftHand, label: isEnglish ? "LH" : "左手", compact: compact)
-                        legendItem(color: theme.rightHand, label: isEnglish ? "RH" : "右手", compact: compact)
-                        legendItem(color: Color(hex: 0xA855F7), label: isEnglish ? "Cross" : "跨指", compact: compact)
-                    }
-
-                    if settings.showDynamics {
-                        liveVelocityMeter(compact: compact)
+            VStack(alignment: .leading, spacing: compact ? 5 : 6) {
+                HStack(spacing: compact ? 8 : 11) {
+                    legendItem(color: theme.leftHand, label: isEnglish ? "LH" : "左手", compact: compact)
+                    legendItem(color: theme.rightHand, label: isEnglish ? "RH" : "右手", compact: compact)
+                    if settings.noteBadgeMode == .finger && hasHandShifts {
+                        legendItem(color: Color(hex: theme.isDark ? 0x2DD4BF : 0x0F766E),
+                                   label: isEnglish ? "Shift" : "移位", compact: compact, ring: true)
                     }
                 }
-                .padding(.horizontal, compact ? 9 : 11)
-                .padding(.vertical, compact ? 6 : 8)
-                .background(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(theme.isDark ? Color(hex: 0x090C12, opacity: 0.84) : Color(hex: 0xFAF7F0, opacity: 0.90))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .strokeBorder(theme.borderHairline, lineWidth: 0.8)
-                )
-                .shadow(color: Color.black.opacity(theme.isDark ? 0.34 : 0.08), radius: 8, y: 3)
-                .allowsHitTesting(false)
 
-                // Restore Solfege Ribbon button if hidden
-                if !settings.showLyricsBar && !engine.leadMelodyNotes.isEmpty {
-                    Button {
-                        HapticsManager.selection()
-                        withAnimation(.easeOut(duration: 0.18)) {
-                            appVM.updateSettings { $0.showLyricsBar = true }
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "eye")
-                                .font(.system(size: 10.5, weight: .semibold))
-                            Text(isEnglish ? "Show Solfege" : "显示唱名条")
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .lineLimit(1)
-                        }
-                        .foregroundColor(theme.textSecondary)
-                        .padding(.horizontal, 9)
-                        .frame(height: 26)
-                        .background(
-                            Capsule()
-                                .fill(theme.isDark ? Color(hex: 0x0C1018, opacity: 0.88) : Color(hex: 0xFAF7F0, opacity: 0.92))
-                        )
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(theme.borderHairline, lineWidth: 0.8)
-                        )
-                    }
-                    .buttonStyle(.plain)
+                if settings.showDynamics {
+                    liveVelocityMeter(compact: compact)
                 }
             }
+            .padding(.horizontal, compact ? 9 : 11)
+            .padding(.vertical, compact ? 6 : 8)
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(theme.isDark ? Color(hex: 0x090C12, opacity: 0.84) : Color(hex: 0xFAF7F0, opacity: 0.90))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(theme.borderHairline, lineWidth: 0.8)
+            )
+            .shadow(color: Color.black.opacity(theme.isDark ? 0.34 : 0.08), radius: 8, y: 3)
+            .allowsHitTesting(false)
         }
     }
 
-    private func legendItem(color: Color, label: String, compact: Bool) -> some View {
+    private func legendItem(color: Color, label: String, compact: Bool, ring: Bool = false) -> some View {
         HStack(spacing: 4) {
-            Circle()
-                .fill(color)
-                .frame(width: compact ? 6 : 7, height: compact ? 6 : 7)
-                .shadow(color: color.opacity(0.6), radius: 3)
+            if ring {
+                Circle().strokeBorder(color, lineWidth: 1.5).frame(width: 9, height: 9)
+            } else {
+                Circle()
+                    .fill(color)
+                    .frame(width: compact ? 6 : 7, height: compact ? 6 : 7)
+                    .shadow(color: color.opacity(0.6), radius: 3)
+            }
             Text(label)
                 .font(.system(size: compact ? 10 : 11, weight: .medium))
                 .foregroundColor(theme.textSecondary)

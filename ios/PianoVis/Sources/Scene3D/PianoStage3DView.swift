@@ -1204,30 +1204,31 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         let currentBeat = liveMatchesSong ? (liveSnap?.interpolatedBeat() ?? 0) : 0
         let isPlaying = liveMatchesSong ? (liveSnap?.isPlaying ?? false) : false
         let activeNotes = liveMatchesSong ? (liveSnap?.activeNotes ?? []) : []
-        let allNotes = (liveMatchesSong && liveSnap?.notes.isEmpty == false) ? liveSnap!.notes : song.score.notes
         let pedalActive = (liveMatchesSong ? (liveSnap?.pedalActive ?? false) : false) || sync.manualPedal
 
         if isPlaying {
             elapsedPlayTime += dt
         }
 
-        // 1. Update 88-key grand piano, LED lip strips, strike ripples & brass damper rail
+        // 三个节点共用同一帧的触键，避免插值时钟比播放快照早一帧落键。
+        let contacts = handsNode.contactFrame(at: currentBeat, activeNotes: activeNotes,
+                                              pedalActive: pedalActive, settings: settings)
         keyboardNode.update(
             dt: dt,
-            activeNotes: activeNotes,
+            contacts: contacts,
             manualActiveNotes: sync.manualActiveNotes,
             pedalActive: pedalActive,
             settings: settings
         )
 
-        // 2. Update chamfered glass waterfall notes, leading tips, grid lines, chord/note badges & sparks
         waterfallNode.update(
             dt: dt,
             currentBeat: currentBeat,
             isPlaying: isPlaying,
             song: song,
-            notes: allNotes,
-            activeNotes: activeNotes,
+            notes: handsNode.notesForWaterfall(showHands: settings.showHands),
+            activeNotes: contacts.notes,
+            contactIds: contacts.contactIds,
             settings: settings
         )
 
@@ -1235,8 +1236,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         handsNode.update(
             dt: dt,
             currentBeat: currentBeat,
-            allNotes: allNotes,
-            activeNotes: activeNotes,
+            contacts: contacts,
             keyboard: keyboardNode,
             settings: settings,
             isPlaying: isPlaying,
@@ -1360,7 +1360,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
 
         // Subtle dynamic key-light warmth pulse with active note density
         if let light = keyLightNode.light {
-            let targetIntensity = keyLightBaseIntensity - 55.0 + min(160.0, CGFloat(activeNotes.count) * 28.0)
+            let targetIntensity = keyLightBaseIntensity - 55.0 + min(160.0, CGFloat(contacts.notes.count) * 28.0)
             let delta = targetIntensity - currentLightIntensity
             if abs(delta) > 0.05 {
                 if abs(delta) <= 1.0 {

@@ -200,7 +200,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
     private static let maxSamplePitchShiftSemitones = 9
     private static let coreSamplesReadyThreshold = 10
     private static let damperReleaseTauSec: Double = 0.14
-    private static let fastStealReleaseTauSec: Double = 0.012
+    private static let restrikeFadeSec: Double = 0.045
     private static let stopAllReleaseTauSec: Double = 0.014
     private static let sampleAttackSec: Double = 0.0018
     private static let synthAttackSec: Double = 0.0022
@@ -331,6 +331,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
         var isActive: Bool = false
         var isSample: Bool = false
         var midi: Int = 60
+        var detuneCents: Double = 0
         var voiceOrder: UInt64 = 0
         var heldByPedal: Bool = false
         var isReleasing: Bool = false
@@ -348,6 +349,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
         var attackStep: Float = 0.02
         var releaseEnv: Float = 1.0
         var releaseDecayFactor: Float = 0.999
+        var restrikeStep: Float = 0
         var panLeft: Float = 0.707
         var panRight: Float = 0.707
         var filterAlpha: Float = 1.0
@@ -1628,18 +1630,26 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
         let sampleRate = rtOutputSampleRate
         let nowFrame = rtRenderSampleClock
 
-        // Gently damp any existing sounding voice of the exact same MIDI pitch to prevent phase mud.
-        let repeatReleaseFactor = Float(exp(-1.0 / (0.024 * sampleRate)))
+        // 在新音起奏的采样点，从旧音当前的音量开始线性淡出，保留不同微调音高的声部。
+        var fadingIndex = -1
         for idx in 0..<PianoAudioEngine.maxVoices {
-            if voices[idx].isActive && voices[idx].midi == clampedMidi && !voices[idx].isReleasing {
-                voices[idx].heldByPedal = false
-                voices[idx].isReleasing = true
-                voices[idx].hasAutoRelease = false
-                voices[idx].releaseDecayFactor = repeatReleaseFactor
+            guard voices[idx].isActive, !voices[idx].isReleasing,
+                  voices[idx].midi == clampedMidi, voices[idx].detuneCents == validDetune else { continue }
+            if voices[idx].attackEnv == 0 {
+                // 同一采样点收到的重复触发只起奏一次。
+                voices[idx].isActive = false
+                continue
             }
+            fadingIndex = idx
+            voices[idx].heldByPedal = false
+            voices[idx].hasAutoRelease = false
+            voices[idx].isReleasing = true
+            voices[idx].attackStep = 0
+            voices[idx].releaseDecayFactor = 1
+            voices[idx].restrikeStep = 1 / Float(PianoAudioEngine.restrikeFadeSec * sampleRate)
         }
 
-        let slotIndex = allocateVoiceSlotRealtime()
+        let slotIndex = allocateVoiceSlotRealtime(preserving: fadingIndex)
         rtVoiceSequence &+= 1
 
         let pan = PianoAudioEngine.midiToPan(clampedMidi)
@@ -1671,6 +1681,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
             voice.isActive = true
             voice.isSample = true
             voice.midi = clampedMidi
+            voice.detuneCents = validDetune
             voice.voiceOrder = rtVoiceSequence
             voice.hasAutoRelease = hasAuto
             voice.autoReleaseFrame = autoFrame
@@ -1708,6 +1719,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
             voice.isActive = true
             voice.isSample = false
             voice.midi = clampedMidi
+            voice.detuneCents = validDetune
             voice.voiceOrder = rtVoiceSequence
             voice.hasAutoRelease = hasAuto
             voice.autoReleaseFrame = autoFrame
@@ -1791,7 +1803,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
                 attackEnv = min(1.0, attackEnv + attackStep)
             }
             if isReleasing {
-                relEnv *= relDecay
+                relEnv = relEnv * relDecay - voice.restrikeStep
                 if relEnv < 0.001 {
                     voice.isActive = false
                     break
@@ -1913,7 +1925,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
                 attackEnv = min(1.0, attackEnv + attackStep)
             }
             if isReleasing {
-                relEnv *= relDecay
+                relEnv = relEnv * relDecay - voice.restrikeStep
                 if relEnv < 0.001 {
                     voice.isActive = false
                     break
@@ -1990,7 +2002,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
 
     // MARK: - Voice Allocation & Sample Lookup (RT Thread Exclusive)
 
-    private func allocateVoiceSlotRealtime() -> Int {
+    private func allocateVoiceSlotRealtime(preserving fadingIndex: Int) -> Int {
         for idx in 0..<PianoAudioEngine.maxVoices {
             if !voices[idx].isActive {
                 return idx
@@ -2001,7 +2013,7 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
         var bestReleasingIdx = -1
         var lowestReleaseEnv: Float = 2.0
         for idx in 0..<PianoAudioEngine.maxVoices {
-            if voices[idx].isReleasing && voices[idx].releaseEnv < lowestReleaseEnv {
+            if idx != fadingIndex && voices[idx].isReleasing && voices[idx].releaseEnv < lowestReleaseEnv {
                 lowestReleaseEnv = voices[idx].releaseEnv
                 bestReleasingIdx = idx
             }
@@ -2010,12 +2022,12 @@ final class PianoAudioEngine: ObservableObject, @unchecked Sendable {
             return bestReleasingIdx
         }
 
-        // Otherwise steal the oldest active voice.
-        var oldestIdx = 0
-        var oldestOrder = voices[0].voiceOrder
-        for idx in 1..<PianoAudioEngine.maxVoices {
-            if voices[idx].voiceOrder < oldestOrder {
-                oldestOrder = voices[idx].voiceOrder
+        // 声部已满时优先回收踏板留下的旧音，避免刚开始淡出的同键声部被立刻覆盖。
+        var oldestIdx = fadingIndex == 0 ? 1 : 0
+        for idx in 1..<PianoAudioEngine.maxVoices where idx != fadingIndex {
+            if voices[idx].heldByPedal != voices[oldestIdx].heldByPedal {
+                if voices[idx].heldByPedal { oldestIdx = idx }
+            } else if voices[idx].voiceOrder < voices[oldestIdx].voiceOrder {
                 oldestIdx = idx
             }
         }

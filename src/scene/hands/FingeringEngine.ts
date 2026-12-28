@@ -307,13 +307,46 @@ function markPositionChanges(
   }
 }
 
-function phraseFingers(poses: HandPose[], attackIndex: number[], sign: number, bpm: number): Map<string, FingerNumber> {
+function phraseFingers(poses: HandPose[], attackIndex: number[], sign: number, bpm: number, wholePart: boolean): Map<string, FingerNumber> {
   const effBpm = safeBpm(bpm);
   const hints = new Map<string, FingerNumber>();
   const attacks = poses.map((p, i) => p.notes[attackIndex[i]]);
+  // Keep a five-finger position for a whole slow, single-voice white-key
+  // part. An isolated correction window cannot establish that position.
+  if (wholePart && poses.length >= 8 && poses.every((p, i) => p.notes.length === 1 && attacks[i] &&
+      !midiIsBlack(attacks[i].midi) && (!i || p.beat - poses[i - 1].beat >= 0.49))) {
+    let low = Infinity, high = -Infinity;
+    for (const n of attacks) { low = Math.min(low, n.midi); high = Math.max(high, n.midi); }
+    const keyOffset = (midi: number) => Math.round((midiKeyX(midi) - midiKeyX(low)) * INV_WHITE_KEY_PITCH);
+    // An occasional upper octave in an otherwise fixed position takes
+    // the little finger; it need not move the rest of the phrase.
+    const octaveTurns = sign === 1 && keyOffset(high) === 7 && attacks.every((n, i) =>
+      keyOffset(n.midi) <= 4 || (n.midi === high && attacks[i - 1]?.midi === low && attacks[i + 1]?.midi === low));
+    if (keyOffset(high) === 4 || octaveTurns) {
+      for (const n of attacks) hints.set(n.id, (sign === 1 ? Math.min(5, 1 + keyOffset(n.midi)) : 5 - keyOffset(n.midi)) as FingerNumber);
+      return hints;
+    }
+    // A detached broken triad can start in a fresh position after a rest.
+    for (let i = 0; sign < 0 && i + 2 < poses.length; i++) {
+      if ((i && poses[i].beat - poses[i - 1].beat < 1) ||
+          (poses[i + 3] && poses[i + 3].beat - poses[i + 2].beat < 1) ||
+          poses[i + 2].beat - poses[i].beat !== 1) continue;
+      const a = keyOffset(attacks[i].midi), b = keyOffset(attacks[i + 1].midi), c = keyOffset(attacks[i + 2].midi);
+      if ((c - a === 4 && b - a === 2) || (c - a === 5 && inRange(b - a, 2, 3))) {
+        hints.set(attacks[i].id, 5);
+        hints.set(attacks[i + 1].id, b - a === 2 ? 3 : 2);
+        hints.set(attacks[i + 2].id, 1);
+      }
+    }
+  }
   const pitch = (i: number) => attacks[i]?.midi ?? Number.NaN;
   const step = (i: number) => pitch(i + 1) - pitch(i);
   const rapid = (i: number) => i + 1 < poses.length && (poses[i + 1].beat - poses[i].beat) * 60 <= 0.18 * effBpm;
+  // Measured triplets may be a little slower than a rapid trill.
+  const repeatStep = (i: number) => {
+    const dt = poses[i + 1].beat - poses[i].beat;
+    return rapid(i) || (Math.abs(dt * 3 - 1) < 0.001 && dt * 60 <= 0.22 * effBpm);
+  };
   const fast = (i: number) => rapid(i) && poses[i + 1].beat - poses[i].beat <= 0.28;
   const suggest = (i: number, digits: FingerNumber[]) => {
     for (let j = 0; j < digits.length; j++) hints.set(attacks[i + j]!.id, digits[j]);
@@ -355,20 +388,23 @@ function phraseFingers(poses: HandPose[], attackIndex: number[], sign: number, b
         ((upperGap <= 5 && Math.abs(p4 - p1) <= 5 && (!midiIsBlack(p2) || !midiIsBlack(p4))) ||
           (!rapid(i) && !midiIsBlack(p4) && Math.abs(p4 - p1) <= 3));
       const fTop1: FingerNumber = p1Blk && p1 - pitch(i) <= 5 ? 2 : 1;
-      const fMid: FingerNumber = fTop1 === 2 ? (upperGap <= 2 ? 3 : 4) : upperGap <= 2 ? 2 : 3;
+      const fMid: FingerNumber = fTop1 === 2 ? (upperGap <= 2 ? 3 : 4) :
+        upperGap <= 2 || (p2 - pitch(i) === 5 && upperGap <= 4) ? 2 : 3;
       suggest(i, [5, fTop1, fMid, avoidEndBlkThumb ? 2 : 1]);
       i += 3; continue;
     }
 
     // Fast repeated-note finger rotation.
-    if (s0 === 0 && rapid(i)) {
+    if (s0 === 0 && repeatStep(i)) {
       let end = i + 1;
-      while (step(end) === 0 && rapid(end)) end++;
+      while (step(end) === 0 && repeatStep(end)) end++;
       const count = end - i + 1;
       if (count >= 3) {
         const grouped = poses[i].notes.length > 1 || (step(i - 1) === 0 && poses[i].beat - poses[i - 1].beat <= 0.55) || (step(end) === 0 && poses[end + 1].beat - poses[end].beat <= 0.55);
         const nearWhite = (pi: number) => pi >= 0 && pi < poses.length && poses[pi].notes.some((x) => !midiIsBlack(x.midi) && Math.abs(x.midi - n.midi) <= 4);
-        const rot: FingerNumber[] = midiIsBlack(n.midi) && (nearWhite(i - 1) || nearWhite(end + 1)) ? [4, 3, 2] : count % 3 === 0 && !grouped ? [3, 2, 1] : [4, 3, 2, 1];
+        // A multiple of twelve alone cannot distinguish three from four.
+        const fourPerBeat = count % 4 === 0 && Math.abs(poses[i + 1].beat - poses[i].beat - 0.25) < 0.001;
+        const rot: FingerNumber[] = midiIsBlack(n.midi) && (nearWhite(i - 1) || nearWhite(end + 1)) ? [4, 3, 2] : count % 3 === 0 && !grouped && !fourPerBeat ? [3, 2, 1] : [4, 3, 2, 1];
         for (let k = i, idx = 0; k <= end; k++, idx = (idx + 1) % rot.length) {
           if (rot[idx] === 1 && poses[k].notes.some((x) => (n.midi - x.midi) * sign > 0)) idx = 0;
           hints.set(attacks[k].id, rot[idx]);
@@ -415,8 +451,10 @@ function phraseFingers(poses: HandPose[], attackIndex: number[], sign: number, b
       else suggest(i, f0 === 5 && (f1 === 3 || f1 === 4) && f2 === 2 && f3 === 1 ? [f0, f1, f2, f3] : [5, g0 <= 3 ? 4 : 3, 2, 1]);
       i += 3; continue;
     }
+    // A turn reached mid-scale must leave room for the preceding steps.
     if (
       i + 7 < poses.length && inRange(g0, 1, 4) && inRange(g1, 1, 4) && inRange(g2, 1, 4) && inRange(dir * step(i + 3), 1, 4) &&
+      !(i > 0 && fast(i - 1) && inRange(dir * step(i - 1), 1, 2) && g0 <= 2 && g1 <= 2 && g2 <= 2) &&
       pitch(i + 5) === pitch(i + 3) && pitch(i + 6) === pitch(i + 2) && pitch(i + 7) === pitch(i + 1) &&
       fast(i + 3) && fast(i + 4) && fast(i + 5) && fast(i + 6) && dir * (pitch(i + 4) - n.midi) <= 10 &&
       !midiIsBlack(attacks[outward ? i : i + 4]!.midi)
@@ -428,6 +466,38 @@ function phraseFingers(poses: HandPose[], attackIndex: number[], sign: number, b
   }
   if (sign === 1) markChromaticVoice(poses, effBpm, hints);
   markPositionChanges(poses, attacks, sign, fast, suggest, hints);
+  // Keep the thumb free when a stepwise line adds a second held key
+  // before landing on the inner edge of a wide chord.
+  for (let i = 0; i + 2 < poses.length; i++) {
+    const a = attacks[i], b = attacks[i + 1], chord = poses[i + 2];
+    if (!a || !b || poses[i].notes.length !== 1 || poses[i + 1].notes.length !== 2 ||
+        findContactIdx(poses[i + 1].notes, a.id) < 0 || chord.notes.length < 2 ||
+        chord.beat - poses[i].beat > 1 || chord.notes.some(n => n.startBeat !== chord.beat)) continue;
+    const lo = chord.notes[0], hi = chord.notes[chord.notes.length - 1], inside = sign === 1 ? lo : hi;
+    if (hi.midi - lo.midi >= 7 && inRange((a.midi - b.midi) * sign, 1, 2) &&
+        inRange((b.midi - inside.midi) * sign, 1, 2) && ![a, b, inside].some(n => midiIsBlack(n.midi))) {
+      suggest(i, [3, 2]);
+    }
+  }
+  // A five-key figure repeated one white key higher/lower keeps its
+  // fingering. When travelling towards the thumb, move the hand over it
+  // on the way back to set up the next position.
+  if (wholePart && poses.length >= 16 && poses.every((p, i) => p.notes.length === 1 && attacks[i] && !midiIsBlack(pitch(i)))) {
+    const keys = attacks.map(n => Math.round((midiKeyX(n.midi) - midiKeyX(pitch(0))) * INV_WHITE_KEY_PITCH));
+    for (let i = 0; i + 16 <= keys.length; i += 8) {
+      const dir = keys[i + 8] - keys[i];
+      if (Math.abs(dir) !== 1) continue;
+      const shape = keys.slice(i, i + 8).map(k => (k - keys[i]) * dir);
+      if (new Set(shape).size !== 5 || !shape.every((k, j) => k >= 0 && k <= 4 &&
+          keys[i + 8 + j] - keys[i + j] === dir && fast(i + j) && (j === 7 || fast(i + 8 + j)))) continue;
+      const pivot = shape.lastIndexOf(4);
+      const digits = shape.map((k, j) => sign === dir ? k + 1 : 5 - k + Number(j > pivot));
+      if (digits.every(d => d <= 5)) {
+        suggest(i, digits as FingerNumber[]);
+        suggest(i + 8, digits as FingerNumber[]);
+      }
+    }
+  }
   return hints;
 }
 
@@ -451,7 +521,7 @@ export function repositionHolds(poses: HandPose[], other: HandPose[], sign: numb
     if (
       !Number.isFinite(free) || !Number.isFinite(held.release) ||
       held.release <= free + BEAT_EPS || end - free <= BEAT_EPS ||
-      end - free < (effBpm * 0.035) / 60 || free <= p.beat + BEAT_EPS ||
+      Math.min(free - p.beat, end - free) < (effBpm * 0.035) / 60 || free <= p.beat + BEAT_EPS ||
       (!!next && next.beat < free + 0.15 && findContactIdx(next.notes, held.id) >= 0)
     ) continue;
     while (cursor < other.length && other[cursor].beat < free) cursor++;
@@ -461,19 +531,44 @@ export function repositionHolds(poses: HandPose[], other: HandPose[], sign: numb
     }
     if (gap > 6 || (free - p.beat <= ROLLED_CHORD_MAX_STEP_BEATS && end - free < 0.5)) continue;
     const isB = midiIsBlack(held.midi) !== 0;
-    const finger: FingerNumber = isB ? 2 : 1;
+    // In a compact grip, going directly from pinky to thumb can put
+    // the wrist four keys away. Preserve the thumb pivot on octaves.
+    const longChange = !isB && held.finger === 5 && gap > 2 && p.notes[p.notes.length - 1].midi - p.notes[0].midi < 12 &&
+      Math.abs(p.x - (midiKeyX(held.midi) - sign * FINGER_SPREAD_X[1])) > 4 * WHITE_KEY_PITCH;
+    const finger: FingerNumber = longChange ? 3 : isB ? 2 : 1;
     const travel = Math.min(Number.isFinite(p.travel) ? p.travel : 0, (end - free) * 0.5);
     p.travel = end - free >= 0.25 ? Math.min((free - p.beat) * 0.35, (effBpm * 0.07) / 60) : 0;
     poses.splice(++i, 0, { beat: free, notes: [{ ...held, finger }], x: midiKeyX(held.midi) - sign * FINGER_SPREAD_X[finger], spread: 1, blackShift: isB ? -0.18 : 0, travel });
   }
 }
 
-export function clearInterleavedChords(poses: HandPose[], other: HandPose[], sign: number): void {
+export function clearInterleavedChords(poses: HandPose[], other: HandPose[], sign: number, song: PlanSongLike): void {
   let cursor = 0;
   for (let i = 0; i < poses.length; i++) {
     const p = poses[i];
     while (cursor < other.length && other[cursor].beat < p.beat) cursor++;
     const nextP = poses[i + 1];
+    // Clear a departing hand before the other strikes a chord in its
+    // place. Without pedal coverage only the restruck key can lift early.
+    const stop = maxReleaseOf(p.notes);
+    if ((!nextP || nextP.beat > stop + 0.06) && stop - p.beat >= 0.16) {
+      const beatsPerSec = safeBpm(song.bpm) / 60;
+      const lead = Math.min((stop - p.beat) * 0.4, beatsPerSec * 0.17);
+      for (let j = cursor; j < other.length && other[j].beat <= stop + 0.16; j++) {
+        const q = other[j];
+        if (q.beat < stop - 0.051) continue;
+        const point = q.beat - lead;
+        const arriving = q.notes.filter(m => m.startBeat === q.beat);
+        const radius = arriving.length >= 2 && q.beat <= stop + 0.08 ? 2 : 0;
+        if (point < p.beat || !p.notes.some(n => n.release > point && arriving.some(m => Math.abs(m.midi - n.midi) <= radius))) continue;
+        if (hasPedalCoveringRange(song.pedalEvents, point, stop)) {
+          for (const n of p.notes) n.release = Math.min(n.release, point);
+        } else if (q.beat > stop) {
+          const lift = Math.max(point, q.beat - beatsPerSec * 0.075);
+          for (const n of p.notes) if (arriving.some(m => m.midi === n.midi)) n.release = Math.min(n.release, lift);
+        }
+      }
+    }
     if (p.notes.length === 1) {
       const n = p.notes[0];
       const isB = midiIsBlack(n.midi) !== 0;
@@ -548,6 +643,7 @@ const _tmpShared: Contact[] = [];
 
 export function planTransfers(poses: HandPose[], sign: number, song: PlanSongLike): void {
   const effBpm = safeBpm(song.bpm);
+  const baseTravelSec = 0.095;
   const signOverPitch = sign * INV_WHITE_KEY_PITCH;
   const concertFingering = hasConcertFingering(song);
   if (concertFingering) {
@@ -581,6 +677,31 @@ export function planTransfers(poses: HandPose[], sign: number, song: PlanSongLik
       if (Number.isFinite(nextSameBeat)) {
         reattackLiftById.add(n.id);
         n.release = Math.min(n.release, nextSameBeat - Math.min((0.075 * effBpm) / 60, Math.max(0.05, nextSameBeat - n.startBeat) * 0.38));
+      }
+    }
+    const travelWindow = (next.beat - pose.beat) * 0.85;
+    // A wide finger substitution on a held key needs a free wrist.
+    // Hand just that last part to the pedal if it covers the entire move.
+    if (next.notes.length >= 2 && Math.abs(next.x - pose.x) > WHITE_KEY_PITCH * 3.5 &&
+        next.notes.some(m => m.startBeat === next.beat)) {
+      for (const n of pose.notes) {
+        const index = findContactIdx(next.notes, n.id);
+        if (index < 0 || Math.abs(n.finger - next.notes[index].finger) < 3 || (poses[i + 2] && findContactIdx(poses[i + 2].notes, n.id) >= 0)) continue;
+        // Keep ordinary dyads held. Only free a thumb that must leap to
+        // the new attack just before the old key is struck again.
+        if (next.notes.length === 2 && (travelWindow < baseTravelSec * effBpm / 60 ||
+            n.finger !== 1 || n.isCrossover || !reattackLiftById.has(n.id) ||
+            !next.notes.some(m => m.startBeat === next.beat && !m.isCrossover &&
+              m.finger === 1 && Math.abs(m.midi - n.midi) >= 7))) continue;
+        const earliestLift = next.beat - Math.min(travelWindow, 0.235 * effBpm / 60);
+        if (hasPedalCoveringRange(song.pedalEvents, earliestLift, next.notes[index].release)) {
+          // Keep the held key if the remaining chord would need new fingers.
+          const grip = next.notes.filter(m => m.id !== n.id);
+          if (grip.some(m => m.startBeat !== next.beat) || !isPlayableGrip(grip, sign)) continue;
+          if (grip.length >= 3 && grip[grip.length - 1].midi - grip[0].midi >= 8 && !grip.some(m => m.finger === 5)) continue;
+          next.notes.splice(index, 1);
+          n.release = Math.min(n.release, next.beat);
+        }
       }
     }
     const end = maxReleaseOf(pose.notes);
@@ -620,7 +741,11 @@ export function planTransfers(poses: HandPose[], sign: number, song: PlanSongLik
       }
     }
     const dist = Math.abs(next.x - pose.x) * INV_WHITE_KEY_PITCH;
-    pose.travel = Math.min((next.beat - pose.beat) * 0.85, ((0.095 + Math.min(0.14, dist * 0.012)) * effBpm) / 60);
+    pose.travel = Math.min(travelWindow, ((baseTravelSec + Math.min(0.14, dist * 0.012)) * effBpm) / 60);
+    // Moving the thumb onto a black key changes palm depth even when
+    // horizontal travel is small. Leave time to reach the back of the key.
+    const toBlackThumb = next.notes.some(m => m.finger === 1 && midiIsBlack(m.midi) && m.startBeat === next.beat) &&
+      !pose.notes.some(n => n.finger === 1 && midiIsBlack(n.midi));
     for (const n of pose.notes) {
       const dest = next.notes.find((m) => m.finger === n.finger);
       if (dest?.midi === n.midi || findContactIdx(next.notes, n.id) >= 0) continue;
@@ -630,11 +755,18 @@ export function planTransfers(poses: HandPose[], sign: number, song: PlanSongLik
         dest ? 0.65 : 0,
         overflow > 0.001 ? Math.min(0.92, 0.55 + overflow * 0.25) : 0,
         dist > 1.2 ? 0.72 : 0,
+        toBlackThumb ? 0.72 : 0,
         midiIsBlack(n.midi) === 1 && next.blackShift - pose.blackShift > 0.14 ? 0.8 : 0,
       );
       if (lift > 0) {
         const contact = concertFingering && next.beat - pose.beat <= 0.061 ? Math.min((next.beat - pose.beat) / 2, effBpm / 3600) : 0;
-        n.release = Math.min(n.release, Math.max(pose.beat + contact, next.beat - pose.travel * lift));
+        // A pedal taking over a sustained key may start during the wrist move.
+        const pedalHold = pedalEvents[pedal];
+        const catchBeat = !dest && next.notes.length === 1 && Math.abs(n.midi - next.notes[0].midi) <= 12 &&
+          n.startBeat + n.durationBeats > next.beat + BEAT_EPS && n.release === next.beat &&
+          pedalHold?.startBeat <= next.beat && pedalHold.endBeat > next.beat
+          ? pedalHold.startBeat : -Infinity;
+        n.release = Math.min(n.release, Math.max(pose.beat + contact, catchBeat, next.beat - pose.travel * lift));
       }
     }
   }
@@ -667,29 +799,34 @@ function computePoseBlackShiftScalar(notes: readonly Contact[], fingers: readonl
 // Stored-Finger Sanity & Unified Black-Key Discipline Analysis
 // ---------------------------------------------------------------------------
 
+function isPlayableGrip(ns: readonly Contact[], sign: number): boolean {
+  let hasThumb = false;
+  let hasPinky = false;
+  for (let k = 0; k < ns.length; k++) {
+    if (ns[k].finger === 1) hasThumb = true;
+    else if (ns[k].finger === 5) hasPinky = true;
+    if (k > 0 && sign * (ns[k].finger - ns[k - 1].finger) <= 0) return false;
+  }
+  const chordSpan = ns[ns.length - 1].midi - ns[0].midi;
+  const spanKeys = (midiKeyX(ns[ns.length - 1].midi) - midiKeyX(ns[0].midi)) * INV_WHITE_KEY_PITCH;
+  if (ns.length < 5 && ((spanKeys >= 5.0 && !hasThumb) || (chordSpan >= 10 && (!hasThumb || !hasPinky)))) return false;
+  if (ns.length === 2) {
+    const loF = Math.min(ns[0].finger, ns[1].finger);
+    const hiF = Math.max(ns[0].finger, ns[1].finger);
+    if ((inRange(chordSpan, 2, 5) && loF === 1 && hiF === 5) || (inRange(chordSpan, 3, 5) && ((loF === 3 && hiF === 4) || (loF === 4 && hiF === 5))) || (chordSpan >= 5 && loF === 1 && hiF === 2)) {
+      return false;
+    }
+    if (chordSpan <= 4 && ns.some((n) => midiIsBlack(n.midi) && (n.finger === 1 || n.finger === 5))) return false;
+  }
+  return true;
+}
+
 function isStoredFingerLocallySaneAt(poses: readonly HandPose[], attackIndex: readonly number[], sign: 1 | -1, pi: number): boolean {
   const ns = poses[pi].notes;
   if (ns.some((n) => !n.finger || n.finger < 1 || n.finger > 5)) return false;
   const adjSingle = (idx: number) => (idx >= 0 && idx < poses.length && attackIndex[idx] >= 0 ? poses[idx].notes[attackIndex[idx]] : undefined);
   if (ns.length >= 2) {
-    let hasThumb = false;
-    let hasPinky = false;
-    for (let k = 0; k < ns.length; k++) {
-      if (ns[k].finger === 1) hasThumb = true;
-      else if (ns[k].finger === 5) hasPinky = true;
-      if (k > 0 && sign * (ns[k].finger - ns[k - 1].finger) <= 0) return false;
-    }
-    const chordSpan = ns[ns.length - 1].midi - ns[0].midi;
-    const spanKeys = (midiKeyX(ns[ns.length - 1].midi) - midiKeyX(ns[0].midi)) * INV_WHITE_KEY_PITCH;
-    if (ns.length < 5 && ((spanKeys >= 5.0 && !hasThumb) || (chordSpan >= 10 && (!hasThumb || !hasPinky)))) return false;
-    if (ns.length === 2) {
-      const loF = Math.min(ns[0].finger, ns[1].finger);
-      const hiF = Math.max(ns[0].finger, ns[1].finger);
-      if ((inRange(chordSpan, 2, 5) && loF === 1 && hiF === 5) || (inRange(chordSpan, 3, 5) && ((loF === 3 && hiF === 4) || (loF === 4 && hiF === 5))) || (chordSpan >= 5 && loF === 1 && hiF === 2)) {
-        return false;
-      }
-      if (chordSpan <= 4 && ns.some((n) => midiIsBlack(n.midi) && (n.finger === 1 || n.finger === 5))) return false;
-    }
+    if (!isPlayableGrip(ns, sign)) return false;
     const prevS = pi > 0 && poses[pi].beat - poses[pi - 1].beat <= 0.65 ? adjSingle(pi - 1) : undefined;
     if (prevS && prevS.finger >= 2) {
       for (const edge of [ns[sign === 1 ? ns.length - 1 : 0], ns[sign === 1 ? 0 : ns.length - 1]]) {
@@ -1235,15 +1372,29 @@ function buildPoseStructureMasks(poses: HandPose[]) {
   return { isRollBuildup, isRollBridge, isBrokenBuildup, attackIndex, octaveLink };
 }
 
+/** A wide partial grip can reserve the thumb only if it completes a sustained broken chord. */
+export function reservesThumbForHeldChord(poses: HandPose[], index: number): boolean {
+  const prev = poses[index - 1], cur = poses[index], next = poses[index + 1];
+  if (!prev || !next || next.notes.length !== cur.notes.length + 1 || cur.notes.some(n => n.finger === 1)) return false;
+  const low = next.notes[0], high = next.notes[next.notes.length - 1];
+  const thumb = low.finger === 1 && high.finger === 5 ? low : high.finger === 1 && low.finger === 5 ? high : null;
+  if (!thumb || Math.abs(thumb.startBeat - next.beat) > BEAT_EPS) return false;
+  if (next.notes.some(n => n.release - next.beat < ROLLED_CHORD_MIN_OVERLAP_BEATS - BEAT_EPS)) return false;
+  const retained = (n: Contact) => next.notes.some(c => c.id === n.id && c.midi === n.midi && c.finger === n.finger);
+  return prev.notes.every(retained) && cur.notes.every(retained) &&
+    buildPoseStructureMasks([prev, cur, next]).isBrokenBuildup[1] === 1;
+}
+
 const _otherCtx = {
   otherCursor: 0, maxMidi: -Infinity, minMidi: Infinity, hasNear: false,
-  crossedHold: false, across: false, adjacentInner: false, insideFinger: 0, adjacentToCrossing: false,
+  crossedHold: false, across: false, adjacentInner: false, insideFinger: 0, adjacentToCrossing: false, closeDyads: false,
 };
 
 function analyzeOtherHandContext(poses: HandPose[], pi: number, otherPoses: HandPose[] | undefined, maxRelease: number, phrase: boolean, sign: 1 | -1): void {
   const ctx = _otherCtx;
   ctx.maxMidi = -Infinity; ctx.minMidi = Infinity; ctx.hasNear = false;
   ctx.crossedHold = false; ctx.across = false; ctx.adjacentInner = false; ctx.insideFinger = 0; ctx.adjacentToCrossing = false;
+  ctx.closeDyads = false;
   if (!otherPoses?.length) return;
   const pose = poses[pi];
   const notes = pose.notes;
@@ -1265,6 +1416,11 @@ function analyzeOtherHandContext(poses: HandPose[], pi: number, otherPoses: Hand
     }
     const low = op.notes[0];
     const high = op.notes[op.notes.length - 1];
+    if (nLen === 2 && op.notes.length === 2 && op.beat === pose.beat && high.midi - low.midi <= 4 &&
+        notes[1].midi - notes[0].midi <= 4 && inRange(sign > 0 ? notes[0].midi - high.midi : low.midi - notes[1].midi, 1, 2) &&
+        notes.every(n => n.startBeat === pose.beat && !n.isCrossover) && op.notes.every(n => n.startBeat === pose.beat && !n.isCrossover)) {
+      ctx.closeDyads = true;
+    }
     if (nLen === 1 && low !== high && low.release > pose.beat && high.release > pose.beat) {
       const inRangeOther = (p: HandPose | undefined) => p?.notes.length === 1 && low.midi < p.notes[0].midi && p.notes[0].midi < high.midi;
       if (inRangeOther(poses[pi - 1]) || inRangeOther(poses[pi + 1])) ctx.adjacentToCrossing = true;
@@ -1608,7 +1764,7 @@ export function planFingersForRig(
     preprocessRigPoses(poses, rig.hand, song, otherPoses, concertFingering, effBpm, trimmedRollPose);
   }
   const { isRollBuildup, isRollBridge, isBrokenBuildup, attackIndex, octaveLink } = buildPoseStructureMasks(poses);
-  const hints = phraseFingers(poses, attackIndex, rig.sign, effBpm);
+  const hints = phraseFingers(poses, attackIndex, rig.sign, effBpm, !options?.skipPreprocess);
   const ROLL_STEP_MAX = ROLLED_CHORD_MAX_STEP_BEATS + BEAT_EPS;
   const isRight = rig.hand === 'right';
   const hasOverrides = Boolean(options?.forbiddenAssignments || options?.penaltyOverrides);
@@ -1709,11 +1865,22 @@ export function planFingersForRig(
     const otherCheckRange = _otherCtx.hasNear && (inRange(otherGapSemi, -1, 6) || (otherGapSemi < -1 && nLen === 1 && _isBlackBuf[0] === 1));
     const otherProx = otherCheckRange ? Math.max(0, (10 - otherGapSemi) / 10) : 0;
 
+    // On a long, close dyad the marked inside thumb keeps an idle thumb
+    // out of the neighbouring hand's path, even when it plays a black key.
+    const innerIdx = isRight ? 0 : nLen - 1;
+    const closeThumb = nLen === 2 && inRange(otherGapSemi, 1, 2) && inRange(spanSemitones, 3, 4) &&
+      _isBlackBuf[innerIdx] && !_isBlackBuf[1 - innerIdx] && otherInnerNote.finger === 1 &&
+      notes[1 - innerIdx].finger === 3 && notes.every(n => n.startBeat === pose.beat && n.durationBeats >= 1) &&
+      otherPoses?.some(p => p.beat > pose.beat && p.beat < Math.min(notes[0].release, notes[1].release) &&
+        p.notes.some(n => n.startBeat === p.beat && inRange((otherInnerNote.midi - n.midi) * rig.sign, 1, 2)));
     const candidateList = FINGERINGS[rig.hand][nLen] ?? [];
     const candidateMasks = FINGERINGS_MASK[rig.hand][nLen] ?? FINGERINGS_MASK[rig.hand][0];
     const unitPose = pose.spread * WHITE_KEY_PITCH;
     const tightRollLeapPen = trimmedRollPose[pi] === 1 && absJump >= 5 ? 1400 : 380;
     const fastSameKeyCheck = !hasAnySameKey && (from < 0 || to < 0);
+    const inwardScale = nLen === 1 && prev?.notes.length === 1 && jump < 0 && absJump <= 2 &&
+      pi > 1 && !notes[0].finger && !_hintBuf[0] && dtPose <= 0.65 && prev.beat - poses[pi - 2].beat <= 0.65 &&
+      poses[pi - 2].notes.length === 1 && inRange((poses[pi - 2].notes[0].midi - prev.notes[0].midi) * rig.sign, 1, 2);
 
     for (let ci = 0; ci < candidateList.length; ci++) {
       const fingers = candidateList[ci];
@@ -1740,7 +1907,8 @@ export function planFingersForRig(
         } else if (f0 < (notes[0].durationBeats <= 0.15 ? 4 : 3)) {
           spanSoftPenalty += 65;
         }
-      } else if (nLen === 1 && _otherCtx.adjacentInner && _isFreshBuf[0] && !concertFingering && fingers[0] >= 3 && absJump >= 10) {
+      } else if (nLen === 1 && _otherCtx.adjacentInner && _isFreshBuf[0] && !concertFingering && fingers[0] >= 3 &&
+          (absJump >= 10 || (otherGapSemi < -1 && !_otherCtx.across))) {
         spanSoftPenalty += 22;
       }
 
@@ -1751,7 +1919,16 @@ export function planFingersForRig(
         );
       }
 
-      if (anyBlack) {
+      // Prefer 1-3 on adjacent thirds. Keep narrower pairs and mixed
+      // black-key grips compact with 2-3 so idle thumbs can tuck away.
+      if (_otherCtx.closeDyads && !concertFingering && fingers[1 - innerIdx] === 3) {
+        const inner = spanSemitones >= 3 && (!_isBlackBuf[innerIdx] || allBlackCtx) ? 1 : 2;
+        if (fingers[innerIdx] === inner) spanSoftPenalty -= 80;
+      }
+      if (closeThumb && fingers[innerIdx] === 1 && fingers[1 - innerIdx] === notes[1 - innerIdx].finger) {
+        _candBlackPens.fill(0);
+        spanSoftPenalty -= 64;
+      } else if (anyBlack) {
         spanSoftPenalty += scoreBlackKeyCandidatePenalty(notes, fingers, concertFingering, anyWhite, allBlackCtx, spanSemitones, prevDeltaSingle, nextDeltaSingle);
       } else {
         _candBlackPens[0] = 0;
@@ -1861,7 +2038,10 @@ export function planFingersForRig(
             if (mRelOkSingle) {
               const fPair = fj0 * 6 + fPrev;
               legato =
-                (thumbCrossOkSingle && ((jump > 0 && fj0 === 1 && (fPrev === 3 || fPrev === 4)) || (jump < 0 && fPrev === 1 && (fj0 === 3 || fj0 === 4 || (absJump <= 4 && fj0 === 2))))) ||
+                (thumbCrossOkSingle && (
+                  (jump > 0 && fj0 === 1 && (fPrev === 3 || fPrev === 4)) ||
+                  (jump < 0 && fPrev === 1 && (fj0 === 3 || fj0 === 4 || (absJump <= 4 && fj0 === 2 && !inwardScale)))
+                )) ||
                 (_fingerOrderSign[fPair] === midiOrderReqSingle && gapSingle <= _reachDiffMax[fPair] && gapSingle >= _reachDiffMin[fPair]);
             }
             if (!legato) penalty += 8;
@@ -1948,7 +2128,7 @@ export function planFingersForRig(
   if (!options?.skipPreprocess) {
     planTransfers(poses, rig.sign, song);
     if (otherPoses && !concertFingering) {
-      clearInterleavedChords(poses, otherPoses, rig.sign);
+      clearInterleavedChords(poses, otherPoses, rig.sign, song);
       repositionHolds(poses, otherPoses, rig.sign, effBpm);
     }
   }
@@ -2431,7 +2611,7 @@ export class FingeringEngine {
 
   public solveHand(problem: FingeringProblem): FingeringSolution {
     const sign: 1 | -1 = problem.hand === 'right' ? 1 : -1;
-    const poses = problem.poses ?? (problem.hand === 'left' ? buildTwoHandPosesForSong(problem.notes, 'left').leftPoses : buildTwoHandPosesForSong(problem.notes, 'right').rightPoses);
+    const poses = problem.poses ?? buildTwoHandPosesForSong(problem.notes, problem.hand, problem.song?.pedalEvents)[problem.hand === 'left' ? 'leftPoses' : 'rightPoses'];
     const songLike: PlanSongLike = problem.song?.notes ? problem.song : { bpm: problem.song?.bpm ?? problem.bpm, pedalEvents: problem.song?.pedalEvents ?? [], notes: problem.notes };
     planFingersForRig({ hand: problem.hand, sign, poses }, songLike, problem.otherPoses, { forbiddenAssignments: problem.forbiddenAssignments, penaltyOverrides: problem.penaltyOverrides, skipPreprocess: false });
     const fingerById = new Map<string, FingerNumber>();
@@ -2445,7 +2625,7 @@ export class FingeringEngine {
 
   public solveTwoHands(leftNotes: PlannedNote[], rightNotes: PlannedNote[], bpm: number, feedback?: ClosedLoopIKFeedback | null, song?: PlanSongLike): { leftPoses: PoseSegment[]; rightPoses: PoseSegment[] } {
     const combined = [...leftNotes, ...rightNotes].sort((a, b) => a.startBeat - b.startBeat);
-    const { leftPoses, rightPoses } = buildTwoHandPosesForSong(combined, 'both');
+    const { leftPoses, rightPoses } = buildTwoHandPosesForSong(combined, 'both', song?.pedalEvents);
     const songLike: PlanSongLike = song?.notes ? song : { bpm: song?.bpm ?? bpm, pedalEvents: song?.pedalEvents ?? [], notes: combined };
     const opts = feedback ? { forbiddenAssignments: feedback.forbiddenAssignments, penaltyOverrides: feedback.penaltyOverrides, skipPreprocess: false } : undefined;
     planFingersForRig({ hand: 'left', sign: -1, poses: leftPoses }, songLike, rightPoses, opts);
@@ -2483,7 +2663,7 @@ export class FingeringEngine {
   }
 
   public solveForSong(song: SongDefinition, mode: VisualizerSettings['handMode']): { leftPoses: HandPose[]; rightPoses: HandPose[]; displaySong: SongDefinition } {
-    const { leftPoses, rightPoses } = buildTwoHandPosesForSong(song.notes, mode);
+    const { leftPoses, rightPoses } = buildTwoHandPosesForSong(song.notes, mode, song.pedalEvents);
     planFingersForRig({ hand: 'left', sign: -1, poses: leftPoses }, song, rightPoses);
     planFingersForRig({ hand: 'right', sign: 1, poses: rightPoses }, song, leftPoses);
     const isConcert = hasConcertFingering(song);

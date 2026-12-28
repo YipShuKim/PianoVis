@@ -9,6 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -553,4 +554,26 @@ test('8. Shipped localized catalog JSON files cover 100% of IDs and pass script 
       }
     }
   }
+});
+
+test('Topbar HUD badges (key, time, tempo) and GitHub button stay visible on tablet/compact landscape breakpoints', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles/app.css'), 'utf8');
+
+  const bp1180 = css.match(/@media\s*\(max-width:\s*1180px\)\s*\{([\s\S]*?)\n\}/);
+  assert.ok(bp1180, 'Expected @media (max-width: 1180px) block in src/styles/app.css');
+  for (const cls of ['.hud-badge-key', '.hud-badge-time', '.hud-badge-tempo']) {
+    assert.equal(
+      bp1180[1].includes(cls),
+      false,
+      `@media (max-width: 1180px) must not hide ${cls}`,
+    );
+  }
+
+  const bp1220 = css.match(/@media\s*\(max-width:\s*1220px\)\s*\{([\s\S]*?)\n\}/);
+  assert.ok(bp1220, 'Expected @media (max-width: 1220px) block in src/styles/app.css');
+  assert.equal(
+    bp1220[1].includes('.btn-github-hud'),
+    false,
+    '@media (max-width: 1220px) must not hide .btn-github-hud',
+  );
 });

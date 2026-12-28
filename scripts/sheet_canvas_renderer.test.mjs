@@ -52,7 +52,8 @@ function createMockCtx() {
     textAlign: 'left',
     textBaseline: 'alphabetic',
     setTransform: rec('setTransform'),
-    clearRect: rec('clearRect'),
+    createLinearGradient: () => ({ addColorStop: rec('addColorStop') }),
+    fillRect: rec('fillRect'),
     translate: rec('translate'),
     beginPath: rec('beginPath'),
     closePath: rec('closePath'),
@@ -273,6 +274,11 @@ test('renderSheetTileToCanvas draws HiDPI tile with all engraving elements match
     assert.equal(canvas.style.width, '512px');
     assert.equal(canvas.style.height, '232px');
 
+    assert.deepEqual(ctx.calls.slice(1, 4), [
+      { name: 'addColorStop', args: [0, '#faf7f0'] },
+      { name: 'addColorStop', args: [1, '#f4ede0'] },
+      { name: 'fillRect', args: [0, 0, canvas.width, canvas.height] },
+    ]);
     const transforms = ctx.calls.filter((c) => c.name === 'setTransform');
     assert.equal(transforms.length, 2);
     const [a, b, c, d, e, f] = transforms[1].args;

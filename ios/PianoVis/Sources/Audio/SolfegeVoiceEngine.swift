@@ -23,7 +23,7 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
     private static let phaseFFTSize = 512
     private static let ln10Over20: Double = log(10.0) / 20.0
     private static let twoPi: Double = 2.0 * Double.pi
-    private static let commandCapacity = 16
+    private static let commandCapacity = 128
     private static let syllableCount = 7
 
     private static let syllableNames: [String] = ["do", "re", "mi", "fa", "sol", "la", "si"]
@@ -127,6 +127,101 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
         }
     }
 
+    // MARK: - Zero-ARC Raw Bank Views (Real-Time Thread Read-Only)
+
+    private struct RawOnsetView {
+        var frameCount: Int = 1
+        var vot: Int = 0
+        var gainDb: UnsafePointer<Float>? = nil
+        var cents: UnsafePointer<Float>? = nil
+        var shapeDb: UnsafePointer<Float>? = nil
+        var noiseDb: UnsafePointer<Float>? = nil
+    }
+
+    private struct RawAnchorView {
+        var midi: Double = 62.0
+        var envLength: Int = 2
+        var env: UnsafePointer<Float>? = nil
+        var lowPeakDb: Double = -60.0
+        var onset: RawOnsetView = RawOnsetView()
+    }
+
+    private struct RawSyllableView {
+        var anchors: UnsafePointer<RawAnchorView>? = nil
+        var count: Int = 0
+    }
+
+    private struct RawBankView {
+        var envStepHz: Double = 40.0
+        var envBins: Int = 176
+        var maxHz: Double = 7000.0
+        var frameSec: Double = 0.005
+        var shapeLog0: Double = 0.0
+        var shapeStep: Double = 1.0
+        var syllables: UnsafePointer<RawSyllableView>? = nil
+        var syllableCount: Int = 0
+    }
+
+    /// Precomputed bandpass biquad coefficients and RMS normalization gains built
+    /// off the audio render thread so real-time rate/bank switches copy 48 Doubles.
+    private final class CompiledNoiseCalibration {
+        let sampleRate: Double
+        let coef: UnsafeMutablePointer<Double>
+        let norm: UnsafeMutablePointer<Double>
+
+        init(sampleRate: Double, edges: [Double]) {
+            self.sampleRate = sampleRate
+            let coefCount = SolfegeVoiceEngine.noiseBandCount * 5
+            self.coef = UnsafeMutablePointer<Double>.allocate(capacity: coefCount)
+            self.norm = UnsafeMutablePointer<Double>.allocate(capacity: SolfegeVoiceEngine.noiseBandCount)
+            for idx in 0..<coefCount { self.coef[idx] = 0.0 }
+            for idx in 0..<SolfegeVoiceEngine.noiseBandCount { self.norm[idx] = 1.0 }
+
+            guard edges.count >= SolfegeVoiceEngine.noiseBandCount + 1 else { return }
+            for b in 0..<SolfegeVoiceEngine.noiseBandCount {
+                let lo = edges[b]
+                let hi = min(edges[b + 1], sampleRate * 0.45)
+                let fc = sqrt(lo * max(hi, lo * 1.2))
+                let q = SolfegeVoiceEngine.clampStatic(fc / max(hi - lo, 50.0), lo: 0.5, hi: 8.0)
+                let w0 = SolfegeVoiceEngine.twoPi * min(fc, sampleRate * 0.45) / sampleRate
+                let alpha = sin(w0) / (2.0 * q)
+                let a0 = 1.0 + alpha
+                let co = b * 5
+                coef[co] = alpha / a0
+                coef[co + 1] = 0.0
+                coef[co + 2] = -alpha / a0
+                coef[co + 3] = (-2.0 * cos(w0)) / a0
+                coef[co + 4] = (1.0 - alpha) / a0
+
+                // Calibrate bandpass RMS on white noise offline.
+                var z1: Double = 0.0
+                var z2: Double = 0.0
+                var acc: Double = 0.0
+                var seed: UInt32 = UInt32(1234 + b)
+                let count = 4096
+                for idx in 0..<count {
+                    seed ^= seed << 13
+                    seed ^= seed >> 17
+                    seed ^= seed << 5
+                    let x = (Double(seed) / 4294967296.0) * 2.0 - 1.0
+                    let y = coef[co] * x + z1
+                    z1 = coef[co + 1] * x - coef[co + 3] * y + z2
+                    z2 = coef[co + 2] * x - coef[co + 4] * y
+                    if idx > 512 {
+                        acc += y * y
+                    }
+                }
+                let rms = sqrt(acc / Double(count - 513))
+                norm[b] = rms > 1e-9 ? (1.0 / rms) : 0.0
+            }
+        }
+
+        deinit {
+            coef.deallocate()
+            norm.deallocate()
+        }
+    }
+
     private final class CompiledVoiceBank {
         let envStepHz: Double
         let envBins: Int
@@ -137,6 +232,9 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
         let noiseEdgesHz: [Double]
         /// Indexed by syllable 0..6 (`do..si`), sorted ascending by `midi`.
         let anchorsBySyllable: [[CompiledAnchor]]
+        private let rawAnchorBuffers: [(ptr: UnsafeMutablePointer<RawAnchorView>, count: Int)]
+        private let rawSyllableBuffer: UnsafeMutablePointer<RawSyllableView>
+        let rawView: RawBankView
 
         init(
             envStepHz: Double,
@@ -156,14 +254,95 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
             self.shapeStep = (log2(lastEdge) - log2(firstEdge)) / Double(SolfegeVoiceEngine.shapeBandCount)
             self.noiseEdgesHz = noiseEdgesHz
             self.anchorsBySyllable = anchorsBySyllable
+
+            let sylCount = anchorsBySyllable.count
+            let sylBuf = UnsafeMutablePointer<RawSyllableView>.allocate(capacity: max(1, sylCount))
+            var anchorBufs: [(ptr: UnsafeMutablePointer<RawAnchorView>, count: Int)] = []
+            anchorBufs.reserveCapacity(sylCount)
+
+            for sIdx in 0..<sylCount {
+                let anchors = anchorsBySyllable[sIdx]
+                let aCount = anchors.count
+                let aBuf = UnsafeMutablePointer<RawAnchorView>.allocate(capacity: max(1, aCount))
+                for aIdx in 0..<aCount {
+                    let anchor = anchors[aIdx]
+                    let onset = anchor.onset
+                    let rawOnset = RawOnsetView(
+                        frameCount: onset.frameCount,
+                        vot: onset.vot,
+                        gainDb: UnsafePointer(onset.gainDb),
+                        cents: UnsafePointer(onset.cents),
+                        shapeDb: UnsafePointer(onset.shapeDb),
+                        noiseDb: UnsafePointer(onset.noiseDb)
+                    )
+                    aBuf.advanced(by: aIdx).initialize(
+                        to: RawAnchorView(
+                            midi: anchor.midi,
+                            envLength: anchor.envLength,
+                            env: UnsafePointer(anchor.env),
+                            lowPeakDb: anchor.lowPeakDb,
+                            onset: rawOnset
+                        )
+                    )
+                }
+                if aCount == 0 {
+                    aBuf.initialize(to: RawAnchorView())
+                }
+                anchorBufs.append((ptr: aBuf, count: aCount))
+                sylBuf.advanced(by: sIdx).initialize(
+                    to: RawSyllableView(
+                        anchors: aCount > 0 ? UnsafePointer(aBuf) : nil,
+                        count: aCount
+                    )
+                )
+            }
+            if sylCount == 0 {
+                sylBuf.initialize(to: RawSyllableView())
+            }
+
+            self.rawAnchorBuffers = anchorBufs
+            self.rawSyllableBuffer = sylBuf
+            self.rawView = RawBankView(
+                envStepHz: envStepHz,
+                envBins: envBins,
+                maxHz: maxHz,
+                frameSec: frameSec,
+                shapeLog0: shapeLog0,
+                shapeStep: shapeStep,
+                syllables: sylCount > 0 ? UnsafePointer(sylBuf) : nil,
+                syllableCount: sylCount
+            )
+        }
+
+        deinit {
+            for buf in rawAnchorBuffers {
+                buf.ptr.deinitialize(count: max(1, buf.count))
+                buf.ptr.deallocate()
+            }
+            rawSyllableBuffer.deinitialize(count: max(1, anchorsBySyllable.count))
+            rawSyllableBuffer.deallocate()
         }
     }
 
     // MARK: - Command & Voice State Structs
 
+    /// Pure value-type command passed over the lock-free MPSC ring buffer (zero ARC).
+    private struct SolfegeCommand {
+        // 0 = singNote, 1 = stop, 2 = setConfig, 3 = prepareCalibration, 4 = installBank
+        var kind: UInt8 = 0
+        var enabled: Bool = false
+        var volumeGain: Float = 0.85
+        var midi: Double = 60.0
+        var syllableIndex: Int = 0
+        var durationSec: Double = 0.5
+        var velocity: Double = 0.8
+        var sampleRate: Double = 48_000.0
+        var bankView: RawBankView = RawBankView()
+        var noiseCoef: UnsafePointer<Double>? = nil
+        var noiseNorm: UnsafePointer<Double>? = nil
+    }
+
     private struct PendingCommand {
-        var isValid: Bool = false
-        var isStopAll: Bool = false
         var midi: Double = 60.0
         var syllableIndex: Int = 0
         var durationSec: Double = 0.5
@@ -227,28 +406,35 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
 
     // MARK: - Properties
 
-    private let commandLock = AudioUnfairLock()
-    private let bankLock = AudioUnfairLock()
+    // Non-real-time retention state (never touched by the audio render thread).
+    private let producerLock = AudioUnfairLock()
+    private var preparedSampleRate: Double
+    private var currentNoiseEdges: [Double]
+    private var retiredBanks: [CompiledVoiceBank] = []
+    private var retiredCalibrations: [CompiledNoiseCalibration] = []
+    private var bankLoadStarted: Bool = false
 
-    private var enabled: Bool = false
-    private var volumeGain: Float = 0.85
+    // Atomic mirrors for quick non-real-time gating in `singNote`.
+    private let enabledAtomic = AudioAtomicInt32(0)
+    private let volumeAtomic = AudioAtomicFloat(0.85)
 
-    private var sampleRate: Double = 44_100.0
-    private var controlDt: Double = Double(controlBlockSize) / 44_100.0
+    // MPSC lock-free ring buffer: external callers serialize among themselves while
+    // the CoreAudio render thread drains 100% lock-free and wait-free.
+    private let externalCommandRing = AudioCommandRingBuffer<SolfegeCommand>(
+        capacity: SolfegeVoiceEngine.commandCapacity,
+        defaultElement: SolfegeCommand(),
+        useProducerLock: true
+    )
+
+    // Real-time audio thread exclusive state (only mutated inside `drainExternalCommands` / `renderAddSlice` / `*Realtime`).
+    private var rtEnabled: Bool = false
+    private var rtVolumeGain: Float = 0.85
+    private var sampleRate: Double = 48_000.0
+    private var controlDt: Double = Double(controlBlockSize) / 48_000.0
     private var controlRemain: Int = 0
     private var renderTimeSec: Double = 0.0
     private var isIdle: Bool = true
-
-    // Command ring buffer (fixed capacity, zero heap allocation in render).
-    private let commandQueue: UnsafeMutablePointer<PendingCommand>
-    private var commandReadIndex: Int = 0
-    private var commandWriteIndex: Int = 0
-    private var commandCount: Int = 0
-
-    // Voice bank storage (never freed while audio thread might hold a pointer).
-    private var activeBank: CompiledVoiceBank
-    private var retiredBanks: [CompiledVoiceBank] = []
-    private var bankLoadStarted: Bool = false
+    private var rtBankView: RawBankView
 
     // Harmonic oscillator DSP buffers (pre-allocated once).
     private var phase: Double = 0.0
@@ -285,15 +471,18 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
 
     // MARK: - Init / Deinit
 
-    init(sampleRate: Double = 44_100.0) {
-        let validRate = sampleRate > 8_000 ? sampleRate : 44_100.0
+    init(sampleRate: Double = 48_000.0) {
+        let validRate = sampleRate > 8_000 ? sampleRate : 48_000.0
+        let initialBank = SolfegeVoiceEngine.buildFallbackBank()
+        let initialCalibration = CompiledNoiseCalibration(sampleRate: validRate, edges: initialBank.noiseEdgesHz)
+
+        self.preparedSampleRate = validRate
+        self.currentNoiseEdges = initialBank.noiseEdgesHz
+        self.retiredBanks = [initialBank]
+        self.retiredCalibrations = [initialCalibration]
+        self.rtBankView = initialBank.rawView
         self.sampleRate = validRate
         self.controlDt = Double(SolfegeVoiceEngine.controlBlockSize) / validRate
-
-        commandQueue = UnsafeMutablePointer<PendingCommand>.allocate(capacity: SolfegeVoiceEngine.commandCapacity)
-        for idx in 0..<SolfegeVoiceEngine.commandCapacity {
-            commandQueue.advanced(by: idx).initialize(to: PendingCommand())
-        }
 
         let harmonicSlots = SolfegeVoiceEngine.maxHarmonics + 1
         harmonicAmp = UnsafeMutablePointer<Double>.allocate(capacity: harmonicSlots)
@@ -317,9 +506,9 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
         noiseGain = UnsafeMutablePointer<Double>.allocate(capacity: SolfegeVoiceEngine.noiseBandCount)
         deltaNoiseGain = UnsafeMutablePointer<Double>.allocate(capacity: SolfegeVoiceEngine.noiseBandCount)
         for idx in 0..<(SolfegeVoiceEngine.noiseBandCount * 2) { noiseState[idx] = 0.0 }
-        for idx in 0..<(SolfegeVoiceEngine.noiseBandCount * 5) { noiseCoef[idx] = 0.0 }
+        for idx in 0..<(SolfegeVoiceEngine.noiseBandCount * 5) { noiseCoef[idx] = initialCalibration.coef[idx] }
         for idx in 0..<SolfegeVoiceEngine.noiseBandCount {
-            noiseNorm[idx] = 1.0
+            noiseNorm[idx] = initialCalibration.norm[idx]
             noiseGain[idx] = 0.0
             deltaNoiseGain[idx] = 0.0
         }
@@ -334,14 +523,9 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
             fftRe[idx] = 0.0
             fftIm[idx] = 0.0
         }
-
-        activeBank = SolfegeVoiceEngine.buildFallbackBank()
-        configureNoiseBank(edges: activeBank.noiseEdgesHz)
     }
 
     deinit {
-        commandQueue.deinitialize(count: SolfegeVoiceEngine.commandCapacity)
-        commandQueue.deallocate()
         harmonicAmp.deallocate()
         harmonicDeltaAmp.deallocate()
         phaseCos.deallocate()
@@ -362,18 +546,32 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
     // MARK: - Public Controls
 
     func prepare(sampleRate: Double) {
-        let validRate = sampleRate > 8_000 ? sampleRate : 44_100.0
-        bankLock.withLock {
-            if abs(self.sampleRate - validRate) < 1.0 { return }
-            self.sampleRate = validRate
-            self.controlDt = Double(SolfegeVoiceEngine.controlBlockSize) / validRate
-            self.configureNoiseBank(edges: self.activeBank.noiseEdgesHz)
+        let validRate = sampleRate > 8_000 ? sampleRate : 48_000.0
+        let edgesToBuild: [Double]? = producerLock.withLock {
+            if abs(self.preparedSampleRate - validRate) < 1.0 { return nil }
+            return self.currentNoiseEdges
+        }
+        guard let edges = edgesToBuild else { return }
+
+        let calibration = CompiledNoiseCalibration(sampleRate: validRate, edges: edges)
+        producerLock.withLock {
+            if abs(self.preparedSampleRate - validRate) < 1.0 { return }
+            self.preparedSampleRate = validRate
+            self.retiredCalibrations.append(calibration)
+            self.externalCommandRing.enqueue(
+                SolfegeCommand(
+                    kind: 3,
+                    sampleRate: validRate,
+                    noiseCoef: UnsafePointer(calibration.coef),
+                    noiseNorm: UnsafePointer(calibration.norm)
+                )
+            )
         }
     }
 
     /// Loads `NativeData/audio/solfege/voice-bank.json` asynchronously on a background queue.
     func loadVoiceBankIfNeeded() {
-        let shouldStart = bankLock.withLock { () -> Bool in
+        let shouldStart = producerLock.withLock { () -> Bool in
             if bankLoadStarted { return false }
             bankLoadStarted = true
             return true
@@ -393,10 +591,21 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
             }
 
             let compiled = SolfegeVoiceEngine.compileBank(dto: dto)
-            self.bankLock.withLock {
-                self.retiredBanks.append(self.activeBank)
-                self.activeBank = compiled
-                self.configureNoiseBank(edges: compiled.noiseEdgesHz)
+            let targetRate = self.producerLock.withLock { self.preparedSampleRate }
+            let calibration = CompiledNoiseCalibration(sampleRate: targetRate, edges: compiled.noiseEdgesHz)
+            self.producerLock.withLock {
+                self.retiredBanks.append(compiled)
+                self.retiredCalibrations.append(calibration)
+                self.currentNoiseEdges = compiled.noiseEdgesHz
+                self.externalCommandRing.enqueue(
+                    SolfegeCommand(
+                        kind: 4,
+                        sampleRate: targetRate,
+                        bankView: compiled.rawView,
+                        noiseCoef: UnsafePointer(calibration.coef),
+                        noiseNorm: UnsafePointer(calibration.norm)
+                    )
+                )
             }
         }
     }
@@ -405,10 +614,15 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
         let clampedVol = Float(max(0.0, min(1.0, volume.isFinite ? volume : 0.85)))
         let shouldEnable = mode != .off
 
-        commandLock.withLock {
-            enabled = shouldEnable
-            volumeGain = clampedVol
-        }
+        enabledAtomic.store(shouldEnable ? 1 : 0)
+        volumeAtomic.store(clampedVol)
+        externalCommandRing.enqueue(
+            SolfegeCommand(
+                kind: 2,
+                enabled: shouldEnable,
+                volumeGain: clampedVol
+            )
+        )
 
         if shouldEnable {
             loadVoiceBankIfNeeded()
@@ -418,75 +632,104 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
     }
 
     func singNote(midi: Int, syllable: String, durationSec: Double, velocity: Double) {
-        let state = commandLock.withLock { (enabled, volumeGain) }
-        guard state.0 && state.1 > 0.001 else { return }
+        guard enabledAtomic.load() != 0 && volumeAtomic.load() > 0.001 else { return }
 
         let syllableIdx = SolfegeVoiceEngine.normalizeSyllableIndex(syllable)
         let foldedMidi = SolfegeVoiceEngine.foldToSingableRegister(midi: midi)
         let clampedDur = max(0.07, min(10.0, durationSec.isFinite ? durationSec : 0.45))
         let clampedVel = max(0.15, min(1.0, velocity.isFinite ? velocity : 0.8))
 
-        let cmd = PendingCommand(
-            isValid: true,
-            isStopAll: false,
-            midi: Double(foldedMidi),
-            syllableIndex: syllableIdx,
-            durationSec: clampedDur,
-            velocity: clampedVel
+        externalCommandRing.enqueue(
+            SolfegeCommand(
+                kind: 0,
+                midi: Double(foldedMidi),
+                syllableIndex: syllableIdx,
+                durationSec: clampedDur,
+                velocity: clampedVel
+            )
         )
-        enqueueCommand(cmd)
     }
 
     func stop() {
-        let cmd = PendingCommand(isValid: true, isStopAll: true)
-        enqueueCommand(cmd)
+        externalCommandRing.enqueue(SolfegeCommand(kind: 1))
     }
 
-    private func enqueueCommand(_ command: PendingCommand) {
-        commandLock.withLock {
-            if command.isStopAll {
-                commandReadIndex = 0
-                commandWriteIndex = 0
-                commandCount = 0
+    // MARK: - Real-Time Audio Render (Lock-Free, Zero Allocation, Zero ARC)
+
+    /// Drains all queued external commands on the CoreAudio real-time thread.
+    func drainExternalCommands() {
+        externalCommandRing.drain { cmd in
+            switch cmd.kind {
+            case 0:
+                applySingCommand(
+                    PendingCommand(
+                        midi: cmd.midi,
+                        syllableIndex: cmd.syllableIndex,
+                        durationSec: cmd.durationSec,
+                        velocity: cmd.velocity
+                    )
+                )
+            case 1:
+                applyStopCommand()
+            case 2:
+                rtEnabled = cmd.enabled
+                rtVolumeGain = cmd.volumeGain
+                if !cmd.enabled {
+                    applyStopCommand()
+                }
+            case 3:
+                applyCalibrationRealtime(
+                    sampleRate: cmd.sampleRate,
+                    noiseCoefPtr: cmd.noiseCoef,
+                    noiseNormPtr: cmd.noiseNorm
+                )
+            case 4:
+                if cmd.bankView.syllables != nil && cmd.bankView.syllableCount > 0 {
+                    rtBankView = cmd.bankView
+                }
+                applyCalibrationRealtime(
+                    sampleRate: cmd.sampleRate,
+                    noiseCoefPtr: cmd.noiseCoef,
+                    noiseNormPtr: cmd.noiseNorm
+                )
+            default:
+                break
             }
-            if commandCount == SolfegeVoiceEngine.commandCapacity {
-                commandReadIndex = (commandReadIndex + 1) % SolfegeVoiceEngine.commandCapacity
-                commandCount -= 1
-            }
-            commandQueue[commandWriteIndex] = command
-            commandWriteIndex = (commandWriteIndex + 1) % SolfegeVoiceEngine.commandCapacity
-            commandCount += 1
         }
     }
 
-    // MARK: - Real-Time Audio Render
+    /// Triggers a solfège note directly from the real-time sequencer thread at the exact sub-slice boundary.
+    func triggerNoteRealtime(midi: Int, syllableIndex: Int, durationSec: Double, velocity: Double) {
+        guard rtEnabled && rtVolumeGain > 0.001 else { return }
+        let clampedSyllable = max(0, min(SolfegeVoiceEngine.syllableCount - 1, syllableIndex))
+        let foldedMidi = SolfegeVoiceEngine.foldToSingableRegister(midi: midi)
+        let clampedDur = max(0.07, min(10.0, durationSec.isFinite ? durationSec : 0.45))
+        let clampedVel = max(0.15, min(1.0, velocity.isFinite ? velocity : 0.8))
+        applySingCommand(
+            PendingCommand(
+                midi: Double(foldedMidi),
+                syllableIndex: clampedSyllable,
+                durationSec: clampedDur,
+                velocity: clampedVel
+            )
+        )
+    }
 
-    /// Renders mono singing vocal mixed cleanly into stereo `left`/`right` buffers (zero allocation).
-    func renderAdd(
+    /// Releases any currently singing vocal directly on the real-time sequencer thread.
+    func stopRealtime() {
+        applyStopCommand()
+    }
+
+    /// Renders a sub-slice of mono singing vocal mixed cleanly into stereo `left`/`right` buffers
+    /// without draining external commands (caller drains once per audio quantum).
+    func renderAddSlice(
         left: UnsafeMutablePointer<Float>,
         right: UnsafeMutablePointer<Float>?,
         frameCount: Int,
         masterGain: Float
     ) -> Bool {
-        guard bankLock.tryLock() else { return false }
-        defer { bankLock.unlock() }
-
-        let currentVol: Float
-        if commandLock.tryLock() {
-            currentVol = enabled ? volumeGain : 0.0
-            while commandCount > 0 {
-                let cmd = commandQueue[commandReadIndex]
-                commandReadIndex = (commandReadIndex + 1) % SolfegeVoiceEngine.commandCapacity
-                commandCount -= 1
-                if cmd.isValid {
-                    applyCommand(cmd)
-                }
-            }
-            commandLock.unlock()
-        } else {
-            currentVol = volumeGain
-        }
-
+        guard frameCount > 0 else { return false }
+        let currentVol: Float = rtEnabled ? rtVolumeGain : 0.0
         let effectiveGain = currentVol * masterGain
         if isIdle && !voice.isOn {
             renderTimeSec += Double(frameCount) / sampleRate
@@ -520,24 +763,63 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
         return producedAudio
     }
 
+    /// Convenience real-time render entry point that drains external commands and renders one quantum.
+    func renderAdd(
+        left: UnsafeMutablePointer<Float>,
+        right: UnsafeMutablePointer<Float>?,
+        frameCount: Int,
+        masterGain: Float
+    ) -> Bool {
+        drainExternalCommands()
+        return renderAddSlice(
+            left: left,
+            right: right,
+            frameCount: frameCount,
+            masterGain: masterGain
+        )
+    }
+
+    private func applyCalibrationRealtime(
+        sampleRate newRate: Double,
+        noiseCoefPtr: UnsafePointer<Double>?,
+        noiseNormPtr: UnsafePointer<Double>?
+    ) {
+        if newRate > 8_000 {
+            self.sampleRate = newRate
+            self.controlDt = Double(SolfegeVoiceEngine.controlBlockSize) / newRate
+        }
+        if let noiseCoefPtr {
+            let count = SolfegeVoiceEngine.noiseBandCount * 5
+            for idx in 0..<count {
+                noiseCoef[idx] = noiseCoefPtr[idx]
+            }
+        }
+        if let noiseNormPtr {
+            for idx in 0..<SolfegeVoiceEngine.noiseBandCount {
+                noiseNorm[idx] = noiseNormPtr[idx]
+            }
+        }
+    }
+
     // MARK: - SingerCore Control & Synthesis
 
-    private func applyCommand(_ cmd: PendingCommand) {
-        if cmd.isStopAll {
-            voice.onset.active = false
-            voice.onset.done = true
-            releaseVoice(at: renderTimeSec, tau: 0.015)
-            return
-        }
+    private func applyStopCommand() {
+        voice.onset.active = false
+        voice.onset.done = true
+        releaseVoice(at: renderTimeSec, tau: 0.015)
+    }
 
+    private func applySingCommand(_ cmd: PendingCommand) {
         let now = renderTimeSec
-        let bank = activeBank
+        let bank = rtBankView
         let rapid = cmd.durationSec < SolfegeVoiceEngine.rapidNoteSec
         let audible = voice.isOn && voice.levelState > 0.03
         let isLegato = voice.isOn && !voice.isReleased && (voice.noteEndTime >= now - SolfegeVoiceEngine.legatoGapSec)
 
         let anchorIdx = nearestAnchorIndex(syllableIndex: cmd.syllableIndex, midi: cmd.midi, bank: bank)
-        let anchor = bank.anchorsBySyllable[cmd.syllableIndex][anchorIdx]
+        guard let anchor = anchorView(syllableIndex: cmd.syllableIndex, anchorIndex: anchorIdx, bank: bank) else {
+            return
+        }
 
         let consDur: Double
         if isLegato {
@@ -752,7 +1034,7 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
     }
 
     private func updateControl(at blockTime: Double) {
-        let bank = activeBank
+        let bank = rtBankView
         let endTime = blockTime + controlDt
         let ctrlSteps = Double(SolfegeVoiceEngine.controlBlockSize)
 
@@ -810,10 +1092,13 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
         var scoopCents: Double = 0.0
         var shapeActive = false
 
-        if let pos = onsetFramePosition(at: endTime, bank: bank) {
-            let anchors = bank.anchorsBySyllable[voice.onset.syllableIndex]
-            let anchorIdx = min(voice.onset.anchorIndex, max(0, anchors.count - 1))
-            let onsetData = anchors[anchorIdx].onset
+        if let pos = onsetFramePosition(at: endTime, bank: bank),
+           let anchor = anchorView(syllableIndex: voice.onset.syllableIndex, anchorIndex: voice.onset.anchorIndex, bank: bank),
+           let gainDbPtr = anchor.onset.gainDb,
+           let centsPtr = anchor.onset.cents,
+           let shapeDbPtr = anchor.onset.shapeDb,
+           let noiseDbPtr = anchor.onset.noiseDb {
+            let onsetData = anchor.onset
             let idx = min(Int(pos), max(0, onsetData.frameCount - 2))
             let frac = pos - Double(idx)
             let postVotFrames = Double(onsetData.frameCount - 1 - onsetData.vot)
@@ -826,19 +1111,19 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
             let weight = (pos < Double(onsetData.vot) ? 1.0 : fadeIn) * legWin
             let depth = voice.onset.depth
 
-            let gVal = Double(onsetData.gainDb[idx]) + (Double(onsetData.gainDb[idx + 1]) - Double(onsetData.gainDb[idx])) * frac
+            let gVal = Double(gainDbPtr[idx]) + (Double(gainDbPtr[idx + 1]) - Double(gainDbPtr[idx])) * frac
             gainDbOffset = gVal * weight * depth
 
             if !voice.onset.isLegato && pos >= Double(onsetData.vot) {
-                let cVal = Double(onsetData.cents[idx]) + (Double(onsetData.cents[idx + 1]) - Double(onsetData.cents[idx])) * frac
+                let cVal = Double(centsPtr[idx]) + (Double(centsPtr[idx + 1]) - Double(centsPtr[idx])) * frac
                 scoopCents = 0.5 * weight * cVal
             }
 
             let dBase = idx * SolfegeVoiceEngine.shapeBandCount
             let dNext = (idx + 1) * SolfegeVoiceEngine.shapeBandCount
             for b in 0..<SolfegeVoiceEngine.shapeBandCount {
-                let d0 = Double(onsetData.shapeDb[dBase + b])
-                let d1 = Double(onsetData.shapeDb[dNext + b])
+                let d0 = Double(shapeDbPtr[dBase + b])
+                let d1 = Double(shapeDbPtr[dNext + b])
                 shapeScratch[b] = (d0 + (d1 - d0) * frac) * weight * depth
             }
             shapeActive = true
@@ -848,8 +1133,8 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
             let noiseWeight = pos < Double(onsetData.vot) ? legWin : weight
             let noiseWeightDb = 20.0 * log10(max(noiseWeight, 1e-3))
             for b in 0..<SolfegeVoiceEngine.noiseBandCount {
-                let n0 = Double(onsetData.noiseDb[nBase + b])
-                let n1 = Double(onsetData.noiseDb[nNext + b])
+                let n0 = Double(noiseDbPtr[nBase + b])
+                let n1 = Double(noiseDbPtr[nNext + b])
                 let topBandAtten = (b == SolfegeVoiceEngine.noiseBandCount - 1) ? -6.0 : 0.0
                 noiseDbScratch[b] = (n0 + (n1 - n0) * frac) + voice.onset.noiseDb + topBandAtten + noiseWeightDb
             }
@@ -1072,12 +1357,26 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
         return voice.glideFrom + (voice.glideTo - voice.glideFrom) * (0.5 - 0.5 * cos(Double.pi * ratio))
     }
 
-    private func nearestAnchorIndex(syllableIndex: Int, midi: Double, bank: CompiledVoiceBank) -> Int {
-        let anchors = bank.anchorsBySyllable[syllableIndex]
-        guard !anchors.isEmpty else { return 0 }
+    @inline(__always)
+    private func anchorView(syllableIndex: Int, anchorIndex: Int, bank: RawBankView) -> RawAnchorView? {
+        guard let sylPtr = bank.syllables, syllableIndex >= 0, syllableIndex < bank.syllableCount else {
+            return nil
+        }
+        let syl = sylPtr[syllableIndex]
+        guard let anchors = syl.anchors, syl.count > 0 else { return nil }
+        let clampedIdx = max(0, min(syl.count - 1, anchorIndex))
+        return anchors[clampedIdx]
+    }
+
+    private func nearestAnchorIndex(syllableIndex: Int, midi: Double, bank: RawBankView) -> Int {
+        guard let sylPtr = bank.syllables, syllableIndex >= 0, syllableIndex < bank.syllableCount else {
+            return 0
+        }
+        let syl = sylPtr[syllableIndex]
+        guard let anchors = syl.anchors, syl.count > 0 else { return 0 }
         var bestIdx = 0
         var bestDist = abs(anchors[0].midi - midi)
-        for idx in 1..<anchors.count {
+        for idx in 1..<syl.count {
             let dist = abs(anchors[idx].midi - midi)
             if dist < bestDist {
                 bestDist = dist
@@ -1087,12 +1386,15 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
         return bestIdx
     }
 
-    private func lookupRegister(syllableIndex: Int, pitch: Double, bank: CompiledVoiceBank) -> RegisterPair {
-        let anchors = bank.anchorsBySyllable[syllableIndex]
-        guard !anchors.isEmpty else {
+    private func lookupRegister(syllableIndex: Int, pitch: Double, bank: RawBankView) -> RegisterPair {
+        guard let sylPtr = bank.syllables, syllableIndex >= 0, syllableIndex < bank.syllableCount else {
             return RegisterPair()
         }
-        if anchors.count == 1 || pitch <= anchors[0].midi {
+        let syl = sylPtr[syllableIndex]
+        guard let anchors = syl.anchors, syl.count > 0 else {
+            return RegisterPair()
+        }
+        if syl.count == 1 || pitch <= anchors[0].midi {
             return RegisterPair(
                 syllableIndex: syllableIndex,
                 indexA: 0,
@@ -1101,7 +1403,7 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
                 lowPeakDb: anchors[0].lowPeakDb
             )
         }
-        let lastIdx = anchors.count - 1
+        let lastIdx = syl.count - 1
         if pitch >= anchors[lastIdx].midi {
             return RegisterPair(
                 syllableIndex: syllableIndex,
@@ -1127,23 +1429,29 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
         )
     }
 
-    private func envelopeDb(anchor: CompiledAnchor, freq: Double, bank: CompiledVoiceBank) -> Double {
+    private func envelopeDb(anchor: RawAnchorView, freq: Double, bank: RawBankView) -> Double {
+        guard let envPtr = anchor.env, anchor.envLength >= 2 else { return -60.0 }
         if freq >= bank.maxHz {
-            return Double(anchor.env[anchor.envLength - 1]) - 12.0 * log2(freq / bank.maxHz)
+            return Double(envPtr[anchor.envLength - 1]) - 12.0 * log2(freq / bank.maxHz)
         }
         let x = max(0.0, freq / bank.envStepHz)
         let idx = min(Int(x), anchor.envLength - 2)
         let frac = x - Double(idx)
-        let e0 = Double(anchor.env[idx])
-        let e1 = Double(anchor.env[idx + 1])
+        let e0 = Double(envPtr[idx])
+        let e1 = Double(envPtr[idx + 1])
         return e0 + (e1 - e0) * frac
     }
 
-    private func registerEnvDb(reg: RegisterPair, freq: Double, bank: CompiledVoiceBank) -> Double {
-        let anchors = bank.anchorsBySyllable[reg.syllableIndex]
-        let ea = envelopeDb(anchor: anchors[reg.indexA], freq: freq, bank: bank)
+    private func registerEnvDb(reg: RegisterPair, freq: Double, bank: RawBankView) -> Double {
+        guard let anchorA = anchorView(syllableIndex: reg.syllableIndex, anchorIndex: reg.indexA, bank: bank) else {
+            return -60.0
+        }
+        let ea = envelopeDb(anchor: anchorA, freq: freq, bank: bank)
         if reg.weight == 0.0 { return ea }
-        let eb = envelopeDb(anchor: anchors[reg.indexB], freq: freq, bank: bank)
+        guard let anchorB = anchorView(syllableIndex: reg.syllableIndex, anchorIndex: reg.indexB, bank: bank) else {
+            return ea
+        }
+        let eb = envelopeDb(anchor: anchorB, freq: freq, bank: bank)
         return ea + (eb - ea) * reg.weight
     }
 
@@ -1159,12 +1467,12 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
         return ratio >= 1.0 ? 0.0 : (0.5 + 0.5 * cos(Double.pi * ratio))
     }
 
-    private func onsetFramePosition(at timeSec: Double, bank: CompiledVoiceBank) -> Double? {
+    private func onsetFramePosition(at timeSec: Double, bank: RawBankView) -> Double? {
         guard voice.onset.active && !voice.onset.done else { return nil }
-        let anchors = bank.anchorsBySyllable[voice.onset.syllableIndex]
-        guard !anchors.isEmpty else { return nil }
-        let anchorIdx = min(voice.onset.anchorIndex, anchors.count - 1)
-        let src = anchors[anchorIdx].onset
+        guard let anchor = anchorView(syllableIndex: voice.onset.syllableIndex, anchorIndex: voice.onset.anchorIndex, bank: bank) else {
+            return nil
+        }
+        let src = anchor.onset
 
         var pos: Double
         if timeSec < voice.onset.targetTime {
@@ -1182,7 +1490,7 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
     }
 
     private func computeTargetPhases(syllableIndex: Int, pitch: Double) {
-        let bank = activeBank
+        let bank = rtBankView
         let reg = lookupRegister(syllableIndex: syllableIndex, pitch: pitch, bank: bank)
         let n = SolfegeVoiceEngine.phaseFFTSize
         let half = n >> 1
@@ -1220,47 +1528,11 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
         }
     }
 
-    private func configureNoiseBank(edges: [Double]) {
-        guard edges.count >= SolfegeVoiceEngine.noiseBandCount + 1 else { return }
-        for b in 0..<SolfegeVoiceEngine.noiseBandCount {
-            let lo = edges[b]
-            let hi = min(edges[b + 1], sampleRate * 0.45)
-            let fc = sqrt(lo * max(hi, lo * 1.2))
-            let q = clamp(fc / max(hi - lo, 50.0), lo: 0.5, hi: 8.0)
-            let w0 = SolfegeVoiceEngine.twoPi * min(fc, sampleRate * 0.45) / sampleRate
-            let alpha = sin(w0) / (2.0 * q)
-            let a0 = 1.0 + alpha
-            let co = b * 5
-            noiseCoef[co] = alpha / a0
-            noiseCoef[co + 1] = 0.0
-            noiseCoef[co + 2] = -alpha / a0
-            noiseCoef[co + 3] = (-2.0 * cos(w0)) / a0
-            noiseCoef[co + 4] = (1.0 - alpha) / a0
-
-            // Calibrate bandpass RMS on white noise.
-            var z1: Double = 0.0
-            var z2: Double = 0.0
-            var acc: Double = 0.0
-            var seed: UInt32 = UInt32(1234 + b)
-            let count = 4096
-            for idx in 0..<count {
-                seed ^= seed << 13
-                seed ^= seed >> 17
-                seed ^= seed << 5
-                let x = (Double(seed) / 4294967296.0) * 2.0 - 1.0
-                let y = noiseCoef[co] * x + z1
-                z1 = noiseCoef[co + 1] * x - noiseCoef[co + 3] * y + z2
-                z2 = noiseCoef[co + 2] * x - noiseCoef[co + 4] * y
-                if idx > 512 {
-                    acc += y * y
-                }
-            }
-            let rms = sqrt(acc / Double(count - 513))
-            noiseNorm[b] = rms > 1e-9 ? (1.0 / rms) : 0.0
-        }
-    }
-
     // MARK: - Math & Normalization Utilities
+
+    private static func clampStatic(_ value: Double, lo: Double, hi: Double) -> Double {
+        value < lo ? lo : (value > hi ? hi : value)
+    }
 
     private func nextControlRandom() -> Double {
         controlRngSeed ^= controlRngSeed << 13
@@ -1350,14 +1622,14 @@ final class SolfegeVoiceEngine: @unchecked Sendable {
         }
     }
 
-    private static func foldToSingableRegister(midi: Int) -> Int {
+    static func foldToSingableRegister(midi: Int) -> Int {
         var folded = midi
         while folded < 48 { folded += 12 }
         while folded > 77 { folded -= 12 }
         return folded
     }
 
-    private static func normalizeSyllableIndex(_ raw: String) -> Int {
+    static func normalizeSyllableIndex(_ raw: String) -> Int {
         let cleaned = raw
             .lowercased()
             .trimmingCharacters(in: .whitespacesAndNewlines)

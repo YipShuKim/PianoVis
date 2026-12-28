@@ -1146,13 +1146,13 @@ export const SONG_META_EN_POP_EXTRA: SongEnglishSourceMap = {
     practiceTips: ["The small E4-B3-C4 circle changes slightly each time. Sing it as single notes first, then add the rest.", "Link the low left-hand notes A2, D3, E3 first, then the two-note chords; with this many notes, start at half speed."],
   },
   "pop-famous-gem-paomo": {
-    techniqueFocus: ["White-key legato phrasing and balance", "Clear right-hand melody voicing", "Clean damper-pedal changes"],
+    techniqueFocus: ["Pickup eighth-note phrasing", "Delicate upper-register dyad echoes", "Chorus bass octaves and clean pedaling"],
     eraOrStyle: "Pop - Dramatic Piano Ballad",
     year: "2012",
     originalLang: "Mandarin",
     catalogOpus: "Album \"Xposed\"",
-    detailedIntro: "Bubble is a song from G.E.M.'s 2012 album Xposed, written and composed by her.\n\nThe piano version opens with the right hand pounding adjacent-note chords, E5+F5 and C5+D5, while the left hand repeats E3 four times before dropping to D3 and returning to E3 and F3.",
-    practiceTips: ["E5+F5 and C5+D5 are neighbouring notes played together. Practise each slowly until both sound at once, then join them.", "Dynamics stay between p and mf, so keep that restraint. Play the four repeated left-hand E3s evenly before moving on."],
+    detailedIntro: "Bubble is a signature ballad from G.E.M.'s 2012 album Xposed, written and composed by her.\n\nThis solo piano version is set in C Major (4/4, 68 BPM, ~4:12) with 71 full bars plus a 1.5-beat pickup, 1,284 notes, and 112 pedal events spanning D1 to G6. It opens with three pickup eighth notes on E4 entering the verse over warm D3+F3 and G2+D3+F3 harmonies with soft D5+F5 bell-like echoes, before expanding into powerful low bass octaves and an f-level chorus climax.",
+    practiceTips: ["Shape the three opening pickup E4 eighth notes softly and land cleanly on beat 1 with D3+F3 and E4-D4.", "Keep the upper D5+F5 echo dyads gentle in the verse so the middle-register vocal melody stays clear.", "Re-pedal cleanly across the 112 changes during the chorus as the left hand drives through low octaves from C2/C3 down to A1/A2."],
   },
   "pop-famous-gem-guangnian": {
     techniqueFocus: ["White-key legato phrasing and balance", "Clear right-hand melody voicing", "Clean damper-pedal changes"],

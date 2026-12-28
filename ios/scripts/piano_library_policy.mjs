@@ -420,6 +420,19 @@ const EOP_CLASSICAL_IDS = new Set([
   'cls-mendel-spring-song',
   'cls-schub-trout',
   'cls-offenbach-barcarolle',
+  'cls-elgar-pomp',
+  'cls-bizet-toreador',
+  'cls-teike-old-comrades',
+  'cls-jfwagner-double-eagle',
+  'cls-british-grenadiers',
+  'cls-marquina-espana-cani',
+  'cls-offenbach-can-can',
+  'cls-rossini-william-tell',
+  'cls-jessel-tin-soldiers',
+  'cls-sousa-stars-stripes',
+  'cls-agapkin-slavianka',
+  'cls-meacham-american-patrol',
+  'cls-joplin-felicity-rag',
 ]);
 
 const MUTOPIA_CLASSICAL_IDS = new Set([
@@ -554,6 +567,8 @@ const PIANO_LED_IDS = new Set([
   'adele-all-i-ask',
   'sia-unstoppable',
   'lady-gaga-always-remember-us-this-way',
+  'mod-beethoven-virus',
+  'mod-bond-victory',
 ]);
 
 const LYNRI_IDS = new Set([
@@ -588,6 +603,25 @@ const LYNRI_IDS = new Set([
   'ost-sadness-sorrow',
   'mod-ext-yiruma-reason',
   'ost-piano-katawaredoki',
+  'mod-yiruma-reminiscent',
+  'ost-oscar-oppenheimer-music',
+  'mod-rach-paganini-var18',
+  'mod-yiruma-love-me',
+  'ost-star-wars-imperial-march',
+  'ost-oscar-titanic-portrait',
+  'ost-zimmer-interstellar-first-step',
+  'mod-liszt-rhap06-arr',
+  'mod-saint-saens-danse-macabre',
+  'mod-turkish-march-jazz',
+  'mod-volodos-turkish-march',
+  'ost-film-james-bond-theme',
+  'ost-oscar-mission-impossible',
+  'ost-oscar-reflection-mulan',
+  'ost-oscar-skyfall',
+  'ost-oscar-surface-pressure',
+  'ost-game-hopes-dreams',
+  'ost-game-true-hero',
+  'ost-game-his-theme',
 ]);
 
 const ADL_PIANO_MIDI_IDS = new Set([

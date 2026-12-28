@@ -4,11 +4,7 @@ import SceneKit
 import UIKit
 import simd
 
-/// Pre-allocated, auto-growing, zero-churn 3D waterfall cascade matched 1:1 with the 88 piano keys.
-/// Collapses all visible chamfered note bars, leading `tip` strips, scrolling measure/beat
-/// grid lines, impact `spark` blooms, finger badges (`L|1..5`, `R|1..5`), and dynamic
-/// solfege/note/jianpu/chord badges into single dynamic batched `SCNNode`s backed by
-/// 3-slot shared `MTLBuffer` rings that grow on demand with no hard upper cap.
+/// 音柱、网格、触键光晕和音符标志各自合批绘制，复用可扩容的三组缓冲区。
 final class WaterfallNotes3DNode: SCNNode {
     static let runwayLength: Float = 13.5
     static let runwayTiltX: Float = 0.14
@@ -29,7 +25,7 @@ final class WaterfallNotes3DNode: SCNNode {
     private static let chordBadgeHeight: Float = 0.33
     private static let minChordHeight: Float = 0.21
     private static let atlasCols: Int = 5
-    private static let atlasRows: Int = 2
+    private static let atlasRows: Int = 4
     private static let atlasCellPx: CGFloat = 128
 
     // Linear-space hand colors matching PianoKeyboard3D.ts (COLOR_RH / COLOR_LH) with deep midnight horizon
@@ -576,18 +572,9 @@ final class WaterfallNotes3DNode: SCNNode {
         }
 
         private func rasterizeAndUpload(hand: Hand, text: String, allowGrow: Bool) -> AtlasUVEntry? {
-            let isRight = hand == .right
-            let heightPx = rowHeight
-            let fontSize: CGFloat = text.count <= 1 ? 44 : (text.count <= 2 ? 36 : 30)
-            let font = UIFont.systemFont(ofSize: fontSize, weight: .heavy)
-            let attrs: [NSAttributedString.Key: Any] = [
-                .font: font,
-                .foregroundColor: isRight
-                    ? UIColor(red: 0.996, green: 0.953, blue: 0.780, alpha: 1.0) // #fef3c7
-                    : UIColor(red: 0.878, green: 0.949, blue: 0.996, alpha: 1.0), // #e0f2fe
-            ]
-            let textSize = (text as NSString).size(withAttributes: attrs)
-            let widthPx = max(heightPx, min(280, Int(ceil(textSize.width + 32))))
+            let badge = StageLabelRasterizer.Badge(hand: hand, text: text, kind: .waterfall)
+            let heightPx = Int(badge.size.height)
+            let widthPx = Int(badge.size.width)
 
             if cursorX + widthPx + pad > atlasWidth {
                 cursorX = pad
@@ -606,80 +593,22 @@ final class WaterfallNotes3DNode: SCNNode {
             let py = cursorY
             cursorX += widthPx + pad
 
-            let size = CGSize(width: widthPx, height: heightPx)
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1.0
-            format.opaque = false
-            format.preferredRange = .standard
-            let renderer = UIGraphicsImageRenderer(size: size, format: format)
-            let image = renderer.image { ctx in
-                let cg = ctx.cgContext
-                cg.clear(CGRect(origin: .zero, size: size))
-
-                let insetRect = CGRect(origin: .zero, size: size).insetBy(dx: 5, dy: 5)
-                let pillPath = UIBezierPath(roundedRect: insetRect, cornerRadius: insetRect.height * 0.5)
-
-                let fillColor = isRight
-                    ? UIColor(red: 28.0 / 255.0, green: 17.0 / 255.0, blue: 3.0 / 255.0, alpha: 0.88)
-                    : UIColor(red: 4.0 / 255.0, green: 22.0 / 255.0, blue: 34.0 / 255.0, alpha: 0.88)
-                fillColor.setFill()
-                pillPath.fill()
-
-                let strokeColor = isRight
-                    ? UIColor(red: 253.0 / 255.0, green: 224.0 / 255.0, blue: 71.0 / 255.0, alpha: 0.94)
-                    : UIColor(red: 125.0 / 255.0, green: 211.0 / 255.0, blue: 252.0 / 255.0, alpha: 0.94)
-                strokeColor.setStroke()
-                pillPath.lineWidth = 4.0
-                pillPath.stroke()
-
-                let textRect = CGRect(
-                    x: (size.width - textSize.width) * 0.5,
-                    y: (size.height - textSize.height) * 0.5 + 1.0,
-                    width: textSize.width,
-                    height: textSize.height
-                )
-                (text as NSString).draw(in: textRect, withAttributes: attrs)
+            let bytesPerRow = widthPx * 4
+            let needed = bytesPerRow * heightPx
+            if pendingPixelScratch.count < needed {
+                pendingPixelScratch = [UInt8](repeating: 0, count: needed)
             }
-
-            if let tex = texture, let cgImage = image.cgImage {
-                let bytesPerRow = widthPx * 4
-                let needed = bytesPerRow * heightPx
-                if pendingPixelScratch.count < needed {
-                    pendingPixelScratch = [UInt8](repeating: 0, count: needed)
-                }
-                let colorSpace = CGColorSpaceCreateDeviceRGB()
-                let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
-                let drawn = pendingPixelScratch.withUnsafeMutableBytes { rawBuf -> Bool in
-                    guard let base = rawBuf.baseAddress,
-                          let ctx = CGContext(
-                              data: base,
-                              width: widthPx,
-                              height: heightPx,
-                              bitsPerComponent: 8,
-                              bytesPerRow: bytesPerRow,
-                              space: colorSpace,
-                              bitmapInfo: bitmapInfo
-                          )
-                    else {
-                        return false
-                    }
-                    ctx.clear(CGRect(x: 0, y: 0, width: widthPx, height: heightPx))
-                    ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: widthPx, height: heightPx))
-                    return true
-                }
-                if drawn {
-                    pendingPixelScratch.withUnsafeBytes { rawBuf in
-                        if let base = rawBuf.baseAddress {
-                            tex.replace(
-                                region: MTLRegionMake2D(px, py, widthPx, heightPx),
-                                mipmapLevel: 0,
-                                withBytes: base,
-                                bytesPerRow: bytesPerRow
-                            )
-                        }
-                    }
-                }
+            guard let tex = texture else { return nil }
+            let drawn = pendingPixelScratch.withUnsafeMutableBytes { rawBuf -> Bool in
+                guard let base = rawBuf.baseAddress,
+                      let cg = StageLabelRasterizer.context(width: widthPx, height: heightPx, data: base)
+                else { return false }
+                badge.draw(in: cg)
+                tex.replace(region: MTLRegionMake2D(px, py, widthPx, heightPx), mipmapLevel: 0,
+                            withBytes: base, bytesPerRow: bytesPerRow)
+                return true
             }
+            guard drawn else { return nil }
 
             let invW = 1.0 / Float(atlasWidth)
             let invH = 1.0 / Float(atlasHeight)
@@ -703,19 +632,16 @@ final class WaterfallNotes3DNode: SCNNode {
     private let strikeRailMaterial = SCNMaterial()
     private let strikeHaloMaterial = SCNMaterial()
     private let sparkImage: UIImage
-    private let tipImage: UIImage
     private let whitePixelImage: UIImage
-    private let fingerBadgeAtlasImage: UIImage
+    private let fingerBadgeAtlasImage: CGImage
 
     private let barMaterial = SCNMaterial()
-    private let tipMaterial = SCNMaterial()
     private let gridMaterial = SCNMaterial()
     private let sparkMaterial = SCNMaterial()
     private let fingerBadgeMaterial = SCNMaterial()
     private let dynamicBadgeMaterial = SCNMaterial()
 
     private let batchedBarsNode = SCNNode()
-    private let batchedTipsNode = SCNNode()
     private let batchedGridNode = SCNNode()
     private let batchedSparksNode = SCNNode()
     private let batchedFingerBadgesNode = SCNNode()
@@ -723,7 +649,6 @@ final class WaterfallNotes3DNode: SCNNode {
 
     private let unitBarTemplate: UnitBarTemplate
     private let barRing: DynamicMeshRing
-    private let tipRing: DynamicMeshRing
     private let gridRing: DynamicMeshRing
     private let sparkRing: DynamicMeshRing
     private let fingerBadgeRing: DynamicMeshRing
@@ -757,18 +682,6 @@ final class WaterfallNotes3DNode: SCNNode {
         var isBlack: Bool
     }
 
-    private struct PendingTip {
-        var x: Float
-        var y: Float
-        var z: Float
-        var halfW: Float
-        var halfD: Float
-        var r: Float
-        var g: Float
-        var b: Float
-        var a: Float
-    }
-
     private struct PendingGridLine {
         var y: Float
         var z: Float
@@ -792,7 +705,6 @@ final class WaterfallNotes3DNode: SCNNode {
     }
 
     private var pendingBars: [PendingBar] = []
-    private var pendingTips: [PendingTip] = []
     private var pendingGridLines: [PendingGridLine] = []
     private var pendingSparks: [PendingSpark] = []
     private var pendingFingerBadges: [PendingQuad] = []
@@ -805,7 +717,8 @@ final class WaterfallNotes3DNode: SCNNode {
 
     // Chord symbol lookup & atlas context cache (recomputed only when song/mode changes)
     private var lastChordSongId: String = ""
-    private var lastChordHandBoth: Bool?
+    private var lastHandMode: HandPracticeMode?
+    private var shiftedNoteIds: Set<String> = []
     private var lastBadgeMode: NoteBadgeMode?
     private var lastSolfegeSystem: SolfegeSystem?
     private var songMaxNoteDuration: Double = 12.0
@@ -820,16 +733,16 @@ final class WaterfallNotes3DNode: SCNNode {
     private var beatColorLin: SIMD3<Float> = darkBeatLin
 
     override init() {
-        let sparkImg = Self.createSparkImage()
-        let tipImg = Self.createTipImage()
-        let whiteImg = Self.createWhitePixelImage()
+        // 场景由主线程创建；先记录显示倍率，静态纹理仍保持原有像素密度。
+        let textureScale = UIScreen.main.scale
+        let sparkImg = Self.createSparkImage(scale: textureScale)
+        let whiteImg = Self.createWhitePixelImage(scale: textureScale)
         let atlasImg = Self.createFingerBadgeAtlasImage()
-        let darkBg = Self.createBackdropImage(isDark: true)
-        let lightBg = Self.createBackdropImage(isDark: false)
+        let darkBg = Self.createBackdropImage(isDark: true, scale: textureScale)
+        let lightBg = Self.createBackdropImage(isDark: false, scale: textureScale)
         let template = Self.createUnitRibbonBarTemplate()
 
         self.sparkImage = sparkImg
-        self.tipImage = tipImg
         self.whitePixelImage = whiteImg
         self.fingerBadgeAtlasImage = atlasImg
         self.darkBackdropImage = darkBg
@@ -843,7 +756,6 @@ final class WaterfallNotes3DNode: SCNNode {
 
         // Configure shared batched materials
         Self.configureBarMaterial(barMaterial, whitePixelImage: whiteImg)
-        Self.configureTipMaterial(tipMaterial, tipImage: tipImg)
         Self.configureGridMaterial(gridMaterial)
         Self.configureSparkMaterial(sparkMaterial, sparkImage: sparkImg)
         Self.configureFingerBadgeMaterial(fingerBadgeMaterial, atlasImage: atlasImg)
@@ -862,18 +774,6 @@ final class WaterfallNotes3DNode: SCNNode {
             baseIndices: barBaseIndices,
             floatStride: Self.barFloatsPerVertex,
             hasNormal: true,
-            boundsMin: boundsMin,
-            boundsMax: boundsMax
-        )
-        self.tipRing = DynamicMeshRing(
-            device: device,
-            material: tipMaterial,
-            initialItems: Self.initialBarCapacity,
-            vertsPerItem: 4,
-            trisPerItem: 2,
-            baseIndices: quadBaseIndices,
-            floatStride: Self.quadFloatsPerVertex,
-            hasNormal: false,
             boundsMin: boundsMin,
             boundsMax: boundsMax
         )
@@ -930,7 +830,6 @@ final class WaterfallNotes3DNode: SCNNode {
         name = "WaterfallNotes3D"
 
         pendingBars.reserveCapacity(Self.initialBarCapacity)
-        pendingTips.reserveCapacity(Self.initialBarCapacity)
         pendingGridLines.reserveCapacity(Self.initialGridCapacity)
         pendingSparks.reserveCapacity(Self.initialSparkCapacity)
         pendingFingerBadges.reserveCapacity(Self.initialFingerBadgeCapacity)
@@ -981,9 +880,7 @@ final class WaterfallNotes3DNode: SCNNode {
             strikeHaloMaterial.blendMode = .alpha
         }
 
-        let effectBlend: SCNBlendMode = isDark ? .add : .alpha
-        tipMaterial.blendMode = effectBlend
-        sparkMaterial.blendMode = effectBlend
+        sparkMaterial.blendMode = isDark ? .add : .alpha
     }
 
     // MARK: - Frame Update (Zero Allocations on Steady-State Playback)
@@ -997,6 +894,7 @@ final class WaterfallNotes3DNode: SCNNode {
         song: SongDefinition,
         notes: [NoteEvent],
         activeNotes: [NoteEvent],
+        contactIds: [Int: String],
         settings: VisualizerSettings
     ) {
         let targetVisible = settings.mode == .waterfall
@@ -1013,9 +911,6 @@ final class WaterfallNotes3DNode: SCNNode {
             }
             if !batchedBarsNode.isHidden {
                 batchedBarsNode.isHidden = true
-            }
-            if !batchedTipsNode.isHidden {
-                batchedTipsNode.isHidden = true
             }
             if !batchedGridNode.isHidden {
                 batchedGridNode.isHidden = true
@@ -1051,7 +946,6 @@ final class WaterfallNotes3DNode: SCNNode {
         let songChanged = song.id != lastChordSongId
         if songChanged {
             lastChordSongId = song.id
-            lastChordHandBoth = nil
             var maxDur = 12.0
             for note in notes where note.durationBeats > maxDur {
                 maxDur = note.durationBeats
@@ -1063,13 +957,18 @@ final class WaterfallNotes3DNode: SCNNode {
                 pedalEvents: song.pedalEvents
             )
         }
+        if songChanged || lastHandMode != settings.handMode || lastBadgeMode != settings.noteBadgeMode {
+            shiftedNoteIds = settings.noteBadgeMode == .finger
+                ? HandPositionShift.detect(notes, handMode: settings.handMode).shiftedNoteIds
+                : []
+        }
         if songChanged || lastBadgeMode != settings.noteBadgeMode || lastSolfegeSystem != settings.solfegeSystem {
             lastBadgeMode = settings.noteBadgeMode
             lastSolfegeSystem = settings.solfegeSystem
             dynamicBadgeAtlas.reset()
         }
-        if lastChordHandBoth != isBothHands {
-            lastChordHandBoth = isBothHands
+        if songChanged || lastHandMode != settings.handMode {
+            lastHandMode = settings.handMode
             syncActiveChords(notes: notes, isBothHands: isBothHands)
         }
 
@@ -1079,7 +978,7 @@ final class WaterfallNotes3DNode: SCNNode {
         let lookaheadEnd = currentBeat + maxLookaheadBeats
 
         // 1. Dynamic strike rail pulse (halo boosted slightly on dark stage to match bloom removal)
-        let activeCount = Float(min(10, activeNotes.count))
+        let activeCount = Float(min(10, contactIds.count))
         let railBase: Float = isDarkTheme ? 0.74 : 0.82
         let railPulse = min(1.0, railBase + 0.06 * sin(pulsePhase * 0.5) + min(0.20, activeCount * 0.03))
         if abs(railPulse - lastRailPulse) > 0.006 {
@@ -1099,7 +998,6 @@ final class WaterfallNotes3DNode: SCNNode {
         let firstIdx = firstIndexWhereStartAtLeast(notes: notes, targetBeat: currentBeat - songMaxNoteDuration)
 
         pendingBars.removeAll(keepingCapacity: true)
-        pendingTips.removeAll(keepingCapacity: true)
         pendingFingerBadges.removeAll(keepingCapacity: true)
         pendingDynamicBadges.removeAll(keepingCapacity: true)
 
@@ -1120,7 +1018,7 @@ final class WaterfallNotes3DNode: SCNNode {
             if startBeat > lookaheadEnd {
                 break
             }
-            let endBeat = startBeat + max(0.05, note.durationBeats)
+            let endBeat = note.endBeat
             if endBeat <= currentBeat {
                 continue
             }
@@ -1128,8 +1026,12 @@ final class WaterfallNotes3DNode: SCNNode {
             if settings.handMode == .right && note.hand != .right { continue }
             guard note.midi >= PianoStageMetrics.minMidi, note.midi <= PianoStageMetrics.maxMidi else { continue }
 
+            // 同键重击时，只点亮当前手指按住的音符，踏板余音不再保留旧音柱。
+            let reached = startBeat <= currentBeat
+            let isActive = reached && contactIds[note.midi] == note.id
+            if settings.showHands && reached && !isActive { continue }
+
             let spec = PianoStageMetrics.keySpec(for: note.midi)
-            let isActive = startBeat <= currentBeat && endBeat > currentBeat
             let vel = settings.showDynamics ? PianoStageMetrics.normalizeVelocity(note.velocity) : 0.72
 
             let visibleStartBeat = max(currentBeat, startBeat)
@@ -1164,28 +1066,6 @@ final class WaterfallNotes3DNode: SCNNode {
                 isBlack: spec.isBlack
             ))
 
-            // Independent glowing leading-edge tip strip (culled beyond horizonFade <= 0.22)
-            if horizonFade > 0.22 {
-                let tipOpacity = (isActive ? 1.0 : (0.52 + vel * 0.28)) * horizonFade
-                if tipOpacity > 0.025 {
-                    let tipLength = min(0.11, barLength * 0.92)
-                    let tipCenterZ = -distFromStrike - min(0.06, barLength * 0.5)
-                    let baseTipColor = isRight ? Self.rhBrightLin : Self.lhBrightLin
-                    let tipColor = isDarkTheme ? simd_mix(baseTipColor, SIMD3<Float>(repeating: 1.0), SIMD3<Float>(repeating: isActive ? 0.48 : 0.24)) : baseTipColor
-                    pendingTips.append(PendingTip(
-                        x: spec.x,
-                        y: baseY + barHeight + 0.008,
-                        z: tipCenterZ,
-                        halfW: barWidth * 0.827 * 0.5,
-                        halfD: tipLength * 0.5,
-                        r: tipColor.x,
-                        g: tipColor.y,
-                        b: tipColor.z,
-                        a: tipOpacity
-                    ))
-                }
-            }
-
             // Finger badges and dynamic chord/solfege/note/jianpu badges both batch into single-draw-call atlases with no cap
             if showBadges {
                 let pinActiveOnWaterfall = isActive && !settings.showHands
@@ -1197,7 +1077,7 @@ final class WaterfallNotes3DNode: SCNNode {
                         let badgeAlpha = pinActiveOnWaterfall ? 0.96 : (horizonFade * 0.94)
                         if badgeAlpha > 0.02 {
                             let fingerIdx = max(0, min(4, note.finger - 1))
-                            let row = isRight ? 1 : 0
+                            let row = (isRight ? 1 : 0) + (shiftedNoteIds.contains(note.id) ? 2 : 0)
                             let u0 = Float(fingerIdx) / Float(Self.atlasCols)
                             let u1 = Float(fingerIdx + 1) / Float(Self.atlasCols)
                             let v0 = Float(row) / Float(Self.atlasRows)
@@ -1324,18 +1204,6 @@ final class WaterfallNotes3DNode: SCNNode {
             }
         }
 
-        // Commit batched leading tip strips (1 draw call)
-        tipRing.writeAndCommit(node: batchedTipsNode, itemCount: pendingTips.count) { outPtr in
-            var ptr = outPtr
-            for tip in pendingTips {
-                let x0 = tip.x - tip.halfW
-                let x1 = tip.x + tip.halfW
-                let zFront = tip.z + tip.halfD
-                let zBack = tip.z - tip.halfD
-                ptr = Self.writeXZQuad(ptr, x0: x0, x1: x1, y: tip.y, zFront: zFront, zBack: zBack, r: tip.r, g: tip.g, b: tip.b, a: tip.a)
-            }
-        }
-
         // Commit batched finger badges from shared atlas (1 draw call)
         fingerBadgeRing.writeAndCommit(node: batchedFingerBadgesNode, itemCount: pendingFingerBadges.count) { outPtr in
             var ptr = outPtr
@@ -1366,7 +1234,7 @@ final class WaterfallNotes3DNode: SCNNode {
 
         // 4. Gather & batch luminous impact sparks at the exact strike rail (z = 0.02)
         pendingSparks.removeAll(keepingCapacity: true)
-        for note in activeNotes {
+        for note in activeNotes where contactIds[note.midi] == note.id {
             if settings.handMode == .left && note.hand != .left { continue }
             if settings.handMode == .right && note.hand != .right { continue }
             guard note.midi >= PianoStageMetrics.minMidi, note.midi <= PianoStageMetrics.maxMidi else { continue }
@@ -1630,19 +1498,6 @@ final class WaterfallNotes3DNode: SCNNode {
         mat.setValue(NSNumber(value: Float(1.15)), forKey: "pvExposure")
     }
 
-    private static func configureTipMaterial(_ mat: SCNMaterial, tipImage: UIImage) {
-        mat.lightingModel = .constant
-        mat.diffuse.contents = tipImage
-        mat.blendMode = .add
-        mat.writesToDepthBuffer = false
-        mat.readsFromDepthBuffer = true
-        mat.isDoubleSided = false
-        mat.shaderModifiers = [
-            .geometry: quadColorGeometryModifier,
-            .fragment: maskTintFragmentModifier,
-        ]
-    }
-
     private static func configureGridMaterial(_ mat: SCNMaterial) {
         mat.lightingModel = .constant
         mat.diffuse.contents = UIColor.white
@@ -1668,7 +1523,7 @@ final class WaterfallNotes3DNode: SCNNode {
         ]
     }
 
-    private static func configureFingerBadgeMaterial(_ mat: SCNMaterial, atlasImage: UIImage) {
+    private static func configureFingerBadgeMaterial(_ mat: SCNMaterial, atlasImage: CGImage) {
         mat.lightingModel = .constant
         mat.diffuse.contents = atlasImage
         mat.blendMode = .alpha
@@ -1731,13 +1586,6 @@ final class WaterfallNotes3DNode: SCNNode {
         batchedBarsNode.renderingOrder = 1
         batchedBarsNode.boundingBox = (min: boundsMin, max: boundsMax)
         runwayNode.addChildNode(batchedBarsNode)
-
-        batchedTipsNode.name = "WaterfallTipsBatch"
-        batchedTipsNode.isHidden = true
-        batchedTipsNode.castsShadow = false
-        batchedTipsNode.renderingOrder = 4
-        batchedTipsNode.boundingBox = (min: boundsMin, max: boundsMax)
-        runwayNode.addChildNode(batchedTipsNode)
 
         batchedFingerBadgesNode.name = "WaterfallFingerBadgesBatch"
         batchedFingerBadgesNode.isHidden = true
@@ -1948,79 +1796,62 @@ final class WaterfallNotes3DNode: SCNNode {
 
     // MARK: - Procedural Textures & Finger Badge Atlas
 
-    private static func createFingerBadgeAtlasImage() -> UIImage {
+    static func createFingerBadgeAtlasImage() -> CGImage {
         let cell = atlasCellPx
         let size = CGSize(width: cell * CGFloat(atlasCols), height: cell * CGFloat(atlasRows))
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1.0
-        let renderer = UIGraphicsImageRenderer(size: size, format: format)
-        return renderer.image { ctx in
-            let cg = ctx.cgContext
-            cg.clear(CGRect(origin: .zero, size: size))
-
-            let font = UIFont.systemFont(ofSize: 68, weight: .heavy)
+        return StageLabelRasterizer.image(size: size) { cg in
             for row in 0..<atlasRows {
-                let isRight = row == 1
-                let fillColor = isRight
-                    ? UIColor(red: 28.0 / 255.0, green: 17.0 / 255.0, blue: 3.0 / 255.0, alpha: 0.88)
-                    : UIColor(red: 4.0 / 255.0, green: 22.0 / 255.0, blue: 34.0 / 255.0, alpha: 0.88)
+                let isRight = row % 2 == 1
+                let isShift = row >= 2
+                let fillColor: CGColor
+                if isShift {
+                    fillColor = isRight
+                        ? StageLabelRasterizer.color(26 / 255, 20 / 255, 8 / 255, 0.94)
+                        : StageLabelRasterizer.color(6 / 255, 24 / 255, 34 / 255, 0.94)
+                } else {
+                    fillColor = isRight
+                        ? StageLabelRasterizer.color(28 / 255, 17 / 255, 3 / 255, 0.88)
+                        : StageLabelRasterizer.color(4 / 255, 22 / 255, 34 / 255, 0.88)
+                }
                 let strokeColor = isRight
-                    ? UIColor(red: 253.0 / 255.0, green: 224.0 / 255.0, blue: 71.0 / 255.0, alpha: 0.94)
-                    : UIColor(red: 125.0 / 255.0, green: 211.0 / 255.0, blue: 252.0 / 255.0, alpha: 0.94)
-                let textColor = isRight
-                    ? UIColor(red: 0.996, green: 0.953, blue: 0.780, alpha: 1.0) // #fef3c7
-                    : UIColor(red: 0.878, green: 0.949, blue: 0.996, alpha: 1.0) // #e0f2fe
-                let attrs: [NSAttributedString.Key: Any] = [
-                    .font: font,
-                    .foregroundColor: textColor,
-                ]
-
+                    ? StageLabelRasterizer.color(253 / 255, 224 / 255, 71 / 255, 0.94)
+                    : StageLabelRasterizer.color(125 / 255, 211 / 255, 252 / 255, 0.94)
+                let textColor = isShift ? StageLabelRasterizer.color(204 / 255, 251 / 255, 241 / 255)
+                    : (isRight ? StageLabelRasterizer.color(0.996, 0.953, 0.780)
+                       : StageLabelRasterizer.color(0.878, 0.949, 0.996))
+                let outerStroke = isShift ? StageLabelRasterizer.color(45 / 255, 212 / 255, 191 / 255) : strokeColor
+                let innerStroke = isShift ? strokeColor.copy(alpha: 0.88) : nil
                 for col in 0..<atlasCols {
-                    let origin = CGPoint(x: CGFloat(col) * cell, y: CGFloat(row) * cell)
-                    let cellRect = CGRect(origin: origin, size: CGSize(width: cell, height: cell))
+                    let cellRect = CGRect(x: CGFloat(col) * cell, y: CGFloat(row) * cell, width: cell, height: cell)
                     let insetRect = cellRect.insetBy(dx: 8, dy: 8)
-                    let pillPath = UIBezierPath(roundedRect: insetRect, cornerRadius: insetRect.height * 0.5)
-                    fillColor.setFill()
-                    pillPath.fill()
-                    strokeColor.setStroke()
-                    pillPath.lineWidth = 6.0
-                    pillPath.stroke()
-
-                    let text = "\(col + 1)"
-                    let textSize = (text as NSString).size(withAttributes: attrs)
-                    let textRect = CGRect(
-                        x: cellRect.minX + (cell - textSize.width) * 0.5,
-                        y: cellRect.minY + (cell - textSize.height) * 0.5 + 1.0,
-                        width: textSize.width,
-                        height: textSize.height
-                    )
-                    (text as NSString).draw(in: textRect, withAttributes: attrs)
+                    StageLabelRasterizer.drawPill(in: cg, rect: insetRect, fill: fillColor, stroke: outerStroke,
+                                                  lineWidth: isShift ? 8 : 6, innerStroke: innerStroke)
+                    let label = StageLabelRasterizer.Label(text: "\(col + 1)", fontSize: 68, color: textColor)
+                    label.drawCentered(in: cellRect, context: cg)
                 }
             }
         }
     }
 
-    private static func createBackdropImage(isDark: Bool) -> UIImage {
+    private static func createBackdropImage(isDark: Bool, scale: CGFloat) -> UIImage {
         let size = CGSize(width: 2048, height: 256)
-        let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.image { ctx in
-            let cg = ctx.cgContext
+        return UIImage(cgImage: StageLabelRasterizer.image(size: size, scale: scale) { cg in
             let colorSpace = CGColorSpaceCreateDeviceRGB()
 
             let colors: [CGColor]
             if isDark {
                 colors = [
-                    UIColor(red: 0.024, green: 0.031, blue: 0.055, alpha: 1.0).cgColor, // #06080e
-                    UIColor(red: 0.024, green: 0.031, blue: 0.055, alpha: 1.0).cgColor, // #06080e
-                    UIColor(red: 0.020, green: 0.027, blue: 0.047, alpha: 1.0).cgColor, // #05070c
-                    UIColor(red: 0.016, green: 0.020, blue: 0.035, alpha: 1.0).cgColor, // #040509
+                    StageLabelRasterizer.color(0.024, 0.031, 0.055, 1.0), // #06080e
+                    StageLabelRasterizer.color(0.024, 0.031, 0.055, 1.0), // #06080e
+                    StageLabelRasterizer.color(0.020, 0.027, 0.047, 1.0), // #05070c
+                    StageLabelRasterizer.color(0.016, 0.020, 0.035, 1.0), // #040509
                 ]
             } else {
                 colors = [
-                    UIColor(red: 0.902, green: 0.918, blue: 0.949, alpha: 1.0).cgColor, // #e6eaf2
-                    UIColor(red: 0.886, green: 0.906, blue: 0.941, alpha: 1.0).cgColor, // #e2e7f0
-                    UIColor(red: 0.867, green: 0.890, blue: 0.933, alpha: 1.0).cgColor, // #dde3ee
-                    UIColor(red: 0.847, green: 0.875, blue: 0.922, alpha: 1.0).cgColor, // #d8dfeb
+                    StageLabelRasterizer.color(0.902, 0.918, 0.949, 1.0), // #e6eaf2
+                    StageLabelRasterizer.color(0.886, 0.906, 0.941, 1.0), // #e2e7f0
+                    StageLabelRasterizer.color(0.867, 0.890, 0.933, 1.0), // #dde3ee
+                    StageLabelRasterizer.color(0.847, 0.875, 0.922, 1.0), // #d8dfeb
                 ]
             }
             if let gradient = CGGradient(colorsSpace: colorSpace, colors: colors as CFArray, locations: [0.0, 0.22, 0.85, 1.0]) {
@@ -2040,8 +1871,8 @@ final class WaterfallNotes3DNode: SCNNode {
 
             // 36 black-key lane tints
             let laneColor = isDark
-                ? UIColor(red: 0.012, green: 0.020, blue: 0.039, alpha: 0.38).cgColor
-                : UIColor(red: 0.773, green: 0.808, blue: 0.867, alpha: 0.62).cgColor
+                ? StageLabelRasterizer.color(0.012, 0.020, 0.039, 0.38)
+                : StageLabelRasterizer.color(0.773, 0.808, 0.867, 0.62)
             cg.setFillColor(laneColor)
             for spec in PianoStageMetrics.allKeySpecs where spec.isBlack {
                 let laneW = spec.width * 0.98
@@ -2052,8 +1883,8 @@ final class WaterfallNotes3DNode: SCNNode {
 
             // 8 C-octave vertical dividers
             let dividerColor = isDark
-                ? UIColor(red: 0.580, green: 0.639, blue: 0.722, alpha: 0.16).cgColor
-                : UIColor(red: 0.580, green: 0.639, blue: 0.722, alpha: 0.42).cgColor
+                ? StageLabelRasterizer.color(0.580, 0.639, 0.722, 0.16)
+                : StageLabelRasterizer.color(0.580, 0.639, 0.722, 0.42)
             cg.setFillColor(dividerColor)
             for spec in PianoStageMetrics.allKeySpecs where !spec.isBlack && (spec.midi % 12 == 0) {
                 let cx = spec.x - spec.width * 0.5 - 0.006
@@ -2061,77 +1892,31 @@ final class WaterfallNotes3DNode: SCNNode {
                 let pw = max(1.5, toPxX(cx + 0.007) - x0)
                 cg.fill(CGRect(x: x0, y: 0, width: pw, height: size.height))
             }
-        }
+        }, scale: scale, orientation: .up)
     }
 
-    private static func createTipImage() -> UIImage {
-        let w = 128
-        let h = 32
-        var rgba = [UInt8](repeating: 0, count: w * h * 4)
-        func smoothstep(_ e0: Float, _ e1: Float, _ x: Float) -> Float {
-            let t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
-            return t * t * (3.0 - 2.0 * t)
-        }
-        for py in 0..<h {
-            let v = (Float(py) + 0.5) / Float(h)
-            let softY = smoothstep(0.0, 0.35, v) * smoothstep(1.0, 0.65, v)
-            for px in 0..<w {
-                let u = (Float(px) + 0.5) / Float(w)
-                let softX = smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.86, u)
-                let a = UInt8(max(0, min(255, Int((softX * softY * 255.0).rounded()))))
-                let off = (py * w + px) * 4
-                rgba[off] = 255
-                rgba[off + 1] = 255
-                rgba[off + 2] = 255
-                rgba[off + 3] = a
-            }
-        }
-        let colorSpace = CGColorSpaceCreateDeviceRGB()
-        let bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue)
-        guard let provider = CGDataProvider(data: Data(rgba) as CFData),
-              let cgImage = CGImage(
-                  width: w,
-                  height: h,
-                  bitsPerComponent: 8,
-                  bitsPerPixel: 32,
-                  bytesPerRow: w * 4,
-                  space: colorSpace,
-                  bitmapInfo: bitmapInfo,
-                  provider: provider,
-                  decode: nil,
-                  shouldInterpolate: true,
-                  intent: .defaultIntent
-              ) else {
-            return createWhitePixelImage()
-        }
-        return UIImage(cgImage: cgImage)
+    private static func createWhitePixelImage(scale: CGFloat) -> UIImage {
+        UIImage(cgImage: StageLabelRasterizer.image(size: CGSize(width: 4, height: 4), scale: scale) { cg in
+            cg.setFillColor(StageLabelRasterizer.color(1, 1, 1))
+            cg.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+        }, scale: scale, orientation: .up)
     }
 
-    private static func createWhitePixelImage() -> UIImage {
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4))
-        return renderer.image { ctx in
-            UIColor.white.setFill()
-            ctx.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
-        }
-    }
-
-    private static func createSparkImage() -> UIImage {
+    private static func createSparkImage(scale: CGFloat) -> UIImage {
         let size = CGSize(width: 128, height: 128)
-        let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.image { ctx in
-            let cg = ctx.cgContext
+        return UIImage(cgImage: StageLabelRasterizer.image(size: size, scale: scale) { cg in
             cg.clear(CGRect(origin: .zero, size: size))
             let colorSpace = CGColorSpaceCreateDeviceRGB()
             let colors = [
-                UIColor(white: 1.0, alpha: 1.0).cgColor,
-                UIColor(white: 1.0, alpha: 0.74).cgColor,
-                UIColor(white: 1.0, alpha: 0.20).cgColor,
-                UIColor(white: 1.0, alpha: 0.0).cgColor,
+                CGColor(gray: 1.0, alpha: 1.0),
+                CGColor(gray: 1.0, alpha: 0.74),
+                CGColor(gray: 1.0, alpha: 0.20),
+                CGColor(gray: 1.0, alpha: 0.0),
             ] as CFArray
             if let grad = CGGradient(colorsSpace: colorSpace, colors: colors, locations: [0.0, 0.32, 0.68, 1.0]) {
                 let center = CGPoint(x: 64, y: 64)
                 cg.drawRadialGradient(grad, startCenter: center, startRadius: 2, endCenter: center, endRadius: 64, options: [])
             }
-        }
+        }, scale: scale, orientation: .up)
     }
 }

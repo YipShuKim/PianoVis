@@ -8,17 +8,17 @@
 
 ## 一、曲库总览
 
-当前版本共收录 **1575 首** 钢琴曲目（全部 1575 份均统一存于 `public/scores/*.json`；已全部移除 GPL-3.0 来源乐谱，保留全部流行/影视/现代曲目）：
+当前版本共收录 **1979 首** 钢琴曲目（全部 1979 份均统一存于 `public/scores/*.json`；已全部移除 GPL-3.0 来源乐谱，保留全部流行/影视/现代曲目）：
 
 | 分类 | 数量 | 主要来源 |
 | --- | ---: | --- |
 | 启蒙音乐（Beginner） | 108 | `ypwhs/PianoVis` 教学编配 5 首 + `musetrainer/library` 4 首 + `POP909-Dataset` 经典儿歌 8 首 + `ya-luotao/dacapo` 14 首 + `hsdllcw/everyonepiano-music-database` 56 首 + `inq-OS/pianor` 2 首 + `HOAI-droid/Pianooo` 10 首 + Mutopia Project 9 首 |
 | 练习曲（Etude） | 481 | `ya-luotao/dacapo` + `kimyir111/PPP`（CC0/PD） + `inq-OS/pianor`（MIT/CC0） + Mutopia Project（含 `HOAI-droid/Pianooo`） + `piano-midi.de` + `hsdllcw/everyonepiano-music-database` + `pianoml.org` + `wwelder/fur-elise` + `ArturoBarrios/MusicClassification` + `humdrum-tools/inventions` + `craigsapp/scarlatti-keyboard-sonatas` |
-| 古典音乐（Classical） | 447 | `musetrainer/library` 37 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 178 首 + Mutopia Project 17 首 + `hsdllcw/everyonepiano-music-database` 14 首 + `humdrum-tools/bach-wtc` 92 乐章 + `pl-wnifc/humdrum-chopin-first-editions` + `craigsapp` Humdrum `**kern` 24 首 |
-| 现代钢琴（Modern Piano） | 58 | `musetrainer/library` 4 首 + 石进、理查德·克莱德曼、李闰珉、鲁多维科·艾奥迪、劳尔·迪·布拉西奥、林海、神秘园、喜多郎、DJ Okawari、班得瑞、坂本龙一独奏曲及格伦达·奥斯汀《午夜蜘蛛（塔兰泰拉舞曲）》等 53 首 + 用户提供多轨文件校对独奏谱 1 首《诀别书》（`everyonepiano-music-database` + `lucasnfe/adl-piano-midi` + `Lynri-Watts/midi-model-fork` + `ypwhs/PianoVis`） |
-| 影视原声（OST） | 109 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` + `hsdllcw/everyonepiano-music-database`（含《不能说的秘密》《海上钢琴师》《你的名字。》《言叶之庭》《爱乐之城》等钢琴影视动漫配乐） |
-| 华语与欧美流行（Pop） | 372 | `music-x-lab/POP909-Dataset` 205 首 + `hsdllcw/everyonepiano-music-database` 155 首 + `quangvu16/Piano-Led` 6 首 + `lucasnfe/adl-piano-midi` 6 首 |
-| **合计** | **1575** | **全部统一存于 `public/scores/*.json`（1575 份）** |
+| 古典音乐（Classical） | 463 | `musetrainer/library` 37 首 + `piano-midi.de` / `ClassicalPianoMIDI-dataset` 181 首 + Mutopia Project 17 首 + `hsdllcw/everyonepiano-music-database` 27 首 + `humdrum-tools/bach-wtc` 92 乐章 + `pl-wnifc/humdrum-chopin-first-editions` + `craigsapp` Humdrum `**kern` 24 首 |
+| 现代钢琴（Modern Piano） | 218 | 马克西姆、神秘园、李闰珉、班得瑞、DJ Okawari、高至豪 Pianoboy、雅尼、凯文·科恩、布莱恩·克莱恩、乔治·温斯顿、阿南亮子、奥拉维尔·阿纳尔兹、马克斯·里希特、乔恩·施密特、石进、理查德·克莱德曼、艾奥迪、喜多郎、坂本龙一、林海、久石让、The Daydream、July、S.E.N.S.、格什温、拉赫玛尼诺夫、皮亚佐拉、拉威尔、圣桑、沃洛多斯等（`everyonepiano-music-database` + `lucasnfe/adl-piano-midi` + `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` + `ypwhs/PianoVis`） |
+| 影视原声（OST） | 184 | `Lynri-Watts/midi-model-fork` + `quangvu16/Piano-Led` + `hsdllcw/everyonepiano-music-database`（含汉斯·季默、1990–2025 奥斯卡音乐奖影片、《007》《碟中谍》《星球大战》《红色警戒3》《不能说的秘密》《海上钢琴师》《你的名字。》《言叶之庭》《爱乐之城》《魔法满屋》《花木兰》《传说之下》《塞尔达传说》等） |
+| 华语与欧美流行（Pop） | 525 | `music-x-lab/POP909-Dataset` 205 首 + `hsdllcw/everyonepiano-music-database` 308 首 + `quangvu16/Piano-Led` 6 首 + `lucasnfe/adl-piano-midi` 6 首 |
+| **合计** | **1979** | **全部统一存于 `public/scores/*.json`（1979 份）** |
 
 ---
 
@@ -89,6 +89,15 @@
     - **Mutopia Project**（公有领域 / CC，14 首）：车尔尼 Op. 821 No. 11、13–16、18–19（7 首），车尔尼 Op. 840 No. 9–10（2 首），万哈尔回旋曲 Op. 42 No. 1，斯特里鲍格《金色星辰》第 1 首圆舞曲，普莱耶尔 C 大调小步舞曲，米勒《a 小调西西里舞曲》，C. P. E. 巴赫《降 E 大调回旋曲 H. 288》。
     - [`cheriell/ClassicalPianoMIDI-dataset`](https://github.com/cheriell/ClassicalPianoMIDI-dataset)（`piano-midi.de`，1 首）：莫什科夫斯基《火花》Op. 36 No. 6。
     - [`craigsapp/scarlatti-keyboard-sonatas`](https://github.com/craigsapp/scarlatti-keyboard-sonatas)（Humdrum `**kern` Ricordi 1906–1913 公版，38 首）：多梅尼科·斯卡拉蒂键盘练习奏鸣曲（K. 52、55、75、84、85、93、114、139、148、160、165、166、170、205、220、225、235、238、244、258、281、296、305、307、320、336、360、406、408、425、434、450、461、476、478、492、498、512）。
+
+---
+
+### 印刷指法对照
+
+`scripts/etude_fingering.test.mjs` 按起音时间、音高和左右手匹配印刷指号，分别检查移除已有指号后的推算结果和保留指号的演奏结果。以下版本只用于核对指法。
+
+- [拜厄 Op. 101，Peters 第 2721 号，版号 8033，约 1895 年](https://s9.imslp.org/files/imglnks/usimg/1/1c/IMSLP81208-PMLP31149-F_Beyer-Op101.pdf#page=24) 第 24、25、41、42、58 页。选取第 12、13、16、17、54、55、83 首。第 55 首第 6 小节低声部有音高差异，只核对共同的第一个音。第 83 首第 10 小节的长音与印刷谱不一致，未用该处判定指法对错。
+- [哈农，Schirmer 第 925 号，版号 15538，约 1900 年](https://s9.imslp.org/files/imglnks/usimg/1/1b/IMSLP91547-PMLP03129-Hanon_Final.pdf#page=73) 第 8、72、78 页。选取第 7、44、47 首，覆盖连续移位和同键轮指。
 
 ---
 
@@ -171,11 +180,25 @@
      - **动漫原声（5 首）**：《铃芽之旅》、《Sparkle（你的名字。）》、《Unravel》、《Orange（四月是你的谎言）》、《哀与悲》。
   2. **[`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database) 经 [`emizuki/eop2midi`](https://github.com/emizuki/eop2midi) 无损解码（107 首）**：
      - **首轮补齐（8 首，6,805 个音符）**：石进《夜的钢琴曲五/六/四/二》（4 首）、DJ Okawari《Luv Letter（情书）》、久石让《天空之城》、坂本龙一《Energy Flow》《Aqua》。
+       - **《Luv Letter（情书）》**　现有编配共 2,073 个音符，4/4 拍，每分钟 90 拍。第 2 小节把同时起落、力度接近的四个低音分给左手，右手可以继续弹旋律。第 1、5、6、91、92、95、96 小节同样处理。未改动音高、起音、时值和力度。[中级独奏版](https://www.canon-score.com/scores/740)标有指号，[初级独奏版](https://www.kokomu.jp/sheet-music/luv-letter-dj-okawari-easy-138414)为每分钟 70 拍、104 小节。只比对公开的版本说明，未以其他编配替换曲库乐谱。
      - **二轮扩充（51 首）**：石进《夜的钢琴曲》其他独立编号（1/3/7/8/9/10/11/12/13/14/15/31，共 12 首）、吉卜力/久石让（6 首：《风之谷》《幽灵公主》《旅路（起风了）》《向日葵之家的圆舞曲》《世界的约定》《Mother》）、坂本龙一（4 首：`Forbidden Colours`/`Opus`/`andata`/`Solitude`）、克莱德曼（3 首：《星空》《罗密欧与朱丽叶》《乒乓之恋》）、马克西姆（2 首：《克罗地亚狂想曲》《出埃及记》）、新世纪纯音乐（4 首：《风居住的街道》《神秘园之歌》《安妮的仙境》《初雪》）、经典电影原声（6 首：《我心永恒》《星光之城》《加勒比海盗》《天堂电影院》《辛德勒的名单》《月亮河》）、动漫与 Vocaloid（14 首：《千本樱》《鸟之诗》《青鸟》《穿越时空的思念》《打上花火》《Lemon》《Secret Base》《名侦探柯南主题曲》《直到世界的尽头》《残酷天使的行动纲领》《潮鸣》《团子大家族》《红莲华》《亡灵序曲》）。
+       - **《克罗地亚狂想曲》（`ost-croatian-rhapsody`）**　与首次入库的双手谱逐音核对，1,957 个音符的音高、起音、时值和力度均未改动。第 34–37 小节保留首次入库时每小节一段的延音踏板，播放与导出时按低音变化短换踏。此处依据人人钢琴社区编配的入库记录，未核实原演奏的实际踩踏。第 25–31、50–52、67–69 小节按拍换踏板，其他低音二度叠响处在第 3 拍换踏板。第 71 小节第 2 拍沿用第 55 小节同一乐句的分手和指法，避免左手食指同时按两键。
        - **《Lemon》（`ost-lemon`）**　以[《Unnatural》主题曲版（0008917）](https://www.everyonepiano.com/Music-8917.html)的[独奏谱文件](https://github.com/hsdllcw/everyonepiano-music-database/tree/688a6e3b4f274e74dec471a3956d20eaf20e46e2/影视/Lemon-Unnatural主题曲)替换[完美演奏版（0010208）](https://www.everyonepiano.com/Music-10208.html)。原谱由 C 大调整体降半音至 B 大调（五个升号），每分钟 174 拍按两拍合一折算为 87 拍。去掉开头空白，保留半拍弱起和 90 个 4/4 小节，共 360.5 拍。全部 1,772 个音符沿用原始力度。
        - **声部与节奏**　参照[原调双轨谱](https://github.com/Lynri-Watts/midi-model-fork/blob/56f7c58f31510fd1d667f87e540ad47ba811ab78/my_dataset/data/Lemon_-_Yonezu_Kenshi.mid)核对主歌与首段副歌。三段副歌的低音在第 114.5、218.5、334.5 拍落到升 G，左手八度支撑右手升 G 小三和弦。按和声换踏板，调整内声、同键交接与持音。切分节奏按十六分音符规整，保留三处装饰音与尾声上行琶音。按起音距最近十六分音符超过 0.02 拍统计，偏离比例从 83.19% 降至 0.90%（16 音）。
      - **第 6 波影视 / 电视剧 / 游戏扩充（48 首）**：华语电视剧/电影 17 首（《雨蝶》《六月的雨》《一直很安静》《逍遥叹》《三寸天堂》《凉凉》《无羁 / 忘羡》《红颜劫》《凤凰于飞》《情非得已》《千年等一回》《云宫迅音》《敢问路在何方》《铁血丹心》《倩女幽魂》《美丽的神话》《路小雨》）、《你的名字。》/ RADWIMPS 3 首（《没什么大不了》《前前前世》《梦灯笼》）、欧美影视原声 16 首（《七神之光》《海德薇变奏曲》《霍比特人的故乡》《May It Be》《教父圆舞曲》《温柔的倾诉》《贝拉的摇篮曲》《随它吧》《请记住我》《试飞》《侏罗纪公园主题曲》《阿甘正传》《飞屋环游记》《Now We Are Free》《戴维·琼斯》《地平线彼端》）、游戏原声 12 首（《扎纳尔坎德》《迷失森林》《塞尔达传说主题曲》《超级马里奥主题曲》《水下关卡》《草地关卡》《俄罗斯方块》《Megalovania》《Sweden》《Dearly Beloved》《去往遥远的时代》《Bad Apple!!》）。
 - **收录边界说明**：坂本龙一《Rain》未在公开开源仓库命中独立可靠的完整钢琴谱；`ost-mia-sebastian`、`ost-film-star-wars-force`、`ost-film-inception-time` 音符数偏少未达完整版阈值；`ost-film-por-una-cabeza`（半音簇 34.3%）、`ost-game-un-owen`（半音簇 57.8%）被质量门禁拦截剔除。
+
+---
+
+### 《诀别书》（`mod-juebie-shu`，本 fork 补充收录）
+
+- **`mod-juebie-shu`《诀别书》（Farewell Letter，邓垚）**：来自用户提供的多轨标准乐谱文件 `訣別書.mid`（SMF format 1，PPQ 384，固定基准速度头 100 BPM），结合公开资料与公开钢琴独奏/原调谱面演奏核验身份后整理为钢琴独奏谱；曲目版权归邓垚及原版权方所有，仅供个人学习练习，不纳入 App Store 内置公版曲库。
+  - **作品身份与公开资料来源**：[百度百科《诀别书》（邓垚）](https://baike.baidu.com/item/诀别书/65725594)（邓垚作曲并演奏，改编自同名歌剧间奏，原版 2023-09-25 由网易云音乐与云上工作室联合出品）；[原曲视频与制作署名](https://www.youtube.com/watch?v=GlkProdMXEU)（编曲/制作韦伟，原曲编制含钢琴邓垚、古筝申依靖、笛子与箫赵雪、贝斯等）；[豆瓣音乐条目](https://music.douban.com/subject/36587386)（F 大调一个降号、前段跳音特征讨论）。
+  - **调拍、速度与公开演奏参照**：原调 F 大调（`sharps = -1`）、4/4 拍、107 小节，与本文件最大小节号 106（0 起算）一致。原 MIDI 头仅含单一固定 100 BPM 速度事件（无变速事件），而公开原曲录音与 [MappleZS 钢琴独奏](https://www.bilibili.com/video/BV12F4m1T73S) 时长均为 **4:07**（同站公开钢琴独奏多在 4:04–4:07）；据此统一取固定四分音符 **104 BPM**（`Andante con moto`），428 拍折合 **246.92 秒（4:07）**，相对 4:07 公开演奏时长误差约 0.03%（远小于 `< 2%` 门禁），同时与首页卡片按 `totalBeats / bpm` 估算的时长保持一致。[原调谱面演示（BV1Nr1azeEzt）](https://www.bilibili.com/video/BV1Nr1azeEzt)提到的分段变速（96→100→112→120→105→96）与第 64 小节刮奏亦作为参考核对段落边界（第 9、25、64、97、101、104 小节与乐谱结构吻合），独奏版保留其段落与刮奏信息、不另加 `tempoChanges` 变速轨。
+  - **多轨独奏归并与清洗**（可复现脚本 `scripts/ingest_juebie_shu.mjs`）：原文件含 `Flute (Classic)`（95 音）、`Xylophone`（292 音）、`Grand Piano`（813 音）、`Electric Piano`（835 音）与 `Grand Piano 2`（仅 1 个孤立音高 98）共 5 轨，全部音符原始力度均为常数 31 且无 CC64 踏板。处理如下：去除与钢琴主旋律高八度重复的长笛轨（95 音中 73 音与钢琴音高严格相差 12 半音且同拍起音，避免平行八度合轨）与 1 音孤立杂轨；`Xylophone` 轨对应古筝摇指/震音层，去除同音每 0.25 拍重复叠加（已由钢琴和弦保持替代），保留并提取其第 64 小节正拍起点的半音下行刮奏段并对齐十六分音符网格；合并 `Grand Piano`（旋律主体）与 `Electric Piano`（低音与和声伴奏）后调用共享记谱清洗器 `scripts/score_sheet_cleanup.mjs`：所有起音严格对齐 `0.25` 拍（十六分音符）网格，同一和弦组统一采用干净门控时值（`0.24 / 0.48 / 0.96 / 1.44 / 1.92 / 2.88 / 3.84` 拍）且严格不跨小节线（跨小节音符比例压至 0%，长延音全部交由踏板维持，杜绝五线谱连线链与符头叠压）；同音重叠与跨拍超跨度按整组和弦组统一缩短到相邻干净时值，单手并发 `<= 5` 音、起音跨度 `<= 12` 半音、跨拍跨度 `<= 10` 半音。
+  - **力度、踏板与指法重建说明**：因原文件力度全为常数 31（无任何强弱对比），按乐句结构与公开乐评“前半段跳音、后半段推进至高潮”的层次重新映射力度曲线（右手旋律高于左手伴奏约 0.2–0.3，附小节/拍重音与确定性微变化，力度范围约 0.25–0.95），并同步写入 `pp–ff` 力度标记；原文件无踏板，参照前段跳音乐评在第 1–8 小节保持无踏板，自第 32 拍（第 9 小节主题进入）起按左手换和弦拍位生成带 `0.08` 拍抬放间隙的非重叠延音踏板（共 86 段），覆盖提前抬指的保持和弦。指法调用原生 `TranslucentHands3D.computePlannedHands` 与 `assignRolledVoices` 生成（`solidify_score_fingerings.mjs` 复核 0 改动）。
+  - **离线门禁核验结果**：入库后共 **1636 个音符**、`totalBeats = 428`、`pickupBeats = 0`；`audit_candidate_score.mjs` 返回 PASS（`offGrid = 0%` `< 2%`，`sameKey = 0`，`rhStealsLhAccomp = 0`，非跨手倒置 0，最大跨拍跨度 10，主旋律提取 601 音且 `BAD_OVERLAP = 0`）；真实手模离线+多帧核验（`audit_hand_key_alignment.mjs`）Offline 与 Multi-Frame 双 PASS，幽灵亮键、指法冲突/倒置、越界、不合理跨手借音、音符复活、手掌瞬移、跨度超限、折指及全部生物力学与多帧指标均为 0（`maxErrKeys = 0.2124` 键宽）。
+- **`mod-spider-at-midnight`《午夜蜘蛛（塔兰泰拉舞曲）》（Tarantella (Spider at Midnight)，Glenda Austin，© 1996 The Willis Music Co.）**：依据用户提供的三页印制琴谱照片逐小节核对录入，a 小调、6/8 拍、`Animato`（四分音符 144 BPM，相当于附点四分音符 96 BPM）。原谱 47 小节，按 `D.C. al Coda` 展开为 63 小节（189 拍，316 个音符，3 处延音踏板），完整保留原谱指法标注、力度起伏、`rit.` 及尾声渐强至 `a` 小调主和弦；版权归原作者及 The Willis Music Co. 所有，仅作个人学习练习，不纳入 App Store 内置公版曲库。
 
 ### 《Call of Silence》（`ost-call-of-silence`，1 首）
 
@@ -187,7 +210,6 @@
 - **调性与音级核验**：调号 3 个升号标定为 **f♯ 小调**（`tonic = F#`、`mode = minor`、`sharps = 3`），与原文件关系大调 key signature `'A'` 及尾声 `F#3–A3–C#4–F#4` 的 f♯ 小三和弦收束一致；统计全部音符十二音级仅为 `{F#, G#, A, B, C#, D, E}` 七个 f♯ 自然小调音级（其余 5 个调外音级出现次数均为 0），和弦识别在调号下以降/升拼写正确。
 - **离线门禁与实机核验**：最终 **689 个音符**全部保留；`audit_candidate_score.mjs` PASS（`offGrid = 0%` `< 2%`，`sameKey = 0`，`rhStealsLhAccomp = 0`，非跨手倒置 0，最大跨拍跨度 `10` 半音，主旋律提取 155 音且 `BAD_OVERLAP = 0`）；本曲 `audit_hand_key_alignment.mjs` 与候选 `--check-hands` 离线+多帧双 PASS（幽灵亮键、指法冲突/倒置、越界、不合理跨手借音、跨度超限及生物力学指标均为 0，`maxErrKeys = 0.2533` 键宽）。
 
----
 
 ## 六、华语与欧美流行钢琴乐谱（346 首）
 
@@ -273,19 +295,23 @@ SOFTWARE.
 
 ### 6. 用户提供乐谱手动校对录入
 
-- **`mod-juebie-shu`《诀别书》（Farewell Letter，邓垚）**：来自用户提供的多轨标准乐谱文件 `訣別書.mid`（SMF format 1，PPQ 384，固定基准速度头 100 BPM），结合公开资料与公开钢琴独奏/原调谱面演奏核验身份后整理为钢琴独奏谱；曲目版权归邓垚及原版权方所有，仅供个人学习练习，不纳入 App Store 内置公版曲库。
-  - **作品身份与公开资料来源**：[百度百科《诀别书》（邓垚）](https://baike.baidu.com/item/诀别书/65725594)（邓垚作曲并演奏，改编自同名歌剧间奏，原版 2023-09-25 由网易云音乐与云上工作室联合出品）；[原曲视频与制作署名](https://www.youtube.com/watch?v=GlkProdMXEU)（编曲/制作韦伟，原曲编制含钢琴邓垚、古筝申依靖、笛子与箫赵雪、贝斯等）；[豆瓣音乐条目](https://music.douban.com/subject/36587386)（F 大调一个降号、前段跳音特征讨论）。
-  - **调拍、速度与公开演奏参照**：原调 F 大调（`sharps = -1`）、4/4 拍、107 小节，与本文件最大小节号 106（0 起算）一致。原 MIDI 头仅含单一固定 100 BPM 速度事件（无变速事件），而公开原曲录音与 [MappleZS 钢琴独奏](https://www.bilibili.com/video/BV12F4m1T73S) 时长均为 **4:07**（同站公开钢琴独奏多在 4:04–4:07）；据此统一取固定四分音符 **104 BPM**（`Andante con moto`），428 拍折合 **246.92 秒（4:07）**，相对 4:07 公开演奏时长误差约 0.03%（远小于 `< 2%` 门禁），同时与首页卡片按 `totalBeats / bpm` 估算的时长保持一致。[原调谱面演示（BV1Nr1azeEzt）](https://www.bilibili.com/video/BV1Nr1azeEzt)提到的分段变速（96→100→112→120→105→96）与第 64 小节刮奏亦作为参考核对段落边界（第 9、25、64、97、101、104 小节与乐谱结构吻合），独奏版保留其段落与刮奏信息、不另加 `tempoChanges` 变速轨。
-  - **多轨独奏归并与清洗**（可复现脚本 `scripts/ingest_juebie_shu.mjs`）：原文件含 `Flute (Classic)`（95 音）、`Xylophone`（292 音）、`Grand Piano`（813 音）、`Electric Piano`（835 音）与 `Grand Piano 2`（仅 1 个孤立音高 98）共 5 轨，全部音符原始力度均为常数 31 且无 CC64 踏板。处理如下：去除与钢琴主旋律高八度重复的长笛轨（95 音中 73 音与钢琴音高严格相差 12 半音且同拍起音，避免平行八度合轨）与 1 音孤立杂轨；`Xylophone` 轨对应古筝摇指/震音层，去除同音每 0.25 拍重复叠加（已由钢琴和弦保持替代），保留并提取其第 64 小节正拍起点的半音下行刮奏段并对齐十六分音符网格；合并 `Grand Piano`（旋律主体）与 `Electric Piano`（低音与和声伴奏）后调用共享记谱清洗器 `scripts/score_sheet_cleanup.mjs`：所有起音严格对齐 `0.25` 拍（十六分音符）网格，同一和弦组统一采用干净门控时值（`0.24 / 0.48 / 0.96 / 1.44 / 1.92 / 2.88 / 3.84` 拍）且严格不跨小节线（跨小节音符比例压至 0%，长延音全部交由踏板维持，杜绝五线谱连线链与符头叠压）；同音重叠与跨拍超跨度按整组和弦组统一缩短到相邻干净时值，单手并发 `<= 5` 音、起音跨度 `<= 12` 半音、跨拍跨度 `<= 10` 半音。
-  - **力度、踏板与指法重建说明**：因原文件力度全为常数 31（无任何强弱对比），按乐句结构与公开乐评“前半段跳音、后半段推进至高潮”的层次重新映射力度曲线（右手旋律高于左手伴奏约 0.2–0.3，附小节/拍重音与确定性微变化，力度范围约 0.25–0.95），并同步写入 `pp–ff` 力度标记；原文件无踏板，参照前段跳音乐评在第 1–8 小节保持无踏板，自第 32 拍（第 9 小节主题进入）起按左手换和弦拍位生成带 `0.08` 拍抬放间隙的非重叠延音踏板（共 86 段），覆盖提前抬指的保持和弦。指法调用原生 `TranslucentHands3D.computePlannedHands` 与 `assignRolledVoices` 生成（`solidify_score_fingerings.mjs` 复核 0 改动）。
-  - **离线门禁核验结果**：入库后共 **1636 个音符**、`totalBeats = 428`、`pickupBeats = 0`；`audit_candidate_score.mjs` 返回 PASS（`offGrid = 0%` `< 2%`，`sameKey = 0`，`rhStealsLhAccomp = 0`，非跨手倒置 0，最大跨拍跨度 10，主旋律提取 601 音且 `BAD_OVERLAP = 0`）；真实手模离线+多帧核验（`audit_hand_key_alignment.mjs`）Offline 与 Multi-Frame 双 PASS，幽灵亮键、指法冲突/倒置、越界、不合理跨手借音、音符复活、手掌瞬移、跨度超限、折指及全部生物力学与多帧指标均为 0（`maxErrKeys = 0.2124` 键宽）。
 - **`mod-spider-at-midnight`《午夜蜘蛛（塔兰泰拉舞曲）》（Tarantella (Spider at Midnight)，Glenda Austin，© 1996 The Willis Music Co.）**：依据用户提供的三页印制琴谱照片逐小节核对录入，a 小调、6/8 拍、`Animato`（四分音符 144 BPM，相当于附点四分音符 96 BPM）。原谱 47 小节，按 `D.C. al Coda` 展开为 63 小节（189 拍，316 个音符，3 处延音踏板），完整保留原谱指法标注、力度起伏、`rit.` 及尾声渐强至 `a` 小调主和弦；版权归原作者及 The Willis Music Co. 所有，仅作个人学习练习，不纳入 App Store 内置公版曲库。
+
+### 7. 2026 年现代钢琴、奥斯卡影视原声、华语流行与进行曲狂想曲扩充（127 首）
+
+- **目录与文件**：`src/data/catalog/catalogExpand2026.ts`、`src/data/songDetailsExpand2026.ts`、`src/data/songMetaEnExpand2026.ts`
+- **来源统计**：`hsdllcw/everyonepiano-music-database` +116 首、`Lynri-Watts/midi-model-fork` +7 首、`piano-midi.de` +2 首、`quangvu16/Piano-Led` +2 首，均经过人工独奏谱筛选、网格与声部核验、`solidify_score_fingerings.mjs` 指法固化及 `audit_candidate_score.mjs --check-hands` 三维手键检查。
+- **分类明细（共 127 首）**：
+  - **现代钢琴（+44 首）**：马克西姆《汉娜之眼》《古巴舞曲》《中国狂想曲》《新世界钢琴协奏曲》、邦德乐团《Victory》、神秘园《帕萨卡利亚》、李闰珉 7 首、班得瑞 6 首、DJ Okawari 2 首、雅尼 2 首、凯文·科恩 3 首、布莱恩·克莱恩《给西耶娜的歌》、乔治·温斯顿《渴望与爱》、高至豪 Pianoboy 5 首、阿南亮子、奥拉维尔·阿纳尔兹、马克斯·里希特、乔恩·施密特、喜多郎《丝绸之路》、格什温《蓝色狂想曲》、拉赫玛尼诺夫《帕格尼尼主题狂想曲第 18 变奏》、皮亚佐拉《自由探戈》、拉威尔《波莱罗舞曲》、《贝多芬病毒》、吴金黛/范宗沛《森林狂想曲》。
+  - **影视原声（+27 首）**：汉斯·季默 7 首（含《盗梦空间：Time》《星际穿越：First Step / Day One》《达·芬奇密码》《珍珠港》《功夫熊猫》《超人：钢铁之躯》）、1990–2025 奥斯卡音乐奖影片代表曲（《美女与野兽》《阿拉丁》《勇敢的心》《泰坦尼克号》《美丽人生》《莎翁情史》《指环王 3》《放牛班的春天》《曾经》《贫民窟的百万富翁》《007：幽灵党》《黑豹》《007：无暇赴死》《奥本海默》《心灵奇旅》）、《真爱至上》《冰雪奇缘 2》、《星球大战：帝国反击战》《红色警戒 3：苏维埃进行曲》及《勇气之心》。
+  - **华语流行（+46 首）**：周深 6 首、邓紫棋 6 首（含《喜欢你（邓紫棋版）》）、周杰伦 5 首、林俊杰 4 首、陈奕迅 4 首、薛之谦 4 首、李荣浩 4 首、许嵩 3 首、五月天 3 首、王力宏 3 首、张杰 3 首、毛不易 2 首（《平凡的一天》《故乡游》）。
+  - **古典进行曲与舞曲（+10 首，仅收录公有领域作品）**：埃尔加《威风堂堂进行曲》、比才《斗牛士进行曲》、卡尔·泰克《旧友进行曲》、J. F. 瓦格纳《双头鹰进行曲》、《英国掷弹兵进行曲》、马奎纳《西班牙斗牛曲》、奥芬巴赫《康康舞曲》、罗西尼《威廉退尔序曲》、阿尔贝尼兹《卡迪斯 Op.47 No.4》、格拉纳多斯《西班牙舞曲第二号：东方》。
 
 ---
 
 ## 七、通用谱面清洗与质量校验
 
-对全部钢琴乐谱（共 **1,575 份** 独立 JSON 乐谱）统一执行了以下清洗与校验流程：
+对全部钢琴乐谱（共 **1,979 份** 独立 JSON 乐谱）统一执行了以下清洗与校验流程：
 
 1. **整小节前导空白与尾随静音裁剪（Leading/Trailing Silence Trim）**：
    - 针对原有 275 份乐谱执行整小节（`shiftMeasures * beatsPerMeasure`）偏移清洗，共裁剪 **37 首**（36 首前导空小节 + 1 首尾随长静音，完整保留弱起拍 `pickupBeats` 与小节强弱拍位置，同步更新 `pedalEvents`、`dynamics`、`totalBeats` 与预览谱条 `previewNotes`）。
@@ -305,10 +331,16 @@ SOFTWARE.
 
 | 乐器专区 | 曲目数 | 完整来源与核验文档 |
 | --- | ---: | --- |
-| 钢琴（`/`） | 1,575 | 本文档（1,575 份统一 JSON，覆盖 24 个谱源；`piano-midi.de` 与 `Mutopia Project` 为主要来源） |
+| 钢琴（`/`） | 1,977 | 本文档（1,977 份统一 JSON，覆盖 24 个谱源；`everyonepiano-music-database`、`piano-midi.de` 与 `POP909-Dataset` 为主要来源） |
 | 小提琴（`/violin`） | 340 | [`VIOLIN_SCORE_SOURCES.md`](VIOLIN_SCORE_SOURCES.md)（27 个外部开源仓库 / 语料库） |
 | 吉他（`/guitar`） | 361 | [`GUITAR_SCORE_SOURCES.md`](GUITAR_SCORE_SOURCES.md)（6 个外部开源仓库 / 语料库） |
 | 架子鼓（`/drums`） | 83 | [`DRUMS_SCORE_SOURCES.md`](DRUMS_SCORE_SOURCES.md)（5 个真实开源/实录谱源，51 首附带同源多轨伴奏） |
+
+### 2. 第二批扩充与邓紫棋《泡沫》原谱替换记录（2026-12）
+
+- **《泡沫》（`pop-famous-gem-paomo`）原谱替换**：将旧版 `流行/泡沫-邓紫棋`（96 BPM、单一力度、0 踏板、主歌旋律落入低音区且右手反复敲击 E5+F5 小二度双音）替换为同仓库 [`hsdllcw/everyonepiano-music-database`](https://github.com/hsdllcw/everyonepiano-music-database) 的 `流行/泡沫-还原好听版`（C 大调、4/4 拍、68 BPM、71 个完整小节加 1.5 拍弱起、1,284 个音符、112 处踏板变化、6 档真实力度、时长约 4 分 12 秒，起音贴合节拍网点 100%）。手动将第 38.5 拍伴奏音 G3 归回左手后，已重新固化指法并通过离线与多帧三维手部审核。
+- **第二批扩充（+137 首，`src/data/catalog/catalogExpand2026W2.ts`）**：净增现代钢琴 67 首、影视原声 15 首、华语流行 53 首与古典进行曲/画展名作 2 首（`hsdllcw/everyonepiano-music-database` 127 首、`Lynri-Watts/midi-model-fork` 9 首、`piano-midi.de` 1 首）。全部曲目通过去重、跨拍联合跨度裁剪、同键冲突清除、指法固化与离线/多帧三维手部审核，并同步更新 `src/data/songPopularity.ts`（全库 1,837 首均已评分）。
+- **第三批扩充（+140 首，`src/data/catalog/catalogExpand2026W3.ts`）**：补全《海上钢琴师》4 首（`The Crave`、`Enduring Movement`、`A Mozart Reincarnated`、`平安夜（海上钢琴师版）`），并净增现代钢琴 49 首、影视与游戏原声 29 首（含《星球大战》《复仇者联盟》《驯龙高手》《头脑特工队》《美食总动员》《燃情岁月》《泰坦尼克号》《阿凡达》《哈利·波特》《放牛班的春天》《爱乐之城》《登月第一人》《魔女宅急便》《天空之城》《传说之下》《塞尔达传说》）、华语流行 12 位重点歌手 54 首及 1928 年前公有领域古典进行曲与拉格泰姆 4 首（`hsdllcw/everyonepiano-music-database` 137 首、`Lynri-Watts/midi-model-fork` 3 首）。4 首古典新增曲目已显式登记至 `EOP_CLASSICAL_IDS`，3 首 `Lynri-Watts/midi-model-fork` 曲目已登记至 `LYNRI_IDS` 并归入影视与游戏原声分区。全部 140 首通过指法固化、封面预览生成、6 语种词条同步与全量核验（全库 1,977 首均已评分）。
 
 ### 2. 3D 模型、音源采样与网页字体
 
@@ -322,7 +354,7 @@ SOFTWARE.
 | Salamander Grand Piano 三角钢琴采样 | Alexander Holm（[`sfzinstruments/SalamanderGrandPiano`](https://github.com/sfzinstruments/SalamanderGrandPiano) · MP3：[`Tonejs/audio`](https://github.com/Tonejs/audio)） | **CC-BY-3.0** | 30 个 MP3 采样自托管于 `public/audio/salamander/`（`1.92 MB`） |
 | SolfeSinger 真人感唱名采样（`samples/010`） | Frieve-A（[`Frieve-A/solfesinger`](https://github.com/Frieve-A/solfesinger)） | **MIT License** | 21 个唱名采样经频谱分析后自托管于 `public/audio/solfege/` |
 | 小提琴独奏实录多采样（15 音） | [`nbrosowsky/tonejs-instruments`](https://github.com/nbrosowsky/tonejs-instruments)（`samples/violin/`） | **CC-BY-3.0** | 自托管于 `public/audio/violin/`（`ATTRIBUTION.md`） |
-| 古典尼龙弦吉他实录多采样（18 音） | [`nbrosowsky/tonejs-instruments`](https://github.com/nbrosowsky/tonejs-instruments) / Freesound `11575__quartertone__classicalguitar-multisampled` | **CC-BY-3.0** | 自托管于 `public/audio/guitar/`（`ATTRIBUTION.md`） |
+| 古典尼龙弦吉他实录多采样（18 音） | [`nbrosowsky/tonejs-instruments`](https://github.com/nbrosowsky/tonejs-instruments) / Freesound `11573__quartertone__classicalguitar-multisampled` | **CC-BY-3.0** | 自托管于 `public/audio/guitar/`（`ATTRIBUTION.md`） |
 | Salamander Drumkit 架子鼓实录多采样（20 音） | Alexander Holm / Rytmenpinne（[Internet Archive 原版归档](https://archive.org/details/SalamanderDrumkit) · SFZ：[`endolith/Salamander-Drumkit`](https://github.com/endolith/Salamander-Drumkit) · FLAC 镜像：[`studiorack/salamander-drumkit`](https://github.com/studiorack/salamander-drumkit)） | **CC-BY-SA-3.0** | 自托管于 `public/audio/drums/`（`ATTRIBUTION.md`） |
 | 鸿蒙字体（HarmonyOS Sans SC） | jsDelivr CDN（`fastly.jsdelivr.net/npm/harmonyos-sans-sc-webfont-splitted@1.1.0`） | **免费商用** | 网页界面与 3D 钢琴铭牌文字，按 `unicode-range` 按需加载分片 `.woff2` |
 

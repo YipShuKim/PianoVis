@@ -51,45 +51,62 @@ concurrency:
 
 jobs:
   changes:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      web_offline: ${{ steps.filter.outputs.web_offline }}
       multiframe: ${{ steps.filter.outputs.multiframe }}
       webgl: ${{ steps.filter.outputs.webgl }}
       site_piano: ${{ steps.filter.outputs.site_piano }}
       site_instruments: ${{ steps.filter.outputs.site_instruments }}
     steps:
-      - name: Classify changed files for heavy checks
+      - name: Classify changed files for web checks
         id: filter
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
 
           write_outputs() {
-            echo "multiframe=$1" >> "$GITHUB_OUTPUT"
-            echo "webgl=$2" >> "$GITHUB_OUTPUT"
-            echo "site_piano=$3" >> "$GITHUB_OUTPUT"
-            echo "site_instruments=$4" >> "$GITHUB_OUTPUT"
-            echo "Selected heavy checks: multiframe=$1 webgl=$2 site_piano=$3 site_instruments=$4"
+            echo "web_offline=$1" >> "$GITHUB_OUTPUT"
+            echo "multiframe=$2" >> "$GITHUB_OUTPUT"
+            echo "webgl=$3" >> "$GITHUB_OUTPUT"
+            echo "site_piano=$4" >> "$GITHUB_OUTPUT"
+            echo "site_instruments=$5" >> "$GITHUB_OUTPUT"
+            echo "Selected checks: web_offline=$1 multiframe=$2 webgl=$3 site_piano=$4 site_instruments=$5"
           }
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             echo "Manual dispatch: running all checks."
-            write_outputs true true true true
+            write_outputs true true true true true
             exit 0
           fi
 
-          if ! files="$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files?per_page=100" --jq '.[].filename')" || [ -z "$files" ]; then
-            echo "Warning: failed to load PR file list or empty response; falling back to running all checks."
-            write_outputs true true true true
-            exit 0
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            if ! files="$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files?per_page=100" --jq '.[].filename')" || [ -z "$files" ]; then
+              echo "Warning: failed to load PR file list or empty response; falling back to running all checks."
+              write_outputs true true true true true
+              exit 0
+            fi
+          else
+            if [ -z "$BEFORE_SHA" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
+              files="$(gh api "repos/${REPO}/commits/${CURRENT_SHA}" --jq '.files[].filename' || true)"
+            else
+              files="$(gh api --paginate "repos/${REPO}/compare/${BEFORE_SHA}...${CURRENT_SHA}" --jq '.files[].filename' || true)"
+            fi
+            if [ -z "$files" ]; then
+              echo "Warning: failed to load push file list or empty response; falling back to running web offline checks."
+              write_outputs true false false false false
+              exit 0
+            fi
           fi
 
+          web_offline=false
           multiframe=false
           webgl=false
           site_piano=false
@@ -101,46 +118,64 @@ jobs:
             count=$((count + 1))
 
             case "$file" in
-              src/scene/hands/*|src/scene/TranslucentHands3D.ts|src/scene/PianoKeyboard3D.ts|src/scene/WaterfallNotes3D.ts|src/utils/handReach.ts|src/utils/musicTheory.ts|src/utils/chordSymbol.ts|src/types/piano.ts|src/components/VisualizerPage.tsx|public/scores/*|public/models/hands/*|scripts/audit_hand_key_alignment.mjs|package.json|package-lock.json|.github/workflows/ci.yml)
-                multiframe=true
+              ios/PianoVis/*|ios/PianoVisTests/*|ios/PianoVisUITests/*|ios/PianoVis.xcodeproj/*|ios/appstore/*|ios/scripts/*.sh|ios/scripts/*.py|ios/ExportOptions.plist)
+                ;;
+              *)
+                web_offline=true
                 ;;
             esac
 
-            case "$file" in
-              src/scene/violin/*|src/scene/guitar/*|src/scene/drums/*|src/audio/violin*|src/audio/guitar*|src/audio/drum*|src/data/violin/*|src/data/guitar/*|src/data/drums/*|src/types/violin*|src/types/guitar*|src/types/drum*|src/components/Violin*|src/components/Guitar*|src/components/Drum*|src/utils/violin*|src/utils/guitar*|src/utils/drum*|public/violin-scores/*|public/guitar-scores/*|public/drum-scores/*|public/models/violin/*|public/models/guitar/*|public/models/drums/*|public/audio/violin/*|public/audio/guitar/*|public/audio/drums/*)
-                ;;
-              src/*|public/*|index.html|vite.config.ts|tsconfig.json|tsconfig.node.json|package.json|package-lock.json|scripts/audit_live_webgl.mjs|.github/workflows/ci.yml)
-                webgl=true
-                ;;
-            esac
+            if [ "$EVENT_NAME" = "pull_request" ]; then
+              case "$file" in
+                src/scene/hands/*|src/scene/TranslucentHands3D.ts|src/scene/PianoKeyboard3D.ts|src/scene/WaterfallNotes3D.ts|src/utils/handReach.ts|src/utils/musicTheory.ts|src/utils/chordSymbol.ts|src/types/piano.ts|src/components/VisualizerPage.tsx|public/scores/*|public/models/hands/*|scripts/audit_hand_key_alignment.mjs|package.json|package-lock.json|.github/workflows/ci.yml)
+                  multiframe=true
+                  ;;
+              esac
 
-            case "$file" in
-              src/scene/violin/*|src/scene/guitar/*|src/scene/drums/*|src/audio/violin*|src/audio/guitar*|src/audio/drum*|src/data/violin/*|src/data/guitar/*|src/data/drums/*|src/types/violin*|src/types/guitar*|src/types/drum*|src/components/Violin*|src/components/Guitar*|src/components/Drum*|src/utils/violin*|src/utils/guitar*|src/utils/drum*|public/violin-scores/*|public/guitar-scores/*|public/drum-scores/*|public/models/violin/*|public/models/guitar/*|public/models/drums/*|public/audio/violin/*|public/audio/guitar/*|public/audio/drums/*)
-                ;;
-              src/*|public/*|ios/scripts/*.mjs|index.html|vite.config.ts|tsconfig.json|tsconfig.node.json|package.json|package-lock.json|scripts/audit_site_smoke.mjs|.github/workflows/ci.yml)
-                site_piano=true
-                ;;
-            esac
+              case "$file" in
+                src/scene/violin/*|src/scene/guitar/*|src/scene/drums/*|src/audio/violin*|src/audio/guitar*|src/audio/drum*|src/data/violin/*|src/data/guitar/*|src/data/drums/*|src/types/violin*|src/types/guitar*|src/types/drum*|src/components/Violin*|src/components/Guitar*|src/components/Drum*|src/utils/violin*|src/utils/guitar*|src/utils/drum*|public/violin-scores/*|public/guitar-scores/*|public/drum-scores/*|public/models/violin/*|public/models/guitar/*|public/models/drums/*|public/audio/violin/*|public/audio/guitar/*|public/audio/drums/*)
+                  ;;
+                src/*|public/*|index.html|vite.config.ts|tsconfig.json|tsconfig.node.json|package.json|package-lock.json|scripts/audit_live_webgl.mjs|.github/workflows/ci.yml)
+                  webgl=true
+                  ;;
+              esac
 
-            case "$file" in
-              src/scene/hands/*|src/scene/TranslucentHands3D.ts|src/scene/PianoKeyboard3D.ts|src/scene/PianoSceneManager.ts|src/scene/WaterfallNotes3D.ts|src/audio/pianoAudio.ts|src/audio/solfegeVoiceAudio.ts|src/data/catalog/*|src/data/songDetails*|src/data/songMetaEn*|src/types/piano.ts|src/components/PianoStage3D.tsx|src/components/VisualizerPage.tsx|src/components/SheetMusicView.tsx|src/components/LyricsSolfegeBar.tsx|src/components/PedalLyreWidget.tsx|src/components/SettingsDrawer.tsx|src/components/SongInfoDrawer.tsx|src/components/PlaylistDrawer.tsx|src/utils/handReach.ts|src/utils/visualizerSettings.ts|src/utils/importedSongsStore.ts|public/scores/*|public/models/hands/*|public/audio/salamander/*|public/audio/solfege/*|ios/scripts/*.mjs)
-                ;;
-              src/*|public/*|index.html|vite.config.ts|tsconfig.json|tsconfig.node.json|package.json|package-lock.json|scripts/audit_site_smoke.mjs|.github/workflows/ci.yml)
-                site_instruments=true
-                ;;
-            esac
+              case "$file" in
+                src/scene/violin/*|src/scene/guitar/*|src/scene/drums/*|src/audio/violin*|src/audio/guitar*|src/audio/drum*|src/data/violin/*|src/data/guitar/*|src/data/drums/*|src/types/violin*|src/types/guitar*|src/types/drum*|src/components/Violin*|src/components/Guitar*|src/components/Drum*|src/utils/violin*|src/utils/guitar*|src/utils/drum*|public/violin-scores/*|public/guitar-scores/*|public/drum-scores/*|public/models/violin/*|public/models/guitar/*|public/models/drums/*|public/audio/violin/*|public/audio/guitar/*|public/audio/drums/*)
+                  ;;
+                src/*|public/*|ios/scripts/*.mjs|index.html|vite.config.ts|tsconfig.json|tsconfig.node.json|package.json|package-lock.json|scripts/audit_site_smoke.mjs|.github/workflows/ci.yml)
+                  site_piano=true
+                  ;;
+              esac
+
+              case "$file" in
+                src/scene/hands/*|src/scene/TranslucentHands3D.ts|src/scene/PianoKeyboard3D.ts|src/scene/PianoSceneManager.ts|src/scene/WaterfallNotes3D.ts|src/audio/pianoAudio.ts|src/audio/solfegeVoiceAudio.ts|src/data/catalog/*|src/data/songDetails*|src/data/songMetaEn*|src/types/piano.ts|src/components/PianoStage3D.tsx|src/components/VisualizerPage.tsx|src/components/SheetMusicView.tsx|src/components/LyricsSolfegeBar.tsx|src/components/PedalLyreWidget.tsx|src/components/SettingsDrawer.tsx|src/components/SongInfoDrawer.tsx|src/components/PlaylistDrawer.tsx|src/utils/handReach.ts|src/utils/visualizerSettings.ts|src/utils/importedSongsStore.ts|public/scores/*|public/models/hands/*|public/audio/salamander/*|public/audio/solfege/*|ios/scripts/*.mjs)
+                  ;;
+                src/*|public/*|index.html|vite.config.ts|tsconfig.json|tsconfig.node.json|package.json|package-lock.json|scripts/audit_site_smoke.mjs|.github/workflows/ci.yml)
+                  site_instruments=true
+                  ;;
+              esac
+            fi
           done <<< "$files"
 
-          if [ "$count" -ge 3000 ]; then
-            echo "Warning: changed file count ($count) reached API limit; falling back to running all checks."
-            write_outputs true true true true
+          if [ "$EVENT_NAME" = "pull_request" ] && [ "$count" -ge 3000 ]; then
+            echo "Warning: changed file count ($count) reached PR API limit; falling back to running all checks."
+            write_outputs true true true true true
+            exit 0
+          fi
+
+          if [ "$EVENT_NAME" = "push" ] && [ "$count" -ge 300 ]; then
+            echo "Warning: changed file count ($count) reached compare API limit; falling back to running web offline checks."
+            write_outputs true false false false false
             exit 0
           fi
 
           echo "Classified $count changed file(s)."
-          write_outputs "$multiframe" "$webgl" "$site_piano" "$site_instruments"
+          write_outputs "$web_offline" "$multiframe" "$webgl" "$site_piano" "$site_instruments"
 
   ci-offline-60hz:
+    needs: changes
+    if: needs.changes.outputs.web_offline == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -158,6 +193,9 @@ jobs:
 
       - name: Run parallel offline unit, QA, 3D, build & dist checks
         run: node scripts/run_ci_gate.mjs --skip-multiframe
+
+      - name: Check visual regressions in the production build
+        run: npm run audit:visual -- --quick
 
   ci-multiframe:
     needs: changes

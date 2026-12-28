@@ -191,6 +191,10 @@ function getDefaultKeepaliveAudio(): AudioElementLike | null {
 }
 
 export function createMediaSessionController(env?: MediaSessionControllerEnv) {
+  // Both a silent audio element and an explicit "playing" state can launch
+  // the macOS Now Playing overlay. iPadOS also reports Macintosh in desktop mode.
+  const desktopMac = typeof navigator !== 'undefined' &&
+    /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
   const getMediaSession =
     env?.getMediaSession ??
     (() => {
@@ -354,8 +358,10 @@ export function createMediaSessionController(env?: MediaSessionControllerEnv) {
       latestPositionSec = Number.isFinite(payload.currentTimeSec) ? Math.max(0, payload.currentTimeSec) : 0;
       latestDurationSec = Number.isFinite(payload.totalTimeSec) ? Math.max(0, payload.totalTimeSec) : 0;
 
-      ensurePlaybackAudioSession();
-      syncKeepaliveAudio(payload.isPlaying);
+      if (!desktopMac) {
+        ensurePlaybackAudioSession();
+        syncKeepaliveAudio(payload.isPlaying);
+      }
 
       const ms = getMediaSession();
       if (!ms) return;
@@ -389,8 +395,8 @@ export function createMediaSessionController(env?: MediaSessionControllerEnv) {
 
       const targetState: 'playing' | 'paused' = payload.isPlaying ? 'playing' : 'paused';
       const stateChanged = targetState !== lastPlaybackState;
-      if (stateChanged) {
-        lastPlaybackState = targetState;
+      lastPlaybackState = targetState;
+      if (stateChanged && !desktopMac) {
         try {
           ms.playbackState = targetState;
         } catch {

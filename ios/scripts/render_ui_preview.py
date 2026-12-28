@@ -18,6 +18,7 @@ DEFAULT_APP_PATH = REPO_ROOT / "ios/build/DerivedDataSim/Build/Products/Debug-ip
 
 def make_env():
     env = dict(os.environ)
+    env["SIMCTL_CHILD_PIANOVIS_UI_TEST"] = "1"
     env.setdefault("DEVELOPER_DIR", "/Applications/Xcode.app/Contents/Developer")
     tmp_dir = env.get("PIANOVIS_TMPDIR", "/tmp/pianovis-ios-tmp")
     os.makedirs(tmp_dir, exist_ok=True)

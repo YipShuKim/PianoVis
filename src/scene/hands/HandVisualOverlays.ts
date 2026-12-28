@@ -117,8 +117,6 @@ export class HandVisualOverlays {
     if (this.auraTexture) this.disposables.push(this.auraTexture);
     if (this.badgeAtlasTex) this.disposables.push(this.badgeAtlasTex);
     this.disposables.push(this.sharedPrepassMat);
-
-    if (this.badgeAtlasCtx) this.prewarmCoreBadges();
   }
 
   private createInstancedOverlay(
@@ -153,7 +151,6 @@ export class HandVisualOverlays {
   public initTextures(renderer: THREE.WebGLRenderer): void {
     this.cachedRenderer = renderer;
     if (this.auraTexture) renderer.initTexture(this.auraTexture);
-    if (this.badgeAtlasTex) renderer.initTexture(this.badgeAtlasTex);
   }
 
   public hasBadgeAtlas(): boolean { return this.badgeAtlasCtx !== null; }
@@ -187,16 +184,16 @@ export class HandVisualOverlays {
     this.badgeAtlasEntries.right.clear();
   }
 
-  private paintBadgeIntoAtlas(hand: Hand, label: string, scale: number, markUpload: boolean): BadgeTextureEntry | null {
-    const map = this.badgeAtlasEntries[hand];
-    const existing = map.get(label);
-    if (existing) return existing;
+  private badgeFont(label: string): string {
+    return `800 ${label.length <= 1 ? 48 : label.length <= 2 ? 41 : 35}px Inter, -apple-system, sans-serif`;
+  }
+
+  private placeBadge(hand: Hand, label: string): BadgeTextureEntry | null {
     const ctx = this.badgeAtlasCtx;
     if (!ctx) return null;
-
+    const scale = this.badgeAtlasScale;
     const h = HAND_BADGE_ROW_H;
-    const font = `800 ${label.length <= 1 ? 48 : label.length <= 2 ? 41 : 35}px Inter, -apple-system, sans-serif`;
-    ctx.font = font;
+    ctx.font = this.badgeFont(label);
     const w = Math.max(h, Math.min(HAND_BADGE_MAX_W, Math.ceil(ctx.measureText(label).width + 50)));
     const tileW = Math.ceil(w * scale);
     const tileH = Math.ceil(h * scale);
@@ -208,35 +205,6 @@ export class HandVisualOverlays {
     this.badgeAtlasCursorX = px + tileW + HAND_BADGE_PAD;
     this.badgeAtlasCursorY = py;
 
-    if (typeof ctx.save === 'function') {
-      const isRight = hand === 'right';
-      const pad = 12, pillW = w - 24, pillH = h - 24, r = pillH / 2;
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.scale(scale, scale);
-      ctx.shadowColor = isRight ? '#f59e0b' : '#38bdf8';
-      ctx.shadowBlur = 10;
-      ctx.beginPath();
-      ctx.moveTo(pad + r, pad);
-      ctx.lineTo(pad + pillW - r, pad);
-      ctx.arc(pad + pillW - r, pad + r, r, -Math.PI / 2, Math.PI / 2);
-      ctx.lineTo(pad + r, pad + pillH);
-      ctx.arc(pad + r, pad + r, r, Math.PI / 2, -Math.PI / 2);
-      ctx.closePath();
-      ctx.fillStyle = isRight ? 'rgba(245, 158, 11, 0.95)' : 'rgba(56, 189, 248, 0.95)';
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = isRight ? 'rgba(253, 230, 138, 0.98)' : 'rgba(186, 230, 253, 0.98)';
-      ctx.stroke();
-      ctx.fillStyle = isRight ? '#1f1202' : '#061a26';
-      ctx.font = font;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, w / 2, h / 2 + 1.5, w - 44);
-      ctx.restore();
-    }
-
     const entry: BadgeTextureEntry = {
       u0: px / HAND_BADGE_ATLAS_SIZE,
       v0: 1.0 - (py + tileH) / HAND_BADGE_ATLAS_SIZE,
@@ -244,17 +212,48 @@ export class HandVisualOverlays {
       vH: tileH / HAND_BADGE_ATLAS_SIZE,
       aspect: w / h,
     };
-    map.set(label, entry);
-    if (markUpload && this.badgeAtlasTex) this.badgeAtlasTex.needsUpdate = true;
+    this.badgeAtlasEntries[hand].set(label, entry);
     return entry;
   }
 
-  private prewarmCoreBadges(): void {
-    this.resetBadgeAtlas(1.0);
-    for (const hand of ['left', 'right'] as Hand[]) {
-      for (const lbl of CORE_HAND_BADGE_LABELS) this.paintBadgeIntoAtlas(hand, lbl, 1.0, false);
+  // Each hand shares one fill, shadow and outline. Only rasterize the final
+  // packing, since a dense score can overflow several candidate scales.
+  private drawBadges(hand: Hand, entries: Iterable<[string, BadgeTextureEntry]>): void {
+    const ctx = this.badgeAtlasCtx;
+    if (!ctx || typeof ctx.save !== 'function') return;
+    const isRight = hand === 'right';
+    const scale = this.badgeAtlasScale;
+    const size = HAND_BADGE_ATLAS_SIZE / scale;
+    const h = HAND_BADGE_ROW_H;
+    const radius = h / 2 - 12;
+    ctx.save();
+    ctx.scale(scale, scale);
+    ctx.beginPath();
+    for (const [, e] of entries) {
+      const x = e.u0 * size;
+      const centerY = (1 - e.v0 - e.vH) * size + h / 2;
+      ctx.moveTo(x + h / 2, centerY - radius);
+      ctx.arc(x + e.aspect * h - h / 2, centerY, radius, -Math.PI / 2, Math.PI / 2);
+      ctx.arc(x + h / 2, centerY, radius, Math.PI / 2, 3 * Math.PI / 2);
+      ctx.closePath();
     }
-    if (this.badgeAtlasTex) this.badgeAtlasTex.needsUpdate = true;
+    ctx.shadowColor = isRight ? '#f59e0b' : '#38bdf8';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = isRight ? 'rgba(245, 158, 11, 0.95)' : 'rgba(56, 189, 248, 0.95)';
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = isRight ? 'rgba(253, 230, 138, 0.98)' : 'rgba(186, 230, 253, 0.98)';
+    ctx.stroke();
+    ctx.fillStyle = isRight ? '#1f1202' : '#061a26';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const [label, e] of entries) {
+      const w = e.aspect * h;
+      ctx.font = this.badgeFont(label);
+      ctx.fillText(label, e.u0 * size + w / 2, (1 - e.v0 - e.vH) * size + h / 2 + 1.5, w - 44);
+    }
+    ctx.restore();
   }
 
   public setSong(
@@ -328,10 +327,12 @@ export class HandVisualOverlays {
     for (const scale of [1.0, 0.85, 0.72, 0.58, 0.45]) {
       this.resetBadgeAtlas(scale);
       if (
-        leftArr.every((l) => this.paintBadgeIntoAtlas('left', l, scale, false) !== null) &&
-        rightArr.every((l) => this.paintBadgeIntoAtlas('right', l, scale, false) !== null)
+        leftArr.every((l) => this.placeBadge('left', l) !== null) &&
+        rightArr.every((l) => this.placeBadge('right', l) !== null)
       ) break;
     }
+    this.drawBadges('left', this.badgeAtlasEntries.left);
+    this.drawBadges('right', this.badgeAtlasEntries.right);
 
     for (const rig of [leftRig, rightRig]) {
       rig.chordBadge = null;
@@ -346,7 +347,14 @@ export class HandVisualOverlays {
   }
 
   public getOrCreateBadgeTexture(hand: Hand, label: string): BadgeTextureEntry | null {
-    return this.badgeAtlasEntries[hand].get(label) ?? this.paintBadgeIntoAtlas(hand, label, this.badgeAtlasScale, true);
+    const existing = this.badgeAtlasEntries[hand].get(label);
+    if (existing) return existing;
+    const entry = this.placeBadge(hand, label);
+    if (entry && this.badgeAtlasTex) {
+      this.drawBadges(hand, [[label, entry]]);
+      this.badgeAtlasTex.needsUpdate = true;
+    }
+    return entry;
   }
 
   public clearRigOverlays(rig: HandRig): void {

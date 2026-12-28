@@ -43,12 +43,118 @@ enum CatalogOrdering {
             entry.slug ?? "",
             entry.composer,
             entry.composerEn ?? "",
+            entry.artistZh ?? "",
             entry.names?.original ?? "",
             entry.names?.catalogOpus ?? "",
             (entry.names?.popular ?? []).joined(separator: " "),
             entry.keySignature.labelZh,
             entry.keySignature.labelEn,
         ].joined(separator: " ").lowercased()
+    }
+
+    static func canonicalComposerKey(for name: String) -> String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    static func canonicalComposerKey(for entry: SongCatalogEntry) -> String {
+        let english = canonicalComposerKey(for: entry.composerEn ?? "")
+        return english.isEmpty ? canonicalComposerKey(for: entry.composer) : english
+    }
+
+    // 一首双语曲目可以把仅有中文名和仅有英文名的作品归到同一位作者名下。
+    private static func composerAliases(in entries: [SongCatalogEntry]) -> [String: String] {
+        var aliases: [String: String] = [:]
+        func resolve(_ name: String) -> String {
+            var key = name
+            while let next = aliases[key] { key = next }
+            return key
+        }
+        for entry in entries {
+            let a = resolve(canonicalComposerKey(for: entry.composer))
+            let b = resolve(canonicalComposerKey(for: entry.composerEn ?? ""))
+            if !a.isEmpty, !b.isEmpty, a != b { aliases[max(a, b)] = min(a, b) }
+        }
+        for name in aliases.keys { aliases[name] = resolve(name) }
+        return aliases
+    }
+
+    static func songs(byComposerOf entry: SongCatalogEntry, in entries: [SongCatalogEntry]) -> [SongCatalogEntry] {
+        let aliases = composerAliases(in: entries)
+        let keys = [canonicalComposerKey(for: entry), canonicalComposerKey(for: entry.composer)]
+            .filter { !$0.isEmpty }.map { aliases[$0] ?? $0 }
+        return entries.filter {
+            let key = canonicalComposerKey(for: $0)
+            return keys.contains(aliases[key] ?? key)
+        }
+    }
+
+    struct ComposerFacet {
+        let key: String
+        let displayName: String
+        let nameZh: String
+        let nameEn: String
+        let songIDs: Set<String>
+        var count: Int { songIDs.count }
+    }
+
+    static func composerName(in songs: [SongCatalogEntry], isEnglish: Bool) -> String? {
+        let example = songs.first {
+            !$0.composer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                !($0.composerEn ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        } ?? songs.first
+        guard let example else { return nil }
+        let primary = example.displayComposer(isEnglish: isEnglish).trimmingCharacters(in: .whitespacesAndNewlines)
+        if !primary.isEmpty { return primary }
+        return example.displayComposer(isEnglish: !isEnglish).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func composerFacets(for entries: [SongCatalogEntry], isEnglish: Bool,
+                               homeCategory: SongCategory? = nil) -> [ComposerFacet] {
+        let pieces = homeCategory.map { category in entries.filter { $0.category == category } } ?? entries
+        let aliases = composerAliases(in: pieces)
+        let groups = Dictionary(grouping: pieces) { entry in
+            let key = homeCategory == .pop ? canonicalComposerKey(for: entry.displayArtist(isEnglish: false))
+                                           : canonicalComposerKey(for: entry)
+            return aliases[key] ?? key
+        }
+        var facets: [(facet: ComposerFacet, popularity: Int)] = []
+        for (key, songs) in groups where !key.isEmpty {
+            let artist = homeCategory == nil ? nil : songs.first?.artistZh?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let zh = artist.flatMap { $0.isEmpty ? nil : $0 } ?? composerName(in: songs, isEnglish: false) ?? key
+            let solo = homeCategory == .pop ? songs.first { $0.composer == zh && $0.composerEn?.isEmpty == false } : nil
+            let en = solo?.composerEn ?? composerName(in: songs, isEnglish: true) ?? zh
+            let facet = ComposerFacet(key: key, displayName: isEnglish ? en : zh,
+                                      nameZh: zh, nameEn: en, songIDs: Set(songs.map(\.id)))
+            let popularity = songs.map { $0.popularityScore ?? 50 }.max() ?? 0
+            facets.append((facet, popularity))
+        }
+        return facets.sorted {
+            if $0.facet.count != $1.facet.count { return $0.facet.count > $1.facet.count }
+            if $0.popularity != $1.popularity { return $0.popularity > $1.popularity }
+            return $0.facet.key < $1.facet.key
+        }.map(\.facet)
+    }
+
+    static func filterFavorites(
+        entries: [SongCatalogEntry], composerKey: String?, searchQuery: String,
+        sortBy: HomeSortBy, playCounts: [String: Int], playSeconds: [String: Double] = [:],
+        lastPlayedAt: [String: TimeInterval] = [:], isEnglish: Bool
+    ) -> [SongCatalogEntry] {
+        var matches = entries
+        if let composerKey {
+            let aliases = composerAliases(in: entries)
+            let name = canonicalComposerKey(for: composerKey)
+            let target = aliases[name] ?? name
+            matches = entries.filter {
+                let key = canonicalComposerKey(for: $0)
+                return (aliases[key] ?? key) == target
+            }
+        }
+        return filterAndSortEntries(
+            entries: matches, category: nil, difficulty: nil, keyFilter: .all,
+            searchQuery: searchQuery, sortBy: sortBy, playCounts: playCounts,
+            playSeconds: playSeconds, lastPlayedAt: lastPlayedAt, isEnglish: isEnglish
+        ).entries
     }
 
     private static func compareTitles(
@@ -142,7 +248,8 @@ enum CatalogOrdering {
         playSeconds: [String: Double] = [:],
         lastPlayedAt: [String: TimeInterval] = [:],
         isEnglish: Bool,
-        searchHaystacks: [String: String]? = nil
+        searchHaystacks: [String: String]? = nil,
+        artistSongIDs: Set<String>? = nil
     ) -> (entries: [SongCatalogEntry], isCrossCategoryFallback: Bool) {
         let queryTerms = searchQuery
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -161,6 +268,7 @@ enum CatalogOrdering {
         }
 
         let strict = entries.filter { entry in
+            if let artistSongIDs, !artistSongIDs.contains(entry.id) { return false }
             if let category, entry.category != category {
                 return false
             }
@@ -180,7 +288,7 @@ enum CatalogOrdering {
             return matchesQuery(entry)
         }
 
-        let hasOtherFilter = (category != nil) || (difficulty != nil) || (keyFilter != .all)
+        let hasOtherFilter = category != nil || difficulty != nil || keyFilter != .all || artistSongIDs != nil
         var resolved = strict
         var isFallback = false
         if hasQuery && strict.isEmpty && hasOtherFilter {

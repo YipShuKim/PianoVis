@@ -67,6 +67,7 @@ import { DrumSheetMusicView } from './DrumSheetMusicView';
 import { DrumSightReadRibbon } from './DrumSightReadRibbon';
 import { DrumSettingsDrawer } from './DrumSettingsDrawer';
 import { ControlBar } from './ControlBar';
+import { useFavorites } from './FavoriteButton';
 import { SongInfoDrawer } from './SongInfoDrawer';
 import { PlaylistDrawer } from './PlaylistDrawer';
 import { FpsMonitorBadge } from './FpsMonitorBadge';
@@ -284,6 +285,8 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [infoView, setInfoView] = useState<'info' | 'composer'>('info');
+  const { isFavorite, onToggleFavorite } = useFavorites('drums');
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const [cameraResetNonce, setCameraResetNonce] = useState(0);
   const [cameraAdjusted, setCameraAdjusted] = useState(false);
@@ -1242,7 +1245,8 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
     triggerManualHit,
   ]);
 
-  const handleToggleInfo = useCallback(() => {
+  const handleToggleInfo = useCallback((view: 'info' | 'composer' = 'info') => {
+    setInfoView(view);
     startTransition(() => {
       setInfoOpen((v) => {
         const next = !v;
@@ -1305,12 +1309,19 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
         clearAutoAdvanceTimer();
         playlist.onNext();
       },
+      onSelectComposerSong: (item) => {
+        if (item.id === song.id || !playlist.onSelectComposerSong) return;
+        clearAutoPlayTimer();
+        clearAutoAdvanceTimer();
+        engineRef.current?.pause();
+        playlist.onSelectComposerSong(item);
+      },
       onSelectIndex: (idx: number) => {
         clearAutoAdvanceTimer();
         playlist.onSelectIndex(idx);
       },
     };
-  }, [playlist, clearAutoAdvanceTimer]);
+  }, [playlist, song.id, clearAutoPlayTimer, clearAutoAdvanceTimer]);
 
   const enMetaOverride = useMemo(() => {
     const entry = drumMetaEn?.[song.id];
@@ -1406,15 +1417,16 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
             <span className="hud-song-title" title={displaySongTitle}>
               {displaySongTitle}
             </span>
-            <span className="hud-song-composer" title={displayComposer}>
+            <button type="button" className="hud-song-composer" title={displayComposer}
+              onClick={() => handleToggleInfo('composer')}>
               {displayComposer}
-            </span>
+            </button>
           </div>
 
           <button
             type="button"
             className={`btn-hud-info ${infoOpen ? 'active' : ''}`}
-            onClick={handleToggleInfo}
+            onClick={() => handleToggleInfo('info')}
             title={t.visualizer.songInfo}
             aria-label={t.visualizer.songInfo}
             aria-pressed={infoOpen}
@@ -1754,6 +1766,12 @@ export const DrumVisualizerPage: React.FC<DrumVisualizerPageProps> = ({
       {/* Shared Song Info Drawer */}
       <SongInfoDrawer
         open={infoOpen}
+        initialView={infoView}
+        currentSongId={song.id}
+        composerSongs={guardedPlaylist?.composerSongs}
+        onSelectComposerSong={guardedPlaylist?.onSelectComposerSong}
+        isFavorite={isFavorite}
+        onToggleFavorite={onToggleFavorite}
         song={song}
         onClose={handleCloseInfo}
         pitchRangeFormatter={pitchRangeFormatter}

@@ -8,6 +8,7 @@ import {
   type SongDefinition,
   type VisualizerSettings,
 } from '../types/piano';
+import { separatePedalChanges } from '../utils/scorePedal';
 import {
   beatToMeasureInfo,
   getBeatsPerMeasure,
@@ -26,9 +27,27 @@ import {
   type TempoMap,
 } from '../utils/tempoMap';
 
+export type PracticeLoop = { a: number; b: number | null } | null;
+
+export function advancePracticeLoop(loop: PracticeLoop, beat: number, totalBeats: number): PracticeLoop {
+  if (!(totalBeats > 0) || !Number.isFinite(beat)) return null;
+  if (!loop) return { a: Math.max(0, Math.min(beat, totalBeats - 0.25)), b: null };
+  if (loop.b !== null) return null;
+  const b = beat > loop.a + 0.25 ? beat : loop.a + 8;
+  return { a: loop.a, b: Math.min(b, totalBeats) };
+}
+
 const EMPTY_NOTES: NoteEvent[] = [];
 /** Hardware audio-clock lookahead window in seconds (immune to UI stalls). */
 const LOOKAHEAD_SEC = 0.18;
+/**
+ * Maximum lookahead window when a background tab throttles scheduling timers
+ * or falls back to main-thread setInterval. Remains at LOOKAHEAD_SEC while a
+ * healthy Web Worker ticks on time so voice pools stay unpressured.
+ */
+const MAX_HIDDEN_LOOKAHEAD_SEC = 1.15;
+/** Scheduler interval in seconds above which a hidden tab is treated as throttled. */
+const HIDDEN_THROTTLE_DETECT_SEC = 0.12;
 /** Scheduler timer interval driven from an off-main-thread Web Worker. */
 const SCHEDULER_INTERVAL_MS = 25;
 /** Tiny lead when starting/seeking so the first event lands cleanly in the future. */
@@ -70,22 +89,10 @@ function matchesHandMode(note: NoteEvent, handMode: HandPracticeMode): boolean {
 }
 
 function buildPedalTransitions(pedalEvents: PedalEvent[]): PedalTransition[] {
-  if (pedalEvents.length === 0) return [];
-  const merged: { startBeat: number; endBeat: number }[] = [];
-  for (let i = 0; i < pedalEvents.length; i++) {
-    const ev = pedalEvents[i];
-    if (ev.endBeat <= ev.startBeat + BEAT_EPS) continue;
-    const prev = merged[merged.length - 1];
-    if (prev && ev.startBeat <= prev.endBeat + BEAT_EPS) {
-      if (ev.endBeat > prev.endBeat) prev.endBeat = ev.endBeat;
-    } else {
-      merged.push({ startBeat: ev.startBeat, endBeat: ev.endBeat });
-    }
-  }
   const transitions: PedalTransition[] = [];
-  for (let i = 0; i < merged.length; i++) {
-    transitions.push({ beat: merged[i].startBeat, active: true });
-    transitions.push({ beat: merged[i].endBeat, active: false });
+  for (const { startBeat, endBeat } of pedalEvents) {
+    transitions.push({ beat: startBeat, active: true });
+    transitions.push({ beat: endBeat, active: false });
   }
   return transitions;
 }
@@ -148,6 +155,7 @@ export class PlaybackEngine {
 
   private isPlaying = false;
   private currentBeat = 0;
+  private practiceLoop: PracticeLoop = null;
   private pedalActive = false;
 
   // Authoritative master clock anchor (zero delta accumulation / zero drift)
@@ -172,6 +180,8 @@ export class PlaybackEngine {
   private scheduledLeadNote: LeadMelodyNote | null = null;
   private lastScheduledMetronomeIdx: number | null = null;
   private lastScheduledPedalState = false;
+  private lastSchedulePerfMs = -1;
+  private hiddenLookaheadSec = LOOKAHEAD_SEC;
 
   // Timers
   private rafId: number | null = null;
@@ -250,6 +260,36 @@ export class PlaybackEngine {
     this.lastVisualPerfMs = -1;
   }
 
+  private resetLookaheadState(): void {
+    this.lastSchedulePerfMs = -1;
+    this.hiddenLookaheadSec = LOOKAHEAD_SEC;
+  }
+
+  private computeLookaheadSec(perfNowMs: number): number {
+    const isHidden = typeof document !== 'undefined' && document.hidden === true;
+    if (!isHidden) {
+      this.hiddenLookaheadSec = LOOKAHEAD_SEC;
+      this.lastSchedulePerfMs = perfNowMs;
+      return LOOKAHEAD_SEC;
+    }
+    if (this.fallbackTimerId !== null) {
+      this.hiddenLookaheadSec = MAX_HIDDEN_LOOKAHEAD_SEC;
+      this.lastSchedulePerfMs = perfNowMs;
+      return this.hiddenLookaheadSec;
+    }
+    if (this.lastSchedulePerfMs >= 0) {
+      const dtSec = (perfNowMs - this.lastSchedulePerfMs) / 1000;
+      if (dtSec > HIDDEN_THROTTLE_DETECT_SEC) {
+        const adapted = Math.min(MAX_HIDDEN_LOOKAHEAD_SEC, dtSec * 1.2 + 0.08);
+        if (adapted > this.hiddenLookaheadSec) {
+          this.hiddenLookaheadSec = adapted;
+        }
+      }
+    }
+    this.lastSchedulePerfMs = perfNowMs;
+    return this.hiddenLookaheadSec;
+  }
+
   /** Registers a listener invoked on pause/stop/seek/tempo-change to cancel future voices. */
   onCancelScheduled(cb: CancelScheduledListener): () => void {
     this.cancelScheduledListeners.add(cb);
@@ -259,13 +299,12 @@ export class PlaybackEngine {
   }
 
   loadSong(song: SongDefinition): void {
+    this.practiceLoop = null;
     this.stopInternal(false);
     const notes = song.notes
       .slice()
       .sort((a, b) => a.startBeat - b.startBeat || a.midi - b.midi);
-    const pedalEvents = song.pedalEvents
-      .slice()
-      .sort((a, b) => a.startBeat - b.startBeat);
+    const pedalEvents = separatePedalChanges(song.pedalEvents);
     const dynamics = song.dynamics.slice().sort((a, b) => a.beat - b.beat);
     const tempoChanges = song.tempoChanges
       ? song.tempoChanges.slice().sort((a, b) => a.beat - b.beat)
@@ -306,6 +345,7 @@ export class PlaybackEngine {
     this.currentBeat = 0;
     this.anchorSongSec = 0;
     this.resetVisualClock();
+    this.resetLookaheadState();
     this.resetQueryCursors();
     this.pedalActive = false;
     this.resetScheduleCursors(0);
@@ -315,7 +355,10 @@ export class PlaybackEngine {
   play(): void {
     if (this.disposed || !this.song || this.isPlaying) return;
 
-    if (this.currentBeat >= this.song.totalBeats - BEAT_EPS) {
+    const loop = this.practiceLoop;
+    if (loop && loop.b !== null && (this.currentBeat < loop.a || this.currentBeat >= loop.b)) {
+      this.currentBeat = loop.a;
+    } else if (this.currentBeat >= this.song.totalBeats - BEAT_EPS) {
       this.currentBeat = 0;
     }
 
@@ -323,6 +366,7 @@ export class PlaybackEngine {
     this.scheduleEpoch++;
     this.lastRawAudioTime = -1;
     this.lastRawAdvancePerfMs = 0;
+    this.resetLookaheadState();
     this.emitCancelScheduled();
 
     this.reanchorClock(this.currentBeat, true);
@@ -345,6 +389,7 @@ export class PlaybackEngine {
     this.currentBeat = this.computeVisualBeat();
     this.isPlaying = false;
     this.resetVisualClock();
+    this.resetLookaheadState();
     this.scheduleEpoch++;
     this.stopSchedulerTimer();
     this.cancelRaf();
@@ -366,6 +411,7 @@ export class PlaybackEngine {
     this.currentBeat = 0;
     this.anchorSongSec = 0;
     this.resetVisualClock();
+    this.resetLookaheadState();
     this.resetQueryCursors();
     this.resetScheduleCursors(0);
     this.releaseAllScheduledNotes();
@@ -388,8 +434,14 @@ export class PlaybackEngine {
    */
   resumeVisualLoop(): void {
     if (this.disposed || !this.song) return;
-    this.resetClockTracker();
+    this.resetLookaheadState();
     if (this.isPlaying) {
+      // Keep the existing audio anchor intact when AudioContext ran continuously
+      // in the background; re-anchoring to latency-compensated visual beat shifts
+      // subsequent notes later by outputLatency on every tab return.
+      this.lastRawAudioTime = -1;
+      this.lastRawAdvancePerfMs = 0;
+      this.resetVisualClock();
       this.currentBeat = this.computeVisualBeat();
       this.pedalActive = this.computePedalActiveAtBeat(this.currentBeat);
       this.emitSnapshot();
@@ -397,25 +449,42 @@ export class PlaybackEngine {
         this.rafId = requestAnimationFrame(this.tick);
       }
     } else {
+      this.resetClockTracker();
       this.emitSnapshot();
     }
   }
 
+  togglePracticeLoop(): PracticeLoop {
+    if (!this.song) return null;
+    const next = advancePracticeLoop(this.practiceLoop, this.currentBeat, this.song.totalBeats);
+    this.practiceLoop = next;
+    if (next && next.b !== null) this.seekBeat(next.a);
+    return next;
+  }
+
   seekBeat(beat: number): void {
     if (!this.song) return;
-    const clamped = Math.max(0, Math.min(this.song.totalBeats, beat));
+    const loop = this.practiceLoop;
+    const clamped = loop && loop.b !== null && (beat < loop.a || beat >= loop.b)
+      ? loop.a : Math.max(0, Math.min(this.song.totalBeats, beat));
+    this.movePlayhead(clamped);
+  }
+
+  private movePlayhead(clamped: number, loopStartTime?: number): void {
     this.currentBeat = clamped;
     this.scheduleEpoch++;
+    this.resetLookaheadState();
     this.resetQueryCursors();
     this.releaseAllScheduledNotes();
     this.emitCancelScheduled();
     this.resetScheduleCursors(clamped);
 
     if (this.isPlaying) {
-      this.reanchorClock(clamped, true);
+      this.reanchorClock(clamped, loopStartTime === undefined);
+      if (loopStartTime !== undefined) this.anchorClockTime = loopStartTime;
       this.seedActiveNotesAtBeat(clamped, true);
       this.syncPedalStateAtBeat(clamped, true);
-      this.scheduleAhead();
+      if (loopStartTime === undefined) this.scheduleAhead();
     } else {
       this.anchorSongSec = this.beatToScaledSec(clamped);
       this.resetVisualClock();
@@ -791,12 +860,21 @@ export class PlaybackEngine {
 
   private scheduleAhead = (): void => {
     if (this.disposed || !this.isPlaying || !this.song) return;
-    const epoch = this.scheduleEpoch;
-
     const { clockTime, useAudio } = this.ensureClockContinuity();
-    const horizonClock = clockTime + LOOKAHEAD_SEC;
+    const loop = this.practiceLoop;
+    if (loop && loop.b !== null) {
+      const end = this.beatToScaledSec(loop.b);
+      const elapsed = clockTime - this.anchorClockTime + this.anchorSongSec - end;
+      const length = end - this.beatToScaledSec(loop.a);
+      // 用实际越过 B 点的时间补偿调度间隔，避免每一轮都慢几毫秒。
+      if (elapsed >= 0 && length > 0) this.movePlayhead(loop.a, clockTime - elapsed % length);
+    }
+    const epoch = this.scheduleEpoch;
+    const lookaheadSec = this.computeLookaheadSec(performance.now());
+    const horizonClock = clockTime + lookaheadSec;
+    // B 点不属于本轮，音符、踏板和节拍器都不能提前排到下一段。
     const horizonBeat = Math.min(
-      this.song.totalBeats,
+      loop && loop.b !== null ? loop.b - 2 * BEAT_EPS : this.song.totalBeats,
       this.scaledSecToBeat(
         this.anchorSongSec + Math.max(0, horizonClock - this.anchorClockTime),
       ),
@@ -961,7 +1039,7 @@ export class PlaybackEngine {
     if (isBackgroundHidden && nowBeat > this.currentBeat) {
       this.currentBeat = nowBeat;
     }
-    if (nowBeat >= this.song.totalBeats - BEAT_EPS) {
+    if (loop?.b == null && nowBeat >= this.song.totalBeats - BEAT_EPS) {
       this.finishTrackPlayback();
     }
   };
@@ -971,6 +1049,7 @@ export class PlaybackEngine {
     this.currentBeat = this.song.totalBeats;
     this.isPlaying = false;
     this.resetVisualClock();
+    this.resetLookaheadState();
     this.scheduleEpoch++;
     this.stopSchedulerTimer();
     this.cancelRaf();
@@ -990,8 +1069,14 @@ export class PlaybackEngine {
     }
 
     const nextBeat = this.computeVisualBeat(now);
-    this.currentBeat = nextBeat;
 
+    const loop = this.practiceLoop;
+    if (loop && loop.b !== null && nextBeat >= loop.b - BEAT_EPS) {
+      this.scheduleAhead();
+      this.rafId = requestAnimationFrame(this.tick);
+      return;
+    }
+    this.currentBeat = nextBeat;
     if (nextBeat >= this.song.totalBeats - BEAT_EPS) {
       this.finishTrackPlayback();
       return;
@@ -1026,6 +1111,13 @@ export class PlaybackEngine {
         this.scheduleAhead,
         SCHEDULER_INTERVAL_MS,
       );
+      if (
+        this.isPlaying &&
+        typeof document !== 'undefined' &&
+        document.hidden === true
+      ) {
+        this.scheduleAhead();
+      }
     }
   }
 

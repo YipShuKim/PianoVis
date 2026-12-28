@@ -1,12 +1,26 @@
 import SwiftUI
 
+// 只将滚动视口扩到侧栏下方，裁剪在底部安全区以内，回弹时也不越界。
+struct CatalogViewportModifier: ViewModifier {
+    let viewport: AdaptiveLayoutMetrics.CatalogViewport?
+
+    func body(content: Content) -> some View {
+        if let viewport {
+            content.clipped().ignoresSafeArea(.container, edges: viewport.expandedEdge)
+        } else {
+            content
+        }
+    }
+}
+
 struct HomeView: View {
     @Environment(\.pianoTheme) private var theme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @ObservedObject var appVM: AppViewModel
-    @State private var searchDraft: String = ""
-    @State private var searchDebounceTask: Task<Void, Never>? = nil
+    @State private var showFavorites = false
+    @State private var favoritesUsesFullScreen = false
+    @StateObject private var search = SongSearchInput()
 
     private var isEnglish: Bool { appVM.isEnglish }
 
@@ -18,6 +32,8 @@ struct HomeView: View {
                 horizontalSizeClass: horizontalSizeClass,
                 verticalSizeClass: verticalSizeClass
             )
+            let viewport = metrics.duoCatalogViewport(in: geometry)
+            let side = viewport?.expandedEdge ?? []
             let columns = Array(
                 repeating: GridItem(.flexible(), spacing: metrics.homeGridSpacing),
                 count: metrics.homeColumnCount
@@ -32,19 +48,19 @@ struct HomeView: View {
                 VStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: metrics.isCompactHeight ? 7 : 9) {
                         headerSection(metrics: metrics)
-                        searchBar
+                        SongSearchBar(search: search, query: $appVM.searchQuery, isEnglish: isEnglish)
+                        if !side.isEmpty { filters }
                     }
                     .frame(maxWidth: metrics.homeMaxContentWidth ?? .infinity, alignment: .leading)
                     .padding(.leading, metrics.homeLeadingPadding)
                     .padding(.trailing, metrics.homeTrailingPadding)
                     .padding(.top, metrics.homeTopPadding)
                     .padding(.bottom, metrics.isCompactHeight ? 6 : 8)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, minHeight: viewport?.minimumHeaderHeight, alignment: .top)
 
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: metrics.isCompactHeight ? 7 : 9) {
-                            categoryPills
-                            filterControlsBar
+                            if side.isEmpty { filters }
 
                             if let error = appVM.loadError {
                                 errorBanner(error)
@@ -53,6 +69,17 @@ struct HomeView: View {
                             if let message = appVM.libraryBannerMessage {
                                 successBanner(message)
                             }
+
+                            HomeFavoritesSectionView(
+                                appVM: appVM,
+                                theme: theme,
+                                isEnglish: isEnglish,
+                                onOpenAll: {
+                                    search.endEditing()
+                                    favoritesUsesFullScreen = metrics.usesDuoVerticalToolbar
+                                    showFavorites = true
+                                }
+                            )
 
                             if !appVM.importedEntries.isEmpty {
                                 importedMidiSection(columns: columns, metrics: metrics)
@@ -71,36 +98,46 @@ struct HomeView: View {
                             }
                         }
                         .frame(maxWidth: metrics.homeMaxContentWidth ?? .infinity, alignment: .leading)
-                        .padding(.leading, metrics.homeLeadingPadding)
-                        .padding(.trailing, metrics.homeTrailingPadding)
+                        .padding(.leading, side == .leading ? metrics.homeTrailingPadding : metrics.homeLeadingPadding)
+                        .padding(.trailing, side == .trailing ? metrics.homeLeadingPadding : metrics.homeTrailingPadding)
                         .padding(.top, 1)
                         .padding(.bottom, 28)
                         .frame(maxWidth: .infinity)
                     }
-                    .scrollDismissesKeyboard(.interactively)
+                    .scrollDismissesKeyboard(.immediately)
+                    .modifier(CatalogViewportModifier(viewport: viewport))
                 }
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
-        .onAppear {
-            if searchDraft != appVM.searchQuery {
-                searchDraft = appVM.searchQuery
-            }
+        .onReceive(appVM.$searchQuery.dropFirst()) { search.syncQuery($0) }
+        .onReceive(appVM.willSelectSong) { search.endEditing() }
+        .accessibilityHidden(showFavorites)
+        .sheet(
+            isPresented: Binding(
+                get: { showFavorites && !favoritesUsesFullScreen },
+                set: { next in if !next && !favoritesUsesFullScreen { showFavorites = false } }
+            )
+        ) {
+            FavoritesView(appVM: appVM)
         }
-        .onChange(of: appVM.searchQuery) { newValue in
-            if searchDraft != newValue {
-                searchDebounceTask?.cancel()
-                searchDebounceTask = nil
-                searchDraft = newValue
-            }
-        }
-        .onDisappear {
-            searchDebounceTask?.cancel()
-            searchDebounceTask = nil
+        .fullScreenCover(
+            isPresented: Binding(
+                get: { showFavorites && favoritesUsesFullScreen },
+                set: { next in if !next && favoritesUsesFullScreen { showFavorites = false } }
+            )
+        ) {
+            FavoritesView(appVM: appVM)
         }
         .sheet(isPresented: $appVM.showLibraryManager) {
             LibraryManagerSheet(appVM: appVM)
         }
+    }
+
+    @ViewBuilder
+    private var filters: some View {
+        HomeCategoryPillsView(appVM: appVM, theme: theme, isEnglish: isEnglish)
+        HomeFilterControlsView(appVM: appVM, theme: theme, isEnglish: isEnglish)
     }
 
     private var ambientGlows: some View {
@@ -154,6 +191,7 @@ struct HomeView: View {
             HStack(spacing: 6) {
                 Button {
                     HapticsManager.selection()
+                    search.endEditing()
                     appVM.showLibraryManager = true
                 } label: {
                     HStack(spacing: 4) {
@@ -198,83 +236,417 @@ struct HomeView: View {
         }
     }
 
-    private var searchBar: some View {
+    private var crossCategorySearchBanner: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(theme.goldBright)
+            Text(isEnglish
+                 ? "No matches in current filters — showing results across all pieces"
+                 : "当前筛选下无匹配结果，已展示全曲库搜索结果")
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundColor(theme.textSecondary)
+                .lineLimit(2)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .glassCard(theme: theme, cornerRadius: 9)
+    }
+
+    private func sectionView(
+        _ section: HomeSectionGroup,
+        columns: [GridItem],
+        metrics: AdaptiveLayoutMetrics
+    ) -> some View {
+        VStack(alignment: .leading, spacing: metrics.isCompactGridCard ? 8 : 9) {
+            if !section.title.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    Text(section.title)
+                        .font(PianoFont.display(metrics.isCompactGridCard ? 16.5 : 17.5, weight: .bold))
+                        .foregroundColor(theme.textPrimary)
+                        .lineLimit(1)
+                    Text("\(section.entries.count)")
+                        .font(PianoFont.mono(11, weight: .semibold))
+                        .foregroundColor(theme.gold)
+                        .padding(.horizontal, 6.5)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(theme.goldSoft))
+                    Spacer(minLength: 6)
+                    if let subtitle = section.subtitle {
+                        Text(subtitle)
+                            .font(.system(size: 11))
+                            .foregroundColor(theme.textMuted)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                }
+                .padding(.top, 2)
+            }
+
+            LazyVGrid(columns: columns, spacing: metrics.homeGridSpacing) {
+                ForEach(section.entries) { entry in
+                    CatalogSongCard(appVM: appVM, entry: entry, metrics: metrics, trackPrefix: "libraryTrack") {
+                        appVM.selectSong(entry)
+                    }
+                }
+            }
+        }
+    }
+
+    private func importedMidiSection(columns: [GridItem], metrics: AdaptiveLayoutMetrics) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(isEnglish ? "Imported MIDI" : "本地导入 MIDI")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(theme.goldBright)
+                Text("\(appVM.importedEntries.count)")
+                    .font(PianoFont.mono(11, weight: .semibold))
+                    .foregroundColor(theme.textMuted)
+                Spacer()
+                Text(appVM.isICloudAvailable
+                     ? (isEnglish ? "Synced via iCloud" : "已随 iCloud 同步")
+                     : (isEnglish ? "On-device only" : "仅保存在本机"))
+                    .font(.system(size: 11))
+                    .foregroundColor(theme.textMuted)
+            }
+
+            LazyVGrid(columns: columns, spacing: metrics.homeGridSpacing) {
+                ForEach(appVM.importedEntries) { entry in
+                    ZStack(alignment: .topTrailing) {
+                        CatalogSongCard(appVM: appVM, entry: entry, metrics: metrics, trackPrefix: "importedTrack") {
+                            appVM.selectSong(entry, isImportedList: true)
+                        }
+
+                        Button {
+                            appVM.deleteImportedSong(id: entry.id)
+                        } label: {
+                            Image(systemName: "trash")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(.white)
+                                .frame(width: 26, height: 26)
+                                .background(Circle().fill(Color.black.opacity(0.6)))
+                        }
+                        .buttonStyle(.plain)
+                        .padding(6)
+                        .accessibilityLabel(isEnglish ? "Delete imported MIDI" : "删除本地导入曲目")
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func errorBanner(_ message: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundColor(theme.rose)
+            Text(message)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(theme.textPrimary)
+            Spacer()
+            Button {
+                appVM.loadError = nil
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(theme.textMuted)
+            }
+        }
+        .padding(12)
+        .glassCard(theme: theme, cornerRadius: 12)
+    }
+
+    private func successBanner(_ message: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundColor(theme.emerald)
+            Text(message)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(theme.textPrimary)
+            Spacer()
+            Button {
+                appVM.libraryBannerMessage = nil
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(theme.textMuted)
+            }
+        }
+        .padding(12)
+        .glassCard(theme: theme, cornerRadius: 12, goldBorder: true)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "music.note.list")
+                .font(.system(size: 36))
+                .foregroundColor(theme.textMuted)
+            Text(isEnglish ? "No matching scores found" : "未找到匹配的曲目")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundColor(theme.textPrimary)
+            Button {
+                appVM.resetFilters()
+            } label: {
+                Text(isEnglish ? "Clear Filters" : "清空筛选条件")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(theme.goldBright)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(theme.goldSoft))
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 60)
+    }
+
+    private func shortCategoryLabel(_ category: SongCategory) -> String {
+        switch category {
+        case .beginner: return isEnglish ? "Beginner" : "启蒙"
+        case .etude: return isEnglish ? "Etude" : "练习曲"
+        case .classical: return isEnglish ? "Classical" : "古典"
+        case .modern: return isEnglish ? "Modern" : "现代"
+        case .ost: return isEnglish ? "OST" : "影视"
+        case .pop: return isEnglish ? "Pop" : "流行"
+        }
+    }
+}
+
+struct CompactSongCardView: View {
+    @Environment(\.pianoTheme) private var theme
+
+    let entry: SongCatalogEntry
+    let isEnglish: Bool
+    let isLoading: Bool
+    let playCount: Int
+    let coverHeight: CGFloat
+    var isFavorite = false
+    var onToggleFavorite: (() -> Void)? = nil
+    var trackPrefix = "libraryTrack"
+    let onTap: () -> Void
+
+    var body: some View {
+        Button {
+            HapticsManager.light()
+            onTap()
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                compactCoverSection
+                compactInfoSection
+            }
+            .background(theme.cardBackground)
+            .contentShape(Rectangle())
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(theme.borderHairline, lineWidth: 0.9)
+            )
+            .shadow(color: Color.black.opacity(theme.isDark ? 0.30 : 0.07), radius: 8, x: 0, y: 3)
+            .overlay {
+                if isLoading {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.black.opacity(0.45))
+                    ProgressView()
+                        .tint(PianoTheme.dark.goldBright)
+                }
+            }
+        }
+        .buttonStyle(CompactCardPressStyle())
+        .accessibilityIdentifier("\(trackPrefix).\(entry.id)")
+        .overlay(alignment: .bottomTrailing) {
+            FavoriteButton(songId: entry.id, isFavorite: isFavorite, isEnglish: isEnglish, action: onToggleFavorite)
+                .padding(.bottom, 18)
+        }
+    }
+
+    private var compactCoverSection: some View {
+        ZStack(alignment: .topLeading) {
+            PianoRollPreviewCanvas(
+                entry: entry,
+                preview: CatalogStore.shared.preview(for: entry.id),
+                isEnglish: isEnglish
+            )
+            .frame(height: coverHeight)
+            .frame(maxWidth: .infinity)
+
+            HStack(spacing: 4) {
+                gradePill
+                Spacer(minLength: 2)
+                if playCount > 0 {
+                    HStack(spacing: 2) {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 7))
+                        Text("\(playCount)")
+                            .font(PianoFont.mono(8.5, weight: .semibold))
+                    }
+                    .foregroundColor(Color(hex: 0xFCD34D))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.black.opacity(0.55)))
+                }
+                Text(categoryShortLabel(entry.category))
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundColor(Color(hex: 0xE6ECF7))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 5.5)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.black.opacity(0.52)))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+            }
+            .padding(coverHeight <= 66 ? 4 : 5)
+        }
+        .clipped()
+    }
+
+    private var gradePill: some View {
+        let color = gradeColor(entry.difficulty)
+        return Text(isEnglish ? "Lv.\(entry.difficulty)" : "\(entry.difficulty)级")
+            .font(.system(size: 9, weight: .bold))
+            .foregroundColor(color)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, 5.5)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(Color.black.opacity(0.58)))
+            .overlay(Capsule().strokeBorder(color.opacity(0.52), lineWidth: 0.6))
+    }
+
+    private var compactInfoSection: some View {
+        let isUltraCompact = coverHeight <= 66
+        return VStack(alignment: .leading, spacing: isUltraCompact ? 3 : 4) {
+            Text(entry.displayTitle(isEnglish: isEnglish))
+                .font(.system(size: isUltraCompact ? 12.5 : 13, weight: .bold))
+                .foregroundColor(theme.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .padding(.trailing, isFavorite || onToggleFavorite != nil ? 32 : 0)
+
+            Text(entry.displayComposer(isEnglish: isEnglish))
+                .font(.system(size: isUltraCompact ? 10 : 10.5, weight: .medium))
+                .foregroundColor(theme.gold)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .padding(.trailing, isFavorite || onToggleFavorite != nil ? 32 : 0)
+
+            HStack(spacing: isUltraCompact ? 3.5 : 4) {
+                HStack(spacing: 2) {
+                    Image(systemName: "tuningfork")
+                        .font(.system(size: 8.5))
+                        .foregroundColor(theme.textMuted)
+                    Text(isEnglish ? entry.keySignature.labelEn : entry.keySignature.labelZh)
+                        .font(.system(size: isUltraCompact ? 9.5 : 10, weight: .medium))
+                        .foregroundColor(theme.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .minimumScaleFactor(0.82)
+                }
+
+                HStack(spacing: 2) {
+                    Image(systemName: "metronome")
+                        .font(.system(size: 8.5))
+                        .foregroundColor(theme.textMuted)
+                    Text("\(Int(entry.bpm.rounded()))")
+                        .font(.system(size: isUltraCompact ? 9.5 : 10, weight: .medium))
+                        .foregroundColor(theme.textSecondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+
+                Spacer(minLength: 2)
+
+                Text(formatDuration(entry.displayDurationSec))
+                    .font(PianoFont.mono(isUltraCompact ? 9 : 9.5, weight: .medium))
+                    .foregroundColor(theme.textMuted)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .padding(.top, 1)
+        }
+        .padding(.horizontal, isUltraCompact ? 7.5 : 8.5)
+        .padding(.vertical, isUltraCompact ? 6 : 7)
+    }
+
+    private func gradeColor(_ grade: Int) -> Color {
+        switch grade {
+        case 1...2: return Color(hex: 0x34D399)
+        case 3...5: return Color(hex: 0x38BDF8)
+        case 6...8: return Color(hex: 0xFBBF24)
+        default: return Color(hex: 0xFB7185)
+        }
+    }
+
+    private func categoryShortLabel(_ category: SongCategory) -> String {
+        switch category {
+        case .beginner: return isEnglish ? "Beginner" : "启蒙"
+        case .etude: return isEnglish ? "Etude" : "练习曲"
+        case .classical: return isEnglish ? "Classical" : "古典"
+        case .modern: return isEnglish ? "Modern" : "现代"
+        case .ost: return isEnglish ? "OST" : "影视"
+        case .pop: return isEnglish ? "Pop" : "流行"
+        }
+    }
+
+    private func formatDuration(_ sec: Double) -> String {
+        let clamped = max(0, Int(sec.rounded()))
+        return String(format: "%d:%02d", clamped / 60, clamped % 60)
+    }
+}
+
+private struct CompactCardPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.975 : 1.0)
+            .opacity(configuration.isPressed ? 0.92 : 1.0)
+            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+    }
+}
+
+struct SongSearchBar: View {
+    @Environment(\.pianoTheme) private var theme
+    @ObservedObject var search: SongSearchInput
+    @Binding var query: String
+    let isEnglish: Bool
+
+    var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(theme.gold)
 
-            TextField(
-                isEnglish ? "Search title, composer, opus, key…" : "搜索曲名、作曲家、编号、调号…",
-                text: $searchDraft
+            SongSearchField(
+                input: search,
+                query: $query,
+                placeholder: isEnglish ? "Search title, composer, opus, key…" : "搜索曲名、作曲家、编号、调号…",
+                fontSize: 13.5
             )
-            .font(.system(size: 13.5))
-            .foregroundColor(theme.textPrimary)
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.never)
-            .submitLabel(.search)
-            .onSubmit {
-                commitSearchImmediately()
-                dismissKeyboard()
-            }
-            .onChange(of: searchDraft) { nextDraft in
-                scheduleSearchCommit(for: nextDraft)
-            }
+            .fixedSize(horizontal: false, vertical: true)
 
-            if !searchDraft.isEmpty {
+            if search.hasText || !query.isEmpty {
                 Button {
-                    searchDebounceTask?.cancel()
-                    searchDebounceTask = nil
-                    searchDraft = ""
-                    if appVM.searchQuery != "" {
-                        appVM.searchQuery = ""
-                    }
+                    search.clear()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 14))
                         .foregroundColor(theme.textMuted)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(isEnglish ? "Clear search" : "清空搜索")
             }
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 7)
         .glassCard(theme: theme, cornerRadius: 11)
     }
+}
 
-    private func scheduleSearchCommit(for nextDraft: String) {
-        searchDebounceTask?.cancel()
-        if nextDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            if appVM.searchQuery != "" {
-                appVM.searchQuery = ""
-            }
-            return
-        }
-        searchDebounceTask = Task { @MainActor in
-            do {
-                try await Task.sleep(nanoseconds: 150_000_000)
-            } catch {
-                return
-            }
-            if appVM.searchQuery != nextDraft {
-                appVM.searchQuery = nextDraft
-            }
-        }
-    }
+private struct HomeCategoryPillsView: View {
+    @ObservedObject var appVM: AppViewModel
+    let theme: PianoTheme
+    let isEnglish: Bool
 
-    private func commitSearchImmediately() {
-        searchDebounceTask?.cancel()
-        searchDebounceTask = nil
-        if appVM.searchQuery != searchDraft {
-            appVM.searchQuery = searchDraft
-        }
-    }
-
-    private func dismissKeyboard() {
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-    }
-
-    private var categoryPills: some View {
+    var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 categoryPill(
@@ -288,7 +660,7 @@ struct HomeView: View {
 
                 ForEach(SongCategory.allCases.filter { appVM.categoryCount($0) > 0 }, id: \.self) { category in
                     categoryPill(
-                        title: shortCategoryLabel(category),
+                        title: category.shortLabel(isEnglish: isEnglish),
                         count: appVM.categoryCount(category),
                         selected: appVM.selectedCategory == category
                     ) {
@@ -298,6 +670,14 @@ struct HomeView: View {
                 }
             }
             .padding(.vertical, 1)
+        }
+
+        if !appVM.homeArtistFacets.isEmpty {
+            HomeArtistFilterView(facets: appVM.homeArtistFacets,
+                                 total: appVM.categoryCount(appVM.selectedCategory),
+                                 isEnglish: isEnglish, isPop: appVM.selectedCategory == .pop,
+                                 composerKey: $appVM.selectedArtistKey)
+                .id(appVM.selectedCategory)
         }
     }
 
@@ -317,7 +697,7 @@ struct HomeView: View {
                 Capsule()
                     .fill(
                         selected
-                            ? AnyShapeStyle(LinearGradient(colors: [theme.goldBright, theme.gold], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            ? AnyShapeStyle(PianoTheme.selectionGradient)
                             : AnyShapeStyle(theme.surface)
                     )
             )
@@ -328,6 +708,75 @@ struct HomeView: View {
         }
         .buttonStyle(.plain)
     }
+}
+
+struct HomeArtistFilterView: View {
+    @Environment(\.pianoTheme) private var theme
+    let facets: [CatalogOrdering.ComposerFacet]
+    let total: Int
+    let isEnglish: Bool
+    var isPop = false
+    @Binding var composerKey: String?
+
+    var body: some View {
+        let all = isPop ? (isEnglish ? "All Artists" : "全部歌手") : (isEnglish ? "All Composers" : "全部作者")
+        return HStack(spacing: 6) {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 7) {
+                        pill(all, count: total, key: nil).id("")
+                        ForEach(facets, id: \.key) { facet in
+                            pill(facet.displayName, count: facet.count, key: facet.key)
+                        }
+                    }
+                }
+                .frame(height: 36)
+                .scrollDismissesKeyboard(.immediately)
+                .onChange(of: composerKey) { value in
+                    withAnimation { proxy.scrollTo(value ?? "", anchor: .center) }
+                }
+            }
+            if facets.count > 3 {
+                Menu {
+                    Picker(all, selection: $composerKey) {
+                        Text("\(all) (\(total))").tag(String?.none)
+                        ForEach(facets, id: \.key) { facet in
+                            Text("\(facet.displayName) (\(facet.count))").tag(Optional(facet.key))
+                        }
+                    }
+                } label: {
+                    Image(systemName: "line.3.horizontal.decrease.circle")
+                        .font(.title2).foregroundColor(theme.gold)
+                        .frame(width: 36, height: 36)
+                }
+                .accessibilityLabel(isPop ? (isEnglish ? "Filter by artist" : "按歌手筛选")
+                                          : (isEnglish ? "Filter by composer" : "按作者筛选"))
+            }
+        }
+    }
+
+    private func pill(_ name: String, count: Int, key: String?) -> some View {
+        let selected = key == composerKey
+        return Button {
+            HapticsManager.selection()
+            composerKey = key
+        } label: {
+            Text("\(name) (\(count))")
+                .font(.system(size: 13, weight: selected ? .bold : .medium))
+                .foregroundColor(selected ? theme.goldBright : theme.textSecondary)
+                .padding(.horizontal, 12).frame(height: 32)
+                .background(Capsule().fill(selected ? theme.goldSoft : theme.surface))
+                .overlay(Capsule().strokeBorder(selected ? theme.borderGold : theme.borderHairline))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct HomeFilterControlsView: View {
+    @ObservedObject var appVM: AppViewModel
+    let theme: PianoTheme
+    let isEnglish: Bool
 
     private var selectedGradeLabel: String {
         if let grade = appVM.selectedDifficulty {
@@ -336,7 +785,7 @@ struct HomeView: View {
         return isEnglish ? "All Grades" : "全等级"
     }
 
-    private var filterControlsBar: some View {
+    var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 5.5) {
                 Menu {
@@ -490,395 +939,64 @@ struct HomeView: View {
                 .strokeBorder(active ? theme.borderGold : theme.borderHairline, lineWidth: 0.9)
         )
     }
-
-    private var crossCategorySearchBanner: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(theme.goldBright)
-            Text(isEnglish
-                 ? "No matches in current filters — showing results across all pieces"
-                 : "当前筛选下无匹配结果，已展示全曲库搜索结果")
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundColor(theme.textSecondary)
-                .lineLimit(2)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .glassCard(theme: theme, cornerRadius: 9)
-    }
-
-    private func sectionView(
-        _ section: HomeSectionGroup,
-        columns: [GridItem],
-        metrics: AdaptiveLayoutMetrics
-    ) -> some View {
-        VStack(alignment: .leading, spacing: metrics.isCompactGridCard ? 8 : 9) {
-            if !section.title.isEmpty {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Text(section.title)
-                        .font(PianoFont.display(metrics.isCompactGridCard ? 16.5 : 17.5, weight: .bold))
-                        .foregroundColor(theme.textPrimary)
-                        .lineLimit(1)
-                    Text("\(section.entries.count)")
-                        .font(PianoFont.mono(11, weight: .semibold))
-                        .foregroundColor(theme.gold)
-                        .padding(.horizontal, 6.5)
-                        .padding(.vertical, 1.5)
-                        .background(Capsule().fill(theme.goldSoft))
-                    Spacer(minLength: 6)
-                    if let subtitle = section.subtitle {
-                        Text(subtitle)
-                            .font(.system(size: 11))
-                            .foregroundColor(theme.textMuted)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                }
-                .padding(.top, 2)
-            }
-
-            LazyVGrid(columns: columns, spacing: metrics.homeGridSpacing) {
-                ForEach(section.entries) { entry in
-                    if metrics.isCompactGridCard {
-                        CompactSongCardView(
-                            entry: entry,
-                            isEnglish: isEnglish,
-                            isLoading: appVM.loadingSongId == entry.id,
-                            playCount: appVM.playCount(for: entry.id),
-                            coverHeight: metrics.homeCoverHeight
-                        ) {
-                            appVM.selectSong(entry)
-                        }
-                    } else {
-                        SongCardView(
-                            entry: entry,
-                            isEnglish: isEnglish,
-                            isLoading: appVM.loadingSongId == entry.id,
-                            playCount: appVM.playCount(for: entry.id),
-                            coverHeight: metrics.homeCoverHeight
-                        ) {
-                            appVM.selectSong(entry)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func importedMidiSection(columns: [GridItem], metrics: AdaptiveLayoutMetrics) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(isEnglish ? "Imported MIDI" : "本地导入 MIDI")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(theme.goldBright)
-                Text("\(appVM.importedEntries.count)")
-                    .font(PianoFont.mono(11, weight: .semibold))
-                    .foregroundColor(theme.textMuted)
-                Spacer()
-                Text(appVM.isICloudAvailable
-                     ? (isEnglish ? "Synced via iCloud" : "已随 iCloud 同步")
-                     : (isEnglish ? "On-device only" : "仅保存在本机"))
-                    .font(.system(size: 11))
-                    .foregroundColor(theme.textMuted)
-            }
-
-            LazyVGrid(columns: columns, spacing: metrics.homeGridSpacing) {
-                ForEach(appVM.importedEntries) { entry in
-                    ZStack(alignment: .topTrailing) {
-                        if metrics.isCompactGridCard {
-                            CompactSongCardView(
-                                entry: entry,
-                                isEnglish: isEnglish,
-                                isLoading: appVM.loadingSongId == entry.id,
-                                playCount: appVM.playCount(for: entry.id),
-                                coverHeight: metrics.homeCoverHeight
-                            ) {
-                                appVM.selectSong(entry, isImportedList: true)
-                            }
-                        } else {
-                            SongCardView(
-                                entry: entry,
-                                isEnglish: isEnglish,
-                                isLoading: appVM.loadingSongId == entry.id,
-                                playCount: appVM.playCount(for: entry.id),
-                                coverHeight: metrics.homeCoverHeight
-                            ) {
-                                appVM.selectSong(entry, isImportedList: true)
-                            }
-                        }
-
-                        Button {
-                            appVM.deleteImportedSong(id: entry.id)
-                        } label: {
-                            Image(systemName: "trash")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(.white)
-                                .frame(width: 26, height: 26)
-                                .background(Circle().fill(Color.black.opacity(0.6)))
-                        }
-                        .buttonStyle(.plain)
-                        .padding(6)
-                        .accessibilityLabel(isEnglish ? "Delete imported MIDI" : "删除本地导入曲目")
-                    }
-                }
-            }
-        }
-        .padding(.vertical, 4)
-    }
-
-    private func errorBanner(_ message: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundColor(theme.rose)
-            Text(message)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundColor(theme.textPrimary)
-            Spacer()
-            Button {
-                appVM.loadError = nil
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(theme.textMuted)
-            }
-        }
-        .padding(12)
-        .glassCard(theme: theme, cornerRadius: 12)
-    }
-
-    private func successBanner(_ message: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundColor(theme.emerald)
-            Text(message)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundColor(theme.textPrimary)
-            Spacer()
-            Button {
-                appVM.libraryBannerMessage = nil
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(theme.textMuted)
-            }
-        }
-        .padding(12)
-        .glassCard(theme: theme, cornerRadius: 12, goldBorder: true)
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "music.note.list")
-                .font(.system(size: 36))
-                .foregroundColor(theme.textMuted)
-            Text(isEnglish ? "No matching scores found" : "未找到匹配的曲目")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundColor(theme.textPrimary)
-            Button {
-                appVM.resetFilters()
-            } label: {
-                Text(isEnglish ? "Clear Filters" : "清空筛选条件")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(theme.goldBright)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(Capsule().fill(theme.goldSoft))
-            }
-            .buttonStyle(.plain)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 60)
-    }
-
-    private func shortCategoryLabel(_ category: SongCategory) -> String {
-        switch category {
-        case .beginner: return isEnglish ? "Beginner" : "启蒙"
-        case .etude: return isEnglish ? "Etude" : "练习曲"
-        case .classical: return isEnglish ? "Classical" : "古典"
-        case .modern: return isEnglish ? "Modern" : "现代"
-        case .ost: return isEnglish ? "OST" : "影视"
-        case .pop: return isEnglish ? "Pop" : "流行"
-        }
-    }
 }
 
-private struct CompactSongCardView: View {
-    @Environment(\.pianoTheme) private var theme
-
-    let entry: SongCatalogEntry
+private struct HomeFavoritesSectionView: View {
+    @ObservedObject var appVM: AppViewModel
+    let theme: PianoTheme
     let isEnglish: Bool
-    let isLoading: Bool
-    let playCount: Int
-    let coverHeight: CGFloat
-    let onTap: () -> Void
+    let onOpenAll: () -> Void
 
     var body: some View {
-        Button {
-            HapticsManager.light()
-            onTap()
-        } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                compactCoverSection
-                compactInfoSection
-            }
-            .background(theme.cardBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(theme.borderHairline, lineWidth: 0.9)
-            )
-            .shadow(color: Color.black.opacity(theme.isDark ? 0.30 : 0.07), radius: 8, x: 0, y: 3)
-            .overlay {
-                if isLoading {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.black.opacity(0.45))
-                    ProgressView()
-                        .tint(theme.goldBright)
-                }
-            }
-        }
-        .buttonStyle(CompactCardPressStyle())
-    }
-
-    private var compactCoverSection: some View {
-        ZStack(alignment: .topLeading) {
-            PianoRollPreviewCanvas(
-                entry: entry,
-                preview: CatalogStore.shared.preview(for: entry.id),
-                isEnglish: isEnglish
-            )
-            .frame(height: coverHeight)
-            .frame(maxWidth: .infinity)
-
-            HStack(spacing: 4) {
-                gradePill
-                Spacer(minLength: 2)
-                if playCount > 0 {
-                    HStack(spacing: 2) {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 7))
-                        Text("\(playCount)")
-                            .font(PianoFont.mono(8.5, weight: .semibold))
+        let entries = appVM.favoriteEntries
+        VStack(alignment: .leading, spacing: 6) {
+            Button(action: onOpenAll) {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "heart.fill").foregroundColor(theme.rose)
+                        Text(isEnglish ? "My Favorites" : "我喜爱的音乐")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundColor(theme.textPrimary)
+                        Text("\(entries.count)")
+                            .font(PianoFont.mono(11, weight: .semibold))
+                            .foregroundColor(theme.rose)
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(Capsule().fill(theme.rose.opacity(0.12)))
+                        Spacer()
+                        Text(isEnglish ? "View All" : "查看全部")
+                        Image(systemName: "chevron.right").font(.caption2.bold())
                     }
-                    .foregroundColor(Color(hex: 0xFCD34D))
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(Color.black.opacity(0.55)))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(theme.gold)
+                    if entries.isEmpty {
+                        Text(isEnglish ? "Tap a heart to save a piece here." : "轻点曲目旁的爱心，就能收藏到这里。")
+                            .font(.caption)
+                            .foregroundColor(theme.textSecondary)
+                            .lineLimit(1)
+                    }
                 }
-                Text(categoryShortLabel(entry.category))
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundColor(Color(hex: 0xE6ECF7))
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(.horizontal, 5.5)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(Color.black.opacity(0.52)))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+                .padding(.horizontal, 11).padding(.vertical, 8)
+                .glassCard(theme: theme, cornerRadius: 12)
             }
-            .padding(coverHeight <= 66 ? 4 : 5)
-        }
-        .clipped()
-    }
-
-    private var gradePill: some View {
-        let color = gradeColor(entry.difficulty)
-        return Text(isEnglish ? "Lv.\(entry.difficulty)" : "\(entry.difficulty)级")
-            .font(.system(size: 9, weight: .bold))
-            .foregroundColor(color)
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, 5.5)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(Color.black.opacity(0.58)))
-            .overlay(Capsule().strokeBorder(color.opacity(0.52), lineWidth: 0.6))
-    }
-
-    private var compactInfoSection: some View {
-        let isUltraCompact = coverHeight <= 66
-        return VStack(alignment: .leading, spacing: isUltraCompact ? 3 : 4) {
-            Text(entry.displayTitle(isEnglish: isEnglish))
-                .font(.system(size: isUltraCompact ? 12.5 : 13, weight: .bold))
-                .foregroundColor(theme.textPrimary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-
-            Text(entry.displayComposer(isEnglish: isEnglish))
-                .font(.system(size: isUltraCompact ? 10 : 10.5, weight: .medium))
-                .foregroundColor(theme.gold)
-                .lineLimit(1)
-                .truncationMode(.tail)
-
-            HStack(spacing: isUltraCompact ? 3.5 : 4) {
-                HStack(spacing: 2) {
-                    Image(systemName: "tuningfork")
-                        .font(.system(size: 8.5))
-                        .foregroundColor(theme.textMuted)
-                    Text(isEnglish ? entry.keySignature.labelEn : entry.keySignature.labelZh)
-                        .font(.system(size: isUltraCompact ? 9.5 : 10, weight: .medium))
-                        .foregroundColor(theme.textSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .minimumScaleFactor(0.82)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("openFavorites")
+            if !entries.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 9) {
+                        ForEach(entries) { entry in
+                            CompactSongCardView(
+                                entry: entry, isEnglish: isEnglish, isLoading: appVM.loadingSongId == entry.id,
+                                playCount: appVM.playCount(for: entry.id), coverHeight: 60, isFavorite: true,
+                                onToggleFavorite: { appVM.toggleFavorite(entry.id) }, trackPrefix: "previewTrack"
+                            ) {
+                                appVM.selectSongFromFavorites(entry, filteredEntries: entries)
+                            }
+                            .frame(width: 184)
+                        }
+                    }
                 }
-
-                HStack(spacing: 2) {
-                    Image(systemName: "metronome")
-                        .font(.system(size: 8.5))
-                        .foregroundColor(theme.textMuted)
-                    Text("\(Int(entry.bpm.rounded()))")
-                        .font(.system(size: isUltraCompact ? 9.5 : 10, weight: .medium))
-                        .foregroundColor(theme.textSecondary)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-
-                Spacer(minLength: 2)
-
-                Text(formatDuration(entry.displayDurationSec))
-                    .font(PianoFont.mono(isUltraCompact ? 9 : 9.5, weight: .medium))
-                    .foregroundColor(theme.textMuted)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
+                .scrollDismissesKeyboard(.immediately)
             }
-            .padding(.top, 1)
         }
-        .padding(.horizontal, isUltraCompact ? 7.5 : 8.5)
-        .padding(.vertical, isUltraCompact ? 6 : 7)
-    }
-
-    private func gradeColor(_ grade: Int) -> Color {
-        switch grade {
-        case 1...2: return Color(hex: 0x34D399)
-        case 3...5: return Color(hex: 0x38BDF8)
-        case 6...8: return Color(hex: 0xFBBF24)
-        default: return Color(hex: 0xFB7185)
-        }
-    }
-
-    private func categoryShortLabel(_ category: SongCategory) -> String {
-        switch category {
-        case .beginner: return isEnglish ? "Beginner" : "启蒙"
-        case .etude: return isEnglish ? "Etude" : "练习曲"
-        case .classical: return isEnglish ? "Classical" : "古典"
-        case .modern: return isEnglish ? "Modern" : "现代"
-        case .ost: return isEnglish ? "OST" : "影视"
-        case .pop: return isEnglish ? "Pop" : "流行"
-        }
-    }
-
-    private func formatDuration(_ sec: Double) -> String {
-        let clamped = max(0, Int(sec.rounded()))
-        return String(format: "%d:%02d", clamped / 60, clamped % 60)
-    }
-}
-
-private struct CompactCardPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.975 : 1.0)
-            .opacity(configuration.isPressed ? 0.92 : 1.0)
-            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
     }
 }

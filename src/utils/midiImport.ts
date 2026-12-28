@@ -1,5 +1,4 @@
 import type {
-  DifficultyGrade,
   DynamicEvent,
   DynamicMarking,
   FingerNumber,
@@ -13,7 +12,7 @@ import type {
   TimeSignature,
   TimeSignatureChange,
 } from '../types/piano';
-import { clampDifficultyGrade } from './difficulty';
+import { estimatePianoDifficulty } from './pianoDifficulty';
 import { assignRolledVoices } from './handReach';
 import { KEY_RANGE, getBeatsPerMeasure, velocityToDynamic } from './musicTheory';
 
@@ -276,25 +275,6 @@ function buildPreviewNotes(notes: readonly NoteEvent[], totalBeats: number): Pre
   return out;
 }
 
-function estimateDifficulty(notes: readonly NoteEvent[], totalBeats: number, bpm: number): DifficultyGrade {
-  if (notes.length === 0) return 1;
-  const durationSec = Math.max(1, (totalBeats * 60) / Math.max(20, bpm));
-  const nps = notes.length / durationSec;
-  let pitchSum = 0;
-  let maxStep = 0;
-  for (let i = 0; i < notes.length; i++) {
-    pitchSum += notes[i].midi;
-    if (i > 0) {
-      const gap = Math.abs(notes[i].midi - notes[i - 1].midi);
-      if (gap > maxStep && Math.abs(notes[i].startBeat - notes[i - 1].startBeat) < 0.5) {
-        maxStep = gap;
-      }
-    }
-  }
-  const score = 1 + nps * 0.72 + (maxStep >= 12 ? 1.0 : 0) + (pitchSum > 0 && notes.length > 1500 ? 0.8 : 0);
-  return clampDifficultyGrade(Math.round(score));
-}
-
 function buildDynamics(notes: readonly NoteEvent[], beatsPerMeasure: number): DynamicEvent[] {
   if (notes.length === 0) return [{ beat: 0, marking: 'mf' }];
   const stepBeats = Math.max(2, beatsPerMeasure * 2);
@@ -319,6 +299,10 @@ function buildDynamics(notes: readonly NoteEvent[], beatsPerMeasure: number): Dy
   }
   if (out.length === 0) out.push({ beat: 0, marking: 'mf' });
   return out;
+}
+
+function roundedBeat(beat: number): number {
+  return Math.round(beat * 10_000) / 10_000;
 }
 
 function dedupeSameKeyOverlaps(notes: NoteEvent[]): NoteEvent[] {
@@ -348,9 +332,9 @@ function dedupeSameKeyOverlaps(notes: NoteEvent[]): NoteEvent[] {
       if (prevEnd > n.startBeat) {
         const trimmed = n.startBeat - prev.startBeat - 0.005;
         if (trimmed >= 0.03125) {
-          prev.durationBeats = Number(trimmed.toFixed(4));
+          prev.durationBeats = roundedBeat(trimmed);
         } else {
-          prev.durationBeats = Math.max(0.03125, Number((n.startBeat - prev.startBeat).toFixed(4)));
+          prev.durationBeats = Math.max(0.03125, roundedBeat(n.startBeat - prev.startBeat));
         }
       }
       kept.push(n);
@@ -528,7 +512,8 @@ export function parseMidiBuffer(buffer: ArrayBuffer, fileName: string): Imported
       }
     }
 
-    // Close hanging Note On events cleanly at end of track
+    // Only a complete track can supply an implicit note end.
+    if (offset + chunkLen > bytes.length) break;
     for (const [key, stack] of activeNotes.entries()) {
       const ch = key >> 8;
       const midi = key & 0xff;
@@ -613,8 +598,8 @@ export function parseMidiBuffer(buffer: ArrayBuffer, fileName: string): Imported
     notes.push({
       id: `lm-${noteSeq++}`,
       midi: rn.midi,
-      startBeat: Number(startBeat.toFixed(4)),
-      durationBeats: Number(durationBeats.toFixed(4)),
+      startBeat: roundedBeat(startBeat),
+      durationBeats: roundedBeat(durationBeats),
       velocity: Number(vel.toFixed(3)),
       hand,
       finger: 1,
@@ -649,7 +634,7 @@ export function parseMidiBuffer(buffer: ArrayBuffer, fileName: string): Imported
   const dynamics = buildDynamics(notes, beatsPerMeasure);
   const displayTitle = cleanDisplayTitle(fileName);
   const firstNamedTrack = trackNames.find((s) => s && s.length > 0 && s.length <= 40);
-  const difficulty = estimateDifficulty(notes, totalBeats, bpm);
+  const difficulty = estimatePianoDifficulty(notes, totalBeats, bpm, keySignature);
   const tempoMarking = bpmToTempoMarking(bpm);
   const id = makeStableId(fileName, notes.length, totalBeats);
 

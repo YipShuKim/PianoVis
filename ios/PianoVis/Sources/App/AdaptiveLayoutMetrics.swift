@@ -13,18 +13,21 @@ struct AdaptiveLayoutMetrics: Equatable {
     let safeAreaInsets: EdgeInsets
     let horizontalSizeClass: UserInterfaceSizeClass?
     let verticalSizeClass: UserInterfaceSizeClass?
+    let interfaceIdiom: UIUserInterfaceIdiom
     let layoutClass: ViewportLayoutClass
 
     init(
         size: CGSize,
         safeAreaInsets: EdgeInsets = EdgeInsets(),
         horizontalSizeClass: UserInterfaceSizeClass? = nil,
-        verticalSizeClass: UserInterfaceSizeClass? = nil
+        verticalSizeClass: UserInterfaceSizeClass? = nil,
+        interfaceIdiom: UIUserInterfaceIdiom = UIDevice.current.userInterfaceIdiom
     ) {
         self.size = size
         self.safeAreaInsets = safeAreaInsets
         self.horizontalSizeClass = horizontalSizeClass
         self.verticalSizeClass = verticalSizeClass
+        self.interfaceIdiom = interfaceIdiom
         self.layoutClass = Self.classify(size: size)
     }
 
@@ -69,6 +72,25 @@ struct AdaptiveLayoutMetrics: Equatable {
         size.width > size.height
     }
 
+    var hasRightCutout: Bool {
+        safeAreaInsets.trailing > safeAreaInsets.leading + 8
+    }
+
+    var hasLeftCutout: Bool {
+        safeAreaInsets.leading > safeAreaInsets.trailing + 8
+    }
+
+    var isAsymmetricSideCutout: Bool {
+        hasRightCutout || hasLeftCutout
+    }
+
+    var usesDuoVerticalToolbar: Bool {
+        // 普通手机横屏的侧边刘海也会造成不等宽安全区，不能仅凭左右差值显示竖栏。
+        guard interfaceIdiom == .phone, !isCompactHeight,
+              layoutClass != .tabletRegular else { return false }
+        return safeAreaInsets.top < 28 && isAsymmetricSideCutout
+    }
+
     var isDuoInnerExpanded: Bool {
         if layoutClass == .squareExpanded {
             return true
@@ -87,21 +109,11 @@ struct AdaptiveLayoutMetrics: Equatable {
     }
 
     var isWideSingleRowConsole: Bool {
-        isWide || (isDuoInnerExpanded && isLandscape && size.width >= 720)
+        layoutClass == .tabletRegular && size.width >= 1180
     }
 
     var isExpandedTwoRowConsole: Bool {
-        if isWideSingleRowConsole {
-            return false
-        }
-        switch layoutClass {
-        case .squareExpanded:
-            return true
-        case .tabletRegular:
-            return size.width < 1020
-        case .compactPortrait, .compactLandscape:
-            return false
-        }
+        layoutClass != .compactPortrait && !isWideSingleRowConsole
     }
 
     var needsTopBreathingSpace: Bool {
@@ -146,7 +158,7 @@ struct AdaptiveLayoutMetrics: Equatable {
         case .compactPortrait:
             return 210
         case .compactLandscape:
-            return 150
+            return 112
         case .squareExpanded:
             return 220
         case .tabletRegular:
@@ -176,6 +188,33 @@ struct AdaptiveLayoutMetrics: Equatable {
     }
 
     // MARK: - Home Catalog Grid Metrics
+
+    struct CatalogViewport: Equatable {
+        let expandedEdge: Edge.Set
+        let minimumHeaderHeight: CGFloat
+    }
+
+    // 安全区内的视图查不到外侧遮挡区，角落尺寸则包含状态栏的完整预留矩形。
+    func duoCatalogViewport(in geometry: GeometryProxy) -> CatalogViewport? {
+        guard #available(iOS 27.1, *) else { return nil }
+        let corners = geometry.containerCornerInsets
+        let leading = hasLeftCutout || (!isAsymmetricSideCutout && corners.topLeading.width > corners.topTrailing.width)
+        return duoCatalogViewport(corner: leading ? corners.topLeading : corners.topTrailing)
+    }
+
+    func duoCatalogViewport(corner: CGSize) -> CatalogViewport? {
+        guard interfaceIdiom == .phone, !isCompactHeight, layoutClass != .tabletRegular else { return nil }
+        // 展开竖屏时系统已经留出顶部空间，只需限制滚动内容不进入底部圆角。
+        if !isAsymmetricSideCutout, layoutClass == .squareExpanded,
+           corner.width > corner.height, corner.height > 0, corner.height <= safeAreaInsets.top {
+            return CatalogViewport(expandedEdge: [], minimumHeaderHeight: 0)
+        }
+        // 导航页已在顶部安全区内扣除了标题栏高度，避免重复预留。
+        guard isAsymmetricSideCutout, corner.width == max(safeAreaInsets.leading, safeAreaInsets.trailing),
+              corner.height > corner.width, corner.height < fullBoundsHeight else { return nil }
+        return CatalogViewport(expandedEdge: hasLeftCutout ? .leading : .trailing,
+                               minimumHeaderHeight: max(0, corner.height - safeAreaInsets.top))
+    }
 
     var homeColumnCount: Int {
         if size.width > size.height {
@@ -413,15 +452,6 @@ struct AdaptiveLayoutMetrics: Equatable {
         hudVerticalPadding + topHudExtraPadding
     }
 
-    var showDockPedalInline: Bool {
-        switch layoutClass {
-        case .squareExpanded, .tabletRegular:
-            return true
-        case .compactPortrait, .compactLandscape:
-            return false
-        }
-    }
-
     var controlBarHorizontalPadding: CGFloat {
         switch layoutClass {
         case .compactPortrait:
@@ -429,7 +459,7 @@ struct AdaptiveLayoutMetrics: Equatable {
         case .compactLandscape:
             return 8
         case .squareExpanded:
-            return isWideSingleRowConsole ? 8 : 14
+            return 14
         case .tabletRegular:
             return size.width >= 1020 ? 18 : 14
         }
@@ -443,7 +473,7 @@ struct AdaptiveLayoutMetrics: Equatable {
         if safeAreaInsets.leading >= 24 {
             return min(base, 8)
         }
-        let edgeTarget: CGFloat = isWideSingleRowConsole && layoutClass == .squareExpanded ? 14 : 16
+        let edgeTarget: CGFloat = 16
         if safeAreaInsets.bottom <= 1 && safeAreaInsets.leading < edgeTarget {
             return max(base, edgeTarget - safeAreaInsets.leading)
         }
@@ -458,7 +488,7 @@ struct AdaptiveLayoutMetrics: Equatable {
         if safeAreaInsets.trailing >= 24 {
             return min(base, 8)
         }
-        let edgeTarget: CGFloat = isWideSingleRowConsole && layoutClass == .squareExpanded ? 14 : 16
+        let edgeTarget: CGFloat = 16
         if safeAreaInsets.bottom <= 1 && safeAreaInsets.trailing < edgeTarget {
             return max(base, edgeTarget - safeAreaInsets.trailing)
         }
@@ -473,9 +503,9 @@ struct AdaptiveLayoutMetrics: Equatable {
         case .compactPortrait:
             return 6
         case .compactLandscape:
-            return 4.5
+            return 3
         case .squareExpanded:
-            return isWideSingleRowConsole ? 6 : 7
+            return 7
         case .tabletRegular:
             return size.width >= 980 ? 8 : 7
         }

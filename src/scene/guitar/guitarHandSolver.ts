@@ -214,21 +214,25 @@ export const GUITAR_REST_CURVE_RH: Readonly<
 const GUITAR_STRUM_CURVE_DOWN_RH: Readonly<
   Record<GuitarXrFinger, { readonly dx: number; readonly dy: number; readonly dz: number }>
 > = {
-  1: { dx: -0.022, dy: -0.031, dz: -0.062 },
-  2: { dx: -0.002, dy: -0.050, dz: -0.052 },
-  3: { dx: 0.000, dy: -0.049, dz: -0.053 },
-  4: { dx: 0.003, dy: -0.047, dz: -0.047 },
-  5: { dx: 0.005, dy: -0.042, dz: -0.039 },
+  // Thumb & index loosely gathered in natural acoustic strumming posture;
+  // index nail back leads gently downward while ring/pinky trail with relaxed curl.
+  1: { dx: -0.018, dy: -0.032, dz: -0.062 },
+  2: { dx: -0.002, dy: -0.053, dz: -0.055 },
+  3: { dx: 0.001, dy: -0.051, dz: -0.056 },
+  4: { dx: 0.004, dy: -0.044, dz: -0.047 },
+  5: { dx: 0.006, dy: -0.038, dz: -0.038 },
 };
 
 const GUITAR_STRUM_CURVE_UP_RH: Readonly<
   Record<GuitarXrFinger, { readonly dx: number; readonly dy: number; readonly dz: number }>
 > = {
-  1: { dx: -0.024, dy: -0.033, dz: -0.063 },
-  2: { dx: -0.002, dy: -0.048, dz: -0.053 },
-  3: { dx: 0.000, dy: -0.048, dz: -0.054 },
-  4: { dx: 0.003, dy: -0.041, dz: -0.048 },
-  5: { dx: 0.005, dy: -0.040, dz: -0.040 },
+  // Upstroke rotates thumb & index pad softly forward to brush upward across treble->bass;
+  // idle ring/pinky stay relaxed and loosely curled.
+  1: { dx: -0.020, dy: -0.036, dz: -0.064 },
+  2: { dx: -0.002, dy: -0.049, dz: -0.056 },
+  3: { dx: 0.001, dy: -0.046, dz: -0.055 },
+  4: { dx: 0.004, dy: -0.039, dz: -0.046 },
+  5: { dx: 0.006, dy: -0.036, dz: -0.038 },
 };
 
 export const GUITAR_THETA0_MIN_DEG = -80;
@@ -1314,7 +1318,402 @@ export function computeLeftHandPose(
   return out;
 }
 
-/** Computes right-hand palm pose & pluck/strum fingertip targets cleanly over the soundhole rosette. */
+export interface GuitarStrumEvent {
+  readonly startBeat: number;
+  readonly endBeat: number;
+  readonly direction: 'down' | 'up';
+  readonly minString: GuitarStringIndex;
+  readonly maxString: GuitarStringIndex;
+  readonly stringCount: number;
+  readonly velocity: number;
+  readonly rollMs: number;
+  readonly pluckPositionNorm: number;
+}
+
+export type GuitarStrumPhase =
+  | 'none'
+  | 'prep'
+  | 'stroke'
+  | 'follow'
+  | 'pendulum'
+  | 'ghost-return'
+  | 'release';
+
+export interface GuitarStrumTrajectorySample {
+  readonly active: boolean;
+  readonly blend: number;
+  readonly direction: 'down' | 'up';
+  readonly phase: GuitarStrumPhase;
+  /** Sweep coordinate across chord span: 0 = bass-most string (-X), 1 = treble-most string (+X). */
+  readonly sweep: number;
+  /** Normalized instantaneous sweep velocity in `[-1..1]` (+ = downstroke bass->treble, - = upstroke). */
+  readonly sweepVel: number;
+  /** Extra vertical clearance above string plane during prep, ghost-return, or release. */
+  readonly liftY: number;
+  readonly minString: number;
+  readonly maxString: number;
+  readonly pluckPositionNorm: number;
+  readonly energy: number;
+}
+
+function isStrumNotePlan(plan: GuitarNotePlan): boolean {
+  return Boolean(
+    plan.strumDirection ||
+      plan.rightHandFinger === 'strum-down' ||
+      plan.rightHandFinger === 'strum-up',
+  );
+}
+
+/**
+ * Builds a sorted, compact timeline of chord strum events from a full song plan array
+ * so right-hand lookahead planning runs in O(log N) per frame with zero allocations.
+ */
+export function buildGuitarStrumTimeline(
+  plans: readonly GuitarNotePlan[],
+  bpm = 100,
+): GuitarStrumEvent[] {
+  const safeBpm = Math.max(24, bpm || 100);
+  const events: GuitarStrumEvent[] = [];
+
+  for (let i = 0; i < plans.length; i++) {
+    const p = plans[i];
+    if (!isStrumNotePlan(p)) continue;
+
+    const dir: 'down' | 'up' =
+      p.strumDirection ?? (p.rightHandFinger === 'strum-up' ? 'up' : 'down');
+    const si = clamp(Math.round(p.stringIndex), 0, 5) as GuitarStringIndex;
+    const physics = computeGuitarPluckPhysics(p, safeBpm, 1.0);
+    const roll = p.chordRollOffsetMs ?? 0;
+    const endBeat = p.startBeat + Math.max(0.05, p.durationBeats);
+
+    const last = events[events.length - 1];
+    if (last && Math.abs(p.startBeat - last.startBeat) <= 0.04) {
+      const nextCount = last.stringCount + 1;
+      events[events.length - 1] = {
+        startBeat: Math.min(last.startBeat, p.startBeat),
+        endBeat: Math.max(last.endBeat, endBeat),
+        direction: last.direction,
+        minString: Math.min(last.minString, si) as GuitarStringIndex,
+        maxString: Math.max(last.maxString, si) as GuitarStringIndex,
+        stringCount: nextCount,
+        velocity: Math.max(last.velocity, physics.initialAmplitude),
+        rollMs: Math.max(last.rollMs, roll),
+        pluckPositionNorm:
+          (last.pluckPositionNorm * last.stringCount + physics.pluckPositionNorm) / nextCount,
+      };
+    } else {
+      events.push({
+        startBeat: p.startBeat,
+        endBeat,
+        direction: dir,
+        minString: si,
+        maxString: si,
+        stringCount: 1,
+        velocity: physics.initialAmplitude,
+        rollMs: roll,
+        pluckPositionNorm: physics.pluckPositionNorm,
+      });
+    }
+  }
+
+  events.sort((a, b) => a.startBeat - b.startBeat);
+  return events;
+}
+
+const NO_STRUM_SAMPLE: GuitarStrumTrajectorySample = {
+  active: false,
+  blend: 0,
+  direction: 'down',
+  phase: 'none',
+  sweep: 0.5,
+  sweepVel: 0,
+  liftY: 0,
+  minString: 0,
+  maxString: 5,
+  pluckPositionNorm: 0.32,
+  energy: 0,
+};
+
+function findPrevStrumIndex(
+  timeline: readonly GuitarStrumEvent[],
+  currentBeat: number,
+): number {
+  let lo = 0;
+  let hi = timeline.length - 1;
+  let ans = -1;
+  const target = currentBeat + 0.005;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    if (timeline[mid].startBeat <= target) {
+      ans = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return ans;
+}
+
+function cubicInOut(t: number): number {
+  const x = clamp(t, 0, 1);
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+function cubicInOutDeriv(t: number): number {
+  const x = clamp(t, 0, 1);
+  return x < 0.5 ? 12 * x * x : 12 * (1 - x) * (1 - x);
+}
+
+function computeStrokeDurSec(ev: GuitarStrumEvent, gapToNextSec: number): number {
+  const base = clamp(0.106 + (ev.rollMs / 1000) * 0.45 - (ev.velocity - 0.7) * 0.014, 0.092, 0.128);
+  if (Number.isFinite(gapToNextSec) && gapToNextSec > 0.04) {
+    return clamp(Math.min(base, gapToNextSec * 0.62), 0.068, 0.128);
+  }
+  return base;
+}
+
+/**
+ * Evaluates a deterministic continuous pendulum strumming trajectory with lookahead
+ * anticipation, silent ghost-return resets for repeated down/up strokes, and smooth
+ * chord-span interpolation so both live playback and paused scrubbing match 1-to-1.
+ */
+export function sampleGuitarStrumTrajectory(
+  timeline: readonly GuitarStrumEvent[],
+  currentBeat: number,
+  effectiveBpm: number,
+  blockAnticipation = false,
+): GuitarStrumTrajectorySample {
+  if (timeline.length === 0) return NO_STRUM_SAMPLE;
+  const safeBpm = Math.max(24, effectiveBpm || 100);
+  const secPerBeat = 60 / safeBpm;
+
+  const prevIdx = findPrevStrumIndex(timeline, currentBeat);
+  const prev = prevIdx >= 0 ? timeline[prevIdx] : null;
+  const next = prevIdx + 1 < timeline.length ? timeline[prevIdx + 1] : null;
+
+  const maxConnectBeats = 2.6;
+  const maxConnectSec = 2.1;
+
+  // Case 1: No previous strum yet, or previous strum is far in the past -> lookahead anticipation
+  if (!prev) {
+    if (!next || blockAnticipation) return NO_STRUM_SAMPLE;
+    const leadSec = (next.startBeat - currentBeat) * secPerBeat;
+    const prepWindowSec = clamp(0.32 + Math.max(0, next.stringCount - 4) * 0.03, 0.30, 0.42);
+    if (leadSec < 0 || leadSec > prepWindowSec) return NO_STRUM_SAMPLE;
+    const u = 1 - leadSec / prepWindowSec; // 0 = far, 1 = arrival at onset
+    const blend = smoothstep01(0, 1, u);
+    const isNextDown = next.direction === 'down';
+    // Gentle anticipation coil: rise slightly above start edge before dropping into stroke
+    const coilOffset = Math.sin(u * Math.PI) * 0.05;
+    const sweep = isNextDown ? -coilOffset : 1 + coilOffset;
+    return {
+      active: true,
+      blend,
+      direction: next.direction,
+      phase: 'prep',
+      sweep,
+      sweepVel: 0,
+      liftY: 0.040 + (1 - blend) * 0.018 + Math.sin(u * Math.PI) * 0.012,
+      minString: next.minString,
+      maxString: next.maxString,
+      pluckPositionNorm: next.pluckPositionNorm,
+      energy: next.velocity * 0.25 * blend,
+    };
+  }
+
+  const prevAgeSec = Math.max(0, (currentBeat - prev.startBeat) * secPerBeat);
+  const gapToNextBeats = next ? next.startBeat - prev.startBeat : Infinity;
+  const gapToNextSec = next ? gapToNextBeats * secPerBeat : Infinity;
+  const connectedToNext = Boolean(
+    next && gapToNextBeats <= maxConnectBeats && gapToNextSec <= maxConnectSec,
+  );
+  const strokeDur = computeStrokeDurSec(prev, connectedToNext ? gapToNextSec : Infinity);
+  const dirSign = prev.direction === 'down' ? 1 : -1;
+
+  // Case 2: Active stroke crossing across target chord strings [prev.minString .. prev.maxString]
+  if (prevAgeSec <= strokeDur) {
+    const t = clamp(prevAgeSec / strokeDur, 0, 1);
+    const sNorm = cubicInOut(t) * 0.92;
+    const dNorm = (cubicInOutDeriv(t) / 3.0) * 0.92;
+    const sweep = dirSign > 0 ? sNorm : 1 - sNorm;
+    return {
+      active: true,
+      blend: 1,
+      direction: prev.direction,
+      phase: 'stroke',
+      sweep,
+      sweepVel: dirSign * clamp(dNorm, 0, 1),
+      liftY: 0,
+      minString: prev.minString,
+      maxString: prev.maxString,
+      pluckPositionNorm: prev.pluckPositionNorm,
+      energy: prev.velocity * (0.65 + 0.35 * Math.sin(t * Math.PI)),
+    };
+  }
+
+  // Case 3: Connected to an upcoming strum -> continuous pendulum OR silent ghost-return reset
+  if (connectedToNext && next) {
+    const remSec = Math.max(0, gapToNextSec - strokeDur);
+    const u = remSec > 1e-4 ? clamp((prevAgeSec - strokeDur) / remSec, 0, 1) : 1;
+    const sm = smoothstep01(0, 1, u);
+    const minStr = prev.minString + (next.minString - prev.minString) * sm;
+    const maxStr = prev.maxString + (next.maxString - prev.maxString) * sm;
+    const pluckPos =
+      prev.pluckPositionNorm + (next.pluckPositionNorm - prev.pluckPositionNorm) * sm;
+
+    if (next.direction !== prev.direction) {
+      // Opposite direction (↓ -> ↑ or ↑ -> ↓): smooth pendulum turnaround right outside strings
+      const baseEnd = dirSign > 0 ? 0.92 : 0.08;
+      const overshoot = dirSign > 0 ? 1.05 : -0.05;
+      const nextStart = next.direction === 'down' ? 0.0 : 1.0;
+      let sweep: number;
+      let sweepVel = 0;
+      if (u < 0.36) {
+        const k = u / 0.36;
+        const ease = 1 - Math.pow(1 - k, 2);
+        sweep = baseEnd + (overshoot - baseEnd) * ease;
+        sweepVel = dirSign * (1 - k) * 0.42;
+      } else {
+        const k = (u - 0.36) / 0.64;
+        const ease = smoothstep01(0, 1, k);
+        sweep = overshoot + (nextStart - overshoot) * ease;
+        sweepVel = (next.direction === 'down' ? 1 : -1) * Math.sin(k * Math.PI) * -0.18;
+      }
+      const turnLift = Math.sin(u * Math.PI) * clamp(0.024 + remSec * 0.04, 0.020, 0.044);
+      const breathPhase = u > 0.55 ? next.direction : prev.direction;
+      return {
+        active: true,
+        blend: 1,
+        direction: breathPhase,
+        phase: 'pendulum',
+        sweep,
+        sweepVel,
+        liftY: turnLift,
+        minString: minStr,
+        maxString: maxStr,
+        pluckPositionNorm: pluckPos,
+        energy: prev.velocity * (1 - u) * 0.45 + next.velocity * u * 0.28,
+      };
+    }
+
+    // Same direction (↓ -> ↓ or ↑ -> ↑): silent lifted ghost-return sweep back across strings
+    const followEnd = dirSign > 0 ? 1.02 : -0.02;
+    const nextStart = next.direction === 'down' ? 0.0 : 1.0;
+    const splitFollow = clamp(0.10 / Math.max(0.16, remSec), 0.14, 0.28);
+    let sweep: number;
+    let sweepVel: number;
+    let liftY: number;
+    let phase: GuitarStrumPhase;
+
+    if (u < splitFollow) {
+      const k = u / splitFollow;
+      const ease = 1 - Math.pow(1 - k, 2);
+      const baseEnd = dirSign > 0 ? 0.92 : 0.08;
+      sweep = baseEnd + (followEnd - baseEnd) * ease;
+      sweepVel = dirSign * (1 - k) * 0.35;
+      liftY = ease * 0.044;
+      phase = 'follow';
+    } else {
+      const k = (u - splitFollow) / Math.max(1e-4, 1 - splitFollow);
+      const returnEase = cubicInOut(k);
+      sweep = followEnd + (nextStart - followEnd) * returnEase;
+      sweepVel = -dirSign * (cubicInOutDeriv(k) / 3.0) * 0.52;
+      // Lift clearly away from strings across the entire silent return sweep, settling back at arrival
+      liftY = 0.052 * (1 - Math.pow(k, 2.2)) + Math.sin(k * Math.PI) * 0.062;
+      phase = k > 0.80 ? 'prep' : 'ghost-return';
+    }
+
+    return {
+      active: true,
+      blend: 1,
+      direction: prev.direction,
+      phase,
+      sweep,
+      sweepVel,
+      liftY,
+      minString: minStr,
+      maxString: maxStr,
+      pluckPositionNorm: pluckPos,
+      energy: prev.velocity * Math.max(0, 1 - u * 1.4) * 0.42 + next.velocity * u * 0.22,
+    };
+  }
+
+  // Case 4: Last strum or long pause after strum -> follow-through then gentle relax to rest
+  const followDur = 0.13;
+  const releaseDur = 0.26;
+  const baseEnd = dirSign > 0 ? 0.92 : 0.08;
+  const overshoot = dirSign > 0 ? 1.02 : -0.02;
+
+  if (prevAgeSec <= strokeDur + followDur) {
+    const k = clamp((prevAgeSec - strokeDur) / followDur, 0, 1);
+    const ease = 1 - Math.pow(1 - k, 2);
+    return {
+      active: true,
+      blend: 1,
+      direction: prev.direction,
+      phase: 'follow',
+      sweep: baseEnd + (overshoot - baseEnd) * ease,
+      sweepVel: dirSign * (1 - k) * 0.30,
+      liftY: Math.sin(k * Math.PI * 0.5) * 0.018,
+      minString: prev.minString,
+      maxString: prev.maxString,
+      pluckPositionNorm: prev.pluckPositionNorm,
+      energy: prev.velocity * (0.55 - k * 0.30),
+    };
+  }
+
+  const relAge = prevAgeSec - (strokeDur + followDur);
+  if (relAge <= releaseDur) {
+    const k = clamp(relAge / releaseDur, 0, 1);
+    const sm = smoothstep01(0, 1, k);
+    return {
+      active: true,
+      blend: 1 - sm,
+      direction: prev.direction,
+      phase: 'release',
+      sweep: overshoot + (0.5 - overshoot) * sm,
+      sweepVel: 0,
+      liftY: Math.sin(k * Math.PI) * 0.018,
+      minString: prev.minString,
+      maxString: prev.maxString,
+      pluckPositionNorm: prev.pluckPositionNorm,
+      energy: prev.velocity * 0.25 * (1 - sm),
+    };
+  }
+
+  // Beyond release window: check if approaching an isolated far-future strum
+  if (next && !blockAnticipation) {
+    const leadSec = (next.startBeat - currentBeat) * secPerBeat;
+    const prepWindowSec = clamp(0.32 + Math.max(0, next.stringCount - 4) * 0.03, 0.30, 0.42);
+    if (leadSec >= 0 && leadSec <= prepWindowSec) {
+      const u = 1 - leadSec / prepWindowSec;
+      const blend = smoothstep01(0, 1, u);
+      const isNextDown = next.direction === 'down';
+      const coilOffset = Math.sin(u * Math.PI) * 0.05;
+      return {
+        active: true,
+        blend,
+        direction: next.direction,
+        phase: 'prep',
+        sweep: isNextDown ? -coilOffset : 1 + coilOffset,
+        sweepVel: 0,
+        liftY: 0.040 + (1 - blend) * 0.018 + Math.sin(u * Math.PI) * 0.012,
+        minString: next.minString,
+        maxString: next.maxString,
+        pluckPositionNorm: next.pluckPositionNorm,
+        energy: next.velocity * 0.25 * blend,
+      };
+    }
+  }
+
+  return NO_STRUM_SAMPLE;
+}
+
+/**
+ * Computes right-hand palm pose & pluck/strum fingertip targets cleanly over the soundhole rosette.
+ * When `strumTimeline` is supplied, drives continuous lookahead pendulum strumming with elbow-pivot
+ * arcs, forearm pronation/supination, wrist lag & follow-through, and silent ghost-return resets.
+ */
 export function computeRightHandPose(
   specs: readonly GuitarFingerSpec[],
   currentBeat: number,
@@ -1323,24 +1722,23 @@ export function computeRightHandPose(
   activePlans: readonly GuitarNotePlan[],
   manualNotes: readonly ManualGuitarNote[],
   out: GuitarHandPoseTarget = createEmptyPoseTarget(),
+  strumTimeline?: readonly GuitarStrumEvent[],
 ): GuitarHandPoseTarget {
   const safeBpm = Math.max(24, effectiveBpm || 100);
   const msPerBeat = 60000 / safeBpm;
 
-  let strumDir: 'down' | 'up' | null = null;
-  let strumAgeSec = 99;
-  let strumStartBeat = -999;
   let pluckNormSum = 0;
   let pluckNormCount = 0;
   let activeStrokeEnergy = 0;
+  let hasActiveFingerstyle = false;
 
   const fingerImpulse = [0, 0, 0, 0, 0];
   const targetWorld: [Vec3Like | null, Vec3Like | null, Vec3Like | null, Vec3Like | null, Vec3Like | null] = [
     null, null, null, null, null,
   ];
 
-  // Always evaluate activePlans as a 1-to-1 deterministic function of (currentBeat, effectiveBpm)
-  // so scrubbing the timeline or TAB ribbon while paused updates plucking & strumming poses identically.
+  // Always evaluate as a deterministic 1-to-1 function of (currentBeat, effectiveBpm)
+  // so paused timeline scrubbing produces identical poses to live playback.
   void isPlaying;
   for (const plan of activePlans) {
     const si = clamp(Math.round(plan.stringIndex), 0, 5) as GuitarStringIndex;
@@ -1352,18 +1750,7 @@ export function computeRightHandPose(
     pluckNormSum += physics.pluckPositionNorm;
     pluckNormCount += 1;
 
-    if (
-      plan.strumDirection ||
-      plan.rightHandFinger === 'strum-down' ||
-      plan.rightHandFinger === 'strum-up'
-    ) {
-      const dir = plan.strumDirection ?? (plan.rightHandFinger === 'strum-up' ? 'up' : 'down');
-      if (elapsedMs >= -4 && elapsedMs <= 420 && elapsedMs / 1000 < strumAgeSec) {
-        strumDir = dir;
-        strumAgeSec = elapsedMs / 1000;
-        strumStartBeat = plan.startBeat;
-        activeStrokeEnergy = Math.max(activeStrokeEnergy, physics.initialAmplitude);
-      }
+    if (isStrumNotePlan(plan)) {
       continue;
     }
 
@@ -1381,6 +1768,7 @@ export function computeRightHandPose(
                 : 2;
     const idx = rhFinger - 1;
     if (ageSec >= 0 && ageSec <= 0.16 && elapsedMs >= rollMs - 6) {
+      hasActiveFingerstyle = true;
       const impulse = Math.sin(clamp(ageSec / 0.14, 0, 1) * Math.PI);
       if (impulse >= fingerImpulse[idx]) {
         fingerImpulse[idx] = impulse;
@@ -1413,74 +1801,85 @@ export function computeRightHandPose(
     targetWorld[idx] = pt;
     fingerImpulse[idx] = 0.85;
     activeStrokeEnergy = Math.max(activeStrokeEnergy, 0.85);
+    hasActiveFingerstyle = true;
   }
 
   const avgPluckNorm = pluckNormCount > 0 ? pluckNormSum / pluckNormCount : 0.32;
   const baseZ = SOUNDHOLE_Z + (BRIDGE_Z - 0.28 - SOUNDHOLE_Z) * clamp(avgPluckNorm, 0.08, 0.85);
 
-  if (strumDir && strumAgeSec <= 0.42) {
-    // Refined acoustic / fingerstyle strumming biomechanics:
-    // - Adaptive string span matching the actual chord strings so 4-string upper chords never air-strum low bass strings.
-    // - Open-arch wrist hovering on the bass side with positive forearm pronation/supination so fingers remain clearly visible.
-    // - Naturally extended, compact finger cluster gliding strictly ABOVE the 6-string plane over the soundhole rosette.
-    const isDown = strumDir === 'down';
-    let strumMinStr = 5;
-    let strumMaxStr = 0;
-    for (const plan of activePlans) {
-      if (
-        (plan.strumDirection ||
-          plan.rightHandFinger === 'strum-down' ||
-          plan.rightHandFinger === 'strum-up') &&
-        Math.abs(plan.startBeat - strumStartBeat) <= 0.04
-      ) {
-        const si = clamp(Math.round(plan.stringIndex), 0, 5);
-        if (si < strumMinStr) strumMinStr = si;
-        if (si > strumMaxStr) strumMaxStr = si;
+  // Sample continuous lookahead strum timeline, or synthesize a 1-event timeline from activePlans
+  let strumSample: GuitarStrumTrajectorySample = NO_STRUM_SAMPLE;
+  if (strumTimeline && strumTimeline.length > 0) {
+    strumSample = sampleGuitarStrumTrajectory(
+      strumTimeline,
+      currentBeat,
+      safeBpm,
+      hasActiveFingerstyle || manualNotes.length > 0,
+    );
+  } else if (manualNotes.length === 0) {
+    let hasStrumInActive = false;
+    for (let i = 0; i < activePlans.length; i++) {
+      if (isStrumNotePlan(activePlans[i])) {
+        hasStrumInActive = true;
+        break;
       }
     }
-    if (strumMinStr > strumMaxStr) {
-      strumMinStr = 0;
-      strumMaxStr = 5;
+    if (hasStrumInActive) {
+      const localTimeline = buildGuitarStrumTimeline(activePlans, safeBpm);
+      strumSample = sampleGuitarStrumTrajectory(localTimeline, currentBeat, safeBpm, hasActiveFingerstyle);
     }
+  }
 
-    let sNorm: number;
-    let settleBlend = 1.0;
-    if (strumAgeSec <= 0.115) {
-      const t = clamp(strumAgeSec / 0.115, 0, 1);
-      // Smooth cubic S-curve crossing across the target string span
-      sNorm = (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) * 0.90;
-    } else if (strumAgeSec <= 0.24) {
-      const t = clamp((strumAgeSec - 0.115) / 0.125, 0, 1);
-      sNorm = 0.90 + (1 - Math.pow(1 - t, 2)) * 0.10;
-    } else {
-      const t = clamp((strumAgeSec - 0.24) / 0.18, 0, 1);
-      const sm = smoothstep01(0, 1, t);
-      settleBlend = 1 - sm;
-      sNorm = 1.0 - sm * 0.45;
-    }
+  if (strumSample.active && strumSample.blend > 0.001 && manualNotes.length === 0) {
+    // Biomechanical right-hand strumming:
+    // - Elbow-anchored pendulum arc over the soundhole rosette (subtle curved Z & Y sweep)
+    // - Pronounced forearm pronation/supination coupled with wrist lag & follow-through
+    // - Smoothly interpolated chord string span so 4-string upper chords never air-strum E6/A5
+    // - Natural thumb/index soft-pinch posture with relaxed inertial trailing ring/pinky
+    const isDown = strumSample.direction === 'down';
+    const settleBlend = strumSample.blend;
+    const rawSweep = strumSample.sweep;
+    const sweepClamped = clamp(rawSweep, 0, 1);
+    const sweepVel = strumSample.sweepVel;
+    const liftY = strumSample.liftY;
+    const arc = Math.sin(sweepClamped * Math.PI);
 
-    const sweep = isDown ? sNorm : 1 - sNorm; // 0 = bass side (-X), 1 = treble side (+X)
-    const arc = Math.sin(clamp(sNorm, 0, 1) * Math.PI);
-    const contactZ = SOUNDHOLE_Z + 0.04;
+    const contactZ = SOUNDHOLE_Z + 0.04 + clamp((strumSample.pluckPositionNorm - 0.35) * 0.08, -0.04, 0.05);
     const uStrum = clamp((contactZ - NUT_Z) / SCALE_LENGTH, 0, 1);
-    const minStrX = getGuitarStringPointVec(strumMinStr as GuitarStringIndex, uStrum, { x: 0, y: 0, z: 0 }).x;
-    const maxStrX = getGuitarStringPointVec(strumMaxStr as GuitarStringIndex, uStrum, { x: 0, y: 0, z: 0 }).x;
+
+    // Smooth string-span lookup for fractional interpolated min/max string indices
+    const sampleStrX = (sFloat: number): number => {
+      const sf = clamp(sFloat, 0, 5);
+      const lo = Math.floor(sf) as GuitarStringIndex;
+      const hi = Math.min(5, lo + 1) as GuitarStringIndex;
+      const frac = sf - lo;
+      const x0 = getGuitarStringPointVec(lo, uStrum, { x: 0, y: 0, z: 0 }).x;
+      if (hi === lo) return x0;
+      const x1 = getGuitarStringPointVec(hi, uStrum, { x: 0, y: 0, z: 0 }).x;
+      return x0 + (x1 - x0) * frac;
+    };
+    const minStrX = sampleStrX(strumSample.minString);
+    const maxStrX = sampleStrX(strumSample.maxString);
     const spanMinX = clamp(minStrX - 0.055, -0.22, 0.24);
     const spanMaxX = clamp(maxStrX + 0.055, -0.22, 0.24);
-    const contactX = spanMinX + (spanMaxX - spanMinX) * sweep;
-    const recoveryLift =
-      strumAgeSec > 0.24
-        ? Math.sin(clamp((strumAgeSec - 0.24) / 0.18, 0, 1) * Math.PI) * 0.014
-        : 0;
+    const contactX = spanMinX + (spanMaxX - spanMinX) * rawSweep;
 
-    // Forearm enters cleanly from the bass side (z ≈ 1.36..1.45) with full side/back silhouette
-    // and pivots smoothly across E6..e1 with subtle pronation/supination (thumb stays UP).
-    const strumPalmX = -0.68 + (contactX + 0.02) * 0.90;
-    const strumPalmY = SOUNDBOARD_Y + 0.428 + (1 - arc) * 0.036 + recoveryLift;
-    const strumPalmZ = 1.36 + (contactX + 0.21) * 0.22;
-    const strumEx = isDown ? -0.06 - arc * 0.04 : -0.07 + arc * 0.04;
-    const strumEy = -1.20 - sweep * 0.16;
-    const strumEz = 0.02 - sweep * 0.24;
+    // Elbow/forearm pivot arc: curves slightly toward the bridge (+Z) at stroke extremes
+    // and drops cleanly toward the strings at mid-span over the soundhole rosette.
+    const swingAngle = (clamp(rawSweep, -0.1, 1.1) - 0.5) * 0.44;
+    const arcZCurve = (1 - Math.cos(swingAngle * 2.0)) * 0.14;
+    const strumPalmX = -0.68 + (contactX + 0.02) * 0.88 - Math.sin(swingAngle) * 0.032;
+    const strumPalmY = SOUNDBOARD_Y + 0.428 + (1 - arc) * 0.034 + liftY;
+    const strumPalmZ = 1.38 + (contactX + 0.21) * 0.18 + arcZCurve;
+
+    // Forearm pronation/supination (euler.z decreases on downstrum, increases on upstrum)
+    // plus soft wrist lag driven by instantaneous sweepVel so the wrist whips into follow-through.
+    const strumExBase = isDown
+      ? -0.058 - arc * 0.038 + sweepVel * 0.014
+      : -0.072 + arc * 0.034 + sweepVel * 0.014;
+    const strumEx = strumExBase + liftY * 0.42;
+    const strumEy = clamp(-1.19 - sweepClamped * 0.18 + sweepVel * 0.038, -1.40, -1.14);
+    const strumEz = clamp(0.04 - rawSweep * 0.34 - sweepVel * 0.052, -0.40, 0.055);
 
     const restPalmX = -0.68;
     const restPalmY = SOUNDBOARD_Y + 0.415;
@@ -1497,20 +1896,27 @@ export function computeRightHandPose(
     out.palmEuler.z = restEz + (strumEz - restEz) * settleBlend;
     eulerYXZToQuat(out.palmEuler.x, out.palmEuler.y, out.palmEuler.z, out.palmQuat);
     enforceGuitarPalmUndersideClearance(out.palmPos, out.palmQuat, GUITAR_PALM_CLEARANCE_MARGIN, 'right');
-    out.rimBoost = activeStrokeEnergy * 0.78 * settleBlend;
+    out.rimBoost = Math.max(activeStrokeEnergy * 0.72, strumSample.energy * 0.85) * settleBlend;
 
-    const strumCurve = isDown ? GUITAR_STRUM_CURVE_DOWN_RH : GUITAR_STRUM_CURVE_UP_RH;
+    // Blend softly between down/up shapes and apply subtle inertial flex trail along sweepVel
+    const dirBlend = isDown ? 1.0 : 0.0;
+    const inertiaFlexY = sweepVel * 0.004;
+    const inertiaTrailX = -sweepVel * 0.003;
     for (let i = 0; i < 5; i++) {
       const f = (i + 1) as GuitarXrFinger;
       out.barreBlend[i] = 0;
-      out.isActive[i] = i <= 3;
+      out.isActive[i] = i <= 2;
       out.targetWorld[i] = null;
       const rc = GUITAR_REST_CURVE_RH[f];
-      const sc = strumCurve[f];
+      const dc = GUITAR_STRUM_CURVE_DOWN_RH[f];
+      const uc = GUITAR_STRUM_CURVE_UP_RH[f];
+      const sx = uc.dx + (dc.dx - uc.dx) * dirBlend + (i >= 3 ? inertiaTrailX * 1.4 : inertiaTrailX * 0.5);
+      const sy = uc.dy + (dc.dy - uc.dy) * dirBlend + (i >= 1 && i <= 2 ? inertiaFlexY : inertiaFlexY * 0.6);
+      const sz = uc.dz + (dc.dz - uc.dz) * dirBlend;
       const j0 = specs[i].j0Aligned;
-      out.tipAligned[i].x = j0.x + rc.dx + (sc.dx - rc.dx) * settleBlend;
-      out.tipAligned[i].y = j0.y + rc.dy + (sc.dy - rc.dy) * settleBlend;
-      out.tipAligned[i].z = j0.z + rc.dz + (sc.dz - rc.dz) * settleBlend;
+      out.tipAligned[i].x = j0.x + rc.dx + (sx - rc.dx) * settleBlend;
+      out.tipAligned[i].y = j0.y + rc.dy + (sy - rc.dy) * settleBlend;
+      out.tipAligned[i].z = j0.z + rc.dz + (sz - rc.dz) * settleBlend;
     }
     return out;
   }

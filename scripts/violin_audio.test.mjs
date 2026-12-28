@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -245,7 +246,9 @@ class MockAudioContext {
       ratio: createMockParam(12),
       attack: createMockParam(0.003),
       release: createMockParam(0.25),
+      connections: [],
       connect(dest) {
+        this.connections.push(dest);
         return dest;
       },
       disconnect() {},
@@ -700,4 +703,257 @@ test('multi-articulation routing: real spiccato, pizzicato, slur continuation of
   assert.equal(spawned[0].buffer, arcoBuf);
   assert.equal(spawned[1].buffer, spicBuf);
   engine.stopAll();
+});
+
+function sampleEngine(t) {
+  const ctx = new MockAudioContext();
+  ctx.state = 'running';
+  const engine = new ViolinAudioEngine(ctx);
+  t.after(() => engine.dispose());
+  const buffer = ctx.createBuffer(2, ctx.sampleRate * 5, ctx.sampleRate);
+  for (const note of VIOLIN_SAMPLE_NOTES) engine.registerSampleBuffer(note, buffer);
+  return { ctx, engine, buffer };
+}
+
+test('逐个解码 38 个立体声采样，检查峰值、声道平衡、起音与长弓循环接缝', (t) => {
+  const { engine } = sampleEngine(t);
+  const files = [
+    ...VIOLIN_SAMPLE_NOTES,
+    ...VIOLIN_SPICCATO_NOTES.map((n) => 'spic-' + n),
+    ...VIOLIN_PIZZICATO_NOTES.map((n) => 'pizz-' + n),
+  ];
+  assert.equal(new Set(files).size, 38);
+  for (const name of files) {
+    const path = join(rootDir, 'public/audio/violin', name + '.mp3');
+    const result = spawnSync('ffmpeg', [
+      '-nostdin', '-v', 'error', '-xerror', '-i', path, '-ar', '44100', '-f', 'f32le', 'pipe:1',
+    ], { maxBuffer: 3_000_000 });
+    if (result.error?.code === 'ENOENT') return t.skip('离线解码需要 FFmpeg');
+    assert.equal(result.status, 0, name + ' ' + result.stderr);
+    const pcm = new Float32Array(result.stdout.buffer, result.stdout.byteOffset, result.stdout.length / 4);
+    let left = 0, right = 0, side = 0, peak = 0, attack = 0;
+    for (let i = 0; i < pcm.length; i += 2) {
+      const l = pcm[i], r = pcm[i + 1];
+      left += l * l;
+      right += r * r;
+      side += (l - r) ** 2;
+      peak = Math.max(peak, Math.abs(l), Math.abs(r));
+      if (i < 8820) attack += l * l + r * r;
+    }
+    assert.ok(peak > 0.4 && peak < 0.9, name + ' 峰值 ' + peak);
+    assert.ok(attack / 8820 > 0.002, name + ' 前 100 毫秒能量过低');
+    assert.ok(side > (left + right) * 0.01, name + ' 缺少立体声差异');
+    assert.ok(Math.abs(10 * Math.log10(left / right)) <= 0.8, name + ' 声道偏差过大');
+    if (name.includes('-')) continue;
+
+    const midi = 12 * (Number(name[1]) + 1) + { C: 0, E: 4, G: 7, A: 9 }[name[0]];
+    engine.noteOn(midi, 0.8, 2, { articulation: 'legato', durationSec: 6, isSlurContinuation: true });
+    const src = [...engine.allVoices].at(-1).sources[0];
+    assert.equal(src.loop, true);
+    const [start, end, entry] = [src.loopStart, src.loopEnd, src.starts[0][1]]
+      .map((sec) => Math.round(sec * 44100) * 2);
+    assert.ok(entry > 0 && entry < start && end - start > 2 * 44100 * 2 && end < pcm.length);
+    for (const ch of [0, 1]) {
+      for (const i of [start, end, entry]) {
+        assert.ok(pcm[i + ch - 2] * pcm[i + ch] <= 0, name + ' 未过零');
+      }
+      assert.ok(pcm[start + ch] * pcm[end + ch] > 0, name + ' 过零方向相反');
+      for (const offset of [ch - 2, ch]) {
+        assert.ok(Math.abs(pcm[start + offset] - pcm[end + offset]) < 0.025, name + ' 循环接缝过大');
+      }
+    }
+  }
+});
+
+// 根据实际创建的 Web Audio 双二阶滤波器参数计算幅频响应。低通的 Q 使用分贝。
+function filterDb(filter, hz, sampleRate) {
+  const center = filter.frequency.events[0][1];
+  const ratio = Math.tan(Math.PI * hz / sampleRate) / Math.tan(Math.PI * center / sampleRate);
+  const square = (1 - ratio ** 2) ** 2;
+  if (filter.type === 'lowpass') {
+    return -10 * Math.log10(square + ratio ** 2 / 10 ** (filter.Q.value / 10));
+  }
+  assert.equal(filter.type, 'peaking');
+  const width = (ratio / filter.Q.value) ** 2;
+  const gain = 10 ** (filter.gain.value / 20);
+  return 10 * Math.log10((square + width * gain) / (square + width / gain));
+}
+
+test('实录弓弦、跳弓和拨弦的宽带响应随音区和力度变化，重音瞬态也经过柔化', (t) => {
+  const { ctx, engine, buffer } = sampleEngine(t);
+  for (const note of ['A4', 'E5', 'C6']) {
+    engine.registerSpiccatoSampleBuffer(note, buffer);
+    engine.registerPizzicatoSampleBuffer(note === 'C6' ? 'E6' : note, buffer);
+  }
+  for (const articulation of ['detache', 'spiccato', 'pizzicato', 'marcato']) {
+    function response(midi, velocity) {
+      const from = ctx.createdFilters.length;
+      engine.noteOn(midi, velocity, 2, { articulation, durationSec: 0.5 });
+      const filters = ctx.createdFilters.slice(from);
+      assert.ok(filters.every((f) => f.Q.value <= 0.9));
+      const voice = [...engine.allVoices].at(-1);
+      const chain = [];
+      let node = voice.sources[0].connections[0];
+      while (node.kind === 'filter') {
+        chain.push(node);
+        node = node.connections[0];
+      }
+      assert.equal(chain.length, 3);
+      assert.ok(ctx.createdPanners.at(-1).connections.includes(engine.sampleBusInput));
+      if (articulation === 'marcato') {
+        const bite = voice.sources[1].connections[0];
+        assert.equal(bite.type, 'lowpass');
+        assert.ok(filterDb(bite, 8000, ctx.sampleRate) < -3);
+        assert.ok(bite.connections[0].gain.events[0][1] < 0.2);
+        assert.equal(bite.connections[0].connections[0], chain[0]);
+      }
+      const db = (hz) => chain.reduce((sum, f) => sum + filterDb(f, hz, ctx.sampleRate), 0);
+      for (let hz = 3000; hz <= 5500; hz += 100) assert.ok(db(hz) < 0);
+      for (const hz of [260, 380, 520]) assert.ok(db(hz) > 0.1 && db(hz) < 1.6);
+      return db;
+    }
+    const soft = response(69, 0.22);
+    const loud = response(69, 1);
+    const high = response(76, 1);
+    const top = response(articulation === 'pizzicato' ? 88 : 84, 1);
+    assert.ok(soft(380) > loud(380) && soft(4050) < loud(4050) - 1.4);
+    assert.ok(loud(4050) > high(4050) && high(4050) > top(4050));
+    assert.ok(top(4050) > -3);
+  }
+});
+
+test('四音拨弦在起音初期降低总线增益，限幅补偿后仍保留输出余量', (t) => {
+  const { ctx, engine, buffer } = sampleEngine(t);
+  for (const midi of [55, 64, 69, 76]) {
+    engine.registerPizzicatoSampleBuffer(midi, buffer);
+    engine.noteOn(midi, 1, 2, { articulation: 'pizzicato', chordSize: 4 });
+  }
+  const [, target, time, tau] = engine.polyHeadroomGain.gain.events.at(-1);
+  assert.equal(time, 2);
+  assert.ok(target + (1 - target) * Math.exp(-0.01 / tau) < 0.72);
+  assert.ok(engine.sampleBusInput.gain.value < 1);
+  assert.ok(engine.masterLimiter.threshold.value <= -4 && engine.masterLimiter.attack.value <= 0.001);
+  const trim = engine.masterLimiter.connections[0];
+  assert.ok(trim.gain.value > 0.8 && trim.gain.value < 0.9);
+  assert.ok(trim.connections.includes(ctx.destination));
+});
+
+test('同弦连弓在起奏时交叉淡化，保留弓压中段与换弓呼吸，跨弦和未来音不受影响', (t) => {
+  const { engine } = sampleEngine(t);
+  function play(midi, time, stringIndex, slur = false) {
+    engine.noteOn(midi, 0.8, time, {
+      articulation: 'legato', durationSec: 1, stringIndex, isSlurContinuation: slur,
+    });
+    return [...engine.allVoices].at(-1);
+  }
+  const old = play(69, 2, 2);
+  engine.noteOff(69, 3);
+  const across = play(67, 2.6, 1);
+  const future = play(72, 3.15, 2);
+  const next = play(71, 3, 2, true);
+  assert.equal(next.stringIndex, 2);
+  assert.equal(old.scheduledReleaseAt, 3);
+  assert.ok(old.releaseEndAudioTime > 3.015 && old.releaseEndAudioTime < 3.04);
+  assert.equal(old.sources[0].stops.at(-1), old.releaseEndAudioTime);
+  assert.deepEqual(future.sources[0].stops, []);
+  assert.deepEqual(across.sources[0].stops, []);
+  const fade = old.releaseGain.gain.events;
+  const bow = next.outputGain.gain.events;
+  assert.deepEqual(bow[0], ['set', 0, 3]);
+  assert.deepEqual(fade[0], ['set', 1, 3]);
+  assert.equal(fade[1][2], bow[1][2]);
+  assert.equal(fade[2][2], bow[2][2]);
+  assert.ok(Math.abs(fade[1][1] ** 2 + (bow[1][1] / bow[2][1]) ** 2 - 1) < 1e-6);
+  assert.ok(bow.slice(1).every(([type, , time], i) => type === 'linear' && time > bow[i][2]));
+  const mid = bow.filter(([, , time]) => time > 3.15 && time < 3.85);
+  assert.ok(mid.length > 8 && Math.max(...mid.map((ev) => ev[1])) > bow[2][1]);
+  assert.ok(bow.at(-1)[1] < bow[2][1] && bow.at(-1)[1] > bow[2][1] * 0.5);
+
+  // 同音的后一次起奏先排入队列，前一次的松键不能使它提前停止。
+  play(72, 3.06, 2);
+  engine.noteOff(72, 3.13);
+  assert.deepEqual(future.sources[0].stops, []);
+});
+
+test('同弦已开始的释音不会突然回升，双音、三音与四音滚奏不被提前切断', (t) => {
+  const { engine } = sampleEngine(t);
+  engine.noteOn(69, 0.7, 2, { stringIndex: 2 });
+  const first = [...engine.allVoices][0];
+  engine.noteOff(69, 2.1);
+  const end = first.releaseEndAudioTime;
+  engine.noteOn(71, 0.8, 2.14, { stringIndex: 2 });
+  const events = first.releaseGain.gain.events;
+  assert.equal(events[1][0], 'linear');
+  assert.ok(Math.abs(events[1][1] - (end - 2.14) / (end - 2.1)) < 1e-6);
+  assert.equal(events.at(-1)[1], 0);
+  assert.ok(first.releaseEndAudioTime < end);
+  for (const chordSize of [2, 3, 4]) {
+    for (let i = 0; i < chordSize; i++) {
+      engine.noteOn(69 + i, 0.8, 3 + (chordSize === 2 ? 0 : i * 0.024), {
+        chordSize, stringIndex: 2, articulation: 'marcato',
+      });
+    }
+  }
+  engine.noteOn(74, 0.8, 3.2, { stringIndex: 2 });
+  const chord = [...engine.allVoices].filter((v) => v.isChord);
+  assert.equal(chord.length, 9);
+  assert.ok(chord.every((v) => v.sources[0].stops.length === 0));
+});
+
+test('跳弓和断奏缺少短音采样时先淡出再停止，真实拨弦余音允许同弦重奏', (t) => {
+  const { engine, buffer } = sampleEngine(t);
+  for (const articulation of ['staccato', 'spiccato']) {
+    for (const durationSec of [0.08, 0.5, undefined]) {
+      engine.noteOn(93, 0.9, 2, { articulation, durationSec });
+      const voice = [...engine.allVoices].at(-1);
+      const events = voice.outputGain.gain.events;
+      assert.equal(events.at(-1)[0], 'linear');
+      assert.equal(events.at(-1)[1], 0);
+      assert.ok(events.at(-2)[1] > 0 && events.at(-2)[1] < events.at(-3)[1]);
+      assert.ok(events.at(-1)[2] < voice.sources[0].stops[0]);
+    }
+  }
+  engine.registerPizzicatoSampleBuffer('A4', buffer);
+  engine.noteOn(69, 0.8, 3, { articulation: 'pizzicato', stringIndex: 2 });
+  const pizz = [...engine.allVoices].at(-1);
+  engine.noteOff(69, 3.1);
+  engine.noteOn(70, 0.8, 3.2, { stringIndex: 2 });
+  assert.ok(pizz.releaseEndAudioTime > 3.2 && pizz.releaseEndAudioTime < 3.25);
+  assert.equal(pizz.releaseGain.gain.events.at(-1)[1], 0);
+});
+
+test('四根弦声像集中，双声道早期反射密集，混响尾部的高频逐渐衰减', (t) => {
+  const { ctx, engine } = sampleEngine(t);
+  const pans = [55, 62, 69, 100].map((midi, stringIndex) => {
+    engine.noteOn(midi, 1, 2, { stringIndex, chordSize: 4 });
+    return ctx.createdPanners.at(-1).pan.value;
+  });
+  assert.ok(pans.every((pan, i) => Math.abs(pan) <= 0.101 && (!i || pan > pans[i - 1])));
+  const ir = ctx.createdConvolvers[0].buffer;
+  assert.ok(ir.duration <= 2.1);
+  const left = ir.getChannelData(0), right = ir.getChannelData(1);
+  let cross = 0;
+  for (let i = 0; i < ir.length; i++) cross += left[i] * right[i];
+  for (const data of [left, right]) {
+    let taps = 0, last = -1000;
+    for (let i = 0; i < 0.08 * ir.sampleRate; i++) {
+      if (Math.abs(data[i]) > 0.014 && i - last > ir.sampleRate * 0.001) {
+        taps++;
+        last = i;
+      }
+    }
+    assert.ok(taps >= 20, '早期反射数量 ' + taps);
+    // 相邻帧差分的能量占比反映高频强弱，消除整体音量衰减的影响。
+    function brightness(start, end) {
+      let power = 0, diff = 0;
+      for (let i = start * ir.sampleRate; i < end * ir.sampleRate; i++) {
+        power += data[i] ** 2;
+        diff += (data[i] - data[i - 1]) ** 2;
+      }
+      return diff / power;
+    }
+    assert.ok(brightness(1.2, 1.5) < brightness(0.1, 0.4) * 0.5);
+    const energy = data.reduce((sum, v) => sum + v * v, 0);
+    assert.ok(energy > 0.1 && energy < 1 && cross / energy > 0.05 && cross / energy < 0.65);
+  }
 });

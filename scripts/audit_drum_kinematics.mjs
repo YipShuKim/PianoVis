@@ -15,6 +15,7 @@ async function loadBundle() {
   const contents = `export * as THREE from 'three';
 export {
   ALL_DRUM_PIECE_IDS,
+  DRUM_LABEL_BASE_ANCHORS,
   DRUM_PIECES_LAYOUT,
   KICK_AXLE_POS,
   KICK_BATTER_Z,
@@ -22,7 +23,10 @@ export {
   KICK_BEATER_IMPACT_ANGLE,
   KICK_BEATER_LENGTH,
   KICK_BEATER_REST_ANGLE,
+  KICK_CENTER_X,
   KICK_CENTER_Y,
+  KICK_CENTER_Z,
+  KICK_RADIUS,
   HIHAT_OPEN_MAX_GAP,
   HIHAT_PEDAL_HINGE_POS,
   HIHAT_PEDAL_LENGTH,
@@ -30,6 +34,9 @@ export {
   KICK_PEDAL_HINGE_POS,
   KICK_PEDAL_LENGTH,
   RUG_TOP_Y,
+  THRONE_POS_X,
+  THRONE_POS_Z,
+  THRONE_TOP_Y,
   getStrikeTarget,
   getKickPedalWorldPose,
   getHiHatPedalWorldPose,
@@ -49,12 +56,20 @@ export {
   evaluatePedalKinematics,
 } from './scene/drums/DrumFeet3D.ts';
 export {
+  DRUMMER_HIP_OFFSET_Y,
+  DRUMMER_MODEL_SCALE,
   MATCHED_GRIP_CONFIG,
   buildStickInHandMatrix,
+  buildDrummerRigFromRoot,
+  solveDrummerPoseAndIK,
   DRUMMER_CAMERA_FADE_CONFIG,
   DRUMMER_HEAD_MATERIAL_NAMES,
   computeDrummerHeadFade,
-} from './scene/drums/DrumDrummer3D.ts';`;
+} from './scene/drums/DrumDrummer3D.ts';
+export {
+  getCameraPresetFraming,
+  resolveDrumLabelPositions,
+} from './scene/drums/DrumSceneManager.ts';`;
 
   await esbuild.build({
     stdin: {
@@ -82,17 +97,25 @@ async function runAudit() {
     const {
       THREE,
       ALL_DRUM_PIECE_IDS,
+      DRUM_LABEL_BASE_ANCHORS,
       DRUM_PIECES_LAYOUT,
       KICK_AXLE_POS,
       KICK_BATTER_Z,
       KICK_BEATER_FELT_RADIUS,
       KICK_BEATER_IMPACT_ANGLE,
       KICK_BEATER_LENGTH,
+      KICK_CENTER_X,
       KICK_CENTER_Y,
+      KICK_CENTER_Z,
+      KICK_RADIUS,
       HIHAT_OPEN_MAX_GAP,
       HIHAT_PEDAL_LENGTH,
+      HIHAT_PEDAL_YAW,
       KICK_PEDAL_LENGTH,
       RUG_TOP_Y,
+      THRONE_POS_X,
+      THRONE_POS_Z,
+      THRONE_TOP_Y,
       getStrikeTarget,
       getKickPedalWorldPose,
       getHiHatPedalWorldPose,
@@ -102,11 +125,17 @@ async function runAudit() {
       getMatchedGripFulcrumLocal,
       computeHandWorldFromStick,
       evaluatePedalKinematics,
+      DRUMMER_HIP_OFFSET_Y,
+      DRUMMER_MODEL_SCALE,
       MATCHED_GRIP_CONFIG,
       buildStickInHandMatrix,
+      buildDrummerRigFromRoot,
+      solveDrummerPoseAndIK,
       DRUMMER_CAMERA_FADE_CONFIG,
       DRUMMER_HEAD_MATERIAL_NAMES,
       computeDrummerHeadFade,
+      getCameraPresetFraming,
+      resolveDrumLabelPositions,
     } = mod;
 
     let maxStickTipErr = 0;
@@ -258,7 +287,7 @@ async function runAudit() {
 
     // 4b. Verify snare tripod legs clear both right & left shoe bounding boxes (>= 3 cm 3D distance)
     const snarePos = DRUM_PIECES_LAYOUT.snare.position;
-    const snareSpread = 0.175;
+    const snareSpread = 0.165;
     const snareYaw = 0.960;
     const kickShoeBox = {
       x0: KICK_AXLE_POS.x - 0.055,
@@ -633,12 +662,319 @@ async function runAudit() {
       `Expected relaxed elbow (${approxElbowY.toFixed(3)}m) strictly below shoulder (${shoulderY.toFixed(3)}m)`,
     );
 
-    // 11. Verify textbook matched grip directly against public/models/drums/drummer.glb finger joints
+    // 11. Full-GLB skeletal reach, boundStickState tip accuracy, leg/knee, cymbal clearances & label layout
+    //     Loads public/models/drums/drummer.glb (Ready Player Me adult rig) and runs the EXACT
+    //     exported buildDrummerRigFromRoot + solveDrummerPoseAndIK solver used at runtime.
     const glbBuf = fs.readFileSync(path.join(repoRoot, 'public/models/drums/drummer.glb'));
     const glbJsonLen = glbBuf.readUInt32LE(12);
     const glbJson = JSON.parse(glbBuf.subarray(20, 20 + glbJsonLen).toString('utf8'));
     assert.ok(MATCHED_GRIP_CONFIG.fulcrumLocal.z > 0, 'Stick fulcrum must sit on palm +Z side');
     assert.ok(MATCHED_GRIP_CONFIG.palmExitLocal.z > 0, 'Stick palm exit must sit on palm +Z side');
+
+    // Build complete Three.js hierarchy from GLB nodes
+    const glbNodes = glbJson.nodes.map((n, idx) => {
+      const o = new THREE.Object3D();
+      o.name = n.name || `node_${idx}`;
+      if (n.translation) o.position.fromArray(n.translation);
+      if (n.rotation) o.quaternion.fromArray(n.rotation);
+      if (n.scale) o.scale.fromArray(n.scale);
+      return o;
+    });
+    glbJson.nodes.forEach((n, idx) => {
+      if (Array.isArray(n.children)) {
+        for (const c of n.children) glbNodes[idx].add(glbNodes[c]);
+      }
+    });
+    const glbSceneRoot = new THREE.Group();
+    const glbDefaultScene = glbJson.scenes[glbJson.scene ?? 0];
+    for (const rootIdx of glbDefaultScene.nodes) glbSceneRoot.add(glbNodes[rootIdx]);
+
+    const modelRoot = new THREE.Group();
+    modelRoot.rotation.set(0, Math.PI, 0);
+    modelRoot.scale.setScalar(DRUMMER_MODEL_SCALE);
+    modelRoot.add(glbSceneRoot);
+
+    const hipGroup = new THREE.Group();
+    hipGroup.add(modelRoot);
+    const hipWorldBase = new THREE.Vector3(
+      THRONE_POS_X,
+      THRONE_TOP_Y + DRUMMER_HIP_OFFSET_Y,
+      THRONE_POS_Z,
+    );
+    const drummerRig = buildDrummerRigFromRoot(glbSceneRoot, hipGroup, hipWorldBase);
+    const stickInL = buildStickInHandMatrix(true, DRUMMER_MODEL_SCALE);
+    const stickInR = buildStickInHandMatrix(false, DRUMMER_MODEL_SCALE);
+    const handInL = stickInL.clone().invert();
+    const handInR = stickInR.clone().invert();
+    const kpPoseRest = getKickPedalWorldPose(0);
+    const hpPoseClosed = getHiHatPedalWorldPose(0);
+
+    const outBoundLeft = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
+    const outBoundRight = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
+    const realBoundTip = new THREE.Vector3();
+    let maxBoundTipErrCm = 0;
+    let maxReachRatioPct = 0;
+    const boundPieceResults = {};
+
+    const evalFullBodyHit = (hand, piece, stickZone, currentBeat, bpm, events, label) => {
+      const otherHand = hand === 'LH' ? 'RH' : 'LH';
+      const otherPiece = hand === 'LH' ? 'hihat-closed' : 'snare';
+      const sLeft = {
+        fulcrumPos: new THREE.Vector3(),
+        fulcrumQuat: new THREE.Quaternion(),
+        tipPos: new THREE.Vector3(),
+        piece: hand === 'LH' ? piece : otherPiece,
+        contact01: 0,
+        armLift01: 0,
+      };
+      const sRight = {
+        fulcrumPos: new THREE.Vector3(),
+        fulcrumQuat: new THREE.Quaternion(),
+        tipPos: new THREE.Vector3(),
+        piece: hand === 'RH' ? piece : otherPiece,
+        contact01: 0,
+        armLift01: 0,
+      };
+      computeSingleStickPose('LH', currentBeat, bpm, true, hand === 'LH' ? events : [], null, sLeft);
+      computeSingleStickPose('RH', currentBeat, bpm, true, hand === 'RH' ? events : [], null, sRight);
+      const metrics = solveDrummerPoseAndIK({
+        hipGroup,
+        rig: drummerRig,
+        hipWorldBase,
+        sticks: { left: sLeft, right: sRight },
+        stickInHandLeft: stickInL,
+        stickInHandRight: stickInR,
+        handInStickLeft: handInL,
+        handInStickRight: handInR,
+        kickBallWorld: kpPoseRest.ballPos,
+        kickPedalPitch: kpPoseRest.angle,
+        rightHeelLiftM: 0.024,
+        hihatBallWorld: hpPoseClosed.ballPos,
+        hihatPedalPitch: hpPoseClosed.angle,
+        hihatPedalYaw: HIHAT_PEDAL_YAW,
+        currentBeat,
+        isPlaying: true,
+        outBoundLeft,
+        outBoundRight,
+      });
+
+      const tgt = getStrikeTarget(piece, stickZone);
+      const bound = hand === 'LH' ? outBoundLeft : outBoundRight;
+      realBoundTip.set(0, 0, -STICK_TIP_LEN_M).applyQuaternion(bound.quat).add(bound.pos);
+      const errCm = realBoundTip.distanceTo(tgt.position) * 100;
+      const rawM = hand === 'LH' ? metrics.leftRawReachM : metrics.rightRawReachM;
+      const maxM = hand === 'LH' ? metrics.leftMaxReachM : metrics.rightMaxReachM;
+      const clamped = hand === 'LH' ? metrics.leftReachClamped : metrics.rightReachClamped;
+      const armTotalM = drummerRig.armLenUpper + drummerRig.armLenFore;
+      const ratioPct = (rawM / armTotalM) * 100;
+      maxBoundTipErrCm = Math.max(maxBoundTipErrCm, errCm);
+      maxReachRatioPct = Math.max(maxReachRatioPct, ratioPct);
+      boundPieceResults[label] = {
+        errCm: Number(errCm.toFixed(2)),
+        reachPct: Number(ratioPct.toFixed(1)),
+        clamped,
+        leanDeg: Number(((metrics.leanRad * 180) / Math.PI).toFixed(1)),
+        twistDeg: Number(((metrics.torsoTwistRad * 180) / Math.PI).toFixed(1)),
+      };
+      assert.ok(
+        errCm < 1.5,
+        `Real GLB boundStickState tip error for ${label} (${errCm.toFixed(2)} cm) exceeds 1.5 cm (raw=${(rawM*100).toFixed(1)}cm max=${(maxM*100).toFixed(1)}cm)`,
+      );
+      assert.ok(
+        !clamped,
+        `Arm locked/clamped at impact on ${label}: raw=${(rawM*100).toFixed(1)}cm > max=${(maxM*100).toFixed(1)}cm`,
+      );
+      return metrics;
+    };
+
+    // Check every hand-struck GM piece (both hands on snare & toms, edge on crashes, bell on ride-bell)
+    const pieceChecks = [
+      ['LH', 'snare', 'center'],
+      ['RH', 'snare', 'center'],
+      ['LH', 'rimshot', 'rim'],
+      ['RH', 'hihat-closed', 'center'],
+      ['RH', 'hihat-open', 'center'],
+      ['LH', 'tom-high', 'center'],
+      ['RH', 'tom-high', 'center'],
+      ['LH', 'tom-mid', 'center'],
+      ['RH', 'tom-mid', 'center'],
+      ['RH', 'tom-floor', 'center'],
+      ['LH', 'crash-left', 'center'],
+      ['RH', 'crash-right', 'center'],
+      ['RH', 'ride', 'center'],
+      ['RH', 'ride-bell', 'bell'],
+    ];
+    for (const [hand, piece, zone] of pieceChecks) {
+      evalFullBodyHit(
+        hand,
+        piece,
+        zone,
+        2.0,
+        120,
+        [{ startBeat: 2.0, piece, stickZone: zone, velocity: 0.9 }],
+        `${piece}:${hand}`,
+      );
+    }
+
+    // Explicitly replay Guanghui Suiyue bar 2 beat 1 (beat 4.0 @ 72 BPM: crash-right + kick)
+    const ghPath = path.join(repoRoot, 'public/drum-scores/drm-pop-guanghui-suiyue.json');
+    const ghScore = JSON.parse(fs.readFileSync(ghPath, 'utf8'));
+    const ghRhEvents = ghScore.notes
+      .filter((n) => n.drumMeta?.limb === 'RH' && n.startBeat <= 8)
+      .map((n) => ({
+        startBeat: n.startBeat,
+        piece: n.drumMeta.piece,
+        stickZone: n.drumMeta.stickZone ?? 'center',
+        velocity: n.velocity,
+      }));
+    const ghLhEvents = ghScore.notes
+      .filter((n) => n.drumMeta?.limb === 'LH' && n.startBeat <= 8)
+      .map((n) => ({
+        startBeat: n.startBeat,
+        piece: n.drumMeta.piece,
+        stickZone: n.drumMeta.stickZone ?? 'center',
+        velocity: n.velocity,
+      }));
+    const ghCrashStickR = {
+      fulcrumPos: new THREE.Vector3(),
+      fulcrumQuat: new THREE.Quaternion(),
+      tipPos: new THREE.Vector3(),
+      piece: 'crash-right',
+      contact01: 0,
+      armLift01: 0,
+    };
+    const ghCrashStickL = {
+      fulcrumPos: new THREE.Vector3(),
+      fulcrumQuat: new THREE.Quaternion(),
+      tipPos: new THREE.Vector3(),
+      piece: 'snare',
+      contact01: 0,
+      armLift01: 0,
+    };
+    computeSingleStickPose('LH', 4.0, ghScore.bpm, true, ghLhEvents, null, ghCrashStickL);
+    computeSingleStickPose('RH', 4.0, ghScore.bpm, true, ghRhEvents, null, ghCrashStickR);
+    const kpDownGh = getKickPedalWorldPose(1.0);
+    const ghMetrics = solveDrummerPoseAndIK({
+      hipGroup,
+      rig: drummerRig,
+      hipWorldBase,
+      sticks: { left: ghCrashStickL, right: ghCrashStickR },
+      stickInHandLeft: stickInL,
+      stickInHandRight: stickInR,
+      handInStickLeft: handInL,
+      handInStickRight: handInR,
+      kickBallWorld: kpDownGh.ballPos,
+      kickPedalPitch: kpDownGh.angle,
+      rightHeelLiftM: 0.028,
+      hihatBallWorld: hpPoseClosed.ballPos,
+      hihatPedalPitch: hpPoseClosed.angle,
+      hihatPedalYaw: HIHAT_PEDAL_YAW,
+      currentBeat: 4.0,
+      isPlaying: true,
+      outBoundLeft,
+      outBoundRight,
+    });
+    const ghCrashTarget = getStrikeTarget('crash-right', 'center');
+    const ghBoundTip = new THREE.Vector3(0, 0, -STICK_TIP_LEN_M)
+      .applyQuaternion(outBoundRight.quat)
+      .add(outBoundRight.pos);
+    const ghCrashErrCm = ghBoundTip.distanceTo(ghCrashTarget.position) * 100;
+    assert.ok(
+      ghCrashErrCm < 1.5 && !ghMetrics.rightReachClamped,
+      `Guanghui Suiyue beat 4 crash-right failed: err=${ghCrashErrCm.toFixed(2)}cm clamped=${ghMetrics.rightReachClamped}`,
+    );
+
+    // Check right/left knee bend angles and thigh-to-snare horizontal clearance
+    const rHipP = drummerRig.rightUpLeg.node.getWorldPosition(new THREE.Vector3());
+    const rKneeP = drummerRig.rightLeg.node.getWorldPosition(new THREE.Vector3());
+    const rAnkleP = drummerRig.rightFoot.node.getWorldPosition(new THREE.Vector3());
+    const lHipP = drummerRig.leftUpLeg.node.getWorldPosition(new THREE.Vector3());
+    const lKneeP = drummerRig.leftLeg.node.getWorldPosition(new THREE.Vector3());
+    const lAnkleP = drummerRig.leftFoot.node.getWorldPosition(new THREE.Vector3());
+    const angleDeg = (a, b, c) => {
+      const v1 = a.clone().sub(b).normalize();
+      const v2 = c.clone().sub(b).normalize();
+      return (Math.acos(THREE.MathUtils.clamp(v1.dot(v2), -1, 1)) * 180) / Math.PI;
+    };
+    const rKneeDeg = angleDeg(rHipP, rKneeP, rAnkleP);
+    const lKneeDeg = angleDeg(lHipP, lKneeP, lAnkleP);
+    assert.ok(rKneeDeg >= 75 && rKneeDeg <= 125, `Right knee angle ${rKneeDeg.toFixed(1)}° outside [75, 125]`);
+    assert.ok(lKneeDeg >= 75 && lKneeDeg <= 125, `Left knee angle ${lKneeDeg.toFixed(1)}° outside [75, 125]`);
+
+    // Check 3D cymbal surface clearances (>= 4.0 cm)
+    const sampleCym = (id) => {
+      const lay = DRUM_PIECES_LAYOUT[id];
+      const q = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(lay.rotation.x, lay.rotation.y, lay.rotation.z, 'XYZ'),
+      );
+      const c = new THREE.Vector3(lay.position.x, lay.position.y, lay.position.z);
+      const pts = [];
+      for (let ri = 1; ri <= 6; ri++) {
+        const rad = (ri / 6) * lay.radius;
+        for (let i = 0; i < 24; i++) {
+          const a = (i / 24) * Math.PI * 2;
+          pts.push(new THREE.Vector3(Math.cos(a) * rad, 0, Math.sin(a) * rad).applyQuaternion(q).add(c));
+        }
+      }
+      return pts;
+    };
+    const minCloudDistCm = (ptsA, ptsB) => {
+      let best = Infinity;
+      for (const a of ptsA) for (const b of ptsB) {
+        const d = a.distanceTo(b);
+        if (d < best) best = d;
+      }
+      return best * 100;
+    };
+    const crashRightRideGapCm = minCloudDistCm(sampleCym('crash-right'), sampleCym('ride'));
+    const crashLeftHihatGapCm = minCloudDistCm(sampleCym('crash-left'), sampleCym('hihat-open'));
+    assert.ok(
+      crashRightRideGapCm >= 4.0,
+      `crash-right and ride too close (${crashRightRideGapCm.toFixed(1)} cm < 4 cm)`,
+    );
+    assert.ok(
+      crashLeftHihatGapCm >= 4.0,
+      `crash-left and hihat-open too close (${crashLeftHihatGapCm.toFixed(1)} cm < 4 cm)`,
+    );
+
+    // Check zero projected 3D label overlap in third-person preset (1280x720)
+    const tp = getCameraPresetFraming('third-person');
+    const tpCam = new THREE.PerspectiveCamera(tp.fov, 16 / 9, 0.04, 80);
+    tpCam.position.copy(tp.pos);
+    tpCam.lookAt(tp.lookAt);
+    tpCam.updateMatrixWorld(true);
+    const labelItems = Object.entries(DRUM_LABEL_BASE_ANCHORS).map(([id, anc]) => ({
+      id,
+      anchor: new THREE.Vector3(anc.x, anc.y, anc.z),
+      scaleX: 0.19,
+      scaleY: 0.0475,
+      outWorldPos: new THREE.Vector3(),
+    }));
+    resolveDrumLabelPositions(tpCam, labelItems);
+    const tanH = Math.tan(THREE.MathUtils.degToRad(tpCam.fov * 0.5));
+    const projRects = labelItems.map((it) => {
+      const ndc = it.outWorldPos.clone().project(tpCam);
+      const viewZ = it.outWorldPos.clone().applyMatrix4(tpCam.matrixWorldInverse).z;
+      const depth = Math.max(0.25, -viewZ);
+      return {
+        id: it.id,
+        x: ndc.x,
+        y: ndc.y,
+        hw: (it.scaleX * 0.5) / (depth * tanH * tpCam.aspect),
+        hh: (it.scaleY * 0.5) / (depth * tanH),
+      };
+    });
+    let labelOverlapCount = 0;
+    for (let i = 0; i < projRects.length; i++) {
+      for (let j = i + 1; j < projRects.length; j++) {
+        const a = projRects[i];
+        const b = projRects[j];
+        if (Math.abs(a.x - b.x) < a.hw + b.hw && Math.abs(a.y - b.y) < a.hh + b.hh) {
+          labelOverlapCount++;
+          assert.fail(`3D labels overlap in third-person view: ${a.id} vs ${b.id}`);
+        }
+      }
+    }
 
     const gripMetrics = {};
     const axX = new THREE.Vector3(1, 0, 0);
@@ -744,6 +1080,16 @@ async function runAudit() {
           status: 'PASS',
           piecesChecked: ALL_DRUM_PIECE_IDS.length,
           maxStickTipErrorCm: Number((maxStickTipErr * 100).toFixed(4)),
+          maxBoundStickTipErrorCm: Number(maxBoundTipErrCm.toFixed(4)),
+          maxArmReachRatioPct: Number(maxReachRatioPct.toFixed(1)),
+          ghBar2Beat1CrashErrCm: Number(ghCrashErrCm.toFixed(4)),
+          ghBar2Beat1CrashReachPct: Number(((ghMetrics.rightRawReachM / (drummerRig.armLenUpper + drummerRig.armLenFore)) * 100).toFixed(1)),
+          rightKneeDeg: Number(rKneeDeg.toFixed(1)),
+          leftKneeDeg: Number(lKneeDeg.toFixed(1)),
+          crashRightRideGapCm: Number(crashRightRideGapCm.toFixed(1)),
+          crashLeftHihatGapCm: Number(crashLeftHihatGapCm.toFixed(1)),
+          labelOverlapCount,
+          boundPieceResults,
           maxHandBindErrorCm: Number((maxHandBindErr * 100).toFixed(4)),
           kickBeaterGapCm: Number((beaterGapZ * 100).toFixed(4)),
           maxKickFootErrorCm: Number((maxKickFootErr * 100).toFixed(4)),

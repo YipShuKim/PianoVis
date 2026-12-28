@@ -109,6 +109,7 @@ async function loadStageModules() {
         resolveDir: path.join(ROOT, 'src'),
         contents: `
           export { PianoKeyboard3D } from './scene/PianoKeyboard3D';
+          export { HandVisualOverlays } from './scene/hands/HandVisualOverlays';
           export { PianoSceneManager } from './scene/PianoSceneManager';
           export { WaterfallNotes3D } from './scene/WaterfallNotes3D';
           export { ViolinBow3D } from './scene/violin/ViolinBow3D';
@@ -243,6 +244,56 @@ function maxTransformDelta(snapA, snapB) {
 
 const stage = await loadStageModules();
 
+test('Hand labels draw only the final packing, with one shadow per hand and one texture upload', () => {
+  const overlay = new stage.HandVisualOverlays(new THREE.Group());
+  const ctx = overlay.badgeAtlasCtx;
+  let fills = 0, labels = 0, uploads = 0;
+  ctx.fill = () => fills++;
+  ctx.fillText = () => labels++;
+  const rig = () => ({ badgeEntry: [], lastBadgeMidi: [], lastBadgeFinger: [], lastBadgeLabel: [] });
+  const chords = Array.from({ length: 200 }, (_, i) => ({ symbol: String(i) }));
+  const song = { notes: [] };
+  const lookup = { combined: chords, byNoteId: new Map(), singleHandByNoteId: new Map() };
+  const renderer = { initTexture(tex) { if (tex === overlay.badgeAtlasTex) uploads++; } };
+  overlay.initTextures(renderer);
+  overlay.setSong(song, rig(), rig(), lookup, renderer);
+  assert.ok(overlay.badgeAtlasScale < 1);
+  assert.equal(fills, 2);
+  assert.equal(uploads, 1);
+  assert.equal(labels, overlay.badgeAtlasEntries.left.size + overlay.badgeAtlasEntries.right.size);
+  for (const { symbol } of chords) assert.ok(overlay.badgeAtlasEntries.right.has(symbol));
+  const extra = overlay.getOrCreateBadgeTexture('left', 'extra');
+  assert.ok(extra);
+  assert.equal(overlay.getOrCreateBadgeTexture('left', 'extra'), extra);
+  assert.equal(fills, 3);
+  overlay.dispose();
+});
+
+test('PianoSceneManager defers uniform reads until linking completes and stops when idle', (t) => {
+  const raf = globalThis.requestAnimationFrame;
+  let scheduled = 0;
+  globalThis.requestAnimationFrame = () => ++scheduled;
+  t.after(() => {
+    if (raf) globalThis.requestAnimationFrame = raf;
+    else delete globalThis.requestAnimationFrame;
+  });
+  const events = [];
+  let linked = false;
+  const gl = { getExtension: () => ({}), getProgramParameter: () => linked, isContextLost: () => false };
+  const manager = Object.assign(Object.create(stage.PianoSceneManager.prototype), {
+    renderer: { getContext: () => gl, render: () => events.push('draw') },
+    scenePrograms: [{ getUniforms: () => events.push('uniforms') }],
+    warmupDeadline: Infinity, warmingHands: [],
+  });
+  manager.tick(0);
+  assert.deepEqual(events, []);
+  assert.equal(manager.rafId, 1);
+  linked = true;
+  manager.tick(16);
+  assert.equal(scheduled, 1, 'the paused scene must not request another frame');
+  assert.deepEqual(events, ['uniforms', 'draw']);
+});
+
 test('PianoSceneManager: the last light pulse settles and stops scheduling paused frames at high refresh rates', (t) => {
   const raf = globalThis.requestAnimationFrame;
   globalThis.requestAnimationFrame = () => 1;
@@ -258,7 +309,7 @@ test('PianoSceneManager: the last light pulse settles and stops scheduling pause
       hands: { contactSnapshot: (snapshot) => snapshot, update() {} },
       keyboard: { update: () => false }, waterfall: { update: () => false },
       renderer: { render() {} }, resolvedTwoHand: { left: [], right: [] },
-      cameraSettled: true, cameraDragMode: 'none', activePointers: new Map(), warmingHands: [],
+      cameraSettled: true, cameraDragMode: 'none', activePointers: new Map(), warmingHands: [], scenePrograms: [],
       keyLight: new THREE.DirectionalLight(0xffffff, 2.45), keyLightBaseIntensity: 2.45,
       smoothedKeyLightIntensity: 2.45, lastFlushedKeyLightIntensity: 2.45,
     });
@@ -318,6 +369,41 @@ test('PianoKeyboard3D: active key matrixWorld depresses across registers and ret
     releaseResidual.maxInstance < 0.01 && releaseResidual.maxWorld < 0.01,
     `Expected released key instances to settle back to rest (<0.01), got ${JSON.stringify(releaseResidual)}`,
   );
+  keyboard.dispose();
+});
+
+test('PianoKeyboard3D: tabletop cabinet sits flush with no legs or under-piano pedals and animates damper rail', () => {
+  const scene = new THREE.Scene();
+  const keyboard = new stage.PianoKeyboard3D(4);
+  scene.add(keyboard.group);
+
+  keyboard.update(0.016, [], [], false, stage.DEFAULT_SETTINGS);
+  scene.updateMatrixWorld(false);
+  assertObjectMatricesFinite(keyboard.group, 'tabletop rest');
+
+  const floor = keyboard.group.getObjectByName('ConcertHallFloor');
+  assert.ok(floor, 'ConcertHallFloor must exist');
+  assert.ok(Math.abs(floor.position.y - (-0.64)) < 1e-4, `expected flush tabletop floor y=-0.64, got ${floor.position.y}`);
+
+  for (const forbidden of ['SustainPedalPivot', 'SustainPedalRod', 'SustainPedalBrass']) {
+    assert.equal(keyboard.group.getObjectByName(forbidden), undefined, `unexpected under-piano mesh ${forbidden}`);
+  }
+  const goldTrim = keyboard.group.getObjectByName('PianoGoldTrimMerged');
+  assert.ok(goldTrim?.geometry, 'PianoGoldTrimMerged must exist');
+  const goldTris = goldTrim.geometry.index
+    ? goldTrim.geometry.index.count / 3
+    : goldTrim.geometry.attributes.position.count / 3;
+  assert.ok(goldTris <= 120, `expected lightweight gold trim (<=120 tris), got ${goldTris}`);
+
+  assert.ok(keyboard.getDamperLift() < 1e-3);
+  for (let i = 0; i < 20; i++) {
+    keyboard.update(0.025, [], [], true, stage.DEFAULT_SETTINGS);
+  }
+  assert.ok(keyboard.getDamperLift() > 0.9, `expected damper rail to lift, got ${keyboard.getDamperLift()}`);
+  for (let i = 0; i < 30; i++) {
+    keyboard.update(0.025, [], [], false, stage.DEFAULT_SETTINGS);
+  }
+  assert.ok(keyboard.getDamperLift() < 1e-2, `expected damper rail to settle, got ${keyboard.getDamperLift()}`);
   keyboard.dispose();
 });
 
@@ -634,4 +720,26 @@ test('DrumFeet3D & DrumSticks3D: pedal, beater, and sticks displace on hits and 
 
   feet.dispose();
   sticks.dispose();
+});
+
+test('only the new contact reaches the strike line on a repeated pedalled key', () => {
+  const waterfall = new stage.WaterfallNotes3D(4);
+  const base = { midi: 60, hand: 'left', velocity: .5, finger: 3, durationBeats: 4 };
+  const notes = ['tail', 'repeat', 'future'].map((id, startBeat) => ({ ...base, id, startBeat }));
+  const song = { notes, bpm: 90, totalBeats: 8, timeSignature: { numerator: 4, denominator: 4 },
+    keySignature: { tonic: 'C', sharps: 0, mode: 'major' } };
+  const draw = (currentBeat, showHands, left) => {
+    waterfall.update(1 / 60, { currentBeat, activeNotes: left, pedalActive: true }, song,
+      { ...stage.DEFAULT_SETTINGS, mode: 'waterfall', showHands }, { left, right: [] });
+    // One halo per actual contact. Upcoming bars and pedal tails add no highlights.
+    const glows = waterfall.runwayGroup.children.filter(mesh =>
+      mesh.visible && mesh.geometry?.isInstancedBufferGeometry && mesh.material.blending === THREE.AdditiveBlending);
+    assert.equal(glows.reduce((sum, mesh) => sum + mesh.geometry.instanceCount, 0), left.length);
+    return waterfall.barGeo.instanceCount;
+  };
+  assert.equal(draw(1.1, true, [notes[1]]), 2);
+  assert.equal(draw(1.2, true, []), 1);
+  assert.equal(draw(1.2, false, []), 3);
+  assert.equal(draw(0.2, true, [notes[0]]), 3);
+  waterfall.dispose();
 });

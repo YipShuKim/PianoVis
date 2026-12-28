@@ -90,16 +90,22 @@ function drawNotes(
   ctx: CanvasRenderingContext2D, plot: Plot, notes: SongPreviewNote[],
 ) {
   const { top, bottom, left, span, pitchY } = plot;
-  const layers = Array.from({ length: 12 }, () => new Path2D());
+  const layers = typeof Path2D === 'function' ? Array.from({ length: 12 }, () => new Path2D()) : null;
   for (const n of notes) {
     const x = left + span * n.x;
     const y = pitchY(n.midi);
-    const layer = layers[(n.isLead ? 8 : n.hand * 4) + n.velTier];
     const r = n.isLead ? 1.5 : 1;
     const w = Math.max(r * 2 + 0.8, Math.min(1 - n.x, n.w) * span);
+    if (!layers) {
+      ctx.fillStyle = n.isLead ? '#fcd34d' : n.hand ? '#fbbf24' : '#7dd3fc';
+      ctx.fillRect(x, y - r, w, r * 2);
+      continue;
+    }
+    const layer = layers[(n.isLead ? 8 : n.hand * 4) + n.velTier];
     layer.moveTo(x + r, y);
     layer.lineTo(x + w - r, y);
   }
+  if (!layers) return;
   ctx.lineCap = 'round';
 
   // Soft per-bar local glow strictly around lead-melody bars (no area fill or connecting lines).

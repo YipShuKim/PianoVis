@@ -8,8 +8,8 @@ export const BEGINNER_CORE_CATALOG: SongCatalogEntry[] = [
     titleEn: "Jingle Bells",
     composer: "詹姆斯·罗德·皮尔庞特 James Lord Pierpont",
     category: "beginner",
-    difficulty: 1,
-    difficultyLabel: "1 级",
+    difficulty: 3,
+    difficultyLabel: "3 级",
     bpm: 120,
     tempoMarking: "Allegro",
     timeSignature: {
@@ -37,8 +37,8 @@ export const BEGINNER_CORE_CATALOG: SongCatalogEntry[] = [
     titleEn: "Happy Birthday",
     composer: "米尔德里德 & 帕蒂·希尔 Mildred & Patty Hill",
     category: "beginner",
-    difficulty: 1,
-    difficultyLabel: "1 级",
+    difficulty: 3,
+    difficultyLabel: "3 级",
     bpm: 104,
     tempoMarking: "Moderato",
     timeSignature: {
@@ -66,8 +66,8 @@ export const BEGINNER_CORE_CATALOG: SongCatalogEntry[] = [
     titleEn: "Happy New Year",
     composer: "传统民歌 Traditional",
     category: "beginner",
-    difficulty: 1,
-    difficultyLabel: "1 级",
+    difficulty: 2,
+    difficultyLabel: "2 级",
     bpm: 112,
     tempoMarking: "Allegretto",
     timeSignature: {
@@ -95,8 +95,8 @@ export const BEGINNER_CORE_CATALOG: SongCatalogEntry[] = [
     titleEn: "Ode to Joy",
     composer: "贝多芬 Ludwig van Beethoven",
     category: "beginner",
-    difficulty: 2,
-    difficultyLabel: "2 级",
+    difficulty: 1,
+    difficultyLabel: "1 级",
     bpm: 108,
     tempoMarking: "Allegro moderato",
     timeSignature: {

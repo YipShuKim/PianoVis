@@ -6,6 +6,7 @@ const { outputFiles } = buildSync({
   stdin: {
     resolveDir: fileURLToPath(new URL('../src/', import.meta.url)),
     contents: `export * from './utils/handReach';
+               export { reservesThumbForHeldChord } from './scene/hands/FingeringEngine';
                export { TranslucentHands3D, idleFingerCurve, whiteKeyOffsetLimit } from './scene/TranslucentHands3D';`,
   },
   bundle: true,

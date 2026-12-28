@@ -24,7 +24,7 @@ import {
   SongDefinition,
   VisualizerSettings,
 } from '../types/piano';
-import { PlaybackEngine } from '../engine/playbackEngine';
+import { PlaybackEngine, type PracticeLoop } from '../engine/playbackEngine';
 import { pianoAudio } from '../audio/pianoAudio';
 import { metronomeAudio } from '../audio/metronomeAudio';
 import { solfegeVoiceAudio } from '../audio/solfegeVoiceAudio';
@@ -42,6 +42,7 @@ import {
   type MidiPracticeExternalActions,
 } from '../midiPractice/MidiPracticeDock';
 import { SettingsDrawer } from './SettingsDrawer';
+import { useFavorites } from './FavoriteButton';
 import { SongInfoDrawer } from './SongInfoDrawer';
 import { PlaylistDrawer } from './PlaylistDrawer';
 import { LyricsSolfegeBar } from './LyricsSolfegeBar';
@@ -154,14 +155,17 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const langRef = useRef<AppLanguage>(lang);
   langRef.current = lang;
   const engineRef = useRef<PlaybackEngine | null>(null);
+  const [loop, setLoop] = useState<PracticeLoop>(null);
   const settingsRef = useRef<VisualizerSettings>(settings);
   settingsRef.current = settings;
   const playlistRef = useRef<VisualizerPlaylistControls | undefined>(playlist);
-  playlistRef.current = playlist;
   const autoAdvanceTimerRef = useRef<number | null>(null);
 
   const heldKeysRef = useRef<Map<string, number>>(new Map());
-  const autoPlayRef = useRef<{ startup: Promise<void>; timer?: number } | null>(null);
+  const autoPlayRef = useRef<{
+    startup: Promise<void>;
+    timer?: number;
+  } | null>(null);
   const [manualActiveNotes, setManualActiveNotes] = useState<number[]>([]);
   const [manualPedal, setManualPedal] = useState(false);
   const manualPedalRef = useRef(false);
@@ -174,6 +178,8 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [infoView, setInfoView] = useState<'info' | 'composer'>('info');
+  const { isFavorite, onToggleFavorite } = useFavorites('piano');
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const [cameraResetNonce, setCameraResetNonce] = useState(0);
   const [cameraAdjusted, setCameraAdjusted] = useState(false);
@@ -489,6 +495,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       isRunning: () => pianoAudio.getAudioContext()?.state === 'running',
     });
     engine.loadSong(song);
+    setLoop(null);
     engine.setSettings(settingsRef.current);
     const loadedLeadMelody = engine.getLeadMelody();
     solfegeVoiceAudio.setSongOctaveShift(loadedLeadMelody, song.timeSignature);
@@ -753,14 +760,14 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     };
   }, [song, clearAutoPlayTimer, clearAutoAdvanceTimer, cancelPlayLagMeasure, requestPlayback, syncDomFromSnapshot, syncEffectivePedal, clearManualPedal]);
 
-  // Preserve the original 500 ms for samples and hands to settle after WebGL
-  // initialization. A manual transport action can cancel this even before mount.
+  // Give each song a quiet lead-in, even when graphics and samples are cached.
+  // Explicit transport actions can still cancel the timer and play immediately.
   useEffect(() => {
     const engine = engineRef.current;
     const autoPlay = autoPlayRef.current;
     if (!mountStage || !engine || !autoPlay) return;
     autoPlay.timer = window.setTimeout(() => {
-      autoPlayRef.current = null;
+      clearAutoPlayTimer();
       if (engineRef.current !== engine) return;
       requestPlayback(engine, autoPlay.startup);
       // A pending home gesture may take longer than the initial render. Only
@@ -773,7 +780,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         });
       }
     }, 500);
-  }, [mountStage, song, requestPlayback]);
+  }, [mountStage, song, requestPlayback, clearAutoPlayTimer]);
 
   // Keep engine settings and audio volume synchronized
   useEffect(() => {
@@ -800,11 +807,9 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     const engine = engineRef.current;
     if (!engine) return;
     const ready = pianoAudio.recoverAfterBackground({ fromGesture: true });
-    if (pendingPlayRef.current || autoPlayRef.current !== null) {
-      clearAutoPlayTimer();
-      requestPlayback(engine, ready);
-    }
-  }, [clearAutoPlayTimer, requestPlayback]);
+    // An incidental gesture may unlock audio, but must not skip the lead-in.
+    if (pendingPlayRef.current) requestPlayback(engine, ready);
+  }, [requestPlayback]);
 
   const handleTogglePlay = useCallback(() => {
     if (midiPracticeActiveRef.current) {
@@ -825,6 +830,11 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     manualPlayStartRef.current = { startedAt: performance.now(), songId: song.id };
     requestPlayback(engine, pianoAudio.recoverAfterBackground({ fromGesture: true }));
   }, [clearAutoPlayTimer, clearAutoAdvanceTimer, cancelPlayLagMeasure, requestPlayback, song.id]);
+
+  const handleToggleLoop = useCallback(() => {
+    clearAutoAdvanceTimer();
+    setLoop(engineRef.current?.togglePracticeLoop() ?? null);
+  }, [clearAutoAdvanceTimer]);
 
   const handleRestart = useCallback(() => {
     if (midiPracticeActiveRef.current) {
@@ -923,7 +933,6 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         const p = playlistRef.current;
         if (p?.canStep) {
           e.preventDefault();
-          clearAutoAdvanceTimer();
           if (e.code === 'BracketLeft') p.onPrev();
           else p.onNext();
         }
@@ -1001,7 +1010,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [drawerOpen, infoOpen, playlistOpen, clearAutoAdvanceTimer, handleRestart, handleTogglePlay, syncManualSet, updateManualPedal, clearManualPedal]);
+  }, [drawerOpen, infoOpen, playlistOpen, handleRestart, handleTogglePlay, syncManualSet, updateManualPedal, clearManualPedal]);
 
   // State changes can arrive either side of the resume promise on WebKit.
   useEffect(() => {
@@ -1192,7 +1201,8 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
     startTransition(() => setPlaylistOpen(false));
   }, []);
 
-  const handleToggleInfo = useCallback(() => {
+  const handleToggleInfo = useCallback((view: 'info' | 'composer' = 'info') => {
+    setInfoView(view);
     startTransition(() => {
       setInfoOpen((v) => {
         const next = !v;
@@ -1233,22 +1243,38 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
 
   const guardedPlaylist = useMemo<VisualizerPlaylistControls | undefined>(() => {
     if (!playlist) return undefined;
+    // The old engine stays mounted while the next score is downloading.
+    const stopCurrent = () => {
+      clearAutoPlayTimer();
+      clearAutoAdvanceTimer();
+      pendingPlayRef.current = false;
+      engineRef.current?.pause();
+    };
     return {
       ...playlist,
       onPrev: () => {
-        clearAutoAdvanceTimer();
+        if (!playlist.canStep) return;
+        stopCurrent();
         playlist.onPrev();
       },
       onNext: () => {
-        clearAutoAdvanceTimer();
+        if (!playlist.canStep) return;
+        stopCurrent();
         playlist.onNext();
       },
+      onSelectComposerSong: (item) => {
+        if (item.id === song.id || !playlist.onSelectComposerSong) return;
+        stopCurrent();
+        playlist.onSelectComposerSong(item);
+      },
       onSelectIndex: (idx: number) => {
-        clearAutoAdvanceTimer();
+        if (idx === playlist.state.currentIndex || !playlist.state.orderedItems[idx]) return;
+        stopCurrent();
         playlist.onSelectIndex(idx);
       },
     };
-  }, [playlist, clearAutoAdvanceTimer]);
+  }, [playlist, song.id, clearAutoPlayTimer, clearAutoAdvanceTimer]);
+  playlistRef.current = guardedPlaylist;
 
   const handleUiUpdateSettings = useCallback(
     (patch: Partial<VisualizerSettings>) => {
@@ -1335,15 +1361,16 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
             <span className="hud-song-title" title={displaySongTitle}>
               {displaySongTitle}
             </span>
-            <span className="hud-song-composer" title={displayComposer}>
+            <button type="button" className="hud-song-composer" title={displayComposer}
+              onClick={() => handleToggleInfo('composer')}>
               {displayComposer}
-            </span>
+            </button>
           </div>
 
           <button
             type="button"
             className={`btn-hud-info ${infoOpen ? 'active' : ''}`}
-            onClick={handleToggleInfo}
+            onClick={() => handleToggleInfo('info')}
             title={t.visualizer.songInfo}
             aria-label={t.visualizer.songInfo}
             aria-pressed={infoOpen}
@@ -1603,6 +1630,11 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         onManualPedalChange={handlePointerPedal}
         onTogglePlay={handleTogglePlay}
         onRestart={handleRestart}
+        loopA={loop?.a}
+        loopB={loop?.b}
+        onToggleLoop={handleToggleLoop}
+        loopTitle={!loop ? t.violin.loopSetA : loop.b === null ? t.violin.loopSetB : t.violin.loopClear}
+        loopAriaLabel={t.violin.loopLabel}
         onSeekBeat={handleSeekBeat}
         onResetCamera={handleResetCamera}
         onUpdateSettings={handleUiUpdateSettings}
@@ -1623,6 +1655,12 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
       {/* Slide-Over Song Info Drawer */}
       <SongInfoDrawer
         open={infoOpen}
+        initialView={infoView}
+        currentSongId={song.id}
+        composerSongs={guardedPlaylist?.composerSongs}
+        onSelectComposerSong={guardedPlaylist?.onSelectComposerSong}
+        isFavorite={isFavorite}
+        onToggleFavorite={onToggleFavorite}
         song={song}
         onClose={handleCloseInfo}
       />

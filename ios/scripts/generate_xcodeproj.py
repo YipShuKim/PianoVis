@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 from pathlib import Path
 
@@ -13,7 +14,6 @@ SOURCES_DIR = APP_DIR / "Sources"
 TESTS_DIR = IOS_DIR / "PianoVisTests"
 NATIVE_DATA_DIR = APP_DIR / "Resources" / "NativeData"
 XCODEPROJ_DIR = IOS_DIR / "PianoVis.xcodeproj"
-SCHEMES_DIR = XCODEPROJ_DIR / "xcshareddata" / "xcschemes"
 
 
 def stable_id(seed: str) -> str:
@@ -32,19 +32,20 @@ def collect_swift_sources() -> list[Path]:
     return collect_swift_files(SOURCES_DIR)
 
 
-def collect_swift_tests() -> list[Path]:
-    return collect_swift_files(TESTS_DIR)
-
-
 def format_list(items: list[str], indent: str = "\t\t\t\t") -> str:
     return "".join(f"{indent}{item},\n" for item in items)
 
 
-def generate_pbxproj() -> tuple[str, str, str]:
+def generate_pbxproj(ui_tests: bool = False) -> tuple[str, str, str]:
     NATIVE_DATA_DIR.mkdir(parents=True, exist_ok=True)
-    TESTS_DIR.mkdir(parents=True, exist_ok=True)
+    tests_dir = IOS_DIR / "PianoVisUITests" if ui_tests else TESTS_DIR
+    test_name = tests_dir.name
     swift_files = collect_swift_sources()
-    test_swift_files = collect_swift_tests()
+    test_swift_files = collect_swift_files(tests_dir)
+    # 两种工程各自收集测试，缺少对应的视觉测试时直接报告文件名。
+    visual_test = tests_dir / ("VisualRegressionUITests.swift" if ui_tests else "VisualRegressionAuditTests.swift")
+    if visual_test not in test_swift_files:
+        raise FileNotFoundError(f"未找到视觉测试 {visual_test.name}")
 
     # Core object IDs
     project_id = stable_id("project:PianoVis")
@@ -146,7 +147,7 @@ def generate_pbxproj() -> tuple[str, str, str]:
         return gid
 
     for test_path in test_swift_files:
-        rel = test_path.relative_to(TESTS_DIR).as_posix()
+        rel = test_path.relative_to(tests_dir).as_posix()
         rel_dir = "" if "/" not in rel else rel.rsplit("/", 1)[0]
         parent_gid = ensure_test_group(rel_dir)
 
@@ -276,9 +277,9 @@ def generate_pbxproj() -> tuple[str, str, str]:
         f'path = PianoVis.app; sourceTree = BUILT_PRODUCTS_DIR; }};'
     )
     file_refs.append(
-        f'\t\t{test_product_ref_id} /* PianoVisTests.xctest */ = {{isa = PBXFileReference; '
+        f'\t\t{test_product_ref_id} /* {test_name}.xctest */ = {{isa = PBXFileReference; '
         f'explicitFileType = wrapper.cfbundle; includeInIndex = 0; '
-        f'path = PianoVisTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; }};'
+        f'path = {test_name}.xctest; sourceTree = BUILT_PRODUCTS_DIR; }};'
     )
 
     # Groups section
@@ -287,7 +288,7 @@ def generate_pbxproj() -> tuple[str, str, str]:
         f'\t\t\tisa = PBXGroup;\n'
         f'\t\t\tchildren = (\n'
         f'\t\t\t\t{app_group_id} /* PianoVis */,\n'
-        f'\t\t\t\t{tests_group_id} /* PianoVisTests */,\n'
+        f'\t\t\t\t{tests_group_id} /* {test_name} */,\n'
         f'\t\t\t\t{frameworks_group_id} /* Frameworks */,\n'
         f'\t\t\t\t{products_group_id} /* Products */,\n'
         f'\t\t\t);\n'
@@ -328,7 +329,7 @@ def generate_pbxproj() -> tuple[str, str, str]:
         f'\t\t\tisa = PBXGroup;\n'
         f'\t\t\tchildren = (\n'
         f'\t\t\t\t{product_ref_id} /* PianoVis.app */,\n'
-        f'\t\t\t\t{test_product_ref_id} /* PianoVisTests.xctest */,\n'
+        f'\t\t\t\t{test_product_ref_id} /* {test_name}.xctest */,\n'
         f'\t\t\t);\n'
         f'\t\t\tname = Products;\n'
         f'\t\t\tsourceTree = "<group>";\n'
@@ -352,7 +353,7 @@ def generate_pbxproj() -> tuple[str, str, str]:
 
     for rel_dir in sorted(test_group_ids.keys()):
         gid = test_group_ids[rel_dir]
-        path_name = "PianoVisTests" if rel_dir == "" else test_group_names[rel_dir]
+        path_name = test_name if rel_dir == "" else test_group_names[rel_dir]
         children_str = format_list(test_group_children.get(gid, []))
         groups_section.append(
             f'\t\t{gid} /* {path_name} */ = {{\n'
@@ -370,7 +371,7 @@ def generate_pbxproj() -> tuple[str, str, str]:
         '\t\t\t\tASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";\n'
         '\t\t\t\tCODE_SIGN_ENTITLEMENTS = PianoVis/PianoVis.entitlements;\n'
         '\t\t\t\tCODE_SIGN_STYLE = Automatic;\n'
-        '\t\t\t\tCURRENT_PROJECT_VERSION = 4;\n'
+        '\t\t\t\tCURRENT_PROJECT_VERSION = 15;\n'
         '\t\t\t\tDEVELOPMENT_TEAM = W26WBSVK66;\n'
         '\t\t\t\tENABLE_DEBUG_DYLIB = NO;\n'
         '\t\t\t\tENABLE_PREVIEWS = NO;\n'
@@ -382,7 +383,7 @@ def generate_pbxproj() -> tuple[str, str, str]:
         '\t\t\t\t\t"$(inherited)",\n'
         '\t\t\t\t\t"@executable_path/Frameworks",\n'
         '\t\t\t\t);\n'
-        '\t\t\t\tMARKETING_VERSION = 1.0.0;\n'
+        '\t\t\t\tMARKETING_VERSION = 1.1.0;\n'
         '\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.ypw.pianovis;\n'
         '\t\t\t\tPRODUCT_NAME = "$(TARGET_NAME)";\n'
         '\t\t\t\tSUPPORTED_PLATFORMS = "iphoneos iphonesimulator";\n'
@@ -399,9 +400,9 @@ def generate_pbxproj() -> tuple[str, str, str]:
     )
 
     common_test_target_settings = (
-        '\t\t\t\tBUNDLE_LOADER = "$(TEST_HOST)";\n'
-        '\t\t\t\tCODE_SIGN_STYLE = Automatic;\n'
-        '\t\t\t\tCURRENT_PROJECT_VERSION = 4;\n'
+        ('\t\t\t\tTEST_TARGET_NAME = PianoVis;\n' if ui_tests else '\t\t\t\tBUNDLE_LOADER = "$(TEST_HOST)";\n')
+        + '\t\t\t\tCODE_SIGN_STYLE = Automatic;\n'
+        '\t\t\t\tCURRENT_PROJECT_VERSION = 15;\n'
         '\t\t\t\tDEVELOPMENT_TEAM = W26WBSVK66;\n'
         '\t\t\t\tENABLE_TESTABILITY = YES;\n'
         '\t\t\t\tGENERATE_INFOPLIST_FILE = YES;\n'
@@ -411,7 +412,7 @@ def generate_pbxproj() -> tuple[str, str, str]:
         '\t\t\t\t\t"@executable_path/Frameworks",\n'
         '\t\t\t\t\t"@loader_path/Frameworks",\n'
         '\t\t\t\t);\n'
-        '\t\t\t\tMARKETING_VERSION = 1.0.0;\n'
+        '\t\t\t\tMARKETING_VERSION = 1.1.0;\n'
         '\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.ypw.pianovis.tests;\n'
         '\t\t\t\tPRODUCT_NAME = "$(TARGET_NAME)";\n'
         '\t\t\t\tSUPPORTED_PLATFORMS = "iphoneos iphonesimulator";\n'
@@ -420,8 +421,10 @@ def generate_pbxproj() -> tuple[str, str, str]:
         '\t\t\t\tSWIFT_EMIT_LOC_STRINGS = NO;\n'
         '\t\t\t\tSWIFT_VERSION = 5.0;\n'
         '\t\t\t\tTARGETED_DEVICE_FAMILY = "1,2";\n'
-        '\t\t\t\tTEST_HOST = "$(BUILT_PRODUCTS_DIR)/PianoVis.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/PianoVis";\n'
+        + ('' if ui_tests else '\t\t\t\tTEST_HOST = "$(BUILT_PRODUCTS_DIR)/PianoVis.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/PianoVis";\n')
     )
+    if ui_tests:
+        common_test_target_settings = common_test_target_settings.replace('.tests;', '.uitests;')
 
     build_files_block = "\n".join(build_files)
     file_refs_block = "\n".join(file_refs)
@@ -497,9 +500,9 @@ def generate_pbxproj() -> tuple[str, str, str]:
 			productReference = {product_ref_id} /* PianoVis.app */;
 			productType = "com.apple.product-type.application";
 		}};
-		{test_target_id} /* PianoVisTests */ = {{
+		{test_target_id} /* {test_name} */ = {{
 			isa = PBXNativeTarget;
-			buildConfigurationList = {test_target_cfg_list_id} /* Build configuration list for PBXNativeTarget "PianoVisTests" */;
+			buildConfigurationList = {test_target_cfg_list_id} /* Build configuration list for PBXNativeTarget "{test_name}" */;
 			buildPhases = (
 				{test_sources_phase_id} /* Sources */,
 				{test_frameworks_phase_id} /* Frameworks */,
@@ -510,10 +513,10 @@ def generate_pbxproj() -> tuple[str, str, str]:
 			dependencies = (
 				{test_target_dep_id} /* PBXTargetDependency */,
 			);
-			name = PianoVisTests;
-			productName = PianoVisTests;
-			productReference = {test_product_ref_id} /* PianoVisTests.xctest */;
-			productType = "com.apple.product-type.bundle.unit-test";
+			name = {test_name};
+			productName = {test_name};
+			productReference = {test_product_ref_id} /* {test_name}.xctest */;
+			productType = "com.apple.product-type.bundle.{"ui-testing" if ui_tests else "unit-test"}";
 		}};
 /* End PBXNativeTarget section */
 
@@ -549,11 +552,11 @@ def generate_pbxproj() -> tuple[str, str, str]:
 			);
 			mainGroup = {main_group_id};
 			productRefGroup = {products_group_id} /* Products */;
-			projectDirPath = "";
+			projectDirPath = "{".." if ui_tests else ""}";
 			projectRoot = "";
 			targets = (
 				{target_id} /* PianoVis */,
-				{test_target_id} /* PianoVisTests */,
+				{test_target_id} /* {test_name} */,
 			);
 		}};
 /* End PBXProject section */
@@ -708,7 +711,7 @@ def generate_pbxproj() -> tuple[str, str, str]:
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		}};
-		{test_target_cfg_list_id} /* Build configuration list for PBXNativeTarget "PianoVisTests" */ = {{
+		{test_target_cfg_list_id} /* Build configuration list for PBXNativeTarget "{test_name}" */ = {{
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				{test_target_debug_cfg_id} /* Debug */,
@@ -725,7 +728,7 @@ def generate_pbxproj() -> tuple[str, str, str]:
     return pbxproj, target_id, test_target_id
 
 
-def generate_xcscheme(target_id: str, test_target_id: str) -> str:
+def generate_xcscheme(target_id: str, test_target_id: str, test_name: str, project_path: str) -> str:
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <Scheme
    LastUpgradeVersion = "1600"
@@ -746,7 +749,7 @@ def generate_xcscheme(target_id: str, test_target_id: str) -> str:
                BlueprintIdentifier = "{target_id}"
                BuildableName = "PianoVis.app"
                BlueprintName = "PianoVis"
-               ReferencedContainer = "container:PianoVis.xcodeproj">
+               ReferencedContainer = "container:{project_path}">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
@@ -758,9 +761,9 @@ def generate_xcscheme(target_id: str, test_target_id: str) -> str:
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "{test_target_id}"
-               BuildableName = "PianoVisTests.xctest"
-               BlueprintName = "PianoVisTests"
-               ReferencedContainer = "container:PianoVis.xcodeproj">
+               BuildableName = "{test_name}.xctest"
+               BlueprintName = "{test_name}"
+               ReferencedContainer = "container:{project_path}">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -778,9 +781,9 @@ def generate_xcscheme(target_id: str, test_target_id: str) -> str:
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "{test_target_id}"
-               BuildableName = "PianoVisTests.xctest"
-               BlueprintName = "PianoVisTests"
-               ReferencedContainer = "container:PianoVis.xcodeproj">
+               BuildableName = "{test_name}.xctest"
+               BlueprintName = "{test_name}"
+               ReferencedContainer = "container:{project_path}">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -802,7 +805,7 @@ def generate_xcscheme(target_id: str, test_target_id: str) -> str:
             BlueprintIdentifier = "{target_id}"
             BuildableName = "PianoVis.app"
             BlueprintName = "PianoVis"
-            ReferencedContainer = "container:PianoVis.xcodeproj">
+            ReferencedContainer = "container:{project_path}">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -819,7 +822,7 @@ def generate_xcscheme(target_id: str, test_target_id: str) -> str:
             BlueprintIdentifier = "{target_id}"
             BuildableName = "PianoVis.app"
             BlueprintName = "PianoVis"
-            ReferencedContainer = "container:PianoVis.xcodeproj">
+            ReferencedContainer = "container:{project_path}">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>
@@ -835,23 +838,22 @@ def generate_xcscheme(target_id: str, test_target_id: str) -> str:
 
 
 def main() -> None:
-    XCODEPROJ_DIR.mkdir(parents=True, exist_ok=True)
-    SCHEMES_DIR.mkdir(parents=True, exist_ok=True)
-    pbxproj_path = XCODEPROJ_DIR / "project.pbxproj"
-    scheme_path = SCHEMES_DIR / "PianoVis.xcscheme"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ui-tests", action="store_true", help="Generate an isolated XCUITest project in ios/build")
+    args = parser.parse_args()
+    project = IOS_DIR / "build" / XCODEPROJ_DIR.name if args.ui_tests else XCODEPROJ_DIR
+    schemes_dir = project / "xcshareddata" / "xcschemes"
+    schemes_dir.mkdir(parents=True, exist_ok=True)
+    pbxproj_path = project / "project.pbxproj"
+    scheme_path = schemes_dir / ("PianoVisUITests.xcscheme" if args.ui_tests else "PianoVis.xcscheme")
 
-    content, target_id, test_target_id = generate_pbxproj()
+    content, target_id, test_target_id = generate_pbxproj(args.ui_tests)
     pbxproj_path.write_text(content, encoding="utf-8")
 
-    scheme_content = generate_xcscheme(target_id, test_target_id)
+    test_name = "PianoVisUITests" if args.ui_tests else TESTS_DIR.name
+    scheme_content = generate_xcscheme(target_id, test_target_id, test_name, project.relative_to(IOS_DIR).as_posix())
     scheme_path.write_text(scheme_content, encoding="utf-8")
-
-    swift_count = len(collect_swift_sources())
-    test_count = len(collect_swift_tests())
-    print(
-        f"Generated {pbxproj_path} and {scheme_path} with {swift_count} app Swift files, "
-        f"{test_count} test Swift files, and NativeData folder reference."
-    )
+    print(f"Generated {pbxproj_path} and {scheme_path}.")
 
 
 if __name__ == "__main__":

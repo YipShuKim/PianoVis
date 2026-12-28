@@ -290,6 +290,37 @@ final class MidiParserAndStoreTests: XCTestCase {
         createdSongIds.remove(songId)
     }
 
+    @MainActor
+    func testImportStartsInLocalPlaylistWithPreviouslyImportedSongs() async throws {
+        try XCTSkipIf(FileManager.default.ubiquityIdentityToken != nil, "Run with a local-only test library")
+        var track = MidiTrackBuilder()
+        track.addNoteOn(deltaTicks: 0, channel: 0, midi: 60, velocity: 92)
+        track.addNoteOff(deltaTicks: 480, channel: 0, midi: 60, velocity: 0)
+        track.addEndOfTrack(deltaTicks: 0)
+        let data = SMFBuilder.build(format: 0, ppq: 480, tracks: [track.data])
+        let previous = try MidiFileParser.parse(data: data, fileName: "\(UUID()).mid")
+        try ImportedSongStore.shared.save(previous)
+        createdSongIds.insert(previous.entry.id)
+
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).mid")
+        try data.write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let id = try MidiFileParser.parse(data: data, fileName: file.lastPathComponent).entry.id
+        createdSongIds.insert(id)
+        let vm = AppViewModel()
+        defer { vm.closeVisualizer() }
+        vm.importMidiFile(from: file)
+        for _ in 0..<250 {
+            if vm.loadingSongId == nil { break }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertNil(vm.loadError)
+        XCTAssertEqual(vm.playlistState.currentEntry?.id, id)
+        XCTAssertEqual(vm.playlistState.source, .importedMidi)
+        XCTAssertEqual(vm.playlistState.baseEntries.map(\.id), vm.importedEntries.map(\.id))
+        XCTAssertTrue(vm.playlistState.canStep)
+    }
+
     // MARK: - Helpers
 
     private func assertMidiError(

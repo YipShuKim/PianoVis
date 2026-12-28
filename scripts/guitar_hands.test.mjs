@@ -505,3 +505,128 @@ test('left & right active fingertips make real string contact across frets 1-19,
     assert.ok(capBot <= strY + 0.016, `mid-strum f${f} floating above strings (${capBot.toFixed(3)})`);
   }
 });
+
+test('lookahead strum timeline drives anticipation, continuous pendulum, ghost-return lift, and adaptive chord spans', () => {
+  const mkChordStrum = (startBeat, dir, strings, vel = 0.85) =>
+    strings.map((s, idx) => ({
+      noteId: `st-${startBeat}-${s}`,
+      startBeat,
+      durationBeats: 0.5,
+      midi: 40 + s * 5 + 2,
+      stringIndex: s,
+      fret: 2,
+      finger: 1,
+      position: 2,
+      barreFret: 0,
+      rightHandFinger: dir === 'down' ? 'strum-down' : 'strum-up',
+      strumDirection: dir,
+      technique: 'strum',
+      chordSize: strings.length,
+      chordRollOffsetMs: idx * 4,
+      velocity: vel,
+    }));
+
+  // Classic acoustic pattern: ↓(0) ↓(1) ↑(1.75) ↓(2) ↑(2.25) ↓(2.5) with 6-string -> 4-string span transition
+  const bpm = 82;
+  const plans = [
+    ...mkChordStrum(0.0, 'down', [0, 1, 2, 3, 4, 5]),
+    ...mkChordStrum(1.0, 'down', [0, 1, 2, 3, 4, 5]),
+    ...mkChordStrum(1.75, 'up', [2, 3, 4, 5]),
+    ...mkChordStrum(2.0, 'down', [2, 3, 4, 5]),
+    ...mkChordStrum(2.25, 'up', [2, 3, 4, 5]),
+    ...mkChordStrum(2.5, 'down', [2, 3, 4, 5]),
+  ];
+  const timeline = solver.buildGuitarStrumTimeline(plans, bpm);
+  assert.equal(timeline.length, 6, 'strum timeline should cluster 6 distinct chord strums');
+  assert.equal(timeline[0].minString, 0);
+  assert.equal(timeline[0].maxString, 5);
+  assert.equal(timeline[2].minString, 2);
+  assert.equal(timeline[2].maxString, 5);
+
+  const evalBeat = (beat, isPlaying = true) => {
+    const pose = solver.createEmptyPoseTarget();
+    const states = solver.createSolvedFingerStates();
+    const active = plans.filter(
+      (p) => p.startBeat <= beat + 0.02 && p.startBeat + p.durationBeats >= beat - 0.02,
+    );
+    const sample = solver.sampleGuitarStrumTrajectory(timeline, beat, bpm, false);
+    solver.computeRightHandPose(rightSpecs, beat, bpm, isPlaying, active, [], pose, timeline);
+    solver.solveGuitarHandFull(
+      'right', rightSpecs, pose.palmPos, pose.palmQuat,
+      pose.tipAligned, pose.isActive, pose.barreBlend, states,
+    );
+    const audit = solver.auditGuitarHandPose(rightSpecs, pose.palmPos, pose.palmQuat, states, pose.targetWorld);
+    return { sample, pose, states, audit };
+  };
+
+  // 1. Pre-strum anticipation before beat 0: hand lifts & coils toward bass edge before onset
+  const farIdle = evalBeat(-1.0);
+  const prepMid = evalBeat(-0.2);
+  const onset0 = evalBeat(0.0);
+  assert.equal(farIdle.sample.phase, 'none');
+  assert.equal(prepMid.sample.phase, 'prep');
+  assert.ok(prepMid.sample.blend > 0.3 && prepMid.sample.blend < 0.99, 'prep should blend smoothly');
+  assert.ok(prepMid.pose.palmPos.x < farIdle.pose.palmPos.x - 0.03, 'prep must pull toward bass edge before downstrum');
+  assert.ok(prepMid.pose.palmPos.y > onset0.pose.palmPos.y - 0.005, 'prep must hover ready above downstrum onset');
+
+  // 2. Repeated down -> down ghost-return lifts fingers clearly above strings while returning to bass side
+  const downStrokeMid = evalBeat(0.08);
+  const ghostMid = evalBeat(0.62);
+  assert.equal(ghostMid.sample.phase, 'ghost-return');
+  assert.ok(
+    ghostMid.states[1].tipWorld.y > downStrokeMid.states[1].tipWorld.y + 0.03,
+    `ghost-return index tip must lift above string crossing (ghost=${ghostMid.states[1].tipWorld.y.toFixed(3)} vs stroke=${downStrokeMid.states[1].tipWorld.y.toFixed(3)})`,
+  );
+  assert.ok(
+    ghostMid.sample.sweep < 0.85 && ghostMid.sample.sweep > 0.15,
+    `ghost-return should traverse smoothly back across span (got ${ghostMid.sample.sweep.toFixed(2)})`,
+  );
+
+  // 3. Opposite direction down(1.0) -> up(1.75) holds continuous pendulum hover near treble edge
+  const pendMid = evalBeat(1.45);
+  assert.equal(pendMid.sample.phase, 'pendulum');
+  assert.equal(pendMid.sample.blend, 1, 'pendulum turnaround must not drop back to fingerstyle rest pose');
+  assert.ok(pendMid.sample.sweep > 0.90, `pendulum must wait poised near treble side (got ${pendMid.sample.sweep.toFixed(2)})`);
+  assert.ok(pendMid.pose.palmPos.x > farIdle.pose.palmPos.x + 0.15, 'pendulum wrist stays positioned on treble side');
+
+  // 4. Adaptive chord-span transition: 4-string downstrum at b=2.0 starts further treble than 6-string b=0.0
+  const onset4Str = evalBeat(2.0);
+  assert.ok(
+    onset4Str.states[1].tipWorld.x > onset0.states[1].tipWorld.x + 0.08,
+    `4-string downstrum should start further treble (b2=${onset4Str.states[1].tipWorld.x.toFixed(3)} vs b0=${onset0.states[1].tipWorld.x.toFixed(3)})`,
+  );
+
+  // 5. Biomechanical elbow arc + pronation/supination across rapid ↓ ↑ ↓ ↑ groove
+  const downMid = evalBeat(2.08);
+  const upStart = evalBeat(2.25);
+  const upEnd = evalBeat(2.42);
+  assert.ok(
+    Math.abs(onset0.pose.palmPos.z - downStrokeMid.pose.palmPos.z) > 0.004 ||
+      Math.abs(onset0.pose.palmEuler.y - upStart.pose.palmEuler.y) > 0.12,
+    'strumming must exhibit curved elbow/forearm pivot arc rather than pure X slide',
+  );
+  assert.ok(
+    upStart.pose.palmEuler.z < onset0.pose.palmEuler.z - 0.25,
+    `downstrum must pronate strongly (onset=${onset0.pose.palmEuler.z.toFixed(3)} vs treble=${upStart.pose.palmEuler.z.toFixed(3)})`,
+  );
+  assert.ok(
+    upEnd.pose.palmEuler.z > upStart.pose.palmEuler.z + 0.25,
+    `upstrum must supinate strongly back (treble=${upStart.pose.palmEuler.z.toFixed(3)} vs end=${upEnd.pose.palmEuler.z.toFixed(3)})`,
+  );
+
+  // 6. Paused scrubbing matches playing 1-to-1 with timeline
+  const scrubCheck = evalBeat(2.08, false);
+  assert.ok(Math.abs(scrubCheck.pose.palmPos.x - downMid.pose.palmPos.x) < 1e-6);
+  assert.ok(Math.abs(scrubCheck.pose.palmEuler.z - downMid.pose.palmEuler.z) < 1e-6);
+
+  // 7. Dense trajectory sweep: zero clipping, zero palm pen, zero knuckle hyperextension
+  for (let b = -0.5; b <= 3.1; b += 0.05) {
+    const res = evalBeat(b);
+    assert.ok(res.audit.maxGuitarPen <= 0.002, `beat ${b.toFixed(2)}: guitar pen ${res.audit.maxGuitarPen}`);
+    assert.ok(res.audit.maxPalmPen <= 0.002, `beat ${b.toFixed(2)}: palm pen ${res.audit.maxPalmPen}`);
+    assert.ok(res.audit.maxInterFingerPen <= 0.015, `beat ${b.toFixed(2)}: inter pen ${res.audit.maxInterFingerPen}`);
+    for (const fi of res.audit.fingers) {
+      assert.ok(fi.theta0Deg <= 12, `beat ${b.toFixed(2)} f${fi.finger} knuckle hyperextended ${fi.theta0Deg.toFixed(1)}°`);
+    }
+  }
+});

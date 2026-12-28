@@ -274,6 +274,8 @@ export const MIN_PALM_SEPARATION_X = WHITE_KEY_PITCH * 7.6;
 export const IDLE_YIELD_PALM_SEPARATION_X = WHITE_KEY_PITCH * 7.8;
 export const BOTH_IDLE_PALM_SEPARATION_X = WHITE_KEY_PITCH * 7.6;
 export const CROSSING_TRIGGER_GAP_X = WHITE_KEY_PITCH * 0.5;
+export const isClearCrossedRest = (reversedGap: number, leftSpread: number, rightSpread: number): boolean =>
+  reversedGap >= 0.78 * (leftSpread + rightSpread);
 export const MAX_PUSH_REACH_OFFSET_X = WHITE_KEY_PITCH * 0.85;
 export const MAX_COLLISION_YAW_RAD = 0.18;
 export const CROSSING_LIFT_Y = 0.44;

@@ -29,6 +29,15 @@ export interface UiTextBundle {
     dismiss: string;
   };
   home: {
+    favorites: string;
+    viewAll: string;
+    addFavorite: string;
+    removeFavorite: string;
+    favoritesEmpty: string;
+    searchFavorites: string;
+    composerSongs: string;
+    backToInfo: string;
+    searchComposer: string;
     subtitle: string;
     pill3dKeys: string;
     pillHands: string;

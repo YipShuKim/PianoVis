@@ -19,6 +19,13 @@ import {
 export interface IosAppBannerProps {
   songCount: number;
   onDismiss?: () => void;
+  variant?: 'banner' | 'modal';
+}
+
+export interface IosAppModalProps {
+  open: boolean;
+  songCount: number;
+  onClose: () => void;
 }
 
 async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -52,11 +59,13 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 export const IosAppBanner: React.FC<IosAppBannerProps> = ({
   songCount,
   onDismiss,
+  variant = 'banner',
 }) => {
   const { lang } = useAppPreferences();
   const t = getUiText(lang);
   const ios = t.home.iosApp;
-  const [guideOpen, setGuideOpen] = useState(false);
+  const isModal = variant === 'modal';
+  const [guideOpen, setGuideOpen] = useState(isModal);
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
 
@@ -87,12 +96,8 @@ export const IosAppBanner: React.FC<IosAppBannerProps> = ({
     { num: 3, title: ios.step3Title, desc: ios.step3Desc },
   ];
 
-  return (
-    <aside
-      className="ios-app-banner"
-      aria-label={ios.regionAria}
-      data-testid="ios-app-banner"
-    >
+  const content = (
+    <>
       <div className="ios-app-banner-top">
         <div className="ios-app-banner-title-group">
           <span className="ios-app-badge">
@@ -107,9 +112,9 @@ export const IosAppBanner: React.FC<IosAppBannerProps> = ({
             type="button"
             className="ios-app-dismiss-btn"
             onClick={onDismiss}
-            aria-label={ios.dismissAria}
-            title={ios.dismissAria}
-            data-testid="ios-app-dismiss"
+            aria-label={isModal ? t.common.dismiss : ios.dismissAria}
+            title={isModal ? t.common.dismiss : ios.dismissAria}
+            data-testid={isModal ? 'ios-app-modal-close' : 'ios-app-dismiss'}
           >
             <X size={14} aria-hidden="true" />
           </button>
@@ -138,21 +143,23 @@ export const IosAppBanner: React.FC<IosAppBannerProps> = ({
           <Download size={13} aria-hidden="true" />
           <span>{ios.downloadDbCta}</span>
         </a>
-        <button
-          type="button"
-          className="ios-app-cta-guide"
-          aria-expanded={guideOpen}
-          aria-controls="ios-app-import-guide"
-          onClick={() => setGuideOpen((prev) => !prev)}
-          data-testid="ios-app-guide-toggle"
-        >
-          <span>{guideOpen ? ios.guideToggleClose : ios.guideToggleOpen}</span>
-          {guideOpen ? (
-            <ChevronUp size={13} aria-hidden="true" />
-          ) : (
-            <ChevronDown size={13} aria-hidden="true" />
-          )}
-        </button>
+        {!isModal && (
+          <button
+            type="button"
+            className="ios-app-cta-guide"
+            aria-expanded={guideOpen}
+            aria-controls="ios-app-import-guide"
+            onClick={() => setGuideOpen((prev) => !prev)}
+            data-testid="ios-app-guide-toggle"
+          >
+            <span>{guideOpen ? ios.guideToggleClose : ios.guideToggleOpen}</span>
+            {guideOpen ? (
+              <ChevronUp size={13} aria-hidden="true" />
+            ) : (
+              <ChevronDown size={13} aria-hidden="true" />
+            )}
+          </button>
+        )}
       </div>
 
       <div className="ios-app-url-row">
@@ -175,9 +182,9 @@ export const IosAppBanner: React.FC<IosAppBannerProps> = ({
         </button>
       </div>
 
-      {guideOpen && (
+      {(isModal || guideOpen) && (
         <div
-          id="ios-app-import-guide"
+          id={isModal ? 'ios-app-modal-import-guide' : 'ios-app-import-guide'}
           className="ios-app-guide"
           data-testid="ios-app-guide"
         >
@@ -198,6 +205,72 @@ export const IosAppBanner: React.FC<IosAppBannerProps> = ({
           <p className="ios-app-alt-tip">{ios.altTip}</p>
         </div>
       )}
+    </>
+  );
+
+  if (isModal) {
+    return (
+      <div
+        className="ios-app-banner ios-app-banner-modal"
+        data-testid="ios-app-modal-card"
+      >
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <aside
+      className="ios-app-banner"
+      aria-label={ios.regionAria}
+      data-testid="ios-app-banner"
+    >
+      {content}
     </aside>
+  );
+};
+
+export const IosAppModal: React.FC<IosAppModalProps> = ({
+  open,
+  songCount,
+  onClose,
+}) => {
+  const { lang } = useAppPreferences();
+  const ios = getUiText(lang).home.iosApp;
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="ios-app-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={ios.regionAria}
+      data-testid="ios-app-modal"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div className="ios-app-modal-shell">
+        <IosAppBanner songCount={songCount} onDismiss={onClose} variant="modal" />
+      </div>
+    </div>
   );
 };

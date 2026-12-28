@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   Sun,
   Trash2,
@@ -90,7 +91,7 @@ import {
 import { SONG_CATALOG } from '../data/songCatalog';
 import { SongCardFrame, useFavorites } from './FavoriteButton';
 import { CollectionSongList } from './CollectionSongList';
-import { IosAppBanner } from './IosAppBanner';
+import { IosAppBanner, IosAppModal } from './IosAppBanner';
 import {
   readIosPromoDismissed,
   saveIosPromoDismissed,
@@ -1345,6 +1346,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [iosPromoDismissed, setIosPromoDismissed] = useState<boolean>(() =>
     readIosPromoDismissed(),
   );
+  const [iosAppModalOpen, setIosAppModalOpen] = useState(false);
   const showIosAppBanner = useMemo(
     () => shouldShowIosAppPromo({ dismissed: iosPromoDismissed }),
     [iosPromoDismissed],
@@ -1889,6 +1891,20 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
 
           <div className="home-top-actions">
+            <button
+              type="button"
+              className="pref-btn ios-app-header-btn"
+              onClick={() => setIosAppModalOpen(true)}
+              title={t.home.iosApp.regionAria}
+              aria-label={t.home.iosApp.regionAria}
+              aria-haspopup="dialog"
+              aria-expanded={iosAppModalOpen}
+              data-testid="ios-app-header-btn"
+            >
+              <Smartphone size={13} aria-hidden="true" />
+              <span className="ios-app-header-label-full">{t.home.iosApp.badge}</span>
+              <span className="ios-app-header-label-short" aria-hidden="true">App</span>
+            </button>
             {!isAltInstrument && onImportMidiFiles && (
               <button
                 type="button"
@@ -2733,6 +2749,11 @@ export const HomePage: React.FC<HomePageProps> = ({
           </a>
         </footer>
       </div>
+      <IosAppModal
+        open={iosAppModalOpen}
+        songCount={SONG_CATALOG.length}
+        onClose={() => setIosAppModalOpen(false)}
+      />
     </div>
   );
 };

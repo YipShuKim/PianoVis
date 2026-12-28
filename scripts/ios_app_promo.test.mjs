@@ -235,3 +235,12 @@ test('public/sw.js bypasses /data.pianodb, /library/*, and standalone HTML docs'
   });
   assert.equal(rootResponded, true, 'Expected SW to still handle root navigation');
 });
+
+test('HomePage exposes permanent top-right App button and IosAppModal for all devices', () => {
+  const homeSrc = fs.readFileSync(path.join(ROOT, 'src/components/HomePage.tsx'), 'utf8');
+  const bannerSrc = fs.readFileSync(path.join(ROOT, 'src/components/IosAppBanner.tsx'), 'utf8');
+  assert.ok(homeSrc.includes('data-testid="ios-app-header-btn"'), 'HomePage must render permanent top-right App button');
+  assert.ok(homeSrc.includes('<IosAppModal'), 'HomePage must mount IosAppModal');
+  assert.ok(bannerSrc.includes('export const IosAppModal'), 'IosAppBanner must export IosAppModal');
+  assert.ok(bannerSrc.includes('role="dialog"'), 'IosAppModal must expose dialog role');
+});

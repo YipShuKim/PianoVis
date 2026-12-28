@@ -2743,6 +2743,113 @@ test('a reachable octave keeps the old voice across a lift and waits for a late 
   }
 });
 
+test('a pedalled long bass releases into idle without shortening playback or the written score', () => {
+  for (const hand of ['left', 'right']) {
+    const song = contactStudy([[48, hand, 0, 4, 3], [50, hand, 7, 1, 2]]);
+    Object.assign(song, { bpm: 120, totalBeats: 8, pedalEvents: [{ startBeat: 0, endBeat: 4 }] });
+    const original = structuredClone(song), planner = createHandPlanner();
+    const settings = { handMode: 'both', showHands: true };
+    assert.ok(planner.contactSnapshot({ currentBeat: 0.5 }, song, settings).activeNotes.length);
+    const frame = planner.contactSnapshot({ currentBeat: 3 }, song, settings);
+    const pose = planner[hand + 'Rig'].poses[0];
+    assert.equal(pose.pedalRelaxed, true);
+    assert.ok(pose.notes[0].release >= 1.5 && pose.notes[0].release <= 2);
+    assert.equal(frame.activeNotes.length, 0);
+    const planned = hands.TranslucentHands3D.computePlannedHands(song, 'both');
+    assert.equal(planned.displaySong.notes[0].durationBeats, 4);
+    assert.equal(frame.displaySong.notes[0].durationBeats, pose.notes[0].release);
+    assert.ok(planned.trajectoryPlan[hand].segments.some(s => s.regime === 'IDLE_PARK' && s.endBeat > 3));
+    assert.equal(planner.contactSnapshot({ currentBeat: 0.5 }, song, settings).activeNotes.length, 1);
+    assert.deepEqual(song, original);
+  }
+});
+
+test('pedalled final chords relax their wrist before the written ending at both refresh rates', async () => {
+  const harness = await createNodeHandsHarness();
+  try {
+    const { mod } = harness, tp = new mod.TrajectoryPlanner();
+    for (const hand of ['left', 'right']) for (const bpm of [60, 120, 180]) {
+      const song = contactStudy([48, 55, 60].map(m => [m, hand, 0, 8]));
+      Object.assign(song, { bpm, totalBeats: 8, pedalEvents: [{ startBeat: 0, endBeat: 8 }] });
+      const planned = mod.TranslucentHands3D.computePlannedHands(song, 'both');
+      const release = planned[hand + 'Poses'][0].notes[0].release;
+      assert.ok(release * 60 / bpm >= 0.78 - 1e-6 && release * 60 / bpm <= 0.96 + 1e-6);
+      for (const hz of [60, 165]) {
+        let state, before;
+        for (let t = 0; t < 1.8; t += 1 / hz) {
+          state = tp.sample(planned.trajectoryPlan, hand, t * bpm / 60, true, 1 / hz, state, true);
+          if (t < 0.5) before = state.y;
+        }
+        assert.equal(state.regime, 'IDLE_PARK');
+        assert.equal(state.activeNotes.length, 0);
+        assert.ok(state.y > before + 0.04, 'the wrist must rise before the written ending');
+        assert.ok(state.spreadX < 1.08, 'the octave grip must relax');
+      }
+    }
+  } finally { harness.dispose(); }
+});
+
+test('a wide rolled chord finishes every attack before a unified pedal release', () => {
+  for (const hand of ['left', 'right']) {
+    const notes = roll([48, 55, 60], hand).map((n, i) => ({ ...n, startBeat: i * 0.08, durationBeats: 6 - i * 0.08 }));
+    const song = { notes, bpm: 120, totalBeats: 8, pedalEvents: [{ startBeat: 0, endBeat: 6 }] };
+    const plan = hands.TranslucentHands3D.computePlannedHands(song, 'both');
+    const poses = plan[hand + 'Poses'], last = poses.at(-1);
+    assert.equal(last.notes.length, 3);
+    assert.equal(last.pedalRelaxed, true);
+    assert.equal(new Set(last.notes.map(n => n.release)).size, 1);
+    assert.ok(last.notes[0].release >= 0.16 + 0.78 * 2);
+    assert.ok(last.notes[0].release < 3);
+    assert.ok(poses.slice(0, -1).every(p => !p.pedalRelaxed));
+  }
+});
+
+test('a pedal-covered leap gets a continuous flight longer than the old transfer window', () => {
+  for (const hand of ['left', 'right']) {
+    const song = contactStudy([[48, hand, 0, 2], [72, hand, 2, 0.5]]);
+    Object.assign(song, { bpm: 120, totalBeats: 3, pedalEvents: [{ startBeat: 0, endBeat: 2.5 }] });
+    const plan = hands.TranslucentHands3D.computePlannedHands(song, 'both');
+    const [from, to] = plan[hand + 'Poses'];
+    assert.equal(from.pedalRelaxed, true);
+    const flightSec = (to.beat - from.notes[0].release) * 0.5;
+    assert.ok(flightSec >= 0.34 && flightSec <= 0.65);
+    assert.ok(from.travel * 0.5 > 0.235);
+    assert.ok(plan.trajectoryPlan[hand].segments.some(s => s.regime === 'ACTIVE_TRANSITION' && s.startBeat >= from.notes[0].release - 1e-6));
+    assert.ok(!plan.trajectoryPlan[hand].segments.some(s => s.regime === 'IDLE_PARK' && s.startBeat < to.beat));
+  }
+});
+
+test('natural pedal release requires one uninterrupted tail and a reliable late catch', () => {
+  const notes = roll([48, 55, 60]).map(n => ({ ...n, startBeat: 0, durationBeats: 4 }));
+  for (const pedalEvents of [[], [{ startBeat: 0, endBeat: 2 }],
+    [{ startBeat: 0, endBeat: 2 }, { startBeat: 2.05, endBeat: 3.9 }],
+    [{ startBeat: 3.9, endBeat: 5 }]]) {
+    const { leftPoses } = hands.TranslucentHands3D.computePlannedHands({ notes, bpm: 120, totalBeats: 4, pedalEvents }, 'both');
+    assert.ok(leftPoses[0].notes.every(n => n.release === 4));
+    assert.equal(leftPoses[0].pedalRelaxed, undefined);
+  }
+  for (const bpm of [60, 120, 180]) {
+    const pedalEvents = [{ startBeat: 2.5, endBeat: 4 }];
+    const { leftPoses } = hands.TranslucentHands3D.computePlannedHands({ notes, bpm, totalBeats: 4, pedalEvents }, 'both');
+    assert.equal(leftPoses[0].pedalRelaxed, true);
+    for (const n of leftPoses[0].notes) assert.ok(n.release >= 2.5 + 0.04 * bpm / 60 - 1e-6 && n.release < 4);
+  }
+});
+
+test('short connected melodies and repeated grips do not gain pedal-induced bobbing', () => {
+  for (const hand of ['left', 'right']) for (const step of [0.25, 0.5, 1]) {
+    const song = contactStudy([60, 62, 64, 65, 64, 62].map((m, i) => [m, hand, i * step, step]));
+    song.bpm = 60;
+    const dry = hands.TranslucentHands3D.computePlannedHands(song, 'both');
+    const wet = hands.TranslucentHands3D.computePlannedHands({ ...song, pedalEvents: [{ startBeat: 0, endBeat: 8 }] }, 'both');
+    assert.deepEqual(wet[hand + 'Poses'], dry[hand + 'Poses']);
+  }
+  const song = contactStudy([0, 1, 2].flatMap(beat => [48, 55, 60].map(m => [m, 'left', beat, 0.9])));
+  song.pedalEvents = [{ startBeat: 0, endBeat: 4 }];
+  const { leftPoses } = hands.TranslucentHands3D.computePlannedHands(song, 'both');
+  assert.ok(leftPoses.every(p => !p.pedalRelaxed));
+});
+
 test('a late pedal does not take away travel time when the same finger moves an octave', () => {
   const song = loadPianoStudy('cls-grieg-spring', 162);
   const { rightPoses } = hands.TranslucentHands3D.computePlannedHands(song, 'both');

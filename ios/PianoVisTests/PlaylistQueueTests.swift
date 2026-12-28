@@ -338,14 +338,14 @@ final class PlaylistQueueTests: XCTestCase {
             searchQuery: "月光",
             isImportedList: false
         )
-        let zhLabel = zhSource.formattedLabel(isEnglish: false)
+        let zhLabel = zhSource.formattedLabel(language: .simplifiedChinese)
         XCTAssertTrue(zhLabel.contains("古典"))
         XCTAssertTrue(zhLabel.contains("月光"))
 
-        let enLabel = zhSource.formattedLabel(isEnglish: true)
+        let enLabel = zhSource.formattedLabel(language: .english)
         XCTAssertFalse(PlaylistSourceInfo.containsCJK(enLabel), "English source label leaked CJK: \(enLabel)")
         XCTAssertTrue(enLabel.contains("Classical"))
-        XCTAssertTrue(enLabel.contains("Lv.5"))
+        XCTAssertTrue(enLabel.contains("Grade 5"))
 
         let enSearchSource = PlaylistSourceInfo(
             category: nil,
@@ -356,9 +356,9 @@ final class PlaylistQueueTests: XCTestCase {
             searchQuery: "Chopin",
             isImportedList: false
         )
-        XCTAssertTrue(enSearchSource.formattedLabel(isEnglish: true).contains("Chopin"))
-        XCTAssertEqual(PlaylistSourceInfo.importedMidi.formattedLabel(isEnglish: true), "Imported MIDI")
-        XCTAssertEqual(PlaylistSourceInfo.importedMidi.formattedLabel(isEnglish: false), "本地导入 MIDI")
+        XCTAssertTrue(enSearchSource.formattedLabel(language: .english).contains("Chopin"))
+        XCTAssertEqual(PlaylistSourceInfo.importedMidi.formattedLabel(language: .english), "Imported MIDI")
+        XCTAssertEqual(PlaylistSourceInfo.importedMidi.formattedLabel(language: .simplifiedChinese), "本地导入 MIDI")
     }
 
     func testPlaybackEngineExposesOnEndedCallback() {

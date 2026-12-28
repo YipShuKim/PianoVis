@@ -9,16 +9,20 @@ struct ComposerSongsView: View {
     @StateObject private var search = SongSearchInput()
     @State private var query = ""
 
+    private var displayComposerName: String {
+        CatalogOrdering.composerName(in: entries, language: appVM.language) ?? composerName
+    }
+
     var body: some View {
-        let results = query.isEmpty ? entries : CatalogOrdering.filterFavorites(
+        let results = CatalogOrdering.filterFavorites(
             entries: entries, composerKey: nil, searchQuery: query, sortBy: appVM.sortBy,
             playCounts: appVM.playCounts, playSeconds: appVM.playSeconds,
-            lastPlayedAt: appVM.playLastPlayedAt, isEnglish: appVM.isEnglish
+            lastPlayedAt: appVM.playLastPlayedAt, language: appVM.language
         )
         SongCollectionLayout {
             HStack(spacing: 10) {
-                SongSearchBar(search: search, query: $query, isEnglish: appVM.isEnglish)
-                Text(appVM.isEnglish ? "\(entries.count) pieces" : "\(entries.count) 首")
+                SongSearchBar(search: search, query: $query, language: appVM.language)
+                Text(appVM.language.text("ui.home.songCountSuffix", ["count": String(entries.count)]))
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(theme.gold)
                     .fixedSize()
@@ -26,13 +30,13 @@ struct ComposerSongsView: View {
         } grid: {
             SongCollectionGrid(appVM: appVM, search: search, entries: results, trackPrefix: "composerTrack") { entry in
                 search.endEditing()
-                appVM.selectSongFromComposer(entry, composerName: composerName, entries: entries)
+                appVM.selectSongFromComposer(entry, composerName: displayComposerName, entries: results)
                 closeSheet()
             }
         }
         .background(theme.pageGradient.ignoresSafeArea())
         .ignoresSafeArea(.keyboard, edges: .bottom)
-        .navigationTitle(composerName)
-        .modifier(SongNavigationBar(isEnglish: appVM.isEnglish, isCollection: true))
+        .navigationTitle(displayComposerName)
+        .modifier(SongNavigationBar(language: appVM.language, isCollection: true))
     }
 }

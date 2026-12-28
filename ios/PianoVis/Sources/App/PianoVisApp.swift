@@ -56,6 +56,7 @@ struct PianoVisApp: App {
         }
         .environmentObject(appVM)
         .environment(\.pianoTheme, appVM.theme)
+        .environment(\.locale, appVM.language.locale)
         .preferredColorScheme(appVM.theme.colorScheme)
         .animation(.easeOut(duration: 0.16), value: appVM.selectedSong != nil)
         .onAppear {

@@ -238,7 +238,7 @@ final class ICloudSyncManagerTests: XCTestCase {
         let snapshot = CloudPreferencesSnapshot(
             settings: customSettings,
             settingsUpdatedAtMs: 1001,
-            isEnglish: true,
+            language: .english,
             langUpdatedAtMs: 1002,
             isDarkTheme: false,
             themeUpdatedAtMs: 1003,
@@ -247,7 +247,7 @@ final class ICloudSyncManagerTests: XCTestCase {
 
         XCTAssertEqual(snapshot.settings, customSettings)
         XCTAssertEqual(snapshot.settingsUpdatedAtMs, 1001)
-        XCTAssertEqual(snapshot.isEnglish, true)
+        XCTAssertEqual(snapshot.language, .english)
         XCTAssertEqual(snapshot.langUpdatedAtMs, 1002)
         XCTAssertEqual(snapshot.isDarkTheme, false)
         XCTAssertEqual(snapshot.themeUpdatedAtMs, 1003)
@@ -271,7 +271,7 @@ final class ICloudSyncManagerTests: XCTestCase {
             onBuiltInLibrarySynced: { box.builtInCount += 1 },
             onImportedMidiChanged: { box.midiCount += 1 },
             onPreferencesMerged: { _ in box.prefsCount += 1 },
-            onManualSyncCompleted: { _, _, _ in box.manualCount += 1 },
+            onManualSyncCompleted: { _, _ in box.manualCount += 1 },
             onDemoLog: { line in box.demoLogs.append(line) }
         )
 
@@ -291,7 +291,7 @@ final class ICloudSyncManagerTests: XCTestCase {
         callbacks.onBuiltInLibrarySynced()
         callbacks.onImportedMidiChanged()
         callbacks.onPreferencesMerged(snapshot)
-        callbacks.onManualSyncCompleted("完成", "Done", false)
+        callbacks.onManualSyncCompleted(LocalizedMessage("state.cloud.current", ["time": "12:00:00"]), false)
         callbacks.onDemoLog("action=test status=ok")
 
         XCTAssertEqual(box.stateCount, 1)
@@ -310,15 +310,121 @@ final class ICloudSyncManagerTests: XCTestCase {
             onImportedMidiChanged: {},
             onPreferencesMerged: { _ in }
         )
-        minimalCallbacks.onManualSyncCompleted("ok", "ok", false)
+        minimalCallbacks.onManualSyncCompleted(LocalizedMessage("state.cloud.current", ["time": "12:00:00"]), false)
         minimalCallbacks.onDemoLog("ignored")
 
         // Verify ICloudSyncState Equatable behavior
         XCTAssertEqual(ICloudSyncState.unavailable, ICloudSyncState.unavailable)
         XCTAssertEqual(ICloudSyncState.idle, ICloudSyncState.idle)
         XCTAssertEqual(ICloudSyncState.synced(now), ICloudSyncState.synced(now))
-        XCTAssertEqual(ICloudSyncState.error("boom"), ICloudSyncState.error("boom"))
+        XCTAssertEqual(ICloudSyncState.error(LocalizedMessage("state.cloud.failed")), ICloudSyncState.error(LocalizedMessage("state.cloud.failed")))
         XCTAssertNotEqual(ICloudSyncState.idle, ICloudSyncState.unavailable)
+    }
+
+    func testAllLanguagePreferencesRoundTripUsingStandardCodes() throws {
+        for language in AppLanguage.allCases {
+            let preference = CloudLanguagePreference(language: language, updatedAtMs: 1234)
+            let data = try JSONEncoder().encode(preference)
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(json["value"] as? String, language.rawValue)
+            XCTAssertEqual(try JSONDecoder().decode(CloudLanguagePreference.self, from: data), preference)
+            let secondDevice = ICloudSyncManager.mergeLanguagePreference(localLanguage: "en", localUpdatedAtMs: 100,
+                                                                        remoteData: data)
+            XCTAssertEqual(secondDevice.language, language)
+            XCTAssertEqual(secondDevice.updatedAtMs, 1234)
+            let returnData = try JSONEncoder().encode(secondDevice)
+            let firstDevice = ICloudSyncManager.mergeLanguagePreference(localLanguage: language.rawValue,
+                                                                       localUpdatedAtMs: 1200, remoteData: returnData)
+            XCTAssertEqual(firstDevice, preference)
+        }
+    }
+
+    func testLegacyLanguageEnvelopesAreMigratedWithoutChangingTimestamps() throws {
+        for (raw, expected) in [("false", AppLanguage.simplifiedChinese), ("true", .english),
+                                ("\"zh\"", .simplifiedChinese), ("\"zh-Hant\"", .traditionalChinese)] {
+            let data = Data("{\"value\":\(raw),\"updatedAtMs\":3456}".utf8)
+            let preference = try JSONDecoder().decode(CloudLanguagePreference.self, from: data)
+            XCTAssertEqual(preference.language, expected)
+            XCTAssertEqual(preference.updatedAtMs, 3456)
+            let encoded = try JSONEncoder().encode(preference)
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+            XCTAssertEqual(json["value"] as? String, expected.rawValue)
+            XCTAssertEqual(json["updatedAtMs"] as? Int, 3456)
+        }
+    }
+
+    func testNewerLocalLanguageWinsAndInvalidCloudLanguageDoesNotResetPreference() throws {
+        let remote = CloudLanguagePreference(language: .english, updatedAtMs: 200)
+        let merged = ICloudSyncManager.mergeLanguagePreference(localLanguage: "ja", localUpdatedAtMs: 300,
+                                                              remoteData: try JSONEncoder().encode(remote))
+        XCTAssertEqual(merged, CloudLanguagePreference(language: .japanese, updatedAtMs: 300))
+        let invalid = Data("{\"value\":\"unknown\",\"updatedAtMs\":999}".utf8)
+        XCTAssertEqual(ICloudSyncManager.mergeLanguagePreference(localLanguage: "zh", localUpdatedAtMs: 300,
+                                                                 remoteData: invalid).language, .simplifiedChinese)
+        XCTAssertThrowsError(try JSONDecoder().decode(CloudLanguagePreference.self, from: invalid))
+    }
+
+    @MainActor
+    func testAppViewModelMigratesLegacyDefaultsAndPersistsAllLanguages() throws {
+        let suite = "pianovis.tests.language.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("zh", forKey: "pianovis.lang.v1")
+        let model = AppViewModel(defaults: defaults)
+        XCTAssertEqual(model.language, .simplifiedChinese)
+        XCTAssertEqual(defaults.string(forKey: "pianovis.lang.v1"), "zh-Hans")
+        for language in AppLanguage.allCases {
+            model.setLanguage(language)
+            XCTAssertEqual(model.language, language)
+            XCTAssertEqual(defaults.string(forKey: "pianovis.lang.v1"), language.rawValue)
+        }
+        model.closeVisualizer()
+    }
+
+    @MainActor
+    func testFirstLaunchDetectsSystemLanguagesAndStatusRefreshesImmediately() throws {
+        let suite = "pianovis.tests.first-language.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = AppViewModel(defaults: defaults)
+        XCTAssertEqual(model.language, AppLanguage.detect(preferredLanguages: Locale.preferredLanguages))
+        let error = LocalizedMessage("state.error.importMidi")
+        model.reportError(error)
+        for language in AppLanguage.allCases {
+            model.setLanguage(language)
+            XCTAssertEqual(model.loadError, error.text(language: language))
+        }
+        model.loadError = nil
+        model.setLanguage(.english)
+        XCTAssertNil(model.loadError)
+        model.closeVisualizer()
+    }
+
+    @MainActor
+    func testDelayedCloudSnapshotCannotUndoANewerLanguageChoice() throws {
+        let suite = "pianovis.tests.language-conflict.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("fr", forKey: "pianovis.lang.v1")
+        defaults.set(500, forKey: "pianovis.lang.updatedAtMs.v1")
+        let model = AppViewModel(defaults: defaults)
+        model.applyCloudLanguage(.japanese, updatedAtMs: 400)
+        XCTAssertEqual(model.language, .french)
+        XCTAssertEqual(defaults.string(forKey: "pianovis.lang.v1"), "fr")
+        model.applyCloudLanguage(.traditionalChinese, updatedAtMs: 600)
+        XCTAssertEqual(model.language, .traditionalChinese)
+        XCTAssertEqual(defaults.string(forKey: "pianovis.lang.v1"), "zh-Hant")
+        XCTAssertEqual(defaults.integer(forKey: "pianovis.lang.updatedAtMs.v1"), 600)
+        model.closeVisualizer()
+    }
+
+    func testStatusMessageArgumentsAreLocalizedWhenRendered() {
+        let message = LocalizedMessage("state.error.loadScore", localizedArguments: [
+            "title": [.japanese: "月の光", .english: "Clair de lune", .simplifiedChinese: "月光"]
+        ])
+        XCTAssertEqual(message.text(language: .japanese), "楽譜を読み込めませんでした：月の光")
+        XCTAssertTrue(message.text(language: .french).contains("Clair de lune"))
+        XCTAssertFalse(message.text(language: .french).contains("月光"))
     }
 
     // MARK: - 7. Device ID & Sync Preference Default

@@ -22,7 +22,7 @@ struct HomeView: View {
     @State private var favoritesUsesFullScreen = false
     @StateObject private var search = SongSearchInput()
 
-    private var isEnglish: Bool { appVM.isEnglish }
+    private var language: AppLanguage { appVM.language }
 
     var body: some View {
         GeometryReader { geometry in
@@ -48,7 +48,7 @@ struct HomeView: View {
                 VStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: metrics.isCompactHeight ? 7 : 9) {
                         headerSection(metrics: metrics)
-                        SongSearchBar(search: search, query: $appVM.searchQuery, isEnglish: isEnglish)
+                        SongSearchBar(search: search, query: $appVM.searchQuery, language: language)
                         if !side.isEmpty { filters }
                     }
                     .frame(maxWidth: metrics.homeMaxContentWidth ?? .infinity, alignment: .leading)
@@ -73,7 +73,7 @@ struct HomeView: View {
                             HomeFavoritesSectionView(
                                 appVM: appVM,
                                 theme: theme,
-                                isEnglish: isEnglish,
+                                language: language,
                                 onOpenAll: {
                                     search.endEditing()
                                     favoritesUsesFullScreen = metrics.usesDuoVerticalToolbar
@@ -136,8 +136,8 @@ struct HomeView: View {
 
     @ViewBuilder
     private var filters: some View {
-        HomeCategoryPillsView(appVM: appVM, theme: theme, isEnglish: isEnglish)
-        HomeFilterControlsView(appVM: appVM, theme: theme, isEnglish: isEnglish)
+        HomeCategoryPillsView(appVM: appVM, theme: theme, language: language)
+        HomeFilterControlsView(appVM: appVM, theme: theme, language: language)
     }
 
     private var ambientGlows: some View {
@@ -176,9 +176,7 @@ struct HomeView: View {
                         .font(PianoFont.display(metrics.isCompactHeight ? 19 : 20.5, weight: .bold))
                         .foregroundColor(theme.gold)
                     if showSubtitle {
-                        Text(isEnglish
-                             ? "3D Piano Visualizer & Fingering Practice"
-                             : "3D 钢琴可视化演奏与指法练习")
+                        Text(language.text("ui.home.subtitle"))
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundColor(theme.textMuted)
                             .lineLimit(1)
@@ -197,8 +195,10 @@ struct HomeView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "books.vertical")
                             .font(.system(size: 11.5, weight: .semibold))
-                        Text(isEnglish ? "Library" : "曲库")
+                        Text(language.text("native.library"))
                             .font(.system(size: 11.5, weight: .bold))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     .foregroundColor(theme.goldBright)
                     .padding(.horizontal, 10)
@@ -206,20 +206,9 @@ struct HomeView: View {
                     .glassCapsule(theme: theme)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isEnglish ? "Open score library manager" : "打开曲库管理")
+                .accessibilityLabel(language.text("native.openLibraryManager"))
 
-                Button {
-                    appVM.toggleLanguage()
-                } label: {
-                    Text(isEnglish ? "中文" : "EN")
-                        .font(.system(size: 11.5, weight: .bold))
-                        .foregroundColor(theme.textSecondary)
-                        .padding(.horizontal, 10)
-                        .frame(height: 30)
-                        .glassCapsule(theme: theme)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(isEnglish ? "Switch to Chinese" : "切换为英文")
+                LanguageMenu(appVM: appVM, size: 30)
 
                 Button {
                     appVM.toggleTheme()
@@ -231,7 +220,7 @@ struct HomeView: View {
                         .glassCapsule(theme: theme)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isEnglish ? "Toggle Theme" : "切换深浅主题")
+                .accessibilityLabel(language.text("native.toggleTheme"))
             }
         }
     }
@@ -241,9 +230,7 @@ struct HomeView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(theme.goldBright)
-            Text(isEnglish
-                 ? "No matches in current filters — showing results across all pieces"
-                 : "当前筛选下无匹配结果，已展示全曲库搜索结果")
+            Text(language.text("native.crossCategorySearch"))
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundColor(theme.textSecondary)
                 .lineLimit(2)
@@ -297,7 +284,7 @@ struct HomeView: View {
     private func importedMidiSection(columns: [GridItem], metrics: AdaptiveLayoutMetrics) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(isEnglish ? "Imported MIDI" : "本地导入 MIDI")
+                Text(language.text("ui.home.importedSectionTitle"))
                     .font(.system(size: 14, weight: .bold))
                     .foregroundColor(theme.goldBright)
                 Text("\(appVM.importedEntries.count)")
@@ -305,8 +292,8 @@ struct HomeView: View {
                     .foregroundColor(theme.textMuted)
                 Spacer()
                 Text(appVM.isICloudAvailable
-                     ? (isEnglish ? "Synced via iCloud" : "已随 iCloud 同步")
-                     : (isEnglish ? "On-device only" : "仅保存在本机"))
+                     ? (language.text("native.syncedViaCloud"))
+                     : (language.text("native.onDeviceOnly")))
                     .font(.system(size: 11))
                     .foregroundColor(theme.textMuted)
             }
@@ -329,7 +316,7 @@ struct HomeView: View {
                         }
                         .buttonStyle(.plain)
                         .padding(6)
-                        .accessibilityLabel(isEnglish ? "Delete imported MIDI" : "删除本地导入曲目")
+                        .accessibilityLabel(language.text("native.deleteImportedMIDI"))
                     }
                 }
             }
@@ -382,13 +369,13 @@ struct HomeView: View {
             Image(systemName: "music.note.list")
                 .font(.system(size: 36))
                 .foregroundColor(theme.textMuted)
-            Text(isEnglish ? "No matching scores found" : "未找到匹配的曲目")
+            Text(language.text("ui.home.noMatches"))
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundColor(theme.textPrimary)
             Button {
                 appVM.resetFilters()
             } label: {
-                Text(isEnglish ? "Clear Filters" : "清空筛选条件")
+                Text(language.text("ui.home.clearFiltersShort"))
                     .font(.system(size: 13, weight: .bold))
                     .foregroundColor(theme.goldBright)
                     .padding(.horizontal, 16)
@@ -403,12 +390,12 @@ struct HomeView: View {
 
     private func shortCategoryLabel(_ category: SongCategory) -> String {
         switch category {
-        case .beginner: return isEnglish ? "Beginner" : "启蒙"
-        case .etude: return isEnglish ? "Etude" : "练习曲"
-        case .classical: return isEnglish ? "Classical" : "古典"
-        case .modern: return isEnglish ? "Modern" : "现代"
-        case .ost: return isEnglish ? "OST" : "影视"
-        case .pop: return isEnglish ? "Pop" : "流行"
+        case .beginner: return language.text("categories.piano.badges.beginner")
+        case .etude: return language.text("categories.piano.badges.etude")
+        case .classical: return language.text("categories.piano.badges.classical")
+        case .modern: return language.text("categories.piano.badges.modern")
+        case .ost: return language.text("categories.piano.badges.ost")
+        case .pop: return language.text("categories.piano.badges.pop")
         }
     }
 }
@@ -417,7 +404,7 @@ struct CompactSongCardView: View {
     @Environment(\.pianoTheme) private var theme
 
     let entry: SongCatalogEntry
-    let isEnglish: Bool
+    let language: AppLanguage
     let isLoading: Bool
     let playCount: Int
     let coverHeight: CGFloat
@@ -455,7 +442,7 @@ struct CompactSongCardView: View {
         .buttonStyle(CompactCardPressStyle())
         .accessibilityIdentifier("\(trackPrefix).\(entry.id)")
         .overlay(alignment: .bottomTrailing) {
-            FavoriteButton(songId: entry.id, isFavorite: isFavorite, isEnglish: isEnglish, action: onToggleFavorite)
+            FavoriteButton(songId: entry.id, isFavorite: isFavorite, language: language, action: onToggleFavorite)
                 .padding(.bottom, 18)
         }
     }
@@ -465,7 +452,7 @@ struct CompactSongCardView: View {
             PianoRollPreviewCanvas(
                 entry: entry,
                 preview: CatalogStore.shared.preview(for: entry.id),
-                isEnglish: isEnglish
+                language: language
             )
             .frame(height: coverHeight)
             .frame(maxWidth: .infinity)
@@ -502,7 +489,7 @@ struct CompactSongCardView: View {
 
     private var gradePill: some View {
         let color = gradeColor(entry.difficulty)
-        return Text(isEnglish ? "Lv.\(entry.difficulty)" : "\(entry.difficulty)级")
+        return Text(language.text("ui.home.gradeLabel", ["grade": String(entry.difficulty)]))
             .font(.system(size: 9, weight: .bold))
             .foregroundColor(color)
             .lineLimit(1)
@@ -516,14 +503,14 @@ struct CompactSongCardView: View {
     private var compactInfoSection: some View {
         let isUltraCompact = coverHeight <= 66
         return VStack(alignment: .leading, spacing: isUltraCompact ? 3 : 4) {
-            Text(entry.displayTitle(isEnglish: isEnglish))
+            Text(entry.displayTitle(language: language))
                 .font(.system(size: isUltraCompact ? 12.5 : 13, weight: .bold))
                 .foregroundColor(theme.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .padding(.trailing, isFavorite || onToggleFavorite != nil ? 32 : 0)
 
-            Text(entry.displayComposer(isEnglish: isEnglish))
+            Text(entry.displayComposer(language: language))
                 .font(.system(size: isUltraCompact ? 10 : 10.5, weight: .medium))
                 .foregroundColor(theme.gold)
                 .lineLimit(1)
@@ -535,7 +522,7 @@ struct CompactSongCardView: View {
                     Image(systemName: "tuningfork")
                         .font(.system(size: 8.5))
                         .foregroundColor(theme.textMuted)
-                    Text(isEnglish ? entry.keySignature.labelEn : entry.keySignature.labelZh)
+                    Text(MusicTheory.keySignatureLabel(entry.keySignature, language: language))
                         .font(.system(size: isUltraCompact ? 9.5 : 10, weight: .medium))
                         .foregroundColor(theme.textSecondary)
                         .lineLimit(1)
@@ -579,12 +566,12 @@ struct CompactSongCardView: View {
 
     private func categoryShortLabel(_ category: SongCategory) -> String {
         switch category {
-        case .beginner: return isEnglish ? "Beginner" : "启蒙"
-        case .etude: return isEnglish ? "Etude" : "练习曲"
-        case .classical: return isEnglish ? "Classical" : "古典"
-        case .modern: return isEnglish ? "Modern" : "现代"
-        case .ost: return isEnglish ? "OST" : "影视"
-        case .pop: return isEnglish ? "Pop" : "流行"
+        case .beginner: return language.text("categories.piano.badges.beginner")
+        case .etude: return language.text("categories.piano.badges.etude")
+        case .classical: return language.text("categories.piano.badges.classical")
+        case .modern: return language.text("categories.piano.badges.modern")
+        case .ost: return language.text("categories.piano.badges.ost")
+        case .pop: return language.text("categories.piano.badges.pop")
         }
     }
 
@@ -607,7 +594,7 @@ struct SongSearchBar: View {
     @Environment(\.pianoTheme) private var theme
     @ObservedObject var search: SongSearchInput
     @Binding var query: String
-    let isEnglish: Bool
+    let language: AppLanguage
 
     var body: some View {
         HStack(spacing: 8) {
@@ -618,7 +605,7 @@ struct SongSearchBar: View {
             SongSearchField(
                 input: search,
                 query: $query,
-                placeholder: isEnglish ? "Search title, composer, opus, key…" : "搜索曲名、作曲家、编号、调号…",
+                placeholder: language.text("ui.home.searchPlaceholder"),
                 fontSize: 13.5
             )
             .fixedSize(horizontal: false, vertical: true)
@@ -632,7 +619,7 @@ struct SongSearchBar: View {
                         .foregroundColor(theme.textMuted)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isEnglish ? "Clear search" : "清空搜索")
+                .accessibilityLabel(language.text("ui.home.clearSearch"))
             }
         }
         .padding(.horizontal, 11)
@@ -644,13 +631,13 @@ struct SongSearchBar: View {
 private struct HomeCategoryPillsView: View {
     @ObservedObject var appVM: AppViewModel
     let theme: PianoTheme
-    let isEnglish: Bool
+    let language: AppLanguage
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 categoryPill(
-                    title: isEnglish ? "All" : "全部",
+                    title: language.text("ui.home.all"),
                     count: appVM.categoryCount(nil),
                     selected: appVM.selectedCategory == nil
                 ) {
@@ -660,7 +647,7 @@ private struct HomeCategoryPillsView: View {
 
                 ForEach(SongCategory.allCases.filter { appVM.categoryCount($0) > 0 }, id: \.self) { category in
                     categoryPill(
-                        title: category.shortLabel(isEnglish: isEnglish),
+                        title: category.shortLabel(language: language),
                         count: appVM.categoryCount(category),
                         selected: appVM.selectedCategory == category
                     ) {
@@ -675,7 +662,7 @@ private struct HomeCategoryPillsView: View {
         if !appVM.homeArtistFacets.isEmpty {
             HomeArtistFilterView(facets: appVM.homeArtistFacets,
                                  total: appVM.categoryCount(appVM.selectedCategory),
-                                 isEnglish: isEnglish, isPop: appVM.selectedCategory == .pop,
+                                 language: language, isPop: appVM.selectedCategory == .pop,
                                  composerKey: $appVM.selectedArtistKey)
                 .id(appVM.selectedCategory)
         }
@@ -714,12 +701,12 @@ struct HomeArtistFilterView: View {
     @Environment(\.pianoTheme) private var theme
     let facets: [CatalogOrdering.ComposerFacet]
     let total: Int
-    let isEnglish: Bool
+    let language: AppLanguage
     var isPop = false
     @Binding var composerKey: String?
 
     var body: some View {
-        let all = isPop ? (isEnglish ? "All Artists" : "全部歌手") : (isEnglish ? "All Composers" : "全部作者")
+        let all = isPop ? (language.text("ui.home.allArtists")) : (language.text("ui.home.allComposers"))
         return HStack(spacing: 6) {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -749,8 +736,8 @@ struct HomeArtistFilterView: View {
                         .font(.title2).foregroundColor(theme.gold)
                         .frame(width: 36, height: 36)
                 }
-                .accessibilityLabel(isPop ? (isEnglish ? "Filter by artist" : "按歌手筛选")
-                                          : (isEnglish ? "Filter by composer" : "按作者筛选"))
+                .accessibilityLabel(isPop ? (language.text("ui.home.artistFilterPop"))
+                                          : (language.text("ui.home.artistFilterClassical")))
             }
         }
     }
@@ -776,13 +763,13 @@ struct HomeArtistFilterView: View {
 private struct HomeFilterControlsView: View {
     @ObservedObject var appVM: AppViewModel
     let theme: PianoTheme
-    let isEnglish: Bool
+    let language: AppLanguage
 
     private var selectedGradeLabel: String {
         if let grade = appVM.selectedDifficulty {
-            return isEnglish ? "Lv.\(grade)" : "\(grade)级"
+            return language.text("ui.home.gradeLabel", ["grade": String(grade)])
         }
-        return isEnglish ? "All Grades" : "全等级"
+        return language.text("ui.home.allGrades")
     }
 
     var body: some View {
@@ -795,16 +782,16 @@ private struct HomeFilterControlsView: View {
                             appVM.groupBy = mode
                         } label: {
                             if appVM.groupBy == mode {
-                                Label(mode.label(isEnglish: isEnglish), systemImage: "checkmark")
+                                Label(mode.label(language: language), systemImage: "checkmark")
                             } else {
-                                Text(mode.label(isEnglish: isEnglish))
+                                Text(mode.label(language: language))
                             }
                         }
                     }
                 } label: {
                     filterMenuChip(
                         icon: "rectangle.grid.2x2",
-                        text: appVM.groupBy.label(isEnglish: isEnglish),
+                        text: appVM.groupBy.label(language: language),
                         active: appVM.groupBy != .none
                     )
                 }
@@ -816,16 +803,16 @@ private struct HomeFilterControlsView: View {
                             appVM.sortBy = mode
                         } label: {
                             if appVM.sortBy == mode {
-                                Label(mode.label(isEnglish: isEnglish), systemImage: "checkmark")
+                                Label(mode.label(language: language), systemImage: "checkmark")
                             } else {
-                                Text(mode.label(isEnglish: isEnglish))
+                                Text(mode.label(language: language))
                             }
                         }
                     }
                 } label: {
                     filterMenuChip(
                         icon: "arrow.up.arrow.down",
-                        text: appVM.sortBy.label(isEnglish: isEnglish),
+                        text: appVM.sortBy.label(language: language),
                         active: appVM.sortBy != .popular
                     )
                 }
@@ -837,16 +824,16 @@ private struct HomeFilterControlsView: View {
                             appVM.keyFilter = kf
                         } label: {
                             if appVM.keyFilter == kf {
-                                Label(kf.label(isEnglish: isEnglish), systemImage: "checkmark")
+                                Label(kf.label(language: language), systemImage: "checkmark")
                             } else {
-                                Text(kf.label(isEnglish: isEnglish))
+                                Text(kf.label(language: language))
                             }
                         }
                     }
                 } label: {
                     filterMenuChip(
                         icon: "music.note",
-                        text: appVM.keyFilter.label(isEnglish: isEnglish),
+                        text: appVM.keyFilter.label(language: language),
                         active: appVM.keyFilter != .all
                     )
                 }
@@ -857,9 +844,9 @@ private struct HomeFilterControlsView: View {
                         appVM.selectedDifficulty = nil
                     } label: {
                         if appVM.selectedDifficulty == nil {
-                            Label(isEnglish ? "All Grades" : "全等级", systemImage: "checkmark")
+                            Label(language.text("ui.home.allGrades"), systemImage: "checkmark")
                         } else {
-                            Text(isEnglish ? "All Grades" : "全等级")
+                            Text(language.text("ui.home.allGrades"))
                         }
                     }
 
@@ -868,7 +855,7 @@ private struct HomeFilterControlsView: View {
                             HapticsManager.selection()
                             appVM.selectedDifficulty = grade
                         } label: {
-                            let label = isEnglish ? "Grade \(grade)" : "\(grade) 级"
+                            let label = language.text("ui.home.gradeLabel", ["grade": String(grade)])
                             if appVM.selectedDifficulty == grade {
                                 Label(label, systemImage: "checkmark")
                             } else {
@@ -895,7 +882,7 @@ private struct HomeFilterControlsView: View {
                             .background(Circle().fill(theme.goldSoft))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(isEnglish ? "Reset filters" : "重置筛选")
+                    .accessibilityLabel(language.text("ui.home.resetFilters"))
                 }
             }
             .padding(.vertical, 1)
@@ -944,7 +931,7 @@ private struct HomeFilterControlsView: View {
 private struct HomeFavoritesSectionView: View {
     @ObservedObject var appVM: AppViewModel
     let theme: PianoTheme
-    let isEnglish: Bool
+    let language: AppLanguage
     let onOpenAll: () -> Void
 
     var body: some View {
@@ -954,7 +941,7 @@ private struct HomeFavoritesSectionView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
                         Image(systemName: "heart.fill").foregroundColor(theme.rose)
-                        Text(isEnglish ? "My Favorites" : "我喜爱的音乐")
+                        Text(language.text("ui.home.favorites"))
                             .font(.system(size: 15, weight: .bold))
                             .foregroundColor(theme.textPrimary)
                         Text("\(entries.count)")
@@ -963,13 +950,13 @@ private struct HomeFavoritesSectionView: View {
                             .padding(.horizontal, 7).padding(.vertical, 2)
                             .background(Capsule().fill(theme.rose.opacity(0.12)))
                         Spacer()
-                        Text(isEnglish ? "View All" : "查看全部")
+                        Text(language.text("ui.home.viewAll"))
                         Image(systemName: "chevron.right").font(.caption2.bold())
                     }
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(theme.gold)
                     if entries.isEmpty {
-                        Text(isEnglish ? "Tap a heart to save a piece here." : "轻点曲目旁的爱心，就能收藏到这里。")
+                        Text(language.text("ui.home.favoritesEmpty"))
                             .font(.caption)
                             .foregroundColor(theme.textSecondary)
                             .lineLimit(1)
@@ -985,7 +972,7 @@ private struct HomeFavoritesSectionView: View {
                     LazyHStack(spacing: 9) {
                         ForEach(entries) { entry in
                             CompactSongCardView(
-                                entry: entry, isEnglish: isEnglish, isLoading: appVM.loadingSongId == entry.id,
+                                entry: entry, language: language, isLoading: appVM.loadingSongId == entry.id,
                                 playCount: appVM.playCount(for: entry.id), coverHeight: 60, isFavorite: true,
                                 onToggleFavorite: { appVM.toggleFavorite(entry.id) }, trackPrefix: "previewTrack"
                             ) {

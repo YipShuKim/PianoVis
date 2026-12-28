@@ -22,11 +22,11 @@ enum OrientationMode: String, CaseIterable {
         }
     }
 
-    func label(isEnglish: Bool) -> String {
+    func label(language: AppLanguage) -> String {
         switch self {
-        case .auto: return isEnglish ? "Auto" : "自动"
-        case .landscape: return isEnglish ? "Landscape" : "横屏"
-        case .portrait: return isEnglish ? "Portrait" : "竖屏"
+        case .auto: return language.text("native.autoOrientation")
+        case .landscape: return language.text("native.landscape")
+        case .portrait: return language.text("native.portrait")
         }
     }
 }

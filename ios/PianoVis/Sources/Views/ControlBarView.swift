@@ -9,7 +9,7 @@ struct ControlBarView: View {
     let snapshot: PlaybackSnapshot
     let settings: VisualizerSettings
     let metrics: AdaptiveLayoutMetrics
-    let isEnglish: Bool
+    let language: AppLanguage
     let manualPedal: Bool
     let onManualPedalChange: (Bool) -> Void
     let onTogglePlay: () -> Void
@@ -43,7 +43,7 @@ struct ControlBarView: View {
         snapshot: PlaybackSnapshot,
         settings: VisualizerSettings,
         metrics: AdaptiveLayoutMetrics,
-        isEnglish: Bool,
+        language: AppLanguage,
         manualPedal: Bool,
         onManualPedalChange: @escaping (Bool) -> Void,
         onTogglePlay: @escaping () -> Void,
@@ -69,7 +69,7 @@ struct ControlBarView: View {
         self.snapshot = snapshot
         self.settings = settings
         self.metrics = metrics
-        self.isEnglish = isEnglish
+        self.language = language
         self.manualPedal = manualPedal
         self.onManualPedalChange = onManualPedalChange
         self.onTogglePlay = onTogglePlay
@@ -133,7 +133,7 @@ struct ControlBarView: View {
             snapshot: snapshot,
             settings: settings,
             metrics: metrics,
-            isEnglish: isEnglish,
+            language: language,
             manualPedal: manualPedal,
             playlistState: playlistState,
             isFavorite: isFavorite,
@@ -177,7 +177,7 @@ struct ControlBarView: View {
                 settings: settings,
                 metrics: metrics,
                 theme: theme,
-                isEnglish: isEnglish,
+                language: language,
                 waveformProfile: waveformProfile,
                 safeTotalBeats: safeTotalBeats,
                 isScrubbing: $isScrubbing,
@@ -228,16 +228,16 @@ struct ControlBarView: View {
 
 private struct PracticeLoopButton: View {
     let loop: PracticeLoop
-    let isEnglish: Bool
+    let language: AppLanguage
     let theme: PianoTheme
     let height: CGFloat
     let action: () -> Void
 
     private var label: String {
         switch loop {
-        case .off: return isEnglish ? "Set loop start A" : "设置循环起点 A"
-        case .start: return isEnglish ? "Set loop end B" : "设置循环终点 B"
-        case .active: return isEnglish ? "Clear A–B loop" : "清除 A–B 循环"
+        case .off: return language.text("ui.violin.loopSetA")
+        case .start: return language.text("ui.violin.loopSetB")
+        case .active: return language.text("ui.violin.loopClear")
         }
     }
 
@@ -291,7 +291,7 @@ private struct ControlBarWaveformRow: View {
     let settings: VisualizerSettings
     let metrics: AdaptiveLayoutMetrics
     let theme: PianoTheme
-    let isEnglish: Bool
+    let language: AppLanguage
     let waveformProfile: WaveformProfile
     let safeTotalBeats: Double
     @Binding var isScrubbing: Bool
@@ -428,7 +428,7 @@ private struct ControlBarWaveformRow: View {
 
                 timePill(formatDuration(snapshot.totalTimeSec), highlighted: false)
                 PracticeLoopButton(
-                    loop: engine.practiceLoop, isEnglish: isEnglish, theme: theme,
+                    loop: engine.practiceLoop, language: language, theme: theme,
                     height: metrics.waveformHeight, action: onToggleLoop
                 )
                 .controlBounds(.practiceLoop)
@@ -445,9 +445,9 @@ private struct ControlBarWaveformRow: View {
         )
         let barLabel: String
         if info.isPickup {
-            barLabel = isEnglish ? "Pickup" : "弱起"
+            barLabel = language.text("ui.visualizer.pickupLabel")
         } else {
-            barLabel = isEnglish ? "Bar \(info.measure)" : "第 \(info.measure) 小节"
+            barLabel = language.text("ui.visualizer.measureOnly", ["measure": String(info.measure)])
         }
         let previewTime = Double(ratio) * max(0, snapshot.totalTimeSec)
         let labelText = "\(barLabel) · \(formatDuration(previewTime))"
@@ -517,7 +517,7 @@ private struct ControlBarContext {
     let snapshot: PlaybackSnapshot
     let settings: VisualizerSettings
     let metrics: AdaptiveLayoutMetrics
-    let isEnglish: Bool
+    let language: AppLanguage
     let manualPedal: Bool
     let playlistState: PlaylistState
     let isFavorite: Bool
@@ -546,7 +546,7 @@ private struct ControlBarContext {
         onPrevTrack != nil || onNextTrack != nil || onCyclePlayOrderMode != nil || onOpenPlaylist != nil
     }
 
-    var compactLabelPadding: CGFloat { isEnglish ? 1.5 : 4 }
+    var compactLabelPadding: CGFloat { language.isChinese ? 4 : 1.5 }
 
     var segmentedShell: some View {
         RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -581,19 +581,19 @@ private struct ControlBarContext {
 
     func noteBadgeLabel(_ mode: NoteBadgeMode) -> String {
         switch mode {
-        case .finger: return isEnglish ? "Finger" : "指法"
-        case .solfege: return isEnglish ? "Solfege" : "唱名"
-        case .note: return isEnglish ? "Note" : "音名"
-        case .jianpu: return isEnglish ? "Jianpu" : "简谱"
-        case .none: return isEnglish ? "Off" : "关"
+        case .finger: return language.text("ui.controlBar.badgeFinger")
+        case .solfege: return language.text("ui.controlBar.badgeSolfege")
+        case .note: return language.text("ui.controlBar.badgeNote")
+        case .jianpu: return language.text("ui.controlBar.badgeJianpu")
+        case .none: return language.text("ui.common.off")
         }
     }
 
     func cameraPresetLabel(_ preset: CameraPreset) -> String {
         switch preset {
-        case .classic: return isEnglish ? "Classic" : "经典"
-        case .performer: return isEnglish ? "Player" : "演奏者"
-        case .cinematic: return isEnglish ? "Cinema" : "电影"
+        case .classic: return language.text("ui.controlBar.cameraClassic")
+        case .performer: return language.text("ui.controlBar.cameraPerformer")
+        case .cinematic: return language.text("ui.controlBar.cameraCinematic")
         }
     }
 }
@@ -732,7 +732,7 @@ private struct ControlBarPracticeRow: View {
                 PedalLyreObserverView(
                     hudState: ctx.hudState,
                     manualPedal: ctx.manualPedal,
-                    isEnglish: ctx.isEnglish,
+                    language: ctx.language,
                     compact: density != .regular,
                     onManualPedalChange: ctx.onManualPedalChange
                 )
@@ -770,8 +770,8 @@ private struct ControlBarFavoriteButton: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("controlBar.favorite")
         .accessibilityLabel(ctx.isFavorite
-            ? (ctx.isEnglish ? "Remove Favorite" : "取消收藏")
-            : (ctx.isEnglish ? "Favorite" : "收藏"))
+            ? (ctx.language.text("ui.home.removeFavorite"))
+            : (ctx.language.text("ui.home.addFavorite")))
     }
 }
 
@@ -806,7 +806,7 @@ private struct ControlBarPlaylistGroup: View {
                         )
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(mode.label(isEnglish: ctx.isEnglish))
+                .accessibilityLabel(mode.label(language: ctx.language))
             }
 
             if let onOpenPlaylist = ctx.onOpenPlaylist {
@@ -837,7 +837,7 @@ private struct ControlBarPlaylistGroup: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(ctx.isEnglish ? "Playlist" : "播放列表")
+                .accessibilityLabel(ctx.language.text("ui.controlBar.playlistToggle"))
             }
         }
     }
@@ -867,7 +867,7 @@ private struct ControlBarTransportGroup: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!canStep)
-                .accessibilityLabel(ctx.isEnglish ? "Previous track" : "上一首")
+                .accessibilityLabel(ctx.language.text("ui.controlBar.prevTrack"))
             }
 
             Button {
@@ -896,7 +896,7 @@ private struct ControlBarTransportGroup: View {
                     .shadow(color: ctx.theme.gold.opacity(0.36), radius: 8, y: 2)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(ctx.snapshot.isPlaying ? (ctx.isEnglish ? "Pause" : "暂停") : (ctx.isEnglish ? "Play" : "播放"))
+            .accessibilityLabel(ctx.snapshot.isPlaying ? (ctx.language.text("ui.controlBar.pause")) : (ctx.language.text("ui.controlBar.play")))
 
             if let onNextTrack = ctx.onNextTrack {
                 Button {
@@ -912,7 +912,7 @@ private struct ControlBarTransportGroup: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!canStep)
-                .accessibilityLabel(ctx.isEnglish ? "Next track" : "下一首")
+                .accessibilityLabel(ctx.language.text("ui.controlBar.nextTrack"))
             }
 
             Button {
@@ -927,7 +927,7 @@ private struct ControlBarTransportGroup: View {
                     .overlay(Circle().strokeBorder(ctx.theme.borderHairline, lineWidth: 0.8))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(ctx.isEnglish ? "Restart" : "重新开始")
+            .accessibilityLabel(ctx.language.text("ui.controlBar.restart"))
         }
     }
 }
@@ -974,7 +974,7 @@ private struct ControlBarTempoGroup: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(ctx.isEnglish ? "Reset speed to 1.0x" : "恢复原速")
+            .accessibilityLabel(ctx.language.text("ui.controlBar.originalSpeedTitle"))
             .accessibilityValue("\(speed), \(bpm)")
             if !showsSlider {
                 tempoButton(increase: true, size: buttonSize)
@@ -1004,7 +1004,7 @@ private struct ControlBarTempoGroup: View {
                 .background(Circle().fill(ctx.theme.surfaceHover))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(increase ? (ctx.isEnglish ? "Increase Speed" : "加速") : (ctx.isEnglish ? "Decrease Speed" : "减速"))
+        .accessibilityLabel(increase ? (ctx.language.text("ui.controlBar.speedUp")) : (ctx.language.text("ui.controlBar.speedDown")))
     }
 }
 
@@ -1024,7 +1024,7 @@ private struct ControlBarHandModeGroup: View {
                     HapticsManager.selection()
                     ctx.onUpdateSettings { $0.handMode = mode }
                 } label: {
-                    Text(mode.label(isEnglish: ctx.isEnglish))
+                    Text(mode.compactLabel(language: ctx.language))
                         .font(.system(size: fontSize, weight: selected ? .bold : .medium))
                         .foregroundColor(selected ? ctx.handModeActiveColor(mode) : ctx.theme.textSecondary)
                         .lineLimit(1)
@@ -1038,6 +1038,7 @@ private struct ControlBarHandModeGroup: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(mode.label(language: ctx.language))
             }
         }
         .padding(2.5)
@@ -1065,7 +1066,7 @@ private struct ControlBarNoteBadgeGroup: View {
                         $0.showFingering = (mode != .none)
                     }
                 } label: {
-                    Text(ctx.noteBadgeLabel(mode))
+                    Text(ctx.language.text("native.controlBar.badge.\(mode.rawValue)"))
                         .font(.system(size: fontSize, weight: selected ? .bold : .medium))
                         .foregroundColor(selected ? ctx.theme.goldBright : ctx.theme.textSecondary)
                         .lineLimit(1)
@@ -1079,6 +1080,7 @@ private struct ControlBarNoteBadgeGroup: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(ctx.noteBadgeLabel(mode))
             }
         }
         .padding(2.5)
@@ -1114,7 +1116,7 @@ private struct ControlBarMetronomeButton: View {
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(ctx.isEnglish ? "Metronome" : "节拍器")
+        .accessibilityLabel(ctx.language.text("ui.controlBar.metronomeAria"))
     }
 }
 
@@ -1142,7 +1144,7 @@ private struct ControlBarVocalButton: View {
             HStack(spacing: density == .compact ? 2.5 : 3.5) {
                 Image(systemName: active ? "mic.fill" : "mic")
                     .font(.system(size: iconSize, weight: .semibold))
-                Text(ctx.isEnglish ? "Vocal" : "唱名")
+                Text(ctx.language.text("native.controlBar.vocal"))
                     .font(.system(size: fontSize, weight: .semibold))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
@@ -1160,7 +1162,7 @@ private struct ControlBarVocalButton: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(ctx.isEnglish ? "Vocal Solfege" : "人声唱名")
+        .accessibilityLabel(ctx.language.text("ui.settingsDrawer.vocalModeLabel"))
     }
 }
 
@@ -1187,7 +1189,7 @@ private struct ControlBarCameraGroup: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(ctx.isEnglish ? "Reset Camera View" : "恢复默认视角")
+            .accessibilityLabel(ctx.language.text("ui.settingsDrawer.cameraResetBtn"))
 
             ForEach(CameraPreset.allCases, id: \.self) { preset in
                 let selected = ctx.settings.cameraPreset == preset
@@ -1196,7 +1198,7 @@ private struct ControlBarCameraGroup: View {
                     ctx.onUpdateSettings { $0.cameraPreset = preset }
                     ctx.onResetCamera()
                 } label: {
-                    Text(ctx.cameraPresetLabel(preset))
+                    Text(ctx.language.text("native.controlBar.camera.\(preset.rawValue)"))
                         .font(.system(size: fontSize, weight: selected ? .bold : .medium))
                         .foregroundColor(selected ? ctx.theme.goldBright : ctx.theme.textSecondary)
                         .lineLimit(1)
@@ -1210,6 +1212,7 @@ private struct ControlBarCameraGroup: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(ctx.cameraPresetLabel(preset))
             }
         }
         .padding(2.5)
@@ -1238,7 +1241,7 @@ private struct ControlBarVolumeGroup: View {
                     )
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(ctx.settings.volume > 0.01 ? (ctx.isEnglish ? "Mute" : "静音") : (ctx.isEnglish ? "Unmute" : "取消静音"))
+            .accessibilityLabel(ctx.settings.volume > 0.01 ? (ctx.language.text("ui.controlBar.mute")) : (ctx.language.text("ui.controlBar.unmute")))
 
             SlimGoldSlider(
                 value: ctx.volumeBinding,
@@ -1655,14 +1658,14 @@ private struct WaveformProfile {
 private struct PedalLyreObserverView: View {
     @ObservedObject var hudState: PlaybackHudState
     let manualPedal: Bool
-    let isEnglish: Bool
+    let language: AppLanguage
     let compact: Bool
     let onManualPedalChange: (Bool) -> Void
 
     var body: some View {
         PedalLyreView(
             pedalActive: hudState.pedalActive || manualPedal,
-            isEnglish: isEnglish,
+            language: language,
             compact: compact,
             onManualPedalChange: onManualPedalChange
         )

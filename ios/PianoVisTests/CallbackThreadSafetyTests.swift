@@ -75,7 +75,7 @@ final class CallbackThreadSafetyTests: XCTestCase {
                 onBuiltInLibrarySynced: record,
                 onImportedMidiChanged: record,
                 onPreferencesMerged: { _ in record() },
-                onManualSyncCompleted: { _, _, _ in record() },
+                onManualSyncCompleted: { _, _ in record() },
                 onDemoLog: { _ in record() }
             ))
         }
@@ -89,7 +89,7 @@ final class CallbackThreadSafetyTests: XCTestCase {
                         let callbacks = manager.callbackSnapshotForTesting()
                         callbacks?.onBuiltInLibrarySynced()
                         callbacks?.onImportedMidiChanged()
-                        callbacks?.onManualSyncCompleted("完成", "Done", false)
+                        callbacks?.onManualSyncCompleted(LocalizedMessage("state.cloud.current", ["time": "12:00:00"]), false)
                     }
                 }
             }

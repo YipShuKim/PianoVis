@@ -126,7 +126,7 @@ final class CatalogOrderingTests: XCTestCase {
             sortBy: .popular,
             playCounts: ["c": 1],
             playSeconds: ["a": 12, "b": 45, "c": 11],
-            isEnglish: true
+            language: .english
         )
         XCTAssertEqual(ordered.map(\.id), ["c", "b", "a"])
     }
@@ -165,11 +165,11 @@ final class CatalogOrderingTests: XCTestCase {
             [littleStar, hiddenGem, furElise],
             sortBy: .popular,
             playCounts: [:],
-            isEnglish: false
+            language: .simplifiedChinese
         )
         XCTAssertEqual(unplayed.map(\.id), ["fur-elise", "little-star", "hidden-gem"])
 
-        let sections = CatalogOrdering.groupSections(unplayed, groupBy: .none, isEnglish: false)
+        let sections = CatalogOrdering.groupSections(unplayed, groupBy: .none, language: .simplifiedChinese)
         XCTAssertEqual(sections.count, 1)
         XCTAssertEqual(sections[0].title, "")
         XCTAssertEqual(sections[0].entries.map(\.id), ["fur-elise", "little-star", "hidden-gem"])
@@ -179,7 +179,7 @@ final class CatalogOrderingTests: XCTestCase {
             [furElise, littleStar, hiddenGem],
             sortBy: .popular,
             playCounts: ["hidden-gem": 5],
-            isEnglish: false
+            language: .simplifiedChinese
         )
         XCTAssertEqual(boosted.map(\.id), ["hidden-gem", "fur-elise", "little-star"])
     }
@@ -193,7 +193,7 @@ final class CatalogOrderingTests: XCTestCase {
             sortBy: .popular,
             playCounts: ["b": 1],
             lastPlayedAt: ["b": 100],
-            isEnglish: true
+            language: .english
         )
         XCTAssertEqual(res1.map(\.id), ["b", "a"])
 
@@ -204,7 +204,7 @@ final class CatalogOrderingTests: XCTestCase {
             sortBy: .popular,
             playCounts: ["b": 1, "c": 1],
             lastPlayedAt: ["b": 100, "c": 200],
-            isEnglish: true
+            language: .english
         )
         XCTAssertEqual(res2.map(\.id), ["c", "b"])
     }
@@ -215,10 +215,10 @@ final class CatalogOrderingTests: XCTestCase {
         let fMaj = makeEntry(id: "f", category: .classical, titleZh: "F 曲", titleEn: "F", composer: "Chopin", sharps: -1, popularityScore: 85)
         let all = [cMaj, gMaj, fMaj]
 
-        let keySections = CatalogOrdering.groupSections(all, groupBy: .key, isEnglish: false)
+        let keySections = CatalogOrdering.groupSections(all, groupBy: .key, language: .simplifiedChinese)
         XCTAssertEqual(keySections.map(\.id), ["key-natural", "key-sharp", "key-flat"])
 
-        let artistSections = CatalogOrdering.groupSections(all, groupBy: .artist, isEnglish: true)
+        let artistSections = CatalogOrdering.groupSections(all, groupBy: .artist, language: .english)
         XCTAssertEqual(artistSections.map(\.title), ["Chopin", "Bach"])
 
         let fallback = CatalogOrdering.filterAndSortEntries(
@@ -229,7 +229,7 @@ final class CatalogOrderingTests: XCTestCase {
             searchQuery: "Chopin",
             sortBy: .popular,
             playCounts: [:],
-            isEnglish: true
+            language: .english
         )
         XCTAssertTrue(fallback.isCrossCategoryFallback)
         XCTAssertEqual(fallback.entries.map(\.id), ["g", "f"])
@@ -279,7 +279,7 @@ final class CatalogOrderingTests: XCTestCase {
                 searchQuery: q,
                 sortBy: .popular,
                 playCounts: [:],
-                isEnglish: false,
+                language: .simplifiedChinese,
                 searchHaystacks: haystacks
             )
             lastCount = result.entries.count

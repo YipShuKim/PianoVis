@@ -5,9 +5,9 @@ import SQLite3
 public enum ICloudSyncState: Equatable, Sendable {
     case unavailable
     case idle
-    case syncing(progress: Double?, detailZh: String, detailEn: String)
+    case syncing(progress: Double?, message: LocalizedMessage)
     case synced(Date)
-    case error(String)
+    case error(LocalizedMessage)
 }
 
 public struct CloudLibraryState: Codable, Equatable, Sendable {
@@ -62,7 +62,7 @@ public struct CloudFavoriteRecord: Codable, Equatable, Sendable {
 public struct CloudPreferencesSnapshot: Sendable {
     public let settings: VisualizerSettings?
     public let settingsUpdatedAtMs: Int64
-    public let isEnglish: Bool?
+    public let language: AppLanguage?
     public let langUpdatedAtMs: Int64
     public let isDarkTheme: Bool?
     public let themeUpdatedAtMs: Int64
@@ -76,7 +76,7 @@ public struct ICloudSyncCallbacks: Sendable {
     public let onBuiltInLibrarySynced: @Sendable () -> Void
     public let onImportedMidiChanged: @Sendable () -> Void
     public let onPreferencesMerged: @Sendable (CloudPreferencesSnapshot) -> Void
-    public let onManualSyncCompleted: @Sendable (String, String, Bool) -> Void
+    public let onManualSyncCompleted: @Sendable (LocalizedMessage, Bool) -> Void
     public let onDemoLog: @Sendable (String) -> Void
 
     public init(
@@ -85,7 +85,7 @@ public struct ICloudSyncCallbacks: Sendable {
         onBuiltInLibrarySynced: @escaping @Sendable () -> Void,
         onImportedMidiChanged: @escaping @Sendable () -> Void,
         onPreferencesMerged: @escaping @Sendable (CloudPreferencesSnapshot) -> Void,
-        onManualSyncCompleted: @escaping @Sendable (String, String, Bool) -> Void = { _, _, _ in },
+        onManualSyncCompleted: @escaping @Sendable (LocalizedMessage, Bool) -> Void = { _, _ in },
         onDemoLog: @escaping @Sendable (String) -> Void = { _ in }
     ) {
         self.onStateChanged = onStateChanged
@@ -131,6 +131,38 @@ private struct LegacyMigrationOutcome {
 private struct CloudKVEnvelope<T: Codable>: Codable {
     let value: T
     let updatedAtMs: Int64
+}
+
+
+/// Reads the former Boolean value and legacy language strings, but always writes BCP 47.
+struct CloudLanguagePreference: Codable, Equatable {
+    let language: AppLanguage
+    let updatedAtMs: Int64
+
+    private enum CodingKeys: String, CodingKey { case value, updatedAtMs }
+
+    init(language: AppLanguage, updatedAtMs: Int64) {
+        self.language = language
+        self.updatedAtMs = updatedAtMs
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        updatedAtMs = try values.decode(Int64.self, forKey: .updatedAtMs)
+        if let raw = try? values.decode(String.self, forKey: .value), let normalized = AppLanguage.normalize(raw) {
+            language = normalized
+        } else if let legacy = try? values.decode(Bool.self, forKey: .value) {
+            language = legacy ? .english : .simplifiedChinese
+        } else {
+            throw DecodingError.dataCorruptedError(forKey: .value, in: values, debugDescription: "Unsupported language preference")
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(language.rawValue, forKey: .value)
+        try values.encode(updatedAtMs, forKey: .updatedAtMs)
+    }
 }
 
 private struct DropFileFingerprint: Codable, Equatable {
@@ -282,7 +314,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
                 SongDatabase.setExternalLibraryBackupExclusion(false)
                 return
             }
-            self.emitState(.syncing(progress: 0.15, detailZh: "正在上传曲库到 iCloud…", detailEn: "Uploading library to iCloud..."))
+            self.emitState(.syncing(progress: 0.15, message: LocalizedMessage("state.cloud.uploading")))
             do {
                 try self.uploadExternalLibrarySnapshot(
                     syncDataURL: roots.syncDataURL,
@@ -295,7 +327,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
                 self.emitDemoLog("action=pushLibrary status=ok mode=external songs=\(info.songCount) digest=\(info.contentDigest.prefix(12))")
             } catch {
                 SongDatabase.setExternalLibraryBackupExclusion(false)
-                self.emitState(.error(error.localizedDescription))
+                self.emitState(.error(LocalizedMessage("state.cloud.failed")))
                 self.emitDemoLog("action=pushLibrary status=error error=\"\(Self.safeLogText(error.localizedDescription))\"")
             }
         }
@@ -309,7 +341,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
                   let roots = self.ensureReadyCloudRoots() else {
                 return
             }
-            self.emitState(.syncing(progress: 0.3, detailZh: "正在同步恢复内置曲库…", detailEn: "Syncing reset to built-in library..."))
+            self.emitState(.syncing(progress: 0.3, message: LocalizedMessage("state.cloud.restoring")))
             do {
                 let libraryDir = roots.syncDataURL.appendingPathComponent("Library", isDirectory: true)
                 try FileManager.default.createDirectory(at: libraryDir, withIntermediateDirectories: true)
@@ -336,7 +368,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
                 self.markSyncedNow()
                 self.emitDemoLog("action=pushReset status=ok mode=builtin revision=\(nextRev) songs=\(info.songCount)")
             } catch {
-                self.emitState(.error(error.localizedDescription))
+                self.emitState(.error(LocalizedMessage("state.cloud.failed")))
                 self.emitDemoLog("action=pushReset status=error error=\"\(Self.safeLogText(error.localizedDescription))\"")
             }
         }
@@ -406,12 +438,17 @@ public final class ICloudSyncManager: @unchecked Sendable {
         }
     }
 
-    public func pushLanguage(isEnglish: Bool) {
-        let nowMs = Self.nowMilliseconds()
-        UserDefaults.standard.set(nowMs, forKey: Self.langUpdatedAtKey)
+    public func pushLanguage(_ language: AppLanguage) {
+        lock.lock()
+        let defaults = UserDefaults.standard
+        let previous = (defaults.object(forKey: Self.langUpdatedAtKey) as? NSNumber)?.int64Value ?? 0
+        let nowMs = max(Self.nowMilliseconds(), previous + 1)
+        defaults.set(language.rawValue, forKey: "pianovis.lang.v1")
+        defaults.set(nowMs, forKey: Self.langUpdatedAtKey)
+        lock.unlock()
         workQueue.async { [weak self] in
             guard let self, self.isReadyForKV() else { return }
-            let envelope = CloudKVEnvelope(value: isEnglish, updatedAtMs: nowMs)
+            let envelope = CloudLanguagePreference(language: language, updatedAtMs: nowMs)
             if let data = try? JSONEncoder().encode(envelope) {
                 self.kvSetData(data, forKey: Self.kvLangKey)
                 self.kvSynchronize()
@@ -489,7 +526,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
                     withIntermediateDirectories: true
                 )
             } catch {
-                emitState(.error(error.localizedDescription))
+                emitState(.error(LocalizedMessage("state.cloud.failed")))
                 return
             }
 
@@ -710,8 +747,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
         if let pendingProgress, pendingProgress < 0.999 {
             emitState(.syncing(
                 progress: pendingProgress,
-                detailZh: "正在从 iCloud 下载…",
-                detailEn: "Downloading from iCloud..."
+                message: LocalizedMessage("state.cloud.downloading")
             ))
         }
 
@@ -762,14 +798,12 @@ public final class ICloudSyncManager: @unchecked Sendable {
         }
 
         if !currentlyAvailable {
-            emitState(.syncing(progress: nil, detailZh: "正在检测 iCloud 云盘…", detailEn: "Checking iCloud Drive..."))
+            emitState(.syncing(progress: nil, message: LocalizedMessage("state.cloud.checkingDrive")))
             let recovered = !currentlyDemo && probeAndInitializeRealICloudContainer()
             if !recovered {
                 ensureMinimumManualSyncDuration(startTime: startTime)
                 emitState(.unavailable)
-                let zh = "未检测到可用的 iCloud 云盘，请在系统「设置 → Apple ID → iCloud → iCloud 云盘」中开启同步。"
-                let en = "iCloud Drive is unavailable. Please enable iCloud Drive in Settings → Apple ID → iCloud → iCloud Drive."
-                callbacks?.onManualSyncCompleted(zh, en, true)
+                callbacks?.onManualSyncCompleted(LocalizedMessage("state.cloud.unavailable"), true)
                 emitDemoLog("action=manualSync status=unavailable")
                 return
             }
@@ -779,15 +813,13 @@ public final class ICloudSyncManager: @unchecked Sendable {
             if isManual {
                 ensureMinimumManualSyncDuration(startTime: startTime)
                 emitState(.unavailable)
-                let zh = "未检测到可用的 iCloud 云盘，请在系统「设置 → Apple ID → iCloud → iCloud 云盘」中开启同步。"
-                let en = "iCloud Drive is unavailable. Please enable iCloud Drive in Settings → Apple ID → iCloud → iCloud Drive."
-                callbacks?.onManualSyncCompleted(zh, en, true)
+                callbacks?.onManualSyncCompleted(LocalizedMessage("state.cloud.unavailable"), true)
                 emitDemoLog("action=manualSync status=unavailable")
             }
             return
         }
 
-        emitState(.syncing(progress: nil, detailZh: "正在与 iCloud 同步…", detailEn: "Syncing with iCloud..."))
+        emitState(.syncing(progress: nil, message: LocalizedMessage("state.cloud.syncing")))
 
         if isManual && !isDemoContainer {
             NSUbiquitousKeyValueStore.default.synchronize()
@@ -845,8 +877,8 @@ public final class ICloudSyncManager: @unchecked Sendable {
                 pendingDownloadOriginWasManual = true
             }
 
-            let namesZh = Self.formatPendingFileList(pendingDownloads, isEnglish: false)
-            let namesEn = Self.formatPendingFileList(pendingDownloads, isEnglish: true)
+            let fileNames = pendingDownloads.prefix(2).joined(separator: ", ")
+                + (pendingDownloads.count > 2 ? " … (+\(pendingDownloads.count - 2))" : "")
             let timeText = Self.formatTimeHMS(Date())
 
             if pendingDownloadRetryCount < Self.maxPendingDownloadRetries {
@@ -859,13 +891,10 @@ public final class ICloudSyncManager: @unchecked Sendable {
 
                 emitState(.syncing(
                     progress: nil,
-                    detailZh: "正在从 iCloud 下载：\(namesZh)…",
-                    detailEn: "Downloading from iCloud: \(namesEn)..."
+                    message: LocalizedMessage("state.cloud.downloadingFiles", ["files": fileNames])
                 ))
                 if isManual {
-                    let zh = "已请求从 iCloud 下载：\(namesZh)，下载完成后将自动导入（\(timeText)）"
-                    let en = "Downloading from iCloud: \(namesEn). Import will finish automatically (\(timeText))."
-                    callbacks?.onManualSyncCompleted(zh, en, false)
+                    callbacks?.onManualSyncCompleted(LocalizedMessage("state.cloud.downloadRequested", ["files": fileNames, "time": timeText]), false)
                     emitDemoLog("action=manualSync status=downloading files=\(pendingDownloads.joined(separator: ","))")
                 }
             } else {
@@ -878,9 +907,7 @@ public final class ICloudSyncManager: @unchecked Sendable {
                     emitState(.idle)
                 }
                 if notifyManual {
-                    let zh = "iCloud 仍在后台下载：\(namesZh)，完成后将自动导入（\(timeText)）"
-                    let en = "iCloud is still downloading in the background: \(namesEn). It will import automatically once ready (\(timeText))."
-                    callbacks?.onManualSyncCompleted(zh, en, false)
+                    callbacks?.onManualSyncCompleted(LocalizedMessage("state.cloud.downloadDeferred", ["files": fileNames, "time": timeText]), false)
                     emitDemoLog("action=manualSync status=downloadingDeferred files=\(pendingDownloads.joined(separator: ","))")
                 }
             }
@@ -894,11 +921,9 @@ public final class ICloudSyncManager: @unchecked Sendable {
         pendingDownloadOriginWasManual = false
 
         if let hadError {
-            emitState(.error(hadError))
+            emitState(.error(LocalizedMessage("state.cloud.failed")))
             if notifyManual {
-                let zh = "同步失败：\(hadError)"
-                let en = "Sync failed: \(hadError)"
-                callbacks?.onManualSyncCompleted(zh, en, true)
+                callbacks?.onManualSyncCompleted(LocalizedMessage("state.cloud.failed"), true)
                 emitDemoLog("action=manualSync status=error error=\"\(Self.safeLogText(hadError))\"")
             }
             return
@@ -907,15 +932,15 @@ public final class ICloudSyncManager: @unchecked Sendable {
         let syncedDate = markSyncedNow()
         if notifyManual {
             let timeText = Self.formatTimeHMS(syncedDate)
-            let (zh, en) = Self.buildManualSyncSummary(
+            let message = Self.buildManualSyncSummary(
                 externalOutcome: externalOutcome,
                 midiOutcome: midiOutcome,
                 dropOutcome: dropOutcome,
                 timeText: timeText
             )
-            callbacks?.onManualSyncCompleted(zh, en, false)
+            callbacks?.onManualSyncCompleted(message, false)
             emitDemoLog(
-                "action=manualSync status=ok droppedLibs=\(dropOutcome.importedLibraries.count) droppedMidi=\(dropOutcome.importedMidiCount) midiPulled=\(midiOutcome.pulledCount) midiPushed=\(midiOutcome.pushedCount) summary=\"\(Self.safeLogText(en))\""
+                "action=manualSync status=ok droppedLibs=\(dropOutcome.importedLibraries.count) droppedMidi=\(dropOutcome.importedMidiCount) midiPulled=\(midiOutcome.pulledCount) midiPushed=\(midiOutcome.pushedCount) summary=\"\(Self.safeLogText(message.text(language: .english)))\""
             )
         }
     }
@@ -1247,12 +1272,12 @@ public final class ICloudSyncManager: @unchecked Sendable {
         let remoteFileURL = libraryDir.appendingPathComponent(fileName)
 
         guard ensureUbiquitousFileDownloaded(at: remoteFileURL) else {
-            emitState(.syncing(progress: 0.1, detailZh: "正在等待 iCloud 下载曲库…", detailEn: "Waiting for iCloud library download..."))
+            emitState(.syncing(progress: 0.1, message: LocalizedMessage("state.cloud.waiting")))
             emitDemoLog("action=syncLibrary direction=waitingDownload file=\(fileName)")
             return .waitingDownload(fileName: fileName)
         }
 
-        emitState(.syncing(progress: 0.7, detailZh: "正在校验并应用 iCloud 曲库…", detailEn: "Validating and installing iCloud library..."))
+        emitState(.syncing(progress: 0.7, message: LocalizedMessage("state.cloud.installing")))
 
         let tempCopyURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("pianovis-cloud-pull-\(UUID().uuidString).sqlite")
@@ -1577,22 +1602,20 @@ public final class ICloudSyncManager: @unchecked Sendable {
             }
         }
 
-        // 2. Language (newest timestamp wins)
-        var resolvedLang: Bool?
+        // 2. Language (newest timestamp wins, including legacy Boolean envelopes)
+        let remoteLanguageData = kvData(forKey: Self.kvLangKey)
+        lock.lock()
         let localLangTs = (defaults.object(forKey: Self.langUpdatedAtKey) as? NSNumber)?.int64Value ?? 0
-        var resolvedLangTs = localLangTs
-        if let remoteData = kvData(forKey: Self.kvLangKey),
-           let remoteEnv = try? decoder.decode(CloudKVEnvelope<Bool>.self, from: remoteData) {
-            if remoteEnv.updatedAtMs > localLangTs {
-                resolvedLang = remoteEnv.value
-                resolvedLangTs = remoteEnv.updatedAtMs
-                defaults.set(remoteEnv.updatedAtMs, forKey: Self.langUpdatedAtKey)
-            }
-        } else if let storedLang = defaults.string(forKey: "pianovis.lang.v1") {
-            let env = CloudKVEnvelope(value: storedLang == "en", updatedAtMs: max(localLangTs, 1))
-            if let encoded = try? encoder.encode(env) {
-                kvSetData(encoded, forKey: Self.kvLangKey)
-            }
+        let preference = Self.mergeLanguagePreference(
+            localLanguage: defaults.string(forKey: "pianovis.lang.v1"),
+            localUpdatedAtMs: localLangTs,
+            remoteData: remoteLanguageData
+        )
+        defaults.set(preference.language.rawValue, forKey: "pianovis.lang.v1")
+        defaults.set(preference.updatedAtMs, forKey: Self.langUpdatedAtKey)
+        lock.unlock()
+        if let encoded = try? encoder.encode(preference) {
+            kvSetData(encoded, forKey: Self.kvLangKey)
         }
 
         // 3. Theme (newest timestamp wins)
@@ -1633,8 +1656,8 @@ public final class ICloudSyncManager: @unchecked Sendable {
         let snapshot = CloudPreferencesSnapshot(
             settings: resolvedSettings,
             settingsUpdatedAtMs: resolvedSettingsTs,
-            isEnglish: resolvedLang,
-            langUpdatedAtMs: resolvedLangTs,
+            language: preference.language,
+            langUpdatedAtMs: preference.updatedAtMs,
             isDarkTheme: resolvedTheme,
             themeUpdatedAtMs: resolvedThemeTs,
             playCounts: mergedCounts,
@@ -1976,14 +1999,6 @@ public final class ICloudSyncManager: @unchecked Sendable {
         }
     }
 
-    private static func formatPendingFileList(_ files: [String], isEnglish: Bool) -> String {
-        if files.count <= 2 {
-            return files.joined(separator: isEnglish ? ", " : "、")
-        }
-        let head = files.prefix(2).joined(separator: isEnglish ? ", " : "、")
-        return isEnglish ? "\(head) and \(files.count - 2) more" : "\(head) 等 \(files.count) 个文件"
-    }
-
     private static func formatTimeHMS(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm:ss"
@@ -1995,58 +2010,43 @@ public final class ICloudSyncManager: @unchecked Sendable {
         midiOutcome: MidiSyncOutcome,
         dropOutcome: DropScanOutcome,
         timeText: String
-    ) -> (zh: String, en: String) {
-        if let lastDropped = dropOutcome.importedLibraries.last {
-            if dropOutcome.deduplicatedDropCount > 0 {
-                return (
-                    "已从 iCloud 云盘导入「\(lastDropped.packNameZh)」（共 \(lastDropped.totalSongCount) 首），并已收纳至 iCloud 同步空间（不重复占用云盘）",
-                    "Imported \(lastDropped.packNameEn) from iCloud Drive (\(lastDropped.totalSongCount) pieces) and moved to iCloud sync storage."
-                )
-            }
-            return (
-                "已从 iCloud 云盘导入「\(lastDropped.packNameZh)」（共 \(lastDropped.totalSongCount) 首，\(timeText)）",
-                "Imported \(lastDropped.packNameEn) from iCloud Drive (\(lastDropped.totalSongCount) pieces, \(timeText))."
-            )
+    ) -> LocalizedMessage {
+        if let result = dropOutcome.importedLibraries.last {
+            let key = dropOutcome.deduplicatedDropCount > 0 ? "state.cloud.importedMoved" : "state.cloud.imported"
+            return LocalizedMessage(key, ["count": String(result.totalSongCount), "time": timeText],
+                                    localizedArguments: ["name": [.simplifiedChinese: result.packNameZh, .english: result.packNameEn]])
         }
         if dropOutcome.deduplicatedDropCount > 0 {
-            return (
-                "同步完成，已清理云盘中 \(dropOutcome.deduplicatedDropCount) 份重复曲库副本（\(timeText)）",
-                "Sync complete: removed \(dropOutcome.deduplicatedDropCount) duplicate library copy from iCloud Drive (\(timeText))."
-            )
+            return LocalizedMessage("state.cloud.deduplicated", ["count": String(dropOutcome.deduplicatedDropCount), "time": timeText])
         }
         switch externalOutcome {
         case .pulled(let result):
-            return (
-                "已从 iCloud 同步「\(result.packNameZh)」（共 \(result.totalSongCount) 首，\(timeText)）",
-                "Synced \(result.packNameEn) from iCloud (\(result.totalSongCount) pieces, \(timeText))."
-            )
+            return LocalizedMessage("state.cloud.pulled", ["count": String(result.totalSongCount)],
+                                    localizedArguments: ["name": [.simplifiedChinese: result.packNameZh, .english: result.packNameEn]])
         case .uploaded(let count, let nameZh, let nameEn):
-            return (
-                "已将「\(nameZh)」上传至 iCloud（共 \(count) 首，\(timeText)）",
-                "Uploaded \(nameEn) to iCloud (\(count) pieces, \(timeText))."
-            )
+            return LocalizedMessage("state.cloud.uploaded", ["count": String(count), "time": timeText],
+                                    localizedArguments: ["name": [.simplifiedChinese: nameZh, .english: nameEn]])
         case .resetToBuiltIn(let count):
-            return (
-                "已从 iCloud 同步恢复内置曲库（共 \(count) 首，\(timeText)）",
-                "Synced reset to built-in library from iCloud (\(count) pieces, \(timeText))."
-            )
+            return LocalizedMessage("state.cloud.reset", ["count": String(count)])
         case .none, .waitingDownload:
             break
         }
-        let totalMidiChanges = dropOutcome.importedMidiCount
-            + midiOutcome.pulledCount
-            + midiOutcome.pushedCount
-            + midiOutcome.deletedLocalCount
-        if totalMidiChanges > 0 {
-            return (
-                "同步完成，已更新 \(totalMidiChanges) 首 MIDI 曲谱（\(timeText)）",
-                "Sync complete: updated \(totalMidiChanges) MIDI piece(s) (\(timeText))."
-            )
+        let changes = dropOutcome.importedMidiCount + midiOutcome.pulledCount
+            + midiOutcome.pushedCount + midiOutcome.deletedLocalCount
+        if changes > 0 {
+            return LocalizedMessage("state.cloud.midiUpdated", ["count": String(changes), "time": timeText])
         }
-        return (
-            "同步完成，曲库与设置已是最新（\(timeText)）",
-            "Sync complete: library and settings are up to date (\(timeText))."
-        )
+        return LocalizedMessage("state.cloud.current", ["time": timeText])
+    }
+
+    static func mergeLanguagePreference(localLanguage: String?, localUpdatedAtMs: Int64,
+                                        remoteData: Data?) -> CloudLanguagePreference {
+        let local = CloudLanguagePreference(language: AppLanguage.normalize(localLanguage) ?? AppLanguage.detect(),
+                                            updatedAtMs: max(localUpdatedAtMs, 1))
+        guard let remoteData,
+              let remote = try? JSONDecoder().decode(CloudLanguagePreference.self, from: remoteData),
+              remote.updatedAtMs > localUpdatedAtMs else { return local }
+        return remote
     }
 
     private func emitState(_ state: ICloudSyncState) {

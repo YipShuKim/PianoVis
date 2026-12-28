@@ -40,7 +40,12 @@ public struct LibraryInfo: Hashable, Sendable {
     public let packs: [LibraryPackRecord]
     public let sources: [LibrarySourceRecord]
 
-    public func displayName(isEnglish: Bool) -> String { isEnglish ? nameEn : nameZh }
+    public func displayName(language: AppLanguage) -> String {
+        if !isExternalLibrary { return language.text("native.builtInLibrary") }
+        let candidates = language == .simplifiedChinese ? [nameZh, nameEn] : [nameEn, nameZh]
+        return candidates.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            ?? language.text("native.importedLibrary")
+    }
     public var isPublicDomainOnly: Bool { edition == "public-domain" && !isExternalLibrary }
 }
 

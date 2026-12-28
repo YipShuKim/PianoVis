@@ -11,14 +11,8 @@ enum HomeGroupBy: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    func label(isEnglish: Bool) -> String {
-        switch self {
-        case .none: return isEnglish ? "Unified" : "不分区"
-        case .category: return isEnglish ? "By Category" : "按类型分区"
-        case .difficulty: return isEnglish ? "By Difficulty" : "按难度分区"
-        case .key: return isEnglish ? "By Key" : "按调号分区"
-        case .artist: return isEnglish ? "By Artist" : "按作曲家分区"
-        }
+    func label(language: AppLanguage) -> String {
+        language.text("ui.home.groupModes.\(rawValue)")
     }
 }
 
@@ -30,13 +24,8 @@ enum HomeKeyFilter: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    func label(isEnglish: Bool) -> String {
-        switch self {
-        case .all: return isEnglish ? "All Keys" : "全部调号"
-        case .natural: return "C / a"
-        case .sharp: return isEnglish ? "Sharps ♯" : "升号 ♯"
-        case .flat: return isEnglish ? "Flats ♭" : "降号 ♭"
-        }
+    func label(language: AppLanguage) -> String {
+        language.text("ui.home.keyFilters.\(rawValue)")
     }
 }
 
@@ -51,16 +40,18 @@ enum HomeSortBy: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    func label(isEnglish: Bool) -> String {
+    func label(language: AppLanguage) -> String {
+        let key: String
         switch self {
-        case .popular: return isEnglish ? "Popular" : "热度优先"
-        case .difficultyAsc: return isEnglish ? "Easy → Hard" : "难度从易到难"
-        case .difficultyDesc: return isEnglish ? "Hard → Easy" : "难度从难到易"
-        case .durationAsc: return isEnglish ? "Short → Long" : "时长从短到长"
-        case .durationDesc: return isEnglish ? "Long → Short" : "时长从长到短"
-        case .bpmDesc: return isEnglish ? "Fast → Slow" : "速度从快到慢"
-        case .title: return isEnglish ? "Title A–Z" : "曲名排序"
+        case .popular: key = "popular"
+        case .difficultyAsc: key = "difficulty-asc"
+        case .difficultyDesc: key = "difficulty-desc"
+        case .durationAsc: key = "duration-asc"
+        case .durationDesc: key = "duration-desc"
+        case .bpmDesc: key = "bpm-desc"
+        case .title: key = "title"
         }
+        return language.text("ui.home.sortModes.\(key)")
     }
 }
 
@@ -75,6 +66,7 @@ struct HomeSectionGroup: Identifiable {
 final class AppViewModel: ObservableObject {
     private static let settingsStorageKey = "pianovis.settings.v1"
     private static let langStorageKey = "pianovis.lang.v1"
+    private static let langUpdatedAtStorageKey = "pianovis.lang.updatedAtMs.v1"
     private static let themeStorageKey = "pianovis.theme.v1"
     private static let playCountsStorageKey = "pianovis.playCounts.v1"
     private static let playSecondsStorageKey = "pianovis.playSeconds.v1"
@@ -85,9 +77,13 @@ final class AppViewModel: ObservableObject {
     @Published private(set) var favoriteSongIds: Set<String>
 
     @Published var settings: VisualizerSettings
-    @Published var isEnglish: Bool {
+    @Published var language: AppLanguage {
         didSet {
-            if oldValue != isEnglish { rebuildHomeArtists() }
+            guard oldValue != language else { return }
+            defaults.set(language.rawValue, forKey: Self.langStorageKey)
+            rebuildHomeArtists()
+            refreshLocalizedMessages()
+            syncNowPlaying()
         }
     }
     @Published var isDarkTheme: Bool
@@ -174,7 +170,10 @@ final class AppViewModel: ObservableObject {
 
     private var didHandleLaunchArgs = false
     private var activeLibraryImportTask: Task<Void, Never>? = nil
-    private var iCloudManualFeedbackPair: (zh: String, en: String)? = nil
+    private var iCloudManualFeedbackMessage: LocalizedMessage?
+    private var libraryBannerDescriptor: LocalizedMessage?
+    private var loadErrorDescriptor: LocalizedMessage?
+    private var libraryImportStatusKey: String?
     private var songLoadTask: Task<Void, Never>?
     private var autoPlayTask: Task<Void, Never>? = nil
     private var autoAdvanceTask: Task<Void, Never>? = nil
@@ -207,12 +206,10 @@ final class AppViewModel: ObservableObject {
             self.settings = VisualizerSettings.defaultSettings
         }
 
-        if let storedLang = defaults.string(forKey: Self.langStorageKey) {
-            self.isEnglish = (storedLang == "en")
-        } else {
-            let preferred = Locale.preferredLanguages.first ?? "zh"
-            self.isEnglish = !preferred.hasPrefix("zh")
-        }
+        let initialLanguage = AppLanguage.normalize(defaults.string(forKey: Self.langStorageKey))
+            ?? AppLanguage.detect()
+        self.language = initialLanguage
+        defaults.set(initialLanguage.rawValue, forKey: Self.langStorageKey)
 
         if let storedTheme = defaults.string(forKey: Self.themeStorageKey) {
             self.isDarkTheme = (storedTheme != "light")
@@ -402,7 +399,7 @@ final class AppViewModel: ObservableObject {
             song: song,
             snapshot: playbackEngine.snapshot,
             playlistState: playlistState,
-            isEnglish: isEnglish
+            language: language
         )
     }
 
@@ -465,9 +462,8 @@ final class AppViewModel: ObservableObject {
                     guard let self else { return }
                     await self.reloadCatalogAfterLibraryChange()
                     let count = self.libraryInfo?.songCount ?? result.totalSongCount
-                    self.libraryBannerMessage = self.isEnglish
-                        ? "Synced \(result.packNameEn) from iCloud (\(count) pieces)."
-                        : "已从 iCloud 自动同步 \(result.packNameZh)（共 \(count) 首）。"
+                    self.showLibraryBanner(LocalizedMessage("state.cloud.pulled", ["count": String(count)],
+                        localizedArguments: ["name": [.simplifiedChinese: result.packNameZh, .english: result.packNameEn]]))
                 }
             },
             onBuiltInLibrarySynced: { [weak self] in
@@ -475,9 +471,7 @@ final class AppViewModel: ObservableObject {
                     guard let self else { return }
                     await self.reloadCatalogAfterLibraryChange()
                     let count = self.libraryInfo?.songCount ?? self.catalogEntries.count
-                    self.libraryBannerMessage = self.isEnglish
-                        ? "Synced reset to built-in library from iCloud (\(count) pieces)."
-                        : "已从 iCloud 同步恢复内置曲库（共 \(count) 首）。"
+                    self.showLibraryBanner(LocalizedMessage("state.cloud.reset", ["count": String(count)]))
                 }
             },
             onImportedMidiChanged: { [weak self] in
@@ -494,10 +488,7 @@ final class AppViewModel: ObservableObject {
                         self.settings = remoteSettings
                         self.persistSettings(pushToCloud: false)
                     }
-                    if let remoteEnglish = snapshot.isEnglish, remoteEnglish != self.isEnglish {
-                        self.isEnglish = remoteEnglish
-                        self.defaults.set(remoteEnglish ? "en" : "zh", forKey: Self.langStorageKey)
-                    }
+                    self.applyCloudLanguage(snapshot.language, updatedAtMs: snapshot.langUpdatedAtMs)
                     if let remoteDark = snapshot.isDarkTheme, remoteDark != self.isDarkTheme {
                         self.isDarkTheme = remoteDark
                         self.defaults.set(remoteDark ? "dark" : "light", forKey: Self.themeStorageKey)
@@ -510,11 +501,11 @@ final class AppViewModel: ObservableObject {
                     }
                 }
             },
-            onManualSyncCompleted: { [weak self] zhMessage, enMessage, isError in
+            onManualSyncCompleted: { [weak self] message, isError in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
-                    self.iCloudManualFeedbackPair = (zh: zhMessage, en: enMessage)
-                    self.iCloudManualFeedback = self.isEnglish ? enMessage : zhMessage
+                    self.iCloudManualFeedbackMessage = message
+                    self.iCloudManualFeedback = message.text(language: self.language)
                     self.iCloudManualFeedbackIsError = isError
                 }
             },
@@ -536,13 +527,12 @@ final class AppViewModel: ObservableObject {
     }
 
     func triggerICloudSyncNow() {
-        iCloudManualFeedbackPair = nil
+        iCloudManualFeedbackMessage = nil
         iCloudManualFeedback = nil
         iCloudManualFeedbackIsError = false
         iCloudSyncState = .syncing(
             progress: nil,
-            detailZh: "正在检查 iCloud 同步…",
-            detailEn: "Checking iCloud sync..."
+            message: LocalizedMessage("state.cloud.checking")
         )
         ICloudSyncManager.shared.triggerManualSync()
     }
@@ -565,9 +555,7 @@ final class AppViewModel: ObservableObject {
                 HapticsManager.light()
             } catch {
                 isExportingLibrary = false
-                loadError = isEnglish
-                    ? "Failed to export library: \(error.localizedDescription)"
-                    : "导出曲库失败：\(error.localizedDescription)"
+                reportError(LocalizedMessage("state.error.exportLibrary"))
             }
         }
     }
@@ -619,7 +607,7 @@ final class AppViewModel: ObservableObject {
     private func rebuildHomeArtists(resetSelection: Bool = false) {
         if let category = selectedCategory, category != .beginner {
             homeArtistFacets = CatalogOrdering.composerFacets(
-                for: catalogEntries, isEnglish: isEnglish, homeCategory: category
+                for: catalogEntries, language: language, homeCategory: category
             )
         } else {
             homeArtistFacets = []
@@ -643,7 +631,7 @@ final class AppViewModel: ObservableObject {
             playCounts: playCounts,
             playSeconds: playSeconds,
             lastPlayedAt: playLastPlayedAt,
-            isEnglish: isEnglish,
+            language: language,
             searchHaystacks: searchHaystacks,
             artistSongIDs: selectedArtist?.songIDs
         )
@@ -652,7 +640,7 @@ final class AppViewModel: ObservableObject {
         groupedSections = CatalogOrdering.groupSections(
             result.entries,
             groupBy: groupBy,
-            isEnglish: isEnglish
+            language: language
         )
     }
 
@@ -682,7 +670,7 @@ final class AppViewModel: ObservableObject {
 
     private func performImportLibraryFile(from url: URL, mode: LibraryImportMode) async {
         isImportingLibrary = true
-        libraryImportStatusText = isEnglish ? "Validating & importing library..." : "正在校验并导入曲库…"
+        setLibraryImportStatus("state.library.importing")
         loadError = nil
         libraryBannerMessage = nil
         defer {
@@ -728,7 +716,7 @@ final class AppViewModel: ObservableObject {
                 return try LibraryManager.shared.importLocalFile(from: stagedURL, mode: mode)
             }.value
             await reloadCatalogAfterLibraryChange()
-            libraryBannerMessage = formatImportSuccessMessage(result)
+            showLibraryBanner(formatImportSuccessMessage(result))
             if let info = libraryInfo, info.isExternalLibrary {
                 ICloudSyncManager.shared.pushExternalLibraryState(
                     activeDBURL: SongDatabase.externalLibraryDatabaseURL(),
@@ -749,7 +737,7 @@ final class AppViewModel: ObservableObject {
             )
             #endif
         } catch {
-            loadError = formatLibraryError(error)
+            reportError(formatLibraryError(error))
             #if DEBUG
             printDemoLibraryLog(
                 action: "importFile",
@@ -767,7 +755,7 @@ final class AppViewModel: ObservableObject {
 
     private func performResetToBuiltInLibrary() async {
         isImportingLibrary = true
-        libraryImportStatusText = isEnglish ? "Restoring built-in library..." : "正在恢复内置曲库…"
+        setLibraryImportStatus("state.library.restoring")
         loadError = nil
         libraryBannerMessage = nil
         defer {
@@ -782,9 +770,7 @@ final class AppViewModel: ObservableObject {
             }.value
             await reloadCatalogAfterLibraryChange()
             let count = libraryInfo?.songCount ?? catalogEntries.count
-            libraryBannerMessage = isEnglish
-                ? "Restored built-in library (\(count) pieces)."
-                : "已恢复内置曲库（共 \(count) 首）。"
+            showLibraryBanner(LocalizedMessage("state.library.restored", ["count": String(count)]))
             if let info = libraryInfo {
                 ICloudSyncManager.shared.pushBuiltInResetState(info: info)
             }
@@ -801,9 +787,7 @@ final class AppViewModel: ObservableObject {
             )
             #endif
         } catch {
-            loadError = isEnglish
-                ? "Failed to reset library: \(error.localizedDescription)"
-                : "恢复内置曲库失败：\(error.localizedDescription)"
+            reportError(LocalizedMessage("state.error.resetLibrary"))
             #if DEBUG
             printDemoLibraryLog(
                 action: "reset",
@@ -819,40 +803,52 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    private func formatLibraryError(_ error: Error) -> String {
-        if let libError = error as? LibraryManagerError {
-            if isEnglish {
-                return "Failed to import library: \(libError.localizedDescription)"
+    private func formatLibraryError(_ error: Error) -> LocalizedMessage {
+        let key: String
+        if let libraryError = error as? LibraryManagerError {
+            switch libraryError {
+            case .invalidFile: key = "state.error.invalidLibrary"
+            case .unsupportedSchema: key = "state.error.unsupportedLibrary"
+            case .sqliteFailed: key = "state.error.readLibrary"
+            case .baseDatabaseMissing: key = "state.error.missingLibrary"
             }
-            let prefix = "导入曲库失败"
-            switch libError {
-            case .invalidFile(let detail):
-                return "\(prefix)：曲库文件无效或已损坏（\(detail)）。"
-            case .unsupportedSchema(let detail):
-                return "\(prefix)：不支持的曲库格式版本（\(detail)）。"
-            case .sqliteFailed(let detail):
-                return "\(prefix)：曲库读取异常（\(detail)）。"
-            case .baseDatabaseMissing:
-                return "\(prefix)：内置曲库不可用，无法执行合并。"
-            }
+        } else {
+            key = "state.error.importLibrary"
         }
-        if isEnglish {
-            return "Failed to import library: \(error.localizedDescription)"
-        }
-        return "导入曲库失败：\(error.localizedDescription)"
+        return LocalizedMessage(key)
     }
 
-    private func formatImportSuccessMessage(_ result: LibraryImportResult) -> String {
-        let packName = isEnglish ? result.packNameEn : result.packNameZh
-        switch result.appliedMode {
-        case .replace, .auto:
-            return isEnglish
-                ? "Loaded \(packName) (\(result.totalSongCount) pieces)."
-                : "已切换到 \(packName)（共 \(result.totalSongCount) 首）。"
-        case .merge:
-            return isEnglish
-                ? "Merged \(packName): +\(result.addedCount) added, \(result.updatedCount) updated, \(result.skippedDuplicateCount) skipped (\(result.totalSongCount) total)."
-                : "已合并 \(packName)：新增 \(result.addedCount) 首，更新 \(result.updatedCount) 首，跳过重复 \(result.skippedDuplicateCount) 首（共 \(result.totalSongCount) 首）。"
+    private func formatImportSuccessMessage(_ result: LibraryImportResult) -> LocalizedMessage {
+        let key = result.appliedMode == .merge ? "state.library.merged" : "state.library.loaded"
+        return LocalizedMessage(key, ["count": String(result.totalSongCount),
+                                      "added": String(result.addedCount), "updated": String(result.updatedCount),
+                                      "skipped": String(result.skippedDuplicateCount)],
+                                localizedArguments: ["name": [.simplifiedChinese: result.packNameZh, .english: result.packNameEn]])
+    }
+
+    func reportError(_ message: LocalizedMessage) {
+        loadErrorDescriptor = message
+        loadError = message.text(language: language)
+    }
+
+    private func showLibraryBanner(_ message: LocalizedMessage) {
+        libraryBannerDescriptor = message
+        libraryBannerMessage = message.text(language: language)
+    }
+
+    private func setLibraryImportStatus(_ key: String) {
+        libraryImportStatusKey = key
+        libraryImportStatusText = language.text(key)
+    }
+
+    private func refreshLocalizedMessages() {
+        if loadError != nil, let message = loadErrorDescriptor { loadError = message.text(language: language) }
+        if libraryBannerMessage != nil, let message = libraryBannerDescriptor {
+            libraryBannerMessage = message.text(language: language)
+        }
+        if libraryImportStatusText != nil, let key = libraryImportStatusKey { libraryImportStatusText = language.text(key) }
+        if iCloudManualFeedback != nil, let message = iCloudManualFeedbackMessage {
+            iCloudManualFeedback = message.text(language: language)
         }
     }
 
@@ -895,9 +891,7 @@ final class AppViewModel: ObservableObject {
             HapticsManager.light()
             selectSong(parsed.entry, isImportedList: true)
         } catch {
-            loadError = isEnglish
-                ? "Failed to import MIDI: \(error.localizedDescription)"
-                : "导入 MIDI 失败：\(error.localizedDescription)"
+            reportError(LocalizedMessage("state.error.importMidi"))
         }
     }
 
@@ -922,17 +916,21 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    func toggleLanguage() {
+    func applyCloudLanguage(_ remoteLanguage: AppLanguage?, updatedAtMs: Int64) {
+        let currentTimestamp = (defaults.object(forKey: Self.langUpdatedAtStorageKey) as? NSNumber)?.int64Value ?? 0
+        guard let remoteLanguage, updatedAtMs >= currentTimestamp else { return }
+        language = remoteLanguage
+        defaults.set(remoteLanguage.rawValue, forKey: Self.langStorageKey)
+        defaults.set(updatedAtMs, forKey: Self.langUpdatedAtStorageKey)
+    }
+
+    func setLanguage(_ nextLanguage: AppLanguage) {
+        guard nextLanguage != language else { return }
         HapticsManager.selection()
-        isEnglish.toggle()
-        if let pair = iCloudManualFeedbackPair {
-            iCloudManualFeedback = isEnglish ? pair.en : pair.zh
+        language = nextLanguage
+        if defaults === UserDefaults.standard {
+            ICloudSyncManager.shared.pushLanguage(language)
         }
-        defaults.set(isEnglish ? "en" : "zh", forKey: Self.langStorageKey)
-        if selectedSong != nil {
-            syncNowPlaying()
-        }
-        ICloudSyncManager.shared.pushLanguage(isEnglish: isEnglish)
     }
 
     func toggleTheme() {
@@ -992,7 +990,7 @@ final class AppViewModel: ObservableObject {
 
     private func sortedSongs(_ entries: [SongCatalogEntry]) -> [SongCatalogEntry] {
         CatalogOrdering.sortEntries(entries, sortBy: sortBy, playCounts: playCounts, playSeconds: playSeconds,
-                                    lastPlayedAt: playLastPlayedAt, isEnglish: isEnglish)
+                                    lastPlayedAt: playLastPlayedAt, language: language)
     }
 
     func resetFilters() {
@@ -1040,7 +1038,8 @@ final class AppViewModel: ObservableObject {
             searchQuery: searchQuery,
             isImportedList: false,
             composerFilter: artist?.nameZh,
-            composerFilterEn: artist?.nameEn
+            composerFilterEn: artist?.nameEn,
+            composerNames: artist?.names ?? [:]
         )
     }
 
@@ -1067,12 +1066,15 @@ final class AppViewModel: ObservableObject {
 
     private func collectionSource(_ songs: [SongCatalogEntry], composer: String?, favorites: Bool,
                                   query: String) -> PlaylistSourceInfo {
-        let otherName = CatalogOrdering.composerName(in: songs, isEnglish: !isEnglish)
+        let names = Dictionary(uniqueKeysWithValues: AppLanguage.allCases.compactMap { language in
+            CatalogOrdering.composerName(in: songs, language: language).map { (language.rawValue, $0) }
+        })
         return PlaylistSourceInfo(
             category: nil, difficulty: nil, keyFilter: .all, sortBy: sortBy, groupBy: .none,
             searchQuery: query, isImportedList: false, isFavoritesList: favorites,
-            composerFilter: isEnglish ? otherName ?? composer : composer,
-            composerFilterEn: isEnglish ? composer : otherName
+            composerFilter: names[AppLanguage.simplifiedChinese.rawValue] ?? composer,
+            composerFilterEn: names[AppLanguage.english.rawValue] ?? composer,
+            composerNames: names
         )
     }
 
@@ -1172,9 +1174,9 @@ final class AppViewModel: ObservableObject {
                 guard let self, !Task.isCancelled else { return }
                 self.loadingSongId = nil
                 self.pendingSeekBeat = nil
-                self.loadError = isEnglish
-                    ? "Failed to load score: \(entry.titleEn)"
-                    : "加载曲谱失败：\(entry.titleZh)"
+                self.reportError(LocalizedMessage("state.error.loadScore", localizedArguments: [
+                    "title": Dictionary(uniqueKeysWithValues: AppLanguage.allCases.map { ($0, entry.displayTitle(language: $0)) })
+                ]))
             }
         }
     }

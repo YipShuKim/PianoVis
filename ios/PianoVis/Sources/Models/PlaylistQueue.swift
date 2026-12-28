@@ -26,11 +26,11 @@ enum PlayOrderMode: String, CaseIterable, Codable, Identifiable, Sendable {
         }
     }
 
-    func label(isEnglish: Bool) -> String {
+    func label(language: AppLanguage) -> String {
         switch self {
-        case .listLoop: return isEnglish ? "List Loop" : "列表循环"
-        case .singleLoop: return isEnglish ? "Single Loop" : "单曲循环"
-        case .shuffle: return isEnglish ? "Shuffle" : "随机播放"
+        case .listLoop: return language.text("ui.playlist.modeListLoop")
+        case .singleLoop: return language.text("ui.playlist.modeSingleLoop")
+        case .shuffle: return language.text("ui.playlist.modeShuffle")
         }
     }
 
@@ -58,6 +58,7 @@ struct PlaylistSourceInfo: Equatable, Sendable {
     var isFavoritesList: Bool = false
     var composerFilter: String? = nil
     var composerFilterEn: String? = nil
+    var composerNames: [String: String] = [:]
 
     static let defaultLibrary = PlaylistSourceInfo(
         category: nil,
@@ -79,46 +80,32 @@ struct PlaylistSourceInfo: Equatable, Sendable {
         isImportedList: true
     )
 
-    func formattedLabel(isEnglish: Bool) -> String {
-        if isImportedList {
-            return isEnglish ? "Imported MIDI" : "本地导入 MIDI"
-        }
+    func formattedLabel(language: AppLanguage) -> String {
+        if isImportedList { return language.text("playlist.source.imported") }
 
-        let composer = isEnglish ? composerFilterEn ?? composerFilter : composerFilter
+        let composer = composerNames[language.rawValue]
+            ?? (language == .simplifiedChinese ? composerFilter : composerFilterEn ?? composerFilter)
         var parts: [String] = []
         if isFavoritesList {
-            parts.append(isEnglish ? "My Favorites" : "我喜爱的音乐")
+            parts.append(language.text("playlist.source.favorites"))
             if let composer { parts.append(composer) }
         } else if let category {
-            parts.append(category.shortLabel(isEnglish: isEnglish))
+            parts.append(category.shortLabel(language: language))
             if let composer { parts.append(composer) }
         } else if let composer {
-            parts.append(isEnglish ? "Composer: \(composer)" : "作者：\(composer)")
+            parts.append(language.text("playlist.source.composer", ["composer": composer]))
         } else {
-            parts.append(isEnglish ? "All Songs" : "全部曲库")
+            parts.append(language.text("playlist.category.all"))
         }
 
-        if let difficulty {
-            parts.append(isEnglish ? "Lv.\(difficulty)" : "\(difficulty) 级")
-        }
-
-        if keyFilter != .all {
-            parts.append(keyFilter.label(isEnglish: isEnglish))
-        }
-
+        if let difficulty { parts.append(language.text("ui.home.gradeLabel", ["grade": String(difficulty)])) }
+        if keyFilter != .all { parts.append(keyFilter.label(language: language)) }
         let trimmedQuery = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmedQuery.isEmpty && (!isEnglish || !Self.containsCJK(trimmedQuery)) {
-            parts.append(isEnglish ? "Search \"\(trimmedQuery)\"" : "搜索“\(trimmedQuery)”")
+        if !trimmedQuery.isEmpty && ((language.isChinese || language == .japanese) || !Self.containsCJK(trimmedQuery)) {
+            parts.append(language.text("playlist.source.search", ["query": trimmedQuery]))
         }
-
-        if groupBy != .none {
-            parts.append(groupBy.label(isEnglish: isEnglish))
-        }
-
-        if sortBy != .popular {
-            parts.append(sortBy.label(isEnglish: isEnglish))
-        }
-
+        if groupBy != .none { parts.append(groupBy.label(language: language)) }
+        if sortBy != .popular { parts.append(sortBy.label(language: language)) }
         return parts.joined(separator: " · ")
     }
 

@@ -9,6 +9,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -58,6 +59,7 @@ function parseArgs(argv) {
   let dbOnly = false;
   let outPath = defaultDbPath;
   let manifestPath = null;
+  let aliasPath = null;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -81,6 +83,12 @@ function parseArgs(argv) {
       if (i + 1 >= argv.length) throw new Error('Missing value for --manifest');
       manifestPath = path.resolve(repoRoot, argv[i + 1]);
       i += 1;
+    } else if (arg.startsWith('--alias=')) {
+      aliasPath = path.resolve(repoRoot, arg.slice('--alias='.length));
+    } else if (arg === '--alias') {
+      if (i + 1 >= argv.length) throw new Error('Missing value for --alias');
+      aliasPath = path.resolve(repoRoot, argv[i + 1]);
+      i += 1;
     } else {
       throw new Error(`Unknown CLI argument: ${arg}`);
     }
@@ -90,7 +98,7 @@ function parseArgs(argv) {
     throw new Error(`Invalid --edition "${edition}". Expected: public-domain | full | expansion`);
   }
 
-  return { edition, dbOnly, outPath, manifestPath };
+  return { edition, dbOnly, outPath, manifestPath, aliasPath };
 }
 
 function resolveLibraryVersion() {
@@ -925,7 +933,7 @@ function shouldIncludeSong(edition, copyrightStatus) {
 
 async function main() {
   const startedAt = Date.now();
-  const { edition, dbOnly, outPath, manifestPath } = parseArgs(process.argv.slice(2));
+  const { edition, dbOnly, outPath, manifestPath, aliasPath } = parseArgs(process.argv.slice(2));
   const editionMeta = EDITION_META[edition];
   const libraryVersion = resolveLibraryVersion();
   const builtAt = new Date().toISOString();
@@ -1293,6 +1301,17 @@ async function main() {
   const dbSizeBytes = dbBytes.length;
   const dbSha256 = sha256Hex(dbBytes);
 
+  // 5b. Optional alias symlink (with copy fallback) for short URLs such as dist/data.pianodb.
+  if (aliasPath) {
+    ensureDir(path.dirname(aliasPath));
+    rmSync(aliasPath, { force: true });
+    try {
+      symlinkSync(path.relative(path.dirname(aliasPath), outPath), aliasPath);
+    } catch {
+      copyFileSync(outPath, aliasPath);
+    }
+  }
+
   // 6. Optional manifest JSON output.
   if (manifestPath) {
     ensureDir(path.dirname(manifestPath));
@@ -1367,6 +1386,7 @@ async function main() {
       `  previews: ${previewRows.length} rows (${totalPreviewBytes} note bytes)\n` +
       `  i18n: ${i18nRows.length} rows (${ALL_I18N_LOCALES.join(', ')})` +
       (manifestPath ? `\n  manifest: ${path.basename(manifestPath)}` : '') +
+      (aliasPath ? `\n  alias: ${path.relative(repoRoot, aliasPath)}` : '') +
       (!dbOnly
         ? `\n  assets copied: ${copiedAudio} Salamander MP3s, voice-bank.json, hand GLBs`
         : ''),

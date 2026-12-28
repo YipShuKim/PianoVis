@@ -294,6 +294,7 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
     const pdDb = path.join(tmpDir, 'pd.sqlite');
     const pdManifest = path.join(tmpDir, 'pd-manifest.json');
     const fullDb = path.join(tmpDir, 'full.sqlite');
+    const fullAlias = path.join(tmpDir, 'data.pianodb');
     const fullManifest = path.join(tmpDir, 'full-manifest.json');
     const expDb = path.join(tmpDir, 'expansion.sqlite');
     const expManifest = path.join(tmpDir, 'expansion-manifest.json');
@@ -307,7 +308,7 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
       ),
       execFileAsync(
         'node',
-        [exportScript, '--edition=full', '--db-only', '--out', fullDb, '--manifest', fullManifest],
+        [exportScript, '--edition=full', '--db-only', '--out', fullDb, '--manifest', fullManifest, '--alias', fullAlias],
         { cwd: repoRoot, maxBuffer: 16 * 1024 * 1024 },
       ),
       execFileAsync(
@@ -400,6 +401,13 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
 
     const fullManifestJson = JSON.parse(readFileSync(fullManifest, 'utf8'));
     const fullBytes = readFileSync(fullDb);
+    const aliasBytes = readFileSync(fullAlias);
+    assert.equal(aliasBytes.subarray(0, 16).toString('ascii'), 'SQLite format 3\0');
+    assert.equal(aliasBytes.length, fullBytes.length);
+    assert.equal(
+      createHash('sha256').update(aliasBytes).digest('hex'),
+      createHash('sha256').update(fullBytes).digest('hex'),
+    );
     assert.equal(fullManifestJson.format, 'pianovis-library-manifest');
     assert.equal(fullManifestJson.schemaVersion, 2);
     assert.equal(fullManifestJson.edition, 'full');

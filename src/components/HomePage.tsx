@@ -90,6 +90,12 @@ import {
 import { SONG_CATALOG } from '../data/songCatalog';
 import { SongCardFrame, useFavorites } from './FavoriteButton';
 import { CollectionSongList } from './CollectionSongList';
+import { IosAppBanner } from './IosAppBanner';
+import {
+  readIosPromoDismissed,
+  saveIosPromoDismissed,
+  shouldShowIosAppPromo,
+} from '../utils/iosAppPromo';
 import { buildComposerAliases, buildComposerFacets, filterFavorites } from '../utils/composerCatalog';
 import { extractDisplayArtist } from '../data/songPopularity';
 import { PlayCountsMap } from '../utils/playHistory';
@@ -1336,6 +1342,17 @@ export const HomePage: React.FC<HomePageProps> = ({
         : [];
 
   const { ids, isFavorite, onToggleFavorite } = useFavorites(instrument);
+  const [iosPromoDismissed, setIosPromoDismissed] = useState<boolean>(() =>
+    readIosPromoDismissed(),
+  );
+  const showIosAppBanner = useMemo(
+    () => shouldShowIosAppPromo({ dismissed: iosPromoDismissed }),
+    [iosPromoDismissed],
+  );
+  const handleDismissIosPromo = useCallback(() => {
+    saveIosPromoDismissed();
+    setIosPromoDismissed(true);
+  }, []);
   const favoriteFilters = activeFilters.favorites;
   const favoriteSongs = useMemo(() => {
     if (!ids.length) return [];
@@ -2165,6 +2182,13 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
           </>)}
         </div>
+
+        {!isAltInstrument && !favorites && showIosAppBanner && (
+          <IosAppBanner
+            songCount={SONG_CATALOG.length}
+            onDismiss={handleDismissIosPromo}
+          />
+        )}
 
         {favorites ? (
           <section className="favorites-view repertoire-section">

@@ -687,6 +687,27 @@ function checkIosLibraryRelease() {
     );
   }
 
+  const aliasPath = path.join(DIST_DIR, 'data.pianodb');
+  if (!fs.existsSync(aliasPath)) {
+    fail('dist/data.pianodb is missing. Run npm run build (with --alias dist/data.pianodb).');
+  } else {
+    const aliasStat = fs.statSync(aliasPath);
+    if (!aliasStat.isFile()) {
+      fail('dist/data.pianodb must resolve to a regular file.');
+    } else if (aliasStat.size !== dbSize) {
+      fail(`dist/data.pianodb size (${aliasStat.size} B) does not match pianovis-full.sqlite (${dbSize} B).`);
+    } else {
+      const aliasBuf = fs.readFileSync(aliasPath);
+      if (aliasBuf.length < SQLITE_HEADER_MAGIC.length || !aliasBuf.subarray(0, 16).equals(SQLITE_HEADER_MAGIC)) {
+        fail('dist/data.pianodb does not start with the SQLite format 3 header.');
+      }
+      const aliasSha256 = crypto.createHash('sha256').update(aliasBuf).digest('hex');
+      if (aliasSha256 !== actualSha256) {
+        fail(`dist/data.pianodb sha256 (${aliasSha256}) does not match pianovis-full.sqlite (${actualSha256}).`);
+      }
+    }
+  }
+
   stats.iosLibrary = {
     songCount: manifest.songCount,
     byteSize: dbSize,

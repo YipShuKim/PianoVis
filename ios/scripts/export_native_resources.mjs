@@ -1213,9 +1213,10 @@ async function main() {
 
   await flushCompressBatch();
 
-  // 3. Build deterministic content digest over sorted id:content_hash lines.
+  // 3. Build deterministic content digest over sorted id:content_hash:payload_hash lines
+  //    so catalog metadata updates (difficulty, popularity, descriptions) also bust iCloud sync dedup.
   const digestLines = songRows
-    .map((row) => `${row.id}:${row.contentHash}\n`)
+    .map((row) => `${row.id}:${row.contentHash}:${sha256Hex(Buffer.from(row.jsonPayload, 'utf8'))}\n`)
     .sort()
     .join('');
   const contentDigest = sha256Hex(Buffer.from(digestLines, 'utf8'));

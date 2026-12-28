@@ -78,7 +78,7 @@ function runPythonJson(script, args = []) {
 function inspectDb(dbPath) {
   return runPythonJson(
     `
-import json, sqlite3, sys
+import hashlib, json, sqlite3, sys
 conn = sqlite3.connect(sys.argv[1])
 tables = sorted(r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"))
 indexes = sorted(r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='index' AND name NOT LIKE 'sqlite_%'"))
@@ -102,6 +102,10 @@ hash_mismatch = conn.execute("""
     WHERE s.content_hash != sc.content_hash
 """).fetchone()[0]
 order_rows = conn.execute("SELECT id, sort_order, popularity_rank, popularity_score, content_hash FROM songs ORDER BY sort_order ASC, id ASC").fetchall()
+digest_rows = [
+    [r[0], r[1], hashlib.sha256((r[2] or "").encode("utf-8")).hexdigest()]
+    for r in conn.execute("SELECT id, content_hash, json_payload FROM songs ORDER BY id ASC").fetchall()
+]
 conn.close()
 print(json.dumps({
     "tables": tables,
@@ -122,6 +126,7 @@ print(json.dumps({
     "bad_previews": bad_previews,
     "hash_mismatch": hash_mismatch,
     "order_rows": order_rows,
+    "digest_rows": digest_rows,
 }))
 `,
     [dbPath],
@@ -368,9 +373,13 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
     assert.equal(pdManifestJson.sha256, createHash('sha256').update(pdBytes).digest('hex'));
     assert.equal(pdManifestJson.url, 'pd.sqlite');
 
-    // Verify content_digest over sorted id:content_hash lines
-    const pdDigestLines = pd.order_rows.map((r) => `${r[0]}:${r[4]}\n`).sort().join('');
-    assert.equal(pd.meta.content_digest, createHash('sha256').update(pdDigestLines).digest('hex'));
+    // Verify content_digest over sorted id:content_hash:payload_hash lines (differs from legacy score-only digest)
+    const pdDigestLines = pd.digest_rows.map((r) => `${r[0]}:${r[1]}:${r[2]}\n`).sort().join('');
+    const pdLegacyDigestLines = pd.order_rows.map((r) => `${r[0]}:${r[4]}\n`).sort().join('');
+    const pdExpectedDigest = createHash('sha256').update(pdDigestLines).digest('hex');
+    const pdLegacyDigest = createHash('sha256').update(pdLegacyDigestLines).digest('hex');
+    assert.equal(pd.meta.content_digest, pdExpectedDigest);
+    assert.notEqual(pd.meta.content_digest, pdLegacyDigest);
 
     // 2. Validate full build (1,572 songs) & 0-delta parity with CreditsSection.tsx
     const full = inspectDb(fullDb);
@@ -413,6 +422,8 @@ test('iOS SQLite Schema V2 export, source parity, and idempotent expansion merge
     assert.deepEqual(full.fk_errors, []);
     assert.equal(full.bad_previews, 0);
     assert.equal(full.hash_mismatch, 0);
+    const fullDigestLines = full.digest_rows.map((r) => `${r[0]}:${r[1]}:${r[2]}\n`).sort().join('');
+    assert.equal(full.meta.content_digest, createHash('sha256').update(fullDigestLines).digest('hex'));
     sampleCheckScores(fullDb);
     checkPerformanceEvents(fullDb);
 

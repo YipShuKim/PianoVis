@@ -1142,13 +1142,17 @@ public final class LibraryManager: @unchecked Sendable {
     }
 
     private static func computeContentDigest(db: OpaquePointer) throws -> String {
-        let stmt = try prepare(db: db, sql: "SELECT id, content_hash FROM main.songs ORDER BY id ASC;")
+        let stmt = try prepare(db: db, sql: "SELECT id, content_hash, json_payload FROM main.songs ORDER BY id ASC;")
         defer { sqlite3_finalize(stmt) }
         var hasher = SHA256()
         while sqlite3_step(stmt) == SQLITE_ROW {
             let id = readColumnString(stmt, index: 0) ?? ""
             let hash = readColumnString(stmt, index: 1) ?? ""
-            let line = "\(id):\(hash)\n"
+            let payload = readColumnString(stmt, index: 2) ?? ""
+            let payloadHash = SHA256.hash(data: Data(payload.utf8))
+                .map { String(format: "%02x", $0) }
+                .joined()
+            let line = "\(id):\(hash):\(payloadHash)\n"
             if let data = line.data(using: .utf8) {
                 hasher.update(data: data)
             }

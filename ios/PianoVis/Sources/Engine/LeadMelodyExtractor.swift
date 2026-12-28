@@ -31,7 +31,7 @@ public struct LeadMelodyNote: Identifiable, Hashable, Sendable {
     }
 }
 
-private struct HandOnsetCluster {
+struct HandOnsetCluster {
     let hand: Hand
     let notes: [NoteEvent]
     let minStart: Double
@@ -222,7 +222,7 @@ public enum LeadMelodyExtractor {
 
     // MARK: - Rolled Onset Grouping
 
-    private static func groupSameHandRolledOnsets(_ sortedHandNotes: [NoteEvent]) -> [HandOnsetCluster] {
+    static func groupSameHandRolledOnsets(_ sortedHandNotes: [NoteEvent]) -> [HandOnsetCluster] {
         guard !sortedHandNotes.isEmpty else { return [] }
 
         var buckets: [[NoteEvent]] = []

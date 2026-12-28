@@ -139,7 +139,9 @@ import {
   isChineseLanguage,
   useAppPreferences,
 } from './i18n';
-import { useLocalizedCatalog } from './data/localizedCatalogLoader';
+import { getSongsByComposer } from './utils/composerCatalog';
+import { isFavorite, toggleFavorite } from './utils/favoritesStore';
+import { resolveLocalizedSongComposer, useLocalizedCatalog } from './data/localizedCatalogLoader';
 import { formatDocumentTitle } from './utils/documentTitle';
 
 const VALID_CATEGORIES = new Set<CategoryFilter>(['all', 'beginner', 'etude', 'classical', 'modern', 'ost', 'pop']);
@@ -179,6 +181,12 @@ function parseFiltersFromSearch(search: string): HomeFilterState {
   const rawArtist = params.get('artist')?.trim() || 'all';
   const rawPage = Number(params.get('page'));
   const rawQ = params.get('q') ?? '';
+  const favoriteSort = params.get('fsort') as SortByMode;
+  const favorites = params.has('favorites') ? {
+    artist: params.get('fartist') ?? '',
+    searchQuery: params.get('fq') ?? '',
+    sortBy: VALID_SORTS.has(favoriteSort) ? favoriteSort : DEFAULT_HOME_FILTERS.sortBy,
+  } : undefined;
 
   const category: CategoryFilter =
     rawCat && VALID_CATEGORIES.has(rawCat) ? rawCat : DEFAULT_HOME_FILTERS.category;
@@ -208,6 +216,7 @@ function parseFiltersFromSearch(search: string): HomeFilterState {
     artist,
     page,
     searchQuery: rawQ,
+    favorites,
   };
 }
 
@@ -233,6 +242,13 @@ function buildHomeUrl(
   if (filters.page > 1) params.set('page', String(filters.page));
   const trimmedQ = filters.searchQuery.trim();
   if (trimmedQ) params.set('q', trimmedQ);
+  if (filters.favorites) {
+    const { artist, searchQuery, sortBy } = filters.favorites;
+    params.set('favorites', '1');
+    if (artist) params.set('fartist', artist);
+    if (searchQuery) params.set('fq', searchQuery);
+    if (sortBy !== 'popular') params.set('fsort', sortBy);
+  }
   const qs = params.toString();
   return qs ? `${basePath}?${qs}` : basePath;
 }
@@ -1120,6 +1136,7 @@ const AppContent: React.FC = () => {
 
   const handleDeleteImportedSong = useCallback(async (id: string) => {
     await deleteImportedSong(id);
+    if (isFavorite('piano', id)) toggleFavorite('piano', id);
     setImportedSongs((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
@@ -1566,6 +1583,30 @@ const AppContent: React.FC = () => {
     return () => window.clearTimeout(timerId);
   }, [isPlayingSong, playlistState]);
 
+  const composerSongs = useMemo(() => {
+    if (!activeTitleTarget) return [];
+    const { song, instrument } = activeTitleTarget;
+    if (instrument === 'piano' && importedSongs.some((item) => item.id === song.id)) {
+      return getSongsByComposer(importedSongs.map(importedRecordToPlaylistItem), song);
+    }
+    const catalog: readonly (SongCatalogEntry | AltCatalogEntry)[] =
+      instrument === 'violin' ? getCachedViolinCatalogModule()?.VIOLIN_CATALOG ?? [] :
+      instrument === 'guitar' ? getCachedGuitarCatalogModule()?.GUITAR_CATALOG ?? [] :
+      instrument === 'drums' ? getCachedDrumCatalogModule()?.DRUM_SONG_CATALOG ?? [] :
+      SONG_CATALOG;
+    return getSongsByComposer(catalog, song).map((entry) => catalogEntryToPlaylistItem(entry, instrument));
+  }, [activeTitleTarget, importedSongs]);
+
+  const handleSelectComposerSong = useCallback((item: PlaylistItem) => {
+    if (!activeTitleTarget || item.id === activeTitleTarget.song.id) return;
+    const source: PlaylistSourceInfo = {
+      ...DEFAULT_HOME_FILTERS, kind: 'composer', instrument: item.instrument,
+      artist: resolveLocalizedSongComposer(item.id, item.composer, lang, activeLocalizedCatalog),
+    };
+    const queue = createPlaylistState(composerSongs, item.id, playOrderModeRef.current, source);
+    void switchToPlaylistItem(item, queue, { fromUserGesture: true });
+  }, [activeTitleTarget, composerSongs, switchToPlaylistItem, lang, activeLocalizedCatalog]);
+
   const playlistControls = useMemo<VisualizerPlaylistControls | undefined>(() => {
     if (!playlistState || playlistState.orderedItems.length === 0) return undefined;
     return {
@@ -1578,6 +1619,8 @@ const AppContent: React.FC = () => {
       onNext: handlePlaylistNext,
       onSongEnded: handlePlaylistSongEnded,
       onSelectIndex: handlePlaylistSelectIndex,
+      composerSongs,
+      onSelectComposerSong: handleSelectComposerSong,
       onCycleMode: handlePlaylistCycleMode,
       onSetMode: handlePlaylistSetMode,
       onReshuffle: handlePlaylistReshuffle,
@@ -1588,6 +1631,8 @@ const AppContent: React.FC = () => {
     handlePlaylistNext,
     handlePlaylistSongEnded,
     handlePlaylistSelectIndex,
+    composerSongs,
+    handleSelectComposerSong,
     handlePlaylistCycleMode,
     handlePlaylistSetMode,
     handlePlaylistReshuffle,

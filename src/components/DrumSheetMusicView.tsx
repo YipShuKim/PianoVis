@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronUp } from 'lucide-react';
+import { NOTATION_PALETTE, type NotationPalette } from '../utils/sightReadPalette';
 import type {
   PlaybackSnapshot,
   TimeSignature,
@@ -137,89 +138,52 @@ function stepToBaseY(diatonicStep: number): number {
   return BASE_STAFF_TOP_Y + (10 - diatonicStep) * STEP;
 }
 
-interface DrumPalette {
+interface DrumPalette extends NotationPalette {
   cardBg: string;
   cardBorder: string;
   cardShadow: string;
   toolbarBg: string;
   toolbarBorder: string;
   legendBg: string;
-  titleInk: string;
-  mutedInk: string;
-  pageBg: string;
-  staffLine: string;
-  barLine: string;
-  ink: string;
-  hollowFill: string;
-  activeInk: string;
-  activeHalo: string;
-  activeMeasureFill: string;
-  measureNum: string;
-  measureNumActive: string;
   handR: string;
   handL: string;
   footInk: string;
   accentInk: string;
   ghostInk: string;
-  playheadColor: string;
   pillBg: string;
   pillBorder: string;
 }
 
 const DARK_PALETTE: DrumPalette = {
+  ...NOTATION_PALETTE.dark,
   cardBg: 'linear-gradient(180deg, #0d1320 0%, #090e18 100%)',
   cardBorder: 'rgba(245, 158, 11, 0.30)',
   cardShadow: '0 16px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06)',
   toolbarBg: 'rgba(17, 25, 40, 0.92)',
   toolbarBorder: 'rgba(245, 158, 11, 0.18)',
   legendBg: 'rgba(12, 18, 30, 0.92)',
-  titleInk: '#f4efe4',
-  mutedInk: '#9aa7bd',
-  pageBg: 'radial-gradient(ellipse 80% 60% at 50% 0%, rgba(245, 158, 11, 0.06), transparent 70%)',
-  staffLine: 'rgba(226, 216, 196, 0.40)',
-  barLine: 'rgba(232, 223, 204, 0.58)',
-  ink: '#f1ece1',
-  hollowFill: '#0c121e',
-  activeInk: '#fbbf24',
-  activeHalo: '#f59e0b',
-  activeMeasureFill: 'rgba(245, 158, 11, 0.07)',
-  measureNum: '#8b97ad',
-  measureNumActive: '#fbbf24',
   handR: '#fcd34d',
   handL: '#7dd3fc',
   footInk: '#5eead4',
   accentInk: '#fb923c',
   ghostInk: '#94a3b8',
-  playheadColor: '#fbbf24',
   pillBg: 'rgba(255, 255, 255, 0.06)',
   pillBorder: 'rgba(255, 255, 255, 0.12)',
 };
 
 const LIGHT_PALETTE: DrumPalette = {
+  ...NOTATION_PALETTE.light,
   cardBg: 'linear-gradient(180deg, #fdfbf6 0%, #f5efe2 100%)',
   cardBorder: 'rgba(180, 125, 18, 0.34)',
   cardShadow: '0 12px 32px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.92)',
   toolbarBg: 'rgba(238, 230, 213, 0.85)',
   toolbarBorder: 'rgba(28, 29, 34, 0.12)',
   legendBg: 'rgba(246, 240, 228, 0.95)',
-  titleInk: '#231f18',
-  mutedInk: '#6b6355',
-  pageBg: 'radial-gradient(ellipse 80% 70% at 50% 0%, rgba(255, 255, 255, 0.65), transparent 72%)',
-  staffLine: 'rgba(59, 56, 50, 0.54)',
-  barLine: 'rgba(43, 40, 35, 0.70)',
-  ink: '#1c1d22',
-  hollowFill: '#fbf8f1',
-  activeInk: '#d97706',
-  activeHalo: '#f59e0b',
-  activeMeasureFill: 'rgba(217, 119, 6, 0.075)',
-  measureNum: '#786f5e',
-  measureNumActive: '#b45309',
-  handR: '#b45309',
-  handL: '#0369a1',
-  footInk: '#0f766e',
-  accentInk: '#c2410c',
-  ghostInk: '#64748b',
-  playheadColor: '#d97706',
+  handR: '#92400e',
+  handL: '#075985',
+  footInk: '#115e59',
+  accentInk: '#9a3412',
+  ghostInk: '#526078',
   pillBg: 'rgba(15, 23, 42, 0.05)',
   pillBorder: 'rgba(15, 23, 42, 0.14)',
 };
@@ -909,6 +873,7 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
 
     return (
       <svg
+        fill={palette.ink}
         width="100%"
         viewBox={`0 0 ${sys.logicalWidth} ${sys.svgHeight}`}
         preserveAspectRatio="xMidYMid meet"
@@ -921,6 +886,8 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
           width: '100%',
           height: 'auto',
           cursor: canSeek ? 'pointer' : 'default',
+          forcedColorAdjust: 'none',
+          backgroundColor: palette.background,
         }}
       >
         {/* Active Measure Highlight */}
@@ -1050,8 +1017,7 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
                   y={staffTop + 10}
                   width={12}
                   height={4.8}
-                  fill={palette.mutedInk}
-                  opacity={0.78}
+                  fill={palette.ink}
                 />
               ) : ml.handsEmpty ? (
                 <rect
@@ -1060,7 +1026,6 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
                   width={9}
                   height={3.6}
                   fill={palette.mutedInk}
-                  opacity={0.45}
                 />
               ) : null}
 
@@ -1244,7 +1209,7 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
                         cx={chord.x}
                         cy={ny}
                         color={noteColor}
-                        hollowFill={palette.hollowFill}
+                        hollowFill={palette.background}
                         isHollow={chord.isHollow && hit.spec.head === 'oval'}
                         isGhost={hit.isGhost && showDynamics}
                       />
@@ -1525,6 +1490,8 @@ const DrumSheetMusicViewInner: React.FC<DrumSheetMusicViewProps> = ({
       data-theme={activeTheme}
       style={{
         background: palette.cardBg,
+        colorScheme: `only ${activeTheme}`,
+        forcedColorAdjust: 'none',
         borderColor: palette.cardBorder,
         boxShadow: palette.cardShadow,
         color: palette.titleInk,
@@ -1546,7 +1513,7 @@ const DrumSheetMusicViewInner: React.FC<DrumSheetMusicViewProps> = ({
             {song.timeSignature.numerator}/{song.timeSignature.denominator} ·{' '}
             {song.bpm} BPM · {formatTempoMarking(song.tempoMarking, lang)}
           </span>
-          <span className="guitar-sheet-hint">
+          <span className="guitar-sheet-hint" style={{ color: palette.mutedInk }}>
             {t.sheet.clickMeasureToSeek}
           </span>
         </div>
@@ -1613,7 +1580,14 @@ const DrumSheetMusicViewInner: React.FC<DrumSheetMusicViewProps> = ({
                   whiteSpace: 'nowrap',
                 }}
               >
-                <svg width={18} height={20} viewBox="0 0 18 20" aria-hidden="true">
+                <svg
+                  width={18}
+                  height={20}
+                  viewBox="0 0 18 20"
+                  aria-hidden="true"
+                  fill={palette.ink}
+                  style={{ forcedColorAdjust: 'none' }}
+                >
                   <line x1={1} x2={17} y1={5} y2={5} stroke={palette.staffLine} strokeWidth={0.7} />
                   <line x1={1} x2={17} y1={9} y2={9} stroke={palette.staffLine} strokeWidth={0.7} />
                   <line x1={1} x2={17} y1={13} y2={13} stroke={palette.staffLine} strokeWidth={0.7} />
@@ -1621,8 +1595,8 @@ const DrumSheetMusicViewInner: React.FC<DrumSheetMusicViewProps> = ({
                     kind={item.head}
                     cx={9}
                     cy={Math.max(4, Math.min(16, miniY))}
-                    color={meta?.color ?? palette.ink}
-                    hollowFill={palette.hollowFill}
+                    color={meta.isFoot ? palette.footInk : meta.defaultLimb === 'LH' ? palette.handL : palette.handR}
+                    hollowFill={palette.background}
                     isHollow={false}
                     isGhost={false}
                   />
@@ -1666,7 +1640,7 @@ const DrumSheetMusicViewInner: React.FC<DrumSheetMusicViewProps> = ({
             onSeekBeat(Math.max(0, clampedBeat - 1));
           }
         }}
-        style={{ background: palette.pageBg }}
+        style={{ background: palette.background }}
       >
         {systems.map((sys, idx) => {
           const isCurrentSystem = sys.systemIndex === activeSystemIndex;

@@ -25,6 +25,7 @@ import {
   resolveLocalizedSongTitle,
   useLocalizedCatalog,
 } from '../data/localizedCatalogLoader';
+import { FavoriteButton, useFavorites } from './FavoriteButton';
 import { formatTime } from '../utils/musicTheory';
 import {
   formatPlaylistSourceLabel,
@@ -79,6 +80,7 @@ export const PlaylistDrawer: React.FC<PlaylistDrawerProps> = ({
     playlist;
   const { orderedItems, currentIndex, mode, source } = state;
   const localizedCatalog = useLocalizedCatalog(lang, source.instrument);
+  const { isFavorite, onToggleFavorite } = useFavorites(source.instrument);
 
   const [query, setQuery] = useState('');
   const [scrollTop, setScrollTop] = useState(0);
@@ -94,11 +96,6 @@ export const PlaylistDrawer: React.FC<PlaylistDrawerProps> = ({
     totalCount > 1 && mode !== 'single-loop' && safeCurrentIndex >= 0
       ? (safeCurrentIndex + 1) % totalCount
       : -1;
-
-  const sourceLabel = useMemo(
-    () => formatPlaylistSourceLabel(source, lang),
-    [source, lang],
-  );
 
   const indexedEntries = useMemo<IndexedEntry[]>(() => {
     const out: IndexedEntry[] = new Array(orderedItems.length);
@@ -121,6 +118,12 @@ export const PlaylistDrawer: React.FC<PlaylistDrawerProps> = ({
     }
     return out;
   }, [orderedItems, lang, localizedCatalog]);
+
+  const sourceLabel = useMemo(() => {
+    const composer = indexedEntries[0]?.displayComposer;
+    const byAuthor = source.kind && source.artist && source.artist !== 'all';
+    return formatPlaylistSourceLabel(byAuthor && composer ? { ...source, artist: composer } : source, lang);
+  }, [source, indexedEntries, lang]);
 
   const trimmedQuery = query.trim().toLowerCase();
   const filteredEntries = useMemo<IndexedEntry[]>(() => {
@@ -461,36 +464,37 @@ export const PlaylistDrawer: React.FC<PlaylistDrawerProps> = ({
                     : getCategoryBadge(entry.item, lang);
 
                   return (
-                    <button
-                      key={`${entry.item.instrument}-${entry.item.id}-${entry.originalIndex}`}
-                      type="button"
-                      role="listitem"
-                      aria-current={isCurrent ? 'true' : undefined}
-                      className={`playlist-row${isCurrent ? ' is-current' : ''}${isNext ? ' is-next' : ''}`}
-                      onClick={() => onSelectIndex(entry.originalIndex)}
-                    >
-                      <span className="playlist-row-index">
-                        {isCurrent ? (
-                          <Volume2 size={14} className="playlist-playing-icon" aria-hidden="true" />
-                        ) : (
-                          entry.originalIndex + 1
-                        )}
-                      </span>
-                      <span className="playlist-row-main">
-                        <span className="playlist-row-title-line">
-                          <span className="playlist-row-title">{entry.displayTitle}</span>
-                          {isNext && (
-                            <span className="playlist-next-pill">{text.nextBadge}</span>
+                    <div role="listitem" className="playlist-item" key={entry.item.id}>
+                      <button
+                        type="button"
+                        aria-current={isCurrent ? 'true' : undefined}
+                        className={`playlist-row${isCurrent ? ' is-current' : ''}${isNext ? ' is-next' : ''}`}
+                        onClick={() => onSelectIndex(entry.originalIndex)}
+                      >
+                        <span className="playlist-row-index">
+                          {isCurrent ? (
+                            <Volume2 size={14} className="playlist-playing-icon" aria-hidden="true" />
+                          ) : (
+                            entry.originalIndex + 1
                           )}
                         </span>
-                        <span className="playlist-row-meta">
-                          <span className="playlist-row-composer">{entry.displayComposer}</span>
-                          <span className="playlist-row-dot" aria-hidden="true">·</span>
-                          <span className="playlist-row-cat">{badgeLabel}</span>
+                        <span className="playlist-row-main">
+                          <span className="playlist-row-title-line">
+                            <span className="playlist-row-title">{entry.displayTitle}</span>
+                            {isNext && (
+                              <span className="playlist-next-pill">{text.nextBadge}</span>
+                            )}
+                          </span>
+                          <span className="playlist-row-meta">
+                            <span className="playlist-row-composer">{entry.displayComposer}</span>
+                            <span className="playlist-row-dot" aria-hidden="true">·</span>
+                            <span className="playlist-row-cat">{badgeLabel}</span>
+                          </span>
                         </span>
-                      </span>
-                      <span className="playlist-row-duration">{durationStr}</span>
-                    </button>
+                        <span className="playlist-row-duration">{durationStr}</span>
+                      </button>
+                      <FavoriteButton active={isFavorite(entry.item.id)} onToggle={() => onToggleFavorite(entry.item.id)} />
+                    </div>
                   );
                 })}
               </div>

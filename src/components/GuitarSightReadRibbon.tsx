@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { NOTATION_PALETTE } from '../utils/sightReadPalette';
 import type { PlaybackSnapshot } from '../types/piano';
 import type {
   GuitarNotePlan,
@@ -35,12 +36,12 @@ const RIBBON_COLORS_DARK: Readonly<
 const RIBBON_COLORS_LIGHT: Readonly<
   Record<GuitarStringIndex, { fill: string; active: string; border: string; text: string }>
 > = {
-  5: { fill: 'rgba(147, 51, 234, 0.22)', active: '#9333ea', border: '#7e22ce', text: '#581c87' },
-  4: { fill: 'rgba(2, 132, 199, 0.22)', active: '#0284c7', border: '#0369a1', text: '#0c4a6e' },
-  3: { fill: 'rgba(13, 148, 136, 0.22)', active: '#0d9488', border: '#0f766e', text: '#134e4a' },
-  2: { fill: 'rgba(5, 150, 105, 0.22)', active: '#059669', border: '#047857', text: '#064e3b' },
-  1: { fill: 'rgba(217, 119, 6, 0.22)', active: '#d97706', border: '#b45309', text: '#78350f' },
-  0: { fill: 'rgba(234, 88, 12, 0.22)', active: '#ea580c', border: '#c2410c', text: '#7c2d12' },
+  5: { fill: 'rgba(147, 51, 234, 0.22)', active: '#621a9c', border: '#7e22ce', text: '#581c87' },
+  4: { fill: 'rgba(2, 132, 199, 0.22)', active: '#084e76', border: '#0369a1', text: '#0c4a6e' },
+  3: { fill: 'rgba(13, 148, 136, 0.22)', active: '#0f524f', border: '#0f766e', text: '#134e4a' },
+  2: { fill: 'rgba(5, 150, 105, 0.22)', active: '#06543e', border: '#047857', text: '#064e3b' },
+  1: { fill: 'rgba(217, 119, 6, 0.22)', active: '#8a3908', border: '#b45309', text: '#78350f' },
+  0: { fill: 'rgba(234, 88, 12, 0.22)', active: '#902f0f', border: '#c2410c', text: '#7c2d12' },
 };
 
 const ROMAN_FRETS = [
@@ -164,7 +165,10 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
         ctx.clearRect(0, 0, width, height);
 
         const isLight = themeRef.current === 'light';
-        const palette = isLight ? RIBBON_COLORS_LIGHT : RIBBON_COLORS_DARK;
+        const palette = NOTATION_PALETTE[themeRef.current];
+        ctx.fillStyle = palette.background;
+        ctx.fillRect(0, 0, width, height);
+        const lanes = isLight ? RIBBON_COLORS_LIGHT : RIBBON_COLORS_DARK;
         const curSong = songRef.current;
         const curSettings = settingsRef.current;
         const curPlans = plansRef.current;
@@ -208,9 +212,7 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
           const bx = playheadX + (barBeat - curBeat) * pxPerBeat;
           if (bx < gutterW + 2 || bx > width - 2) continue;
 
-          ctx.strokeStyle = isLight
-            ? 'rgba(15, 23, 42, 0.14)'
-            : 'rgba(226, 232, 240, 0.13)';
+          ctx.strokeStyle = palette.barLine;
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(bx, topRailH - 2);
@@ -218,9 +220,7 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
           ctx.stroke();
 
           const barLabel = String(barIdx + 1);
-          ctx.fillStyle = isLight
-            ? 'rgba(51, 65, 85, 0.72)'
-            : 'rgba(148, 163, 184, 0.78)';
+          ctx.fillStyle = palette.measureNum;
           ctx.fillText(barLabel, bx + 4, topRailH * 0.5);
           barLabelBoxes.push({
             x0: bx + 2,
@@ -327,7 +327,7 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
               }
               ctx.textAlign = 'left';
               ctx.textBaseline = 'middle';
-              ctx.fillStyle = isLight ? '#92400e' : '#fde68a';
+              ctx.fillStyle = palette.activeInk;
               ctx.fillText(barreText, labelX, topRailH * 0.5);
               barLabelBoxes.push({ x0: labelX - 2, x1: labelX + barreW + 4 });
             }
@@ -357,13 +357,7 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
               : '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillStyle = isStrum
-              ? isLight
-                ? '#b45309'
-                : '#fcd34d'
-              : isLight
-                ? 'rgba(51, 65, 85, 0.85)'
-                : 'rgba(203, 213, 225, 0.88)';
+            ctx.fillStyle = isStrum ? palette.activeInk : palette.ink;
             ctx.fillText(rhText, gx, height - bottomRailH * 0.5);
           }
 
@@ -373,7 +367,7 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
         // Draw fret pills with optional left-hand finger badge
         for (let i = 0; i < visible.length; i++) {
           const { plan, x0, x1, cy } = visible[i];
-          const col = palette[plan.stringIndex];
+          const col = lanes[plan.stringIndex];
           const endB = plan.startBeat + plan.durationBeats;
           const isActive =
             curBeat >= plan.startBeat - 0.02 && curBeat <= endB + 0.02;
@@ -399,6 +393,7 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
           ctx.strokeStyle = col.border;
           ctx.stroke();
           ctx.shadowBlur = 0;
+          ctx.globalAlpha = 1;
 
           if (!isActive && !isPast) {
             ctx.fillStyle = col.border;
@@ -410,7 +405,7 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
           ctx.font = '700 9.2px ui-monospace, SFMono-Regular, Menlo, monospace';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          ctx.fillStyle = isActive ? '#0b0e16' : col.text;
+          ctx.fillStyle = isActive ? palette.background : col.text;
           ctx.fillText(textLabel, x0 + (plan.fret >= 10 ? 4.5 : 5.5), cy + 0.4);
 
           ctx.restore();
@@ -428,14 +423,14 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
         ctx.fillStyle = playheadGlow;
         ctx.fillRect(playheadX - 10, topRailH - 2, 20, height - topRailH);
 
-        ctx.strokeStyle = isLight ? '#d97706' : '#fcd34d';
+        ctx.strokeStyle = palette.playheadColor;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(playheadX, topRailH - 4);
         ctx.lineTo(playheadX, height - 2);
         ctx.stroke();
 
-        ctx.fillStyle = isLight ? '#d97706' : '#fcd34d';
+        ctx.fillStyle = palette.playheadColor;
         ctx.beginPath();
         ctx.moveTo(playheadX - 4.5, 4);
         ctx.lineTo(playheadX + 4.5, 4);
@@ -444,9 +439,7 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
         ctx.fill();
 
         // Left TAB String Gutter (1e top -> 6E bottom)
-        ctx.fillStyle = isLight
-          ? 'rgba(248, 245, 238, 0.94)'
-          : 'rgba(11, 14, 22, 0.92)';
+        ctx.fillStyle = palette.background;
         ctx.fillRect(0, 0, gutterW, height);
         ctx.strokeStyle = isLight
           ? 'rgba(15, 23, 42, 0.12)'
@@ -460,14 +453,14 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
         ctx.font = '700 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = isLight ? 'rgba(100, 116, 139, 0.85)' : 'rgba(148, 163, 184, 0.8)';
+        ctx.fillStyle = palette.mutedInk;
         ctx.fillText('TAB', gutterW * 0.5, topRailH * 0.5);
 
         ctx.font = '700 9.2px ui-monospace, SFMono-Regular, Menlo, monospace';
         for (let r = 0; r < 6; r++) {
           const strIdx = TAB_STRING_ORDER[r];
           const cy = laneY(strIdx);
-          const col = palette[strIdx];
+          const col = lanes[strIdx];
           drawRoundedRectPath(ctx, 5, cy - 6.2, 30, 12.4, 4.5);
           ctx.fillStyle = col.fill;
           ctx.fill();
@@ -604,6 +597,7 @@ export const GuitarSightReadRibbon: React.FC<GuitarSightReadRibbonProps> = React
     return (
       <div
         className="guitar-sight-ribbon"
+        style={{ colorScheme: `only ${theme}`, forcedColorAdjust: 'none' }}
         role="region"
         aria-label={t.guitar.ribbonAria}
       >

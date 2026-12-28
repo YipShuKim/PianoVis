@@ -496,21 +496,13 @@ export function solveFingerIK3Joint(
         if (lut[midI] > rTotal) loI = midI;
         else hiI = midI;
       }
-      let lo = (uMax * loI) / 64;
-      let hi = (uMax * hiI) / 64;
+      const lo = (uMax * loI) / 64;
+      const hi = (uMax * hiI) / 64;
       const rLo = lut[loI];
       const rHi = lut[hiI];
       const denom = rLo - rHi;
-      let mid = denom > 1e-9 ? lo + ((rLo - rTotal) / denom) * (hi - lo) : 0.5 * (lo + hi);
-      for (let iter = 0; iter < 2; iter++) {
-        const mid2 = (1 + gamma) * mid;
-        const ax = L0 + L1 * Math.cos(mid) + L2 * Math.cos(mid2);
-        const ay = -(L1 * Math.sin(mid) + L2 * Math.sin(mid2));
-        if (Math.hypot(ax, ay) > rTotal) lo = mid;
-        else hi = mid;
-        mid = 0.5 * (lo + hi);
-      }
-      u = mid;
+      // Interpolating between adjacent radii keeps the bend continuous at table boundaries.
+      u = denom > 1e-9 ? lo + ((rLo - rTotal) / denom) * (hi - lo) : 0.5 * (lo + hi);
     }
   }
 

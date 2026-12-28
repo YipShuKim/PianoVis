@@ -115,6 +115,7 @@ const PENDING_INTERACTIVE_MAX_AGE_MS = 650;
 
 const DAMPER_RELEASE_SEC = 0.28;
 const STEAL_RELEASE_SEC = 0.022;
+const RESTRIKE_FADE_SEC = 0.045;
 const STOP_ALL_RELEASE_SEC = 0.02;
 const BACK_TAIL_RELEASE_SEC = 1.45;
 const BACK_TAIL_TAU_DIVISOR = 5.5;
@@ -143,12 +144,14 @@ type StatusListener = (
 interface ActiveVoice {
   key: string;
   midi: number;
+  detuneCents: number;
   kind: 'sample' | 'synth';
   startedAt: number;
   naturalEndAt: number;
   peakAmp: number;
   heldByPedalAt: number | null;
   scheduledReleaseAt: number | null;
+  stopFadeAt?: number;
   outputGain: GainNode;
   panner: StereoPannerNode;
   filter: BiquadFilterNode | null;
@@ -1333,13 +1336,16 @@ export class PianoAudioEngine {
       when !== undefined && Number.isFinite(when) ? Math.max(now, when) : now;
     this.ensureBusReadyForNoteOn(now);
 
-    // Re-articulation: cleanly damp any existing voice sharing this key
-    const existing = this.activeVoices.get(key);
-    if (existing) {
-      this.activeVoices.delete(key);
-      this.sustainedVoices.delete(existing);
-      const dampAt = Math.max(now, startAt - 0.012);
-      this.releaseVoiceAt(existing, dampAt, STEAL_RELEASE_SEC);
+    // Score IDs pair attacks with key-ups, but repeated strikes share one string.
+    // Include pedal holds already queued for a future lift in the lookahead window.
+    for (const prior of this.allVoices) {
+      if (prior.startedAt > startAt) continue;
+      if (prior.key !== key && (prior.midi !== clampedMidi || prior.detuneCents !== safeDetune
+        || prior.heldByPedalAt === null || prior.heldByPedalAt > startAt + 1e-6)) continue;
+      if (prior.isReleasing && (prior.scheduledReleaseAt === null || prior.scheduledReleaseAt <= startAt)) continue;
+      if (this.activeVoices.get(prior.key) === prior) this.activeVoices.delete(prior.key);
+      this.sustainedVoices.delete(prior);
+      this.fadeAndStopVoice(prior, RESTRIKE_FADE_SEC, startAt);
     }
 
     // Enforce polyphony ceiling safely
@@ -1413,6 +1419,7 @@ export class PianoAudioEngine {
     const voice: ActiveVoice = {
       key,
       midi,
+      detuneCents,
       kind: 'sample',
       startedAt: startAt,
       naturalEndAt: 0,
@@ -1584,6 +1591,7 @@ export class PianoAudioEngine {
     const voice: ActiveVoice = {
       key,
       midi,
+      detuneCents,
       kind: 'synth',
       startedAt: startAt,
       naturalEndAt: startAt + decaySec + 0.15,
@@ -1991,7 +1999,7 @@ export class PianoAudioEngine {
         continue;
       }
       hasSoundingTail = true;
-      if (voice.isReleasing && voice.scheduledReleaseAt === null) {
+      if (voice.isReleasing && voice.scheduledReleaseAt === null && (voice.stopFadeAt ?? now) <= now) {
         continue;
       }
       try {
@@ -2054,7 +2062,7 @@ export class PianoAudioEngine {
         this.cleanupVoice(voice);
       } else {
         try {
-          this.releaseVoiceImmediate(voice, STOP_ALL_RELEASE_SEC);
+          this.fadeAndStopVoice(voice, STOP_ALL_RELEASE_SEC);
         } catch {
           this.cleanupVoice(voice);
         }
@@ -2146,38 +2154,21 @@ export class PianoAudioEngine {
     while (this.allVoices.size >= MAX_VOICES) {
       let victim: ActiveVoice | null = null;
 
-      // 1. Prefer already-releasing voices
+      // Lookahead queues both key-ups and fades. A future fade is still sounding.
+      let best = Infinity;
       for (const v of this.allVoices) {
-        if (v.isReleasing) {
+        const fading = v.isReleasing && (v.scheduledReleaseAt ?? v.stopFadeAt ?? now) <= now;
+        const sustained = v.heldByPedalAt !== null && v.heldByPedalAt <= now;
+        const priority = fading ? 0 : sustained ? 1 : 2;
+        if (priority < best || (priority === best && victim && v.startedAt < victim.startedAt)) {
+          best = priority;
           victim = v;
-          break;
-        }
-      }
-
-      // 2. Next prefer oldest sustained voice
-      if (!victim && this.sustainedVoices.size > 0) {
-        const firstSustained = this.sustainedVoices.values().next().value;
-        if (firstSustained) {
-          victim = firstSustained;
-          this.sustainedVoices.delete(victim);
-        }
-      }
-
-      // 3. Finally steal the oldest active voice
-      if (!victim) {
-        let oldestStart = Infinity;
-        for (const v of this.allVoices) {
-          if (v.startedAt < oldestStart) {
-            oldestStart = v.startedAt;
-            victim = v;
-          }
-        }
-        if (victim) {
-          this.activeVoices.delete(victim.key);
         }
       }
 
       if (!victim) break;
+      if (this.activeVoices.get(victim.key) === victim) this.activeVoices.delete(victim.key);
+      this.sustainedVoices.delete(victim);
       if (victim.startedAt > now + 0.001) {
         for (const source of victim.sources) {
           try {
@@ -2188,7 +2179,7 @@ export class PianoAudioEngine {
         }
         this.cleanupVoice(victim);
       } else {
-        this.releaseVoiceImmediate(victim, STEAL_RELEASE_SEC);
+        this.fadeAndStopVoice(victim, STEAL_RELEASE_SEC);
         // Force immediate removal from tracking so the loop always progresses
         this.allVoices.delete(victim);
       }
@@ -2203,7 +2194,7 @@ export class PianoAudioEngine {
 
     const now = this.ctx.currentTime;
     if (releaseTime <= now + 0.003) {
-      this.releaseVoiceImmediate(voice, fadeSec);
+      this.fadeAndStopVoice(voice, fadeSec);
       return;
     }
 
@@ -2237,6 +2228,7 @@ export class PianoAudioEngine {
 
     voice.isReleasing = true;
     voice.scheduledReleaseAt = null;
+    voice.stopFadeAt = undefined;
     const now = this.ctx.currentTime;
     const gainParam = voice.outputGain.gain;
 
@@ -2268,7 +2260,7 @@ export class PianoAudioEngine {
     this.scheduleVoiceCleanup(voice, performance.now() + Math.ceil((tailSec + 0.12) * 1000));
   }
 
-  private releaseVoiceImmediate(voice: ActiveVoice, fadeSec: number): void {
+  private fadeAndStopVoice(voice: ActiveVoice, fadeSec: number, when?: number): void {
     if (voice.isDisposed || !this.ctx || this.ctx.state === 'closed') {
       this.cleanupVoice(voice);
       return;
@@ -2277,15 +2269,17 @@ export class PianoAudioEngine {
     voice.isReleasing = true;
     voice.scheduledReleaseAt = null;
     const now = this.ctx.currentTime;
+    const fadeAt = Math.max(now, when ?? now);
+    voice.stopFadeAt = fadeAt;
     const gainParam = voice.outputGain.gain;
 
     try {
-      fadeOutGainParam(gainParam, now, fadeSec, voice.peakAmp);
+      fadeOutGainParam(gainParam, fadeAt, fadeSec, voice.peakAmp);
     } catch {
       // Node may already be finalized; fall through to stop/cleanup.
     }
 
-    const stopTime = now + fadeSec + 0.01;
+    const stopTime = fadeAt + fadeSec + 0.01;
     for (const source of voice.sources) {
       try {
         source.stop(stopTime);
@@ -2294,7 +2288,7 @@ export class PianoAudioEngine {
       }
     }
 
-    this.scheduleVoiceCleanup(voice, performance.now() + Math.ceil((fadeSec + 0.08) * 1000));
+    this.scheduleVoiceCleanup(voice, performance.now() + Math.ceil((fadeAt - now + fadeSec + 0.08) * 1000));
   }
 
   private clearCleanupSweepTimer(): void {

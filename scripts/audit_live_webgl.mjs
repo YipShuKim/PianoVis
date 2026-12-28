@@ -506,10 +506,12 @@ function checkSceneManagerSourceInvariants(repoDir) {
   }
   const src = fs.readFileSync(sceneFile, 'utf8');
   const hasMaxPixels = /MAX_BACKING_PIXELS\s*=\s*8_500_000/.test(src);
-  const hasAntialias = /antialias\s*:\s*true/.test(src);
+  const hasAntialias =
+    /antialias\s*:\s*true/.test(src) ||
+    (/new\s+THREE\.WebGLRenderTarget\b/.test(src) && /samples\s*:/.test(src));
   if (!hasMaxPixels || !hasAntialias) {
     throw new Error(
-      `4K WebGL invariant violated in ${sceneFile}: MAX_BACKING_PIXELS=8_500_000 (${hasMaxPixels}), antialias:true (${hasAntialias})`,
+      `4K WebGL invariant violated in ${sceneFile}: MAX_BACKING_PIXELS=8_500_000 (${hasMaxPixels}), MSAA (${hasAntialias})`,
     );
   }
 }
@@ -1434,13 +1436,23 @@ async function runSuiteAgainstDist({
               const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
               const attrs = gl && gl.getContextAttributes ? gl.getContextAttributes() : null;
               const backingPixels = canvas.width * canvas.height;
+              const isWebGL2 =
+                typeof WebGL2RenderingContext !== 'undefined' &&
+                gl instanceof WebGL2RenderingContext;
+              const staticCanvas = document.querySelector('canvas.piano-static-layer');
+              const hasStaticMsaa = Boolean(
+                isWebGL2 && staticCanvas && gl.getParameter(gl.MAX_SAMPLES) >= 4,
+              );
+              const aaOk = Boolean(attrs && (attrs.antialias === true || hasStaticMsaa));
               return {
-                ok: Boolean(gl && attrs && attrs.antialias === true && backingPixels > 0 && backingPixels <= ${EXPECTED_MAX_BACKING_PIXELS}),
+                ok: Boolean(
+                  gl && aaOk && backingPixels > 0 && backingPixels <= ${EXPECTED_MAX_BACKING_PIXELS},
+                ),
                 width: canvas.width,
                 height: canvas.height,
                 backingPixels,
                 maxBackingPixels: ${EXPECTED_MAX_BACKING_PIXELS},
-                antialias: attrs ? attrs.antialias : null,
+                antialias: attrs ? (attrs.antialias || (hasStaticMsaa ? 'static-msaa4' : false)) : null,
               };
             })()`, false);
             if (!webglVerification) webglVerification = probe;

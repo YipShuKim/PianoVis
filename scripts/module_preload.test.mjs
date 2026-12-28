@@ -2,13 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { buildSync } from 'esbuild';
+import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 
 const SRC_DIR = fileURLToPath(new URL('../src/', import.meta.url));
 const ROOT_DIR = fileURLToPath(new URL('../', import.meta.url));
 
-const { outputFiles } = buildSync({
+const { outputFiles } = await build({
   stdin: {
     resolveDir: SRC_DIR,
     contents: `
@@ -55,12 +55,54 @@ const { outputFiles } = buildSync({
   write: false,
   format: 'esm',
   platform: 'node',
-  external: ['../components/VisualizerPage', './components/VisualizerPage'],
+  plugins: [{
+    name: 'test-piano-module',
+    setup(builder) {
+      builder.onResolve({ filter: /\/components\/VisualizerPage$/ }, () => ({
+        path: 'data:text/javascript,export const VisualizerPage = () => null',
+        external: true,
+      }));
+    },
+  }],
 });
 
 const mod = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 );
+
+test('idle piano import overlaps worker startup and a click reuses it before media warmup', async () => {
+  const windowBefore = globalThis.window;
+  const navBefore = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const fetchBefore = globalThis.fetch;
+  const worker = new EventTarget();
+  worker.ready = new Promise(() => {});
+  let idle;
+  let requests = 0;
+  mod.resetPlayerModuleCacheForTest();
+  try {
+    globalThis.window = { setTimeout, clearTimeout, requestIdleCallback(cb) { idle = cb; return 1; } };
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { serviceWorker: worker } });
+    globalThis.fetch = async () => { requests++; return new Response(''); };
+    mod.scheduleIdlePlayerPreload({ saveData: true });
+    assert.equal(idle, undefined);
+    const cancel = mod.scheduleIdlePlayerPreload({ waitForServiceWorker: true });
+    idle();
+    const player = await mod.loadPlayerModule({ loader: async () => { throw new Error('duplicate import'); } });
+    assert.equal(typeof player.VisualizerPage, 'function');
+    assert.equal(requests, 0);
+    cancel();
+    worker.dispatchEvent(new Event('controllerchange'));
+    await new Promise((done) => setImmediate(done));
+    assert.equal(requests, 0, 'leaving the library cancels pending media downloads');
+  } finally {
+    if (windowBefore === undefined) delete globalThis.window;
+    else globalThis.window = windowBefore;
+    if (navBefore) Object.defineProperty(globalThis, 'navigator', navBefore);
+    else delete globalThis.navigator;
+    globalThis.fetch = fetchBefore;
+    mod.resetPlayerModuleCacheForTest();
+  }
+});
 
 function createMemoryStorage() {
   const map = new Map();

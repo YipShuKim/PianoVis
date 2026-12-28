@@ -31,6 +31,7 @@ import {
   resolveLocalizedSongTitle,
   useLocalizedCatalog,
 } from '../data/localizedCatalogLoader';
+import { FavoriteButton, useFavorites } from './FavoriteButton';
 import { PedalLyreWidget } from './PedalLyreWidget';
 import {
   beatToMeasureInfo,
@@ -121,6 +122,7 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
   const { lang } = useAppPreferences();
   const text = getUiText(lang);
   const cb = text.controlBar;
+  const { isFavorite, onToggleFavorite } = useFavorites(instrument);
 
   const cameraOptions = useMemo<{ value: CameraPreset; label: string; title: string }[]>(
     () => [
@@ -634,6 +636,8 @@ const ControlBarInner: React.FC<ControlBarProps> = ({
           >
             <RotateCcw size={15} />
           </button>
+
+          <FavoriteButton active={isFavorite(song.id)} onToggle={() => onToggleFavorite(song.id)} />
 
           {playlist && (
             <>

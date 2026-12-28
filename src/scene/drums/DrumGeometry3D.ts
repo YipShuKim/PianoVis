@@ -70,9 +70,9 @@ export const KICK_BEATER_IMPACT_ANGLE = Math.atan2(KICK_BEATER_DX, KICK_BEATER_D
 export const KICK_BEATER_REST_ANGLE = KICK_BEATER_IMPACT_ANGLE + 0.62;
 
 // Hi-hat stand & left pedal mechanical coordinates (lower chest height, 17 cm above snare)
-export const HIHAT_POS_X = -0.44;
+export const HIHAT_POS_X = -0.43;
 export const HIHAT_POS_Y = 0.84;
-export const HIHAT_POS_Z = 0.04;
+export const HIHAT_POS_Z = 0.05;
 export const HIHAT_OPEN_MAX_GAP = 0.044;
 export const HIHAT_PEDAL_YAW = 0.36; // rotates -Z pedal toward hi-hat column from drummer's left leg
 export const HIHAT_PEDAL_HINGE_POS = new THREE.Vector3(
@@ -84,15 +84,27 @@ export const HIHAT_PEDAL_LENGTH = 0.24;
 export const HIHAT_PEDAL_OPEN_ANGLE = 0.30; // pedal up when hi-hat is open
 export const HIHAT_PEDAL_CLOSED_ANGLE = 0.085; // pedal down when hi-hat is closed
 
-// Drum throne seat (ergonomic hip slightly above knees, ~5-10 deg downward thigh slope)
+// Drum throne seat (ergonomic hip slightly above knees, comfortable reach into compact semicircular kit)
 export const THRONE_POS_X = 0.0;
-export const THRONE_POS_Z = 0.62;
+export const THRONE_POS_Z = 0.56;
 export const THRONE_TOP_Y = 0.50;
 export const THRONE_RADIUS = 0.175;
 
 // Shared cymbal thickness & ride bell lift
 const CYMBAL_RIM_DROP = 0.008;
 const RIDE_BELL_LIFT = 0.036;
+
+export const DRUM_LABEL_BASE_ANCHORS: Readonly<Partial<Record<DrumPieceId, Vec3Tuple>>> = {
+  kick: { x: 0.40, y: 0.32, z: -0.48 },
+  snare: { x: -0.34, y: 0.66, z: 0.38 },
+  'hihat-closed': { x: -0.68, y: 0.94, z: 0.14 },
+  'tom-high': { x: -0.22, y: 1.09, z: -0.22 },
+  'tom-mid': { x: 0.10, y: 1.09, z: -0.24 },
+  'tom-floor': { x: 0.72, y: 0.60, z: 0.34 },
+  'crash-left': { x: -0.56, y: 1.29, z: -0.24 },
+  ride: { x: 0.84, y: 0.94, z: 0.04 },
+  'crash-right': { x: 0.50, y: 1.32, z: -0.28 },
+};
 
 export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> = {
   kick: {
@@ -113,7 +125,7 @@ export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> 
     midi: 38,
     label: 'Snare 14"',
     colorHex: 0x38bdf8,
-    position: { x: -0.08, y: 0.67, z: 0.16 },
+    position: { x: -0.08, y: 0.67, z: 0.15 },
     rotation: { x: 0.06, y: 0, z: -0.01 },
     radius: 0.1778,
     depth: 0.14,
@@ -126,7 +138,7 @@ export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> 
     midi: 37,
     label: 'Rimshot',
     colorHex: 0x7dd3fc,
-    position: { x: -0.08, y: 0.67, z: 0.16 },
+    position: { x: -0.08, y: 0.67, z: 0.15 },
     rotation: { x: 0.06, y: 0, z: -0.01 },
     radius: 0.1778,
     depth: 0.14,
@@ -178,7 +190,7 @@ export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> 
     midi: 48,
     label: 'Tom 10"',
     colorHex: 0x34d399,
-    position: { x: -0.13, y: 0.88, z: -0.24 },
+    position: { x: -0.14, y: 0.875, z: -0.18 },
     rotation: { x: 0.34, y: 0, z: -0.04 },
     radius: 0.127,
     depth: 0.178,
@@ -191,7 +203,7 @@ export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> 
     midi: 45,
     label: 'Tom 12"',
     colorHex: 0x10b981,
-    position: { x: 0.18, y: 0.86, z: -0.24 },
+    position: { x: 0.18, y: 0.865, z: -0.18 },
     rotation: { x: 0.34, y: 0, z: 0.04 },
     radius: 0.1524,
     depth: 0.203,
@@ -204,7 +216,7 @@ export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> 
     midi: 43,
     label: 'Floor 16"',
     colorHex: 0x14b8a6,
-    position: { x: 0.44, y: 0.65, z: 0.14 },
+    position: { x: 0.43, y: 0.65, z: 0.14 },
     rotation: { x: 0.06, y: 0, z: 0.03 },
     radius: 0.2032,
     depth: 0.38,
@@ -217,21 +229,21 @@ export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> 
     midi: 49,
     label: 'Crash 16"',
     colorHex: 0xfbbf24,
-    position: { x: -0.52, y: 1.12, z: -0.32 },
-    rotation: { x: 0.26, y: 0, z: -0.08 },
+    position: { x: -0.44, y: 1.05, z: -0.22 },
+    rotation: { x: 0.24, y: 0, z: -0.08 },
     radius: 0.2032,
     depth: 0,
     isCymbal: true,
     isFoot: false,
-    strikeLocalOffset: { x: 0.07, y: -CYMBAL_RIM_DROP * 0.4, z: 0.14 },
+    strikeLocalOffset: { x: 0.075, y: -CYMBAL_RIM_DROP * 0.4, z: 0.14 },
   },
   'crash-right': {
     id: 'crash-right',
     midi: 57,
     label: 'Crash 18"',
     colorHex: 0xf59e0b,
-    position: { x: 0.48, y: 1.16, z: -0.44 },
-    rotation: { x: 0.26, y: 0, z: 0.09 },
+    position: { x: 0.41, y: 1.07, z: -0.26 },
+    rotation: { x: 0.24, y: 0, z: 0.08 },
     radius: 0.2286,
     depth: 0,
     isCymbal: true,
@@ -243,8 +255,8 @@ export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> 
     midi: 51,
     label: 'Ride 20"',
     colorHex: 0xfcd34d,
-    position: { x: 0.52, y: 0.96, z: -0.18 },
-    rotation: { x: 0.23, y: 0, z: 0.08 },
+    position: { x: 0.50, y: 0.91, z: -0.05 },
+    rotation: { x: 0.22, y: 0, z: 0.08 },
     radius: 0.254,
     depth: 0,
     bellRadius: 0.068,
@@ -257,8 +269,8 @@ export const DRUM_PIECES_LAYOUT: Readonly<Record<DrumPieceId, DrumPieceLayout>> 
     midi: 53,
     label: 'Ride Bell',
     colorHex: 0xfef08a,
-    position: { x: 0.52, y: 0.96, z: -0.18 },
-    rotation: { x: 0.23, y: 0, z: 0.08 },
+    position: { x: 0.50, y: 0.91, z: -0.05 },
+    rotation: { x: 0.22, y: 0, z: 0.08 },
     radius: 0.254,
     depth: 0,
     bellRadius: 0.068,
@@ -861,7 +873,7 @@ function createLabelSprite(
     opacity: 0.9,
   });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(0.21, 0.0525, 1);
+  sprite.scale.set(0.19, 0.0475, 1);
   sprite.renderOrder = 25;
   return sprite;
 }
@@ -1572,7 +1584,7 @@ export function buildDrumKitMesh(
       snareLayout.position.x,
       snareLayout.position.z,
       snareLayout.position.y - snareLayout.depth - 0.015,
-      0.175,
+      0.165,
       chromeMat,
       rubberMat,
       0.012,
@@ -1759,11 +1771,28 @@ export function buildDrumKitMesh(
     mat: THREE.Material,
   ) => {
     const layout = DRUM_PIECES_LAYOUT[pieceId];
-    const standTopY = layout.position.y - 0.14;
-    root.add(createTripodStand(standX, standZ, standTopY, 0.27, chromeMat, rubberMat, 0.011, 0.22));
-    // Boom arm to cymbal pivot
+    const standTopY = layout.position.y - 0.08;
+    root.add(createTripodStand(standX, standZ, standTopY, 0.24, chromeMat, rubberMat, 0.011, 0.22));
+    // Compact boom arm with tilter clamp and short counterweight tail
+    const standTop = new THREE.Vector3(standX, standTopY, standZ);
     const pivotPos = new THREE.Vector3(layout.position.x, layout.position.y, layout.position.z);
-    root.add(createTubeBetween(new THREE.Vector3(standX, standTopY, standZ), pivotPos, 0.0075, chromeMat, 10));
+    const boomDir = new THREE.Vector3().subVectors(pivotPos, standTop).normalize();
+    const boomTail = standTop.clone().addScaledVector(boomDir, -0.09);
+
+    const clampMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.018, 0.034, 14),
+      darkMetalMat,
+    );
+    clampMesh.position.copy(standTop);
+    root.add(clampMesh);
+    root.add(createTubeBetween(boomTail, pivotPos, 0.0075, chromeMat, 10));
+    const counterWeight = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.012, 0.012, 0.026, 12),
+      rubberMat,
+    );
+    counterWeight.position.copy(boomTail);
+    counterWeight.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), boomDir);
+    root.add(counterWeight);
 
     const pivot = new THREE.Group();
     pivot.name = `CymbalPivot_${key}`;
@@ -1817,11 +1846,11 @@ export function buildDrumKitMesh(
     root.add(pivot);
   };
 
-  addBoomCymbal('crash-left', 'crash-left', -0.68, -0.46, 0.052, 0.026, CYMBAL_RIM_DROP, cymbalBrightMat);
-  addBoomCymbal('ride', 'ride', 0.76, -0.26, 0.068, RIDE_BELL_LIFT, CYMBAL_RIM_DROP * 1.1, cymbalWarmMat);
-  addBoomCymbal('crash-right', 'crash-right', 0.65, -0.64, 0.056, 0.028, CYMBAL_RIM_DROP, cymbalBrightMat);
+  addBoomCymbal('crash-left', 'crash-left', -0.54, -0.32, 0.052, 0.026, CYMBAL_RIM_DROP, cymbalBrightMat);
+  addBoomCymbal('ride', 'ride', 0.66, -0.14, 0.068, RIDE_BELL_LIFT, CYMBAL_RIM_DROP * 1.1, cymbalWarmMat);
+  addBoomCymbal('crash-right', 'crash-right', 0.53, -0.39, 0.056, 0.028, CYMBAL_RIM_DROP, cymbalBrightMat);
 
-  // --- 10. Floating Piece Labels ---
+  // --- 10. Floating Piece Labels (outer-perimeter anchors prevent covering cymbal bows & drums) ---
   const labelPieces: readonly DrumPieceId[] = [
     'kick',
     'snare',
@@ -1836,11 +1865,16 @@ export function buildDrumKitMesh(
   for (const id of labelPieces) {
     const layout = DRUM_PIECES_LAYOUT[id];
     const sprite = createLabelSprite(layout.label, layout.colorHex, maxAnisotropy);
-    if (id === 'kick') {
-      sprite.position.set(KICK_CENTER_X, KICK_CENTER_Y + KICK_RADIUS + 0.08, KICK_CENTER_Z + 0.14);
-    } else {
-      sprite.position.set(layout.position.x, layout.position.y + 0.14, layout.position.z);
-    }
+    const anchor = DRUM_LABEL_BASE_ANCHORS[id] ?? {
+      x: layout.position.x,
+      y: layout.position.y + 0.16,
+      z: layout.position.z,
+    };
+    sprite.position.set(anchor.x, anchor.y, anchor.z);
+    sprite.userData = {
+      labelPieceId: id,
+      baseAnchor: new THREE.Vector3(anchor.x, anchor.y, anchor.z),
+    };
     labelSprites.push(sprite);
     root.add(sprite);
   }

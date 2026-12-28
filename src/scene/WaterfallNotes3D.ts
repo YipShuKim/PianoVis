@@ -263,43 +263,6 @@ const BAR_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
-const TIP_VERTEX_SHADER = /* glsl */ `
-  attribute vec4 aTipGeom; // x, y, z, widthScale
-  attribute vec2 aTipData; // isRight, opacity
-
-  varying vec2 vUv;
-  varying float vIsRight;
-  varying float vOpacity;
-
-  void main() {
-    vec3 localPos = vec3(position.x * aTipGeom.w, position.y, position.z) + aTipGeom.xyz;
-    vUv = uv;
-    vIsRight = aTipData.x;
-    vOpacity = aTipData.y;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(localPos, 1.0);
-  }
-`;
-
-const TIP_FRAGMENT_SHADER = /* glsl */ `
-  uniform vec3 uRhBright;
-  uniform vec3 uLhBright;
-  uniform float uVisibilityAlpha;
-
-  varying vec2 vUv;
-  varying float vIsRight;
-  varying float vOpacity;
-
-  void main() {
-    float alpha = vOpacity * uVisibilityAlpha;
-    float softX = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
-    float softY = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.65, vUv.y);
-    vec3 col = mix(uLhBright, uRhBright, vIsRight);
-    gl_FragColor = vec4(col, alpha * softX * softY);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-  }
-`;
-
 const BADGE_VERTEX_SHADER = /* glsl */ `
   attribute vec4 aPosAlpha; // x, y, z, opacity
   attribute vec2 aSize;     // width, height
@@ -428,12 +391,6 @@ export class WaterfallNotes3D {
   private barInterleaved!: THREE.InstancedInterleavedBuffer;
   private noteCapacity = INITIAL_NOTE_POOL_SIZE;
 
-  // Instanced leading tips (single interleaved buffer, shares noteCapacity)
-  private tipMesh!: THREE.Mesh;
-  private tipGeo!: THREE.InstancedBufferGeometry;
-  private tipMat!: THREE.ShaderMaterial;
-  private tipInterleaved!: THREE.InstancedInterleavedBuffer;
-
   // Instanced note badges with single dynamic CanvasTexture atlas (auto-growing)
   private badgeAtlasCanvas!: HTMLCanvasElement;
   private badgeAtlasCtx: CanvasRenderingContext2D | null = null;
@@ -472,7 +429,7 @@ export class WaterfallNotes3D {
   // Shared two-hand physical reach buffers so strike glow matches pressed keys & fingers 1:1
   private readonly resolvedLeftNotes: NoteEvent[] = [];
   private readonly resolvedRightNotes: NoteEvent[] = [];
-  private readonly physicalActiveMask = new Uint8Array(128);
+  private readonly contactIds = new Array<string | undefined>(128);
 
   // Cursor & dirty-check caches
   private lastSong: SongDefinition | null = null;
@@ -669,39 +626,9 @@ export class WaterfallNotes3D {
     rawGeom.translate(0, 0, -1);
     rawGeom.computeVertexNormals();
 
-    // Cull always-hidden downward-facing bottom triangles and index shared vertices
-    const nonIdx = rawGeom.index ? rawGeom.toNonIndexed() : rawGeom;
-    const posAttr = nonIdx.attributes.position as THREE.BufferAttribute;
-    const normAttr = nonIdx.attributes.normal as THREE.BufferAttribute;
-    const keptPos: number[] = [];
-    const keptNorm: number[] = [];
-    for (let i = 0; i < posAttr.count; i += 3) {
-      const ax = posAttr.getX(i), ay = posAttr.getY(i), az = posAttr.getZ(i);
-      const bx = posAttr.getX(i + 1), by = posAttr.getY(i + 1), bz = posAttr.getZ(i + 1);
-      const cx = posAttr.getX(i + 2), cy = posAttr.getY(i + 2), cz = posAttr.getZ(i + 2);
-      const ux = bx - ax, uy = by - ay, uz = bz - az;
-      const vx = cx - ax, vy = cy - ay, vz = cz - az;
-      const nx = uy * vz - uz * vy;
-      const ny = uz * vx - ux * vz;
-      const nz = ux * vy - uy * vx;
-      const len = Math.hypot(nx, ny, nz);
-      if (len < 1e-10) continue;
-      if (ny / len < -0.88) continue;
-      keptPos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
-      keptNorm.push(
-        normAttr.getX(i), normAttr.getY(i), normAttr.getZ(i),
-        normAttr.getX(i + 1), normAttr.getY(i + 1), normAttr.getZ(i + 1),
-        normAttr.getX(i + 2), normAttr.getY(i + 2), normAttr.getZ(i + 2),
-      );
-    }
-    if (nonIdx !== rawGeom) nonIdx.dispose();
+    // Index shared vertices directly so bars remain watertight closed 3D solids from below and behind.
+    const indexed = mergeVertices(rawGeom, 1e-4);
     rawGeom.dispose();
-
-    const filtered = new THREE.BufferGeometry();
-    filtered.setAttribute('position', new THREE.Float32BufferAttribute(keptPos, 3));
-    filtered.setAttribute('normal', new THREE.Float32BufferAttribute(keptNorm, 3));
-    const indexed = mergeVertices(filtered, 1e-4);
-    filtered.dispose();
     return indexed;
   }
 
@@ -734,7 +661,7 @@ export class WaterfallNotes3D {
     const bgGeo = new THREE.PlaneGeometry(KEYBOARD_TOTAL_WIDTH + 0.3, RUNWAY_LENGTH);
     const bgMesh = new THREE.Mesh(bgGeo, this.backdropMat);
     bgMesh.rotation.x = -Math.PI / 2;
-    bgMesh.position.set(0, -0.02, -RUNWAY_LENGTH / 2);
+    bgMesh.position.set(0, -0.008, -RUNWAY_LENGTH / 2);
     // Keep the opaque runway behind the keys, note bars, bed and case.
     bgMesh.renderOrder = 5;
     this.backdropMesh = bgMesh;
@@ -789,13 +716,6 @@ export class WaterfallNotes3D {
     this.barGeo.setAttribute('aBarGeom', new THREE.InterleavedBufferAttribute(this.barInterleaved, 4, 0));
     this.barGeo.setAttribute('aBarSize', new THREE.InterleavedBufferAttribute(this.barInterleaved, 4, 4));
     this.barGeo.setAttribute('aBarState', new THREE.InterleavedBufferAttribute(this.barInterleaved, 2, 8));
-
-    const nextTipArr = new Float32Array(cap * 6);
-    nextTipArr.set(this.tipInterleaved.array as Float32Array);
-    this.tipInterleaved = new THREE.InstancedInterleavedBuffer(nextTipArr, 6);
-    this.tipInterleaved.setUsage(THREE.DynamicDrawUsage);
-    this.tipGeo.setAttribute('aTipGeom', new THREE.InterleavedBufferAttribute(this.tipInterleaved, 4, 0));
-    this.tipGeo.setAttribute('aTipData', new THREE.InterleavedBufferAttribute(this.tipInterleaved, 2, 4));
 
     this.noteCapacity = cap;
   }
@@ -880,39 +800,7 @@ export class WaterfallNotes3D {
     this.barMesh.renderOrder = 0;
     this.runwayGroup.add(this.barMesh);
 
-    // Pre-rotated unit tip plane tightly fitted to leading edge (no instance rotation math)
-    const tipBase = new THREE.PlaneGeometry(0.88, 0.11);
-    tipBase.rotateX(-Math.PI / 2);
-    this.tipGeo = makeInstancedFromGeometry(tipBase);
-    this.tipInterleaved = new THREE.InstancedInterleavedBuffer(
-      new Float32Array(this.noteCapacity * 6),
-      6,
-    );
-    this.tipInterleaved.setUsage(THREE.DynamicDrawUsage);
-    this.tipGeo.setAttribute('aTipGeom', new THREE.InterleavedBufferAttribute(this.tipInterleaved, 4, 0));
-    this.tipGeo.setAttribute('aTipData', new THREE.InterleavedBufferAttribute(this.tipInterleaved, 2, 4));
-
-    this.tipMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uRhBright: { value: this.rhBright },
-        uLhBright: { value: this.lhBright },
-        uVisibilityAlpha: { value: 1.0 },
-      },
-      vertexShader: TIP_VERTEX_SHADER,
-      fragmentShader: TIP_FRAGMENT_SHADER,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      depthTest: true,
-    });
-
-    this.tipMesh = new THREE.Mesh(this.tipGeo, this.tipMat);
-    this.tipMesh.visible = false;
-    this.tipMesh.frustumCulled = false;
-    this.tipMesh.renderOrder = 4;
-    this.runwayGroup.add(this.tipMesh);
-
-    this.disposables.push(this.barGeo, this.barMat, this.tipGeo, this.tipMat);
+    this.disposables.push(this.barGeo, this.barMat);
   }
 
   private clearBadgeEntries(): void {
@@ -1220,7 +1108,6 @@ export class WaterfallNotes3D {
   public initTextures(renderer: THREE.WebGLRenderer): void {
     renderer.initTexture(this.backdropTex);
     renderer.initTexture(this.sparkTex);
-    renderer.initTexture(this.badgeAtlasTex);
   }
 
   private updateSparkPulses(): void {
@@ -1333,7 +1220,6 @@ export class WaterfallNotes3D {
       }
       this.backdropMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
       this.barMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
-      this.tipMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
       this.badgeMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
       this.sparkMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
       this.gridMat.uniforms.uVisibilityAlpha.value = this.visibilityAlpha;
@@ -1455,7 +1341,7 @@ export class WaterfallNotes3D {
     this.gridMesh.visible = gIdx > 0 && !(this.partialDynamicMode && this.hideGridInPartialMode);
     flushBufferRange(this.gridDataAttr, gIdx * 2);
 
-    // 2. Fill all four instance buffers in one front-to-back walk. Read each array
+    // 2. Fill the instance buffers in one front-to-back walk. Read each array
     //    after its capacity check, since growth replaces the underlying buffer.
     const notes = song.notes;
     const searchBeat = currentBeat - this.cachedMaxDuration;
@@ -1467,37 +1353,18 @@ export class WaterfallNotes3D {
     const showDynamics = settings.showDynamics;
     const showHands = settings.showHands;
 
-    // Resolve physically pressed notes once per frame (zero glowing sparks without a real finger)
-    this.physicalActiveMask.fill(0);
-    if (preResolved) {
-      const leftNotes = preResolved.left;
-      const rightNotes = preResolved.right;
-      for (let i = 0; i < leftNotes.length; i++) {
-        const m = leftNotes[i].midi;
-        if (m >= 0 && m < 128) this.physicalActiveMask[m] |= 1;
-      }
-      for (let i = 0; i < rightNotes.length; i++) {
-        const m = rightNotes[i].midi;
-        if (m >= 0 && m < 128) this.physicalActiveMask[m] |= 2;
-      }
-    } else if (snapshot.activeNotes.length > 0) {
-      resolvePhysicalTwoHandNotes(
-        snapshot.activeNotes,
-        this.resolvedLeftNotes,
-        this.resolvedRightNotes,
-      );
-      for (let i = 0; i < this.resolvedLeftNotes.length; i++) {
-        const m = this.resolvedLeftNotes[i].midi;
-        if (m >= 0 && m < 128) this.physicalActiveMask[m] |= 1;
-      }
-      for (let i = 0; i < this.resolvedRightNotes.length; i++) {
-        const m = this.resolvedRightNotes[i].midi;
-        if (m >= 0 && m < 128) this.physicalActiveMask[m] |= 2;
-      }
+    // A pedal tail and a reattack can share a key. Match the note identity
+    // so the new attack cannot light (or keep drawing) the earlier bar.
+    this.contactIds.fill(undefined);
+    if (!preResolved) {
+      resolvePhysicalTwoHandNotes(snapshot.activeNotes, this.resolvedLeftNotes, this.resolvedRightNotes);
     }
+    const left = preResolved?.left ?? this.resolvedLeftNotes;
+    const right = preResolved?.right ?? this.resolvedRightNotes;
+    for (const n of left) this.contactIds[n.midi] = n.id;
+    for (const n of right) this.contactIds[n.midi] = n.id;
 
     let barCount = 0;
-    let tipCount = 0;
     let badgeCount = 0;
     let sparkCount = 0;
     let activeMinX = Infinity;
@@ -1511,15 +1378,13 @@ export class WaterfallNotes3D {
       if (noteEnd <= currentBeat) continue;
       if (!this.isNoteVisibleForHand(note, handMode)) continue;
 
+      const reached = note.startBeat <= currentBeat;
+      const isActive = reached && this.contactIds[note.midi] === note.id;
+      if (showHands && reached && !isActive) continue;
       if (barCount >= this.noteCapacity) {
         this.ensureNoteCapacity(barCount + 1);
       }
 
-      const isActive =
-        note.startBeat <= currentBeat &&
-        note.midi >= 0 &&
-        note.midi < 128 &&
-        this.physicalActiveMask[note.midi] !== 0;
       const spec = getCachedKeySpec(note.midi);
       const v = showDynamics ? normalizeVelocity(note.velocity) : 0.72;
       const barHeight = (spec.isBlack ? 0.11 : 0.095) + (showDynamics ? v * 0.048 : 0.025);
@@ -1557,22 +1422,6 @@ export class WaterfallNotes3D {
       if (spec.x + barHalfW > activeMaxX) activeMaxX = spec.x + barHalfW;
       const farDist = distFromStrike + barLength;
       if (farDist > activeMaxDist) activeMaxDist = farDist;
-
-      // Glowing leading tip highlight (cull low-visibility distant tips on CPU)
-      if (horizonFade > 0.22) {
-        const tipOpacity = (isActive ? 0.98 : 0.45 + v * 0.25) * horizonFade;
-        if (tipOpacity > 0.025) {
-          const tipArr = this.tipInterleaved.array as Float32Array;
-          const tOff = tipCount * 6;
-          tipArr[tOff] = spec.x;
-          tipArr[tOff + 1] = baseY + barHeight + 0.008;
-          tipArr[tOff + 2] = -distFromStrike - 0.06;
-          tipArr[tOff + 3] = barWidth * 0.94;
-          tipArr[tOff + 4] = isRight;
-          tipArr[tOff + 5] = tipOpacity;
-          tipCount++;
-        }
-      }
 
       // Crisp note badges (fingering / solfege / note name / jianpu)
       const entry = this.noteBadges[i];
@@ -1645,10 +1494,6 @@ export class WaterfallNotes3D {
     this.barGeo.instanceCount = barCount;
     this.barMesh.visible = barCount > 0;
     flushBufferRange(this.barInterleaved, barCount * 10);
-
-    this.tipGeo.instanceCount = tipCount;
-    this.tipMesh.visible = tipCount > 0;
-    flushBufferRange(this.tipInterleaved, tipCount * 6);
 
     this.badgeGeo.instanceCount = badgeCount;
     this.badgeMesh.visible = badgeCount > 0;

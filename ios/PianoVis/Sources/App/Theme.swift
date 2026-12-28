@@ -69,6 +69,11 @@ struct PianoTheme {
         isDark ? .dark : .light
     }
 
+    // 实色按钮上始终使用深色文字，浅色主题也保留亮金底。
+    static var selectionGradient: LinearGradient {
+        LinearGradient(colors: [dark.goldBright, dark.gold], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
     static let dark = PianoTheme(
         isDark: true,
         background: Color(hex: 0x080A0F),
@@ -113,18 +118,18 @@ struct PianoTheme {
         borderGold: Color(hex: 0xB88E2F, opacity: 0.44),
         textPrimary: Color(hex: 0x1B1813),
         textSecondary: Color(hex: 0x4A4338),
-        textMuted: Color(hex: 0x756C5E),
-        gold: Color(hex: 0xB08629),
-        goldBright: Color(hex: 0xC9982E),
+        textMuted: Color(hex: 0x665D50),
+        gold: Color(hex: 0x805813),
+        goldBright: Color(hex: 0x714905),
         goldSoft: Color(hex: 0xB08629, opacity: 0.13),
         rightHand: Color(hex: 0xD97706),
-        rightHandBright: Color(hex: 0xF59E0B),
+        rightHandBright: Color(hex: 0x893D04),
         rightHandSoft: Color(hex: 0xD97706, opacity: 0.14),
         leftHand: Color(hex: 0x0284C7),
-        leftHandBright: Color(hex: 0x38BDF8),
+        leftHandBright: Color(hex: 0x005682),
         leftHandSoft: Color(hex: 0x0284C7, opacity: 0.14),
-        emerald: Color(hex: 0x059669),
-        rose: Color(hex: 0xE11D48),
+        emerald: Color(hex: 0x006447),
+        rose: Color(hex: 0xB9133B),
         paperBackground: Color(hex: 0xFBF8F1),
         paperEdge: Color(hex: 0xE4DBC8),
         ink: Color(hex: 0x1C1D22),

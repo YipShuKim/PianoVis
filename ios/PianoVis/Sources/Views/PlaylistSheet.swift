@@ -5,7 +5,9 @@ struct PlaylistSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var appVM: AppViewModel
 
+    @StateObject private var search = SongSearchInput()
     @State private var searchQuery: String = ""
+    @State private var detent: PresentationDetent = .medium
 
     private var isEnglish: Bool { appVM.isEnglish }
     private var state: PlaylistState { appVM.playlistState }
@@ -35,13 +37,14 @@ struct PlaylistSheet: View {
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
+                let items = filteredTracks
                 VStack(spacing: 0) {
-                    headerControls(proxy: proxy)
+                    headerControls(proxy: proxy, matchedCount: items.count)
 
                     Divider()
                         .overlay(theme.borderHairline)
 
-                    trackListSection(proxy: proxy)
+                    trackListSection(items: items)
                 }
                 .background(theme.background.ignoresSafeArea())
                 .onAppear {
@@ -50,26 +53,35 @@ struct PlaylistSheet: View {
                     }
                 }
             }
+            .onReceive(appVM.willSelectSong) { search.endEditing() }
             .navigationTitle(isEnglish ? "Playlist" : "播放列表")
             .navigationBarTitleDisplayMode(.inline)
+            .background(TransparentNavigationBacking(barTintColor: UIColor(theme.gold)))
+            .applyClearNavigationContainer()
+            .applyHiddenNavigationBarBackground()
+            .applyNativeVerticalToolbarBehavior()
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(isEnglish ? "Done" : "完成") {
+                ToolbarItem(placement: .topBarLeading) {
+                    DuoNativeToolbarIconButton(systemImage: "xmark", accessibilityLabel: isEnglish ? "Close" : "关闭") {
+                        search.endEditing()
                         dismiss()
                     }
-                    .fontWeight(.semibold)
-                    .foregroundColor(theme.goldBright)
                 }
+                .applyVerticalPreferredAxis()
             }
         }
         .preferredColorScheme(theme.colorScheme)
         .presentationDragIndicator(.visible)
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
+        .onChange(of: search.isEditing) { editing in
+            // Keep the keyboard-expanded sheet in place through the first scroll.
+            if editing { detent = .large }
+        }
     }
 
     // MARK: - Top Controls
 
-    private func headerControls(proxy: ScrollViewProxy) -> some View {
+    private func headerControls(proxy: ScrollViewProxy, matchedCount: Int) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             // Source label + position pill
             HStack(spacing: 6) {
@@ -117,7 +129,7 @@ struct PlaylistSheet: View {
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                                     .fill(
                                         selected
-                                            ? AnyShapeStyle(LinearGradient(colors: [theme.goldBright, theme.gold], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                            ? AnyShapeStyle(PianoTheme.selectionGradient)
                                             : AnyShapeStyle(Color.clear)
                                     )
                             )
@@ -170,18 +182,16 @@ struct PlaylistSheet: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundColor(theme.gold)
-                    TextField(
-                        isEnglish ? "Filter this playlist…" : "在当前列表中搜索曲名或作曲家…",
-                        text: $searchQuery
+                    SongSearchField(
+                        input: search,
+                        query: $searchQuery,
+                        placeholder: isEnglish ? "Filter this playlist…" : "在当前列表中搜索曲名或作曲家…",
+                        fontSize: 12.5
                     )
-                    .font(.system(size: 12.5))
-                    .foregroundColor(theme.textPrimary)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
 
-                    if !searchQuery.isEmpty {
+                    if search.hasText || !searchQuery.isEmpty {
                         Button {
-                            searchQuery = ""
+                            search.clear()
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .font(.system(size: 13))
@@ -204,7 +214,8 @@ struct PlaylistSheet: View {
 
                 Button {
                     HapticsManager.selection()
-                    searchQuery = ""
+                    search.clear()
+                    search.endEditing()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                         scrollToCurrent(proxy: proxy, animated: true)
                     }
@@ -234,8 +245,8 @@ struct PlaylistSheet: View {
             if !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text(
                     isEnglish
-                        ? "\(filteredTracks.count) / \(state.totalCount) matched"
-                        : "匹配 \(filteredTracks.count) / \(state.totalCount) 首"
+                        ? "\(matchedCount) / \(state.totalCount) matched"
+                        : "匹配 \(matchedCount) / \(state.totalCount) 首"
                 )
                 .font(.system(size: 11, weight: .medium))
                 .foregroundColor(theme.textMuted)
@@ -309,7 +320,7 @@ struct PlaylistSheet: View {
                         .font(.system(size: 11.5, weight: .bold))
                         .foregroundColor(Color(hex: 0x0A0C12))
                         .frame(width: 28, height: 28)
-                        .background(Circle().fill(theme.goldBright))
+                        .background(Circle().fill(PianoTheme.dark.goldBright))
 
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
@@ -352,8 +363,7 @@ struct PlaylistSheet: View {
 
     // MARK: - Track List
 
-    private func trackListSection(proxy: ScrollViewProxy) -> some View {
-        let items = filteredTracks
+    private func trackListSection(items: [IndexedTrack]) -> some View {
         let nextIdx = state.nextQueueIndex
 
         return Group {
@@ -374,7 +384,7 @@ struct PlaylistSheet: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                 }
-                .scrollDismissesKeyboard(.interactively)
+                .scrollDismissesKeyboard(.immediately)
             }
         }
     }
@@ -460,6 +470,7 @@ struct PlaylistSheet: View {
             )
             .contentShape(Rectangle())
         }
+        .accessibilityIdentifier("queueTrack.\(item.entry.id)")
         .buttonStyle(.plain)
     }
 

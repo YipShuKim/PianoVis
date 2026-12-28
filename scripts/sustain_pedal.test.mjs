@@ -268,3 +268,70 @@ test('releaseAllWithTail is idempotent and stopAll still hard-mutes a ringing ta
   assert.equal(stopFadeGain.gain.events.at(-1)[1], 0);
   assertDamped(voice, ctx.currentTime);
 });
+
+test('a re-strike fades only the released string at the new attack, even with a queued pedal lift', (t) => {
+  for (const synth of [false, true]) {
+    for (const queued of [false, true]) {
+      const { audio, count } = setup(t, synth);
+      audio.setScorePedal(true);
+      audio.noteOn(60, 0.7, 'first');
+      const first = audio.activeVoices.get('first');
+      audio.noteOff(60, 'first', 1.02);
+      if (queued) audio.setScorePedal(false, 1.15);
+      audio.noteOn(60, 0.7, 'second', 1.08);
+      assert.equal(count(), 0);
+      assertDamped(first, 1.08);
+      assert.ok(first.sources[0].stops.at(-1) < 1.15);
+      assert.equal(first.outputGain.gain.events.at(-2)[2], 1.08);
+      audio.setManualPedal(true);
+      assert.equal(count(), 0, 'Shift cannot resurrect a replaced pedal tail');
+      audio.noteOff(60, 'second', 1.12);
+      assert.equal(count(), 1);
+    }
+  }
+});
+
+test('a queued release later than a re-strike, a different key and a detuned voice stay independent', (t) => {
+  const { audio, count } = setup(t);
+  audio.setManualPedal(true);
+  for (const [id, midi, cents, off] of [['held', 60, 0, 1.12], ['other', 61, 0, 1], ['tuned', 60, 25, 1]]) {
+    audio.noteOn(midi, 0.7, id, 1, cents);
+    audio.noteOff(midi, id, off);
+  }
+  audio.noteOn(60, 0.7, 'new', 1.10);
+  assert.equal(count(), 3);
+  assert.ok([...audio.sustainedVoices].every(v => !v.isReleasing));
+});
+
+test('voice pressure reclaims a real fade before a future key-up or re-strike', (t) => {
+  const { audio } = setup(t);
+  audio.noteOn(61);
+  audio.noteOff(61, undefined, 1.15);
+  audio.setScorePedal(true);
+  audio.noteOn(60, 0.7, 'prior');
+  audio.noteOff(60, 'prior');
+  audio.noteOn(60, 0.7, 'new', 1.10);
+  audio.setScorePedal(false);
+  audio.noteOn(62);
+  audio.noteOff(62);
+  for (let i = 0; i < 45; i++) audio.noteOn(64, 0.7, 'key-' + i);
+  const keys = new Set([...audio.allVoices].map(v => v.key));
+  assert.equal(keys.size, 48);
+  assert.ok(keys.has('61') && keys.has('prior') && keys.has('new') && !keys.has('62'));
+});
+
+test('returning before a planned re-strike cancels it and restores the current natural tail', (t) => {
+  const { audio, ctx, play } = setup(t);
+  audio.setScorePedal(true);
+  const first = play();
+  ctx.currentTime = 1.25;
+  audio.noteOff(60, undefined, 1.26);
+  audio.noteOn(60, 0.7, 'future', 1.35);
+  const future = audio.activeVoices.get('future');
+  audio.releaseAllWithTail();
+  assert.ok(future.isDisposed);
+  assert.ok(first.sources[0].stops.at(-1) > ctx.currentTime + 1);
+  const stops = [...first.sources[0].stops];
+  audio.releaseAllWithTail();
+  assert.deepEqual(first.sources[0].stops, stops);
+});

@@ -84,7 +84,7 @@ interface PendingClick {
   triggered: boolean;
 }
 
-function getCameraPresetFraming(preset: DrumCameraPreset): {
+export function getCameraPresetFraming(preset: DrumCameraPreset): {
   pos: THREE.Vector3;
   lookAt: THREE.Vector3;
   fov: number;
@@ -124,6 +124,96 @@ function getCameraPresetFraming(preset: DrumCameraPreset): {
   }
 }
 
+const _lblNdc = new THREE.Vector3();
+const _lblProj = new THREE.Vector3();
+
+/**
+ * Pure screen-space relaxation pass that keeps 3D drum piece label sprites cleanly
+ * separated across all camera presets and free orbit angles without drifting off-anchor.
+ */
+export function resolveDrumLabelPositions(
+  camera: THREE.PerspectiveCamera,
+  items: Array<{
+    anchor: THREE.Vector3;
+    scaleX: number;
+    scaleY: number;
+    outWorldPos: THREE.Vector3;
+  }>,
+): void {
+  if (items.length === 0) return;
+  camera.updateMatrixWorld(true);
+  const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+  const aspect = Math.max(0.25, camera.aspect || 1);
+
+  const rects: Array<{
+    x: number;
+    y: number;
+    z: number;
+    hw: number;
+    hh: number;
+    depth: number;
+    origX: number;
+    origY: number;
+  }> = [];
+
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    _lblNdc.copy(it.anchor).project(camera);
+    const viewZ = _lblProj.copy(it.anchor).applyMatrix4(camera.matrixWorldInverse).z;
+    const depth = Math.max(0.25, -viewZ);
+    const ndcHalfH = (it.scaleY * 0.5) / (depth * tanHalfFov);
+    const ndcHalfW = (it.scaleX * 0.5) / (depth * tanHalfFov * aspect);
+    rects.push({
+      x: _lblNdc.x,
+      y: _lblNdc.y,
+      z: _lblNdc.z,
+      hw: ndcHalfW + 0.012,
+      hh: ndcHalfH + 0.012,
+      depth,
+      origX: _lblNdc.x,
+      origY: _lblNdc.y,
+    });
+  }
+
+  for (let iter = 0; iter < 12; iter++) {
+    let anyOverlap = false;
+    for (let i = 0; i < rects.length; i++) {
+      for (let j = i + 1; j < rects.length; j++) {
+        const a = rects[i];
+        const b = rects[j];
+        if (a.z < -1 || a.z > 1 || b.z < -1 || b.z > 1) continue;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const ox = a.hw + b.hw - Math.abs(dx);
+        const oy = a.hh + b.hh - Math.abs(dy);
+        if (ox > 0 && oy > 0) {
+          anyOverlap = true;
+          // Prefer vertical separation for pills unless horizontal overlap is clearly smaller
+          if (oy <= ox * 1.35) {
+            const sign = dy === 0 ? (a.origY <= b.origY ? 1 : -1) : Math.sign(dy);
+            const push = oy * 0.52;
+            a.y -= sign * push;
+            b.y += sign * push;
+          } else {
+            const sign = dx === 0 ? (a.origX <= b.origX ? 1 : -1) : Math.sign(dx);
+            const push = ox * 0.52;
+            a.x -= sign * push;
+            b.x += sign * push;
+          }
+        }
+      }
+    }
+    if (!anyOverlap) break;
+  }
+
+  for (let i = 0; i < items.length; i++) {
+    const r = rects[i];
+    const clampedX = THREE.MathUtils.clamp(r.x, -0.92, 0.92);
+    const clampedY = THREE.MathUtils.clamp(r.y, -0.88, 0.88);
+    items[i].outWorldPos.set(clampedX, clampedY, r.z).unproject(camera);
+  }
+}
+
 export class DrumSceneManager {
   private static readonly MAX_DPR = 3;
   private static readonly MAX_BACKING_PIXELS = 8_500_000;
@@ -159,6 +249,12 @@ export class DrumSceneManager {
   private readonly cymbalWobbles: Record<'hihat' | 'crash-left' | 'crash-right' | 'ride', CymbalWobbleState>;
   private readonly rippleStates: Partial<Record<DrumPieceId, ActiveRippleState>> = {};
   private readonly triggeredBeatIndex = new Map<string, number>();
+  private readonly labelLayoutItems: Array<{
+    anchor: THREE.Vector3;
+    scaleX: number;
+    scaleY: number;
+    outWorldPos: THREE.Vector3;
+  }> = [];
 
   private latestSnapshot: PlaybackSnapshot | null = null;
   private snapshotRef: { current: PlaybackSnapshot } | null = null;
@@ -631,7 +727,7 @@ export class DrumSceneManager {
       this.triggeredBeatIndex.clear();
     }
 
-    this.kit.setLabelsVisible(settings.showPieceLabels);
+    this.kit.setLabelsVisible(settings.showPieceLabels && settings.cameraPreset !== 'pedals');
 
     if (settings.cameraPreset !== this.lastCameraPreset) {
       this.targetUserZoom = 1.0;
@@ -806,6 +902,24 @@ export class DrumSceneManager {
         bound.right.pos,
         bound.right.quat,
       );
+    }
+    if (
+      this.latestSettings.showPieceLabels &&
+      this.latestSettings.cameraPreset !== 'pedals' &&
+      this.kit.labelSprites.length > 0
+    ) {
+      if (this.labelLayoutItems.length !== this.kit.labelSprites.length) {
+        this.labelLayoutItems.length = 0;
+        for (const spr of this.kit.labelSprites) {
+          this.labelLayoutItems.push({
+            anchor: (spr.userData?.baseAnchor as THREE.Vector3 | undefined) ?? spr.position.clone(),
+            scaleX: spr.scale.x,
+            scaleY: spr.scale.y,
+            outWorldPos: spr.position,
+          });
+        }
+      }
+      resolveDrumLabelPositions(this.camera, this.labelLayoutItems);
     }
     const handsAnim = drummerAnim;
     const feetAnim = false;

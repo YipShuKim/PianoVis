@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -20,6 +21,7 @@ const modPromise = (async () => {
       resolveDir: path.join(ROOT, 'src'),
       contents: `
         export { PlaybackEngine } from './engine/playbackEngine';
+        export { resolveScorePedals } from './utils/scorePedal';
         export { DEFAULT_SETTINGS } from './types/piano';
       `,
     },
@@ -512,6 +514,127 @@ test('variable tempoChanges and fermata slowdown drive exact playback durations,
     assert.ok(Math.abs(offWhen.get('t2') - onWhen.get('t2') - 3.0) < 1e-6, 'beat 4..6 fermata at 40 BPM = 3.0s');
     assert.ok(Math.abs(onWhen.get('t3') - onWhen.get('t2') - 3.0) < 1e-6, 'beat 6 onset follows 3.0s fermata');
     assert.ok(Math.abs(offWhen.get('t3') - onWhen.get('t3') - 0.75) < 1e-6, 'beat 6..8 Presto at 160 BPM = 0.75s');
+  } finally {
+    engine.dispose();
+    v.restore();
+  }
+});
+
+test('two touching pedal markings release notes on the boundary and re-engage afterwards', async () => {
+  const { PlaybackEngine } = await modPromise;
+  const v = makeVirtualClock();
+  const engine = new PlaybackEngine();
+  try {
+    engine.setClockSource(v.clockSource);
+    engine.loadSong(makeSong({ pedalEvents: [{ startBeat: 2, endBeat: 4 }, { startBeat: 0, endBeat: 2 }] }));
+    const events = [];
+    engine.onPedalChange((active, when) => events.push({ active, when }));
+    engine.play();
+    v.advanceTo(2500, 25);
+    assert.deepEqual(events.map(e => e.active), [true, false, true, false]);
+    assert.ok(events[1].when < 11 && events[2].when > 11);
+  } finally {
+    engine.dispose();
+    v.restore();
+  }
+});
+
+test('regular full/half bars clear only sustained bass seconds, including a release at pedal down', async () => {
+  const { resolveScorePedals } = await modPromise;
+  const meter = { numerator: 4, denominator: 4 };
+  const pedals = [0, 4, 6, 8].map(startBeat => ({ startBeat, endBeat: startBeat + (startBeat === 0 ? 3.92 : 1.92) }));
+  const notes = [
+    { midi: 43, startBeat: 0, durationBeats: 3 },
+    { midi: 44, startBeat: 1, durationBeats: 3 },
+    { midi: 42, startBeat: 4, durationBeats: 0.5 },
+    { midi: 43, startBeat: 5, durationBeats: 1 },
+  ];
+  const result = resolveScorePedals(notes, pedals, meter, 120);
+  assert.deepEqual(result[0], pedals[0], 'do not split intentional held dissonance');
+  assert.ok(result[1].startBeat > 4 && result[1].endBeat < 5 && result[2].startBeat > 5);
+  assert.deepEqual(resolveScorePedals(notes, result, meter, 120), result);
+  const free = [{ startBeat: 3.973, endBeat: 5.95 }];
+  assert.deepEqual(resolveScorePedals(notes, free, meter, 120), free);
+  const long = [{ startBeat: 0, endBeat: 120 }];
+  const repeated = Array.from({ length: 90 }, (_, startBeat) =>
+    [42, 43].map(midi => ({ midi, startBeat, durationBeats: 0.5 }))).flat();
+  assert.deepEqual(resolveScorePedals(repeated, long, meter, 120), long);
+});
+
+test('Croatian Rhapsody sustains each middle bar without carrying adjacent bass notes across changes', async () => {
+  const { resolveScorePedals } = await modPromise;
+  const score = JSON.parse(readFileSync(path.join(ROOT, 'public/scores/ost-croatian-rhapsody.json')));
+  const resolve = events => resolveScorePedals(score.notes, events, { numerator: 4, denominator: 4 }, 96);
+  const pedals = resolve(score.pedalEvents);
+  const outside = p => p.endBeat <= 132 || p.startBeat >= 148;
+  assert.deepEqual(resolve(pedals), pedals);
+  assert.deepEqual(pedals.filter(outside), resolve(score.pedalEvents.filter(outside)));
+  for (let start = 132; start < 148; start += 4) {
+    const releases = score.notes.map(n => n.startBeat + n.durationBeats).filter(t => t >= start && t < start + 4);
+    assert.ok(releases.some(t => pedals.some(p => p.startBeat <= t && t < p.endBeat)), 'expected actual sustain');
+  }
+  // Check what is still ringing when the next bass note starts, including pedal holds.
+  const ringing = new Map();
+  for (const { midi, startBeat, durationBeats } of score.notes) {
+    if (midi > 53) continue; // Bass line through F3
+    for (const [key, end] of ringing) {
+      if (end <= startBeat) ringing.delete(key);
+      else assert.ok(key === midi || Math.abs(key - midi) > 2, `Bass clash at beat ${startBeat}`);
+    }
+    const off = startBeat + durationBeats;
+    const pedal = pedals.find(p => p.startBeat <= off && off < p.endBeat);
+    ringing.set(midi, pedal?.endBeat ?? off);
+  }
+});
+
+test('rapid changes do not erase a whole pedal or a bar within a longer pedal', async () => {
+  const { resolveScorePedals } = await modPromise;
+  const meter = { numerator: 4, denominator: 4 };
+  const run = Array.from({ length: 64 }, (_, i) => ({
+    startBeat: i / 4, durationBeats: 0.2, midi: 45 + (i % 2),
+  }));
+  const bars = [0, 4, 8, 12].map(startBeat => ({ startBeat, endBeat: startBeat + 3.88 }));
+  for (const source of [bars, [{ startBeat: 0, endBeat: 16 }]]) {
+    const notes = source.length === 1 ? run.slice(8, 56) : run;
+    const pedals = resolveScorePedals(notes, source, meter, 96);
+    assert.deepEqual(resolveScorePedals(notes, pedals, meter, 96), pedals);
+    for (const { startBeat } of bars) {
+      assert.ok(pedals.some(p => p.startBeat < startBeat + 4 && p.endBeat > startBeat));
+    }
+    for (const [i, p] of pedals.entries()) {
+      assert.ok(p.startBeat < p.endBeat && (!i || pedals[i - 1].endBeat < p.startBeat));
+      assert.ok(source.some(s => s.startBeat <= p.startBeat && p.endBeat <= s.endBeat));
+    }
+  }
+});
+
+test('循环期间不提前发出 B 点音符，回到 A 点恢复踏板，切歌清除区间', async () => {
+  const { PlaybackEngine } = await modPromise;
+  const v = makeVirtualClock();
+  const engine = new PlaybackEngine();
+  try {
+    engine.setClockSource(v.clockSource);
+    engine.loadSong(makeSong({ pedalEvents: [{ startBeat: 0.5, endBeat: 1.5 }] }));
+    engine.seekBeat(1);
+    engine.togglePracticeLoop();
+    engine.seekBeat(2);
+    engine.togglePracticeLoop();
+    const started = [];
+    const pedal = [];
+    engine.onNoteOn((note) => started.push(note.id));
+    engine.onPedalChange((down) => pedal.push(down));
+    engine.play();
+    v.advanceTo(1240, 23);
+    assert.equal(engine.getSnapshot().isPlaying, true);
+    assert.ok(Math.abs(engine.getSnapshot().currentBeat - 1.444) < 0.001);
+    assert.equal(started.filter((id) => id === 'r2').length, 3);
+    assert.ok(!started.includes('r3'));
+    assert.deepEqual(pedal.slice(0, 5), [true, false, true, false, true]);
+    engine.loadSong(makeSong({ id: 'next' }));
+    engine.play();
+    v.advanceTo(1250, 10);
+    assert.ok(engine.getSnapshot().currentBeat > 2);
+    assert.ok(started.includes('r3'));
   } finally {
     engine.dispose();
     v.restore();

@@ -131,6 +131,17 @@ test('existing clean songs pass spot-check including --check-hands', async () =>
   assert.equal(r2.metrics.handAudit?.passed, true);
 });
 
+test('Croatian Rhapsody retains the library pedal marks in bars 34–37 and a playable reprise', async () => {
+  const id = 'ost-croatian-rhapsody';
+  const score = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/scores', id + '.json'), 'utf8'));
+  const result = await auditScore({ scoreData: score, id, category: 'modern', existingCheck: false });
+  assert.equal(result.passed, true, result.failures.join('; '));
+  assert.equal(score.notes.length, 1957);
+
+  const middle = score.pedalEvents.filter(p => p.endBeat > 132 && p.startBeat < 148);
+  assert.deepEqual(middle, [132, 136, 140, 144].map(startBeat => ({ startBeat, endBeat: startBeat + 3.88 })));
+});
+
 test('Gate 1 catches AMT off-grid drift, classical AMT entropy, semitone clusters, glitches, stuck notes, flat velocity', async () => {
   // 1a. Non-classical off-grid >= 2%
   const offScore = makeCleanScore();

@@ -6,6 +6,7 @@ import XCTest
 @testable import PianoVis
 
 final class LibraryManagerTests: XCTestCase {
+    private let builtInSongCount = 1002
     private var tempDir: URL!
     private var exportedURLs: [URL] = []
 
@@ -43,7 +44,7 @@ final class LibraryManagerTests: XCTestCase {
 
         let info = try LibraryManager.shared.validateSQLiteLibrary(at: bundleURL)
         XCTAssertEqual(info.schemaVersion, 2)
-        XCTAssertEqual(info.songCount, 986)
+        XCTAssertEqual(info.songCount, builtInSongCount)
         XCTAssertEqual(info.nameZh, "内置曲库")
         XCTAssertEqual(info.nameEn, "Built-in Library")
 
@@ -66,14 +67,14 @@ final class LibraryManagerTests: XCTestCase {
         let jaRecord = try XCTUnwrap(SongDatabase.shared.loadSongI18n(songId: "clair-de-lune", locale: "ja"))
         XCTAssertFalse(jaRecord.title.isEmpty)
         XCTAssertFalse(jaRecord.composer.isEmpty)
-        XCTAssertEqual(SongDatabase.shared.loadAllSongI18n(locale: "ja").count, 986)
+        XCTAssertEqual(SongDatabase.shared.loadAllSongI18n(locale: "ja").count, builtInSongCount)
     }
 
     // MARK: - 2. Validation Rejection Guards
 
     func testValidationRejectsInvalidFilesWithoutAlteringActiveLibrary() throws {
         XCTAssertFalse(SongDatabase.shared.isUsingExternalLibrary)
-        XCTAssertEqual(try SongDatabase.shared.songCount(), 986)
+        XCTAssertEqual(try SongDatabase.shared.songCount(), builtInSongCount)
 
         // Empty file
         let emptyURL = tempDir.appendingPathComponent("empty.sqlite")
@@ -117,7 +118,7 @@ final class LibraryManagerTests: XCTestCase {
 
         // Active library must remain untouched
         XCTAssertFalse(SongDatabase.shared.isUsingExternalLibrary)
-        XCTAssertEqual(try SongDatabase.shared.songCount(), 986)
+        XCTAssertEqual(try SongDatabase.shared.songCount(), builtInSongCount)
         XCTAssertFalse(FileManager.default.fileExists(atPath: SongDatabase.externalLibraryDatabaseURL().path))
     }
 
@@ -145,7 +146,7 @@ final class LibraryManagerTests: XCTestCase {
         // Verify exported file passes full library validation
         let validated = try LibraryManager.shared.validateSQLiteLibrary(at: exportedURL)
         XCTAssertEqual(validated.schemaVersion, 2)
-        XCTAssertEqual(validated.songCount, 986)
+        XCTAssertEqual(validated.songCount, builtInSongCount)
 
         // Verify cleanup removes the temporary export directory
         let exportDir = exportedURL.deletingLastPathComponent()
@@ -177,20 +178,20 @@ final class LibraryManagerTests: XCTestCase {
         XCTAssertEqual(try SongDatabase.shared.songCount(), 1)
         XCTAssertNotNil(try SongDatabase.shared.loadCatalogEntry(id: syntheticSongId))
 
-        // Reset restores built-in 986 pieces
+        // Reset restores the built-in pieces
         try LibraryManager.shared.resetToBuiltInLibrary()
         XCTAssertFalse(SongDatabase.shared.isUsingExternalLibrary)
-        XCTAssertEqual(try SongDatabase.shared.songCount(), 986)
+        XCTAssertEqual(try SongDatabase.shared.songCount(), builtInSongCount)
         XCTAssertNil(try SongDatabase.shared.loadCatalogEntry(id: syntheticSongId))
 
-        // Merge adds the synthetic piece on top of built-in 986 and preserves song_i18n
+        // Merge adds the synthetic piece on top of the built-in library and preserves song_i18n
         let firstMerge = try LibraryManager.shared.importLocalFile(from: syntheticDBURL, mode: .merge)
         XCTAssertEqual(firstMerge.appliedMode, .merge)
         XCTAssertEqual(firstMerge.addedCount, 1)
         XCTAssertEqual(firstMerge.skippedDuplicateCount, 0)
-        XCTAssertEqual(firstMerge.totalSongCount, 987)
+        XCTAssertEqual(firstMerge.totalSongCount, builtInSongCount + 1)
         XCTAssertTrue(SongDatabase.shared.isUsingExternalLibrary)
-        XCTAssertEqual(try SongDatabase.shared.songCount(), 987)
+        XCTAssertEqual(try SongDatabase.shared.songCount(), builtInSongCount + 1)
         XCTAssertNotNil(try SongDatabase.shared.loadCatalogEntry(id: syntheticSongId))
         XCTAssertEqual(SongDatabase.shared.loadSongI18n(songId: syntheticSongId, locale: "ja")?.title, "テスト練習曲")
         XCTAssertNotNil(SongDatabase.shared.loadSongI18n(songId: "clair-de-lune", locale: "ja"))
@@ -200,13 +201,13 @@ final class LibraryManagerTests: XCTestCase {
         XCTAssertEqual(secondMerge.appliedMode, .merge)
         XCTAssertEqual(secondMerge.addedCount, 0)
         XCTAssertGreaterThanOrEqual(secondMerge.skippedDuplicateCount, 1)
-        XCTAssertEqual(secondMerge.totalSongCount, 987)
-        XCTAssertEqual(try SongDatabase.shared.songCount(), 987)
+        XCTAssertEqual(secondMerge.totalSongCount, builtInSongCount + 1)
+        XCTAssertEqual(try SongDatabase.shared.songCount(), builtInSongCount + 1)
 
-        // Final reset restores 986 built-in pieces and removes external DB
+        // Final reset restores the built-in pieces and removes external DB
         try LibraryManager.shared.resetToBuiltInLibrary()
         XCTAssertFalse(SongDatabase.shared.isUsingExternalLibrary)
-        XCTAssertEqual(try SongDatabase.shared.songCount(), 986)
+        XCTAssertEqual(try SongDatabase.shared.songCount(), builtInSongCount)
         XCTAssertFalse(FileManager.default.fileExists(atPath: SongDatabase.externalLibraryDatabaseURL().path))
     }
 
@@ -232,12 +233,12 @@ final class LibraryManagerTests: XCTestCase {
 
         try LibraryManager.shared.resetToBuiltInLibrary()
         XCTAssertFalse(SongDatabase.shared.isUsingExternalLibrary)
-        XCTAssertEqual(try SongDatabase.shared.songCount(), 986)
+        XCTAssertEqual(try SongDatabase.shared.songCount(), builtInSongCount)
 
         let mergeResult = try LibraryManager.shared.importLocalFile(from: pianodbURL, mode: .merge)
         XCTAssertEqual(mergeResult.appliedMode, .merge)
         XCTAssertEqual(mergeResult.addedCount, 1)
-        XCTAssertEqual(mergeResult.totalSongCount, 987)
+        XCTAssertEqual(mergeResult.totalSongCount, builtInSongCount + 1)
         XCTAssertNotNil(try SongDatabase.shared.loadCatalogEntry(id: syntheticSongId))
     }
 

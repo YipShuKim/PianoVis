@@ -1,5 +1,8 @@
-import React, { useMemo } from 'react';
-import { BookOpen, Sparkles, X } from 'lucide-react';
+import React, { useMemo, useState, useLayoutEffect } from 'react';
+import { FavoriteButton } from './FavoriteButton';
+import { CollectionSongList, type CollectionSongListProps } from './CollectionSongList';
+import { searchSongs } from '../utils/composerCatalog';
+import { BookOpen, ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react';
 import { SongCategory, SongDefinition } from '../types/piano';
 import type { ViolinSongDefinition } from '../types/violin';
 import type { GuitarSongDefinition } from '../types/guitar';
@@ -38,7 +41,10 @@ import { formatGradeLabel } from '../utils/difficulty';
 
 const CJK_RE = /[\u4e00-\u9fff]/;
 
-export interface SongInfoDrawerProps {
+export interface SongInfoDrawerProps extends Pick<CollectionSongListProps, 'currentSongId' | 'isFavorite' | 'onToggleFavorite'> {
+  initialView?: 'info' | 'composer';
+  composerSongs?: CollectionSongListProps['songs'];
+  onSelectComposerSong?: CollectionSongListProps['onSelect'];
   open: boolean;
   song: SongDefinition;
   onClose: () => void;
@@ -54,6 +60,12 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
   open,
   song,
   onClose,
+  initialView = 'info',
+  composerSongs = [],
+  currentSongId = song.id,
+  onSelectComposerSong,
+  isFavorite,
+  onToggleFavorite,
   pitchRangeFormatter,
   extraBadge,
   enMetaOverride,
@@ -83,6 +95,17 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
   const enMetaMap = useEnglishSongMeta(isAltInstrument ? 'zh-Hans' : lang);
   const enMeta = useEnMeta && !isAltInstrument ? enMetaMap?.[song.id] : undefined;
   const text = getUiText(lang).songInfoDrawer;
+  const labels = getUiText(lang).home;
+  const [view, setView] = useState(initialView);
+  const [query, setQuery] = useState('');
+  useLayoutEffect(() => {
+    if (!open) return;
+    setView(initialView);
+    setQuery('');
+  }, [open, initialView]);
+  const browsing = view === 'composer' && composerSongs.length > 0;
+  const results = useMemo(() => browsing ? searchSongs(composerSongs, query, localizedCatalog) : [],
+    [browsing, composerSongs, query, localizedCatalog]);
   const catLabels = isDrums
     ? DRUM_CATEGORY_LABELS_BY_LANG[lang]
     : isGuitar
@@ -215,13 +238,16 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
         className={`settings-drawer song-info-drawer ${open ? 'open' : ''}`}
         role="dialog"
         aria-modal="true"
-        aria-label={text.title}
+        aria-label={browsing ? labels.composerSongs : text.title}
       >
         <div className="drawer-header">
           <div className="info-drawer-title-wrap">
             <BookOpen size={17} className="info-drawer-icon" aria-hidden="true" />
-            <h2 className="drawer-title">{text.title}</h2>
+            <h2 className="drawer-title">{browsing ? labels.composerSongs : text.title}</h2>
           </div>
+          {onToggleFavorite && (
+            <FavoriteButton active={!!isFavorite?.(currentSongId)} onToggle={() => onToggleFavorite(currentSongId)} />
+          )}
           <button
             type="button"
             className="btn-icon"
@@ -232,7 +258,23 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
           </button>
         </div>
 
-        <div className="drawer-body" style={{ overflowWrap: 'anywhere' }}>
+        {browsing ? (
+          <div className="drawer-body composer-view" key="composer">
+            <button className="composer-button" type="button" onClick={() => setView('info')}>
+              <ChevronLeft size={14} /> {labels.backToInfo}
+            </button>
+            <h3>{displayComposer} · {labels.songCountSuffix(results.length)}</h3>
+            <input type="search" value={query} className="collection-search" aria-label={labels.searchComposer}
+              placeholder={labels.searchComposer} onChange={(e) => setQuery(e.target.value)} />
+            <CollectionSongList songs={results} localized={localizedCatalog} currentSongId={currentSongId}
+              isFavorite={isFavorite} onToggleFavorite={onToggleFavorite}
+              onSelect={(item) => {
+                if (item.id !== currentSongId) onSelectComposerSong?.(item);
+                onClose();
+              }} />
+          </div>
+        ) : (
+        <div className="drawer-body" key="info" style={{ overflowWrap: 'anywhere' }}>
           {/* Hero Summary */}
           <div className="info-hero">
             <div className="info-hero-badges">
@@ -272,7 +314,11 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
             <h3 className="info-song-title">
               {displayTitle}
             </h3>
-            <p className="info-song-composer">{displayComposer}</p>
+            {composerSongs.length ? (
+              <button type="button" className="composer-button" onClick={() => setView('composer')}>
+                {displayComposer} · {labels.songCountSuffix(composerSongs.length)} <ChevronRight size={14} />
+              </button>
+            ) : <p className="info-song-composer">{displayComposer}</p>}
           </div>
 
           {/* Detailed Introduction */}
@@ -439,6 +485,7 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
             </section>
           )}
         </div>
+        )}
       </aside>
     </>
   );

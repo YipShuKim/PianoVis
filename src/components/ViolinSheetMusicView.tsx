@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { NOTATION_PALETTE, type NotationPalette } from '../utils/sightReadPalette';
 import type {
   NoteEvent,
   PlaybackSnapshot,
@@ -73,24 +74,12 @@ const OPEN_STRING_MIDIS: readonly [number, ViolinStringName][] = [
   [55, 'G'],
 ];
 
-interface ThemePalette {
+interface ThemePalette extends NotationPalette {
   cardBg: string;
   cardBorder: string;
   cardShadow: string;
   toolbarBg: string;
   toolbarBorder: string;
-  titleInk: string;
-  mutedInk: string;
-  pageBg: string;
-  staffLine: string;
-  barLine: string;
-  ink: string;
-  hollowFill: string;
-  activeInk: string;
-  activeHalo: string;
-  activeMeasureFill: string;
-  measureNum: string;
-  measureNumActive: string;
   slurStroke: string;
   bowInk: string;
   fingerInk: string;
@@ -99,29 +88,17 @@ interface ThemePalette {
   positionBorder: string;
   dynamicInk: string;
   dynamicActiveInk: string;
-  playheadColor: string;
   playheadGlow: string;
   strings: Record<ViolinStringName, { text: string; bg: string; border: string }>;
 }
 
 const DARK_PALETTE: ThemePalette = {
+  ...NOTATION_PALETTE.dark,
   cardBg: 'linear-gradient(180deg, #0d1320 0%, #090e18 100%)',
   cardBorder: 'rgba(212, 175, 55, 0.30)',
   cardShadow: '0 16px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06)',
   toolbarBg: 'rgba(17, 25, 40, 0.88)',
   toolbarBorder: 'rgba(212, 175, 55, 0.18)',
-  titleInk: '#f4efe4',
-  mutedInk: '#9aa7bd',
-  pageBg: 'radial-gradient(ellipse 80% 60% at 50% 0%, rgba(212, 175, 55, 0.06), transparent 70%)',
-  staffLine: 'rgba(226, 216, 196, 0.38)',
-  barLine: 'rgba(232, 223, 204, 0.56)',
-  ink: '#f1ece1',
-  hollowFill: '#0c121e',
-  activeInk: '#fbbf24',
-  activeHalo: '#f59e0b',
-  activeMeasureFill: 'rgba(245, 158, 11, 0.065)',
-  measureNum: '#8b97ad',
-  measureNumActive: '#fbbf24',
   slurStroke: 'rgba(241, 236, 225, 0.78)',
   bowInk: '#e5dec9',
   fingerInk: '#cbd5e1',
@@ -130,7 +107,6 @@ const DARK_PALETTE: ThemePalette = {
   positionBorder: 'rgba(245, 158, 11, 0.36)',
   dynamicInk: '#e2d6bc',
   dynamicActiveInk: '#fbbf24',
-  playheadColor: '#fbbf24',
   playheadGlow: 'rgba(251, 191, 36, 0.55)',
   strings: {
     G: { text: '#fcd34d', bg: 'rgba(245, 158, 11, 0.18)', border: 'rgba(251, 191, 36, 0.44)' },
@@ -141,23 +117,12 @@ const DARK_PALETTE: ThemePalette = {
 };
 
 const LIGHT_PALETTE: ThemePalette = {
+  ...NOTATION_PALETTE.light,
   cardBg: 'linear-gradient(180deg, #fdfbf6 0%, #f5efe2 100%)',
   cardBorder: 'rgba(180, 125, 18, 0.34)',
   cardShadow: '0 12px 32px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.92)',
   toolbarBg: 'rgba(238, 230, 213, 0.78)',
   toolbarBorder: 'rgba(28, 29, 34, 0.10)',
-  titleInk: '#231f18',
-  mutedInk: '#6b6355',
-  pageBg: 'radial-gradient(ellipse 80% 70% at 50% 0%, rgba(255, 255, 255, 0.65), transparent 72%)',
-  staffLine: 'rgba(59, 56, 50, 0.56)',
-  barLine: 'rgba(43, 40, 35, 0.68)',
-  ink: '#1c1d22',
-  hollowFill: '#fbf8f1',
-  activeInk: '#d97706',
-  activeHalo: '#f59e0b',
-  activeMeasureFill: 'rgba(217, 119, 6, 0.065)',
-  measureNum: '#786f5e',
-  measureNumActive: '#b45309',
   slurStroke: 'rgba(28, 29, 34, 0.78)',
   bowInk: '#2b2823',
   fingerInk: '#453f36',
@@ -165,14 +130,13 @@ const LIGHT_PALETTE: ThemePalette = {
   positionBg: 'rgba(245, 158, 11, 0.14)',
   positionBorder: 'rgba(180, 125, 18, 0.38)',
   dynamicInk: '#2f2d28',
-  dynamicActiveInk: '#b45309',
-  playheadColor: '#d97706',
+  dynamicActiveInk: '#92400e',
   playheadGlow: 'rgba(217, 119, 6, 0.45)',
   strings: {
-    G: { text: '#b45309', bg: 'rgba(217, 119, 6, 0.12)', border: 'rgba(217, 119, 6, 0.36)' },
-    D: { text: '#047857', bg: 'rgba(5, 150, 105, 0.11)', border: 'rgba(5, 150, 105, 0.34)' },
-    A: { text: '#0369a1', bg: 'rgba(2, 132, 199, 0.11)', border: 'rgba(2, 132, 199, 0.34)' },
-    E: { text: '#7e22ce', bg: 'rgba(147, 51, 234, 0.11)', border: 'rgba(147, 51, 234, 0.34)' },
+    G: { text: '#92400e', bg: 'rgba(217, 119, 6, 0.12)', border: 'rgba(217, 119, 6, 0.36)' },
+    D: { text: '#065f46', bg: 'rgba(5, 150, 105, 0.11)', border: 'rgba(5, 150, 105, 0.34)' },
+    A: { text: '#075985', bg: 'rgba(2, 132, 199, 0.11)', border: 'rgba(2, 132, 199, 0.34)' },
+    E: { text: '#6b21a8', bg: 'rgba(147, 51, 234, 0.11)', border: 'rgba(147, 51, 234, 0.34)' },
   },
 };
 
@@ -1310,6 +1274,7 @@ const ViolinSystemSvg = React.memo(function ViolinSystemSvg({
 
   return (
     <svg
+      fill={palette.ink}
       viewBox={`0 0 ${sys.logicalWidth} ${sys.svgHeight}`}
       width="100%"
       style={{
@@ -1317,6 +1282,8 @@ const ViolinSystemSvg = React.memo(function ViolinSystemSvg({
         width: '100%',
         height: 'auto',
         cursor: canSeek ? 'pointer' : 'default',
+        forcedColorAdjust: 'none',
+        backgroundColor: palette.background,
         userSelect: 'none',
         overflow: 'visible',
       }}
@@ -1645,7 +1612,7 @@ const ViolinSystemSvg = React.memo(function ViolinSystemSvg({
                       transform={`rotate(-18 ${nx} ${ny})`}
                       fill={
                         chord.isHollow
-                          ? palette.hollowFill
+                          ? palette.background
                           : segActive
                             ? palette.activeInk
                             : palette.ink
@@ -1803,7 +1770,7 @@ const ViolinSystemSvg = React.memo(function ViolinSystemSvg({
             cy={Math.max(6, staffTop - 20)}
             r="4.2"
             fill={palette.playheadColor}
-            stroke={palette.hollowFill}
+            stroke={palette.background}
             strokeWidth="1.4"
           />
         </g>
@@ -1996,6 +1963,8 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
         flexDirection: 'column',
         borderRadius: 14,
         background: palette.cardBg,
+        colorScheme: `only ${activeTheme}`,
+        forcedColorAdjust: 'none',
         border: `1px solid ${palette.cardBorder}`,
         boxShadow: palette.cardShadow,
         overflow: 'hidden',
@@ -2044,7 +2013,7 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
             {song.timeSignature.denominator} · {song.bpm} BPM ·{' '}
             {formatTempoMarking(song.tempoMarking, lang)}
           </span>
-          <span style={{ opacity: 0.82, whiteSpace: 'nowrap' }}>{seekHint}</span>
+          <span style={{ color: palette.mutedInk, whiteSpace: 'nowrap' }}>{seekHint}</span>
         </div>
 
         <div
@@ -2121,7 +2090,7 @@ const ViolinSheetMusicViewInner: React.FC<ViolinSheetMusicViewProps> = ({
           overflowY: 'auto',
           overflowX: 'hidden',
           padding: '10px 14px 18px',
-          background: palette.pageBg,
+          background: palette.background,
           display: 'flex',
           flexDirection: 'column',
           gap: 6,

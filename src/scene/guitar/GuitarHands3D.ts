@@ -29,6 +29,7 @@ import {
   type GuitarHandAuditMetrics,
   type GuitarHandPoseTarget,
   type GuitarHandSide,
+  type GuitarStrumEvent,
   type GuitarXrFinger,
   type SolvedGuitarFingerState,
 } from './guitarHandSolver';
@@ -161,9 +162,9 @@ export class GuitarHands3D {
     const palmGroup = new THREE.Group();
     palmGroup.name = `GuitarHand_${side}`;
 
-    const baseColor = isLeft ? 0x0284c7 : 0x7c2d12;
-    const brightColor = isLeft ? 0x38bdf8 : 0x9a3412;
-    const rimColorHex = isLeft ? 0x7dd3fc : 0xfbbf24;
+    const baseColor = isLeft ? 0x0284c7 : 0x3b1106;
+    const brightColor = isLeft ? 0x38bdf8 : 0x7c2d12;
+    const rimColorHex = isLeft ? 0xbae6fd : 0xd97706;
 
     const initPos = isLeft
       ? new THREE.Vector3(0.41, -0.06, getFretCenterZ(2) + 0.14)
@@ -206,7 +207,7 @@ export class GuitarHands3D {
       baseColor,
       brightColor,
       rimColor: rimColorHex,
-      baseOpacity: isLeft ? 0.80 : 0.86,
+      baseOpacity: isLeft ? 0.80 : 0.92,
       initialized: false,
     };
   }
@@ -216,6 +217,7 @@ export class GuitarHands3D {
     wristPos: THREE.Vector3,
     wristFwd: THREE.Vector3,
   ): { material: THREE.MeshPhongMaterial; uniforms: GlassUniforms } {
+    const isRight = rig.side === 'right';
     const uniforms: GlassUniforms = {
       uOpacity: { value: rig.baseOpacity },
       uRimBoost: { value: 0 },
@@ -227,9 +229,9 @@ export class GuitarHands3D {
     const material = new THREE.MeshPhongMaterial({
       color: rig.brightColor,
       emissive: rig.baseColor,
-      emissiveIntensity: 0.24,
-      specular: 0xffffff,
-      shininess: 92,
+      emissiveIntensity: isRight ? 0.24 : 0.22,
+      specular: isRight ? 0xf59e0b : rig.rimColor,
+      shininess: isRight ? 82 : 96,
       transparent: true,
       opacity: rig.baseOpacity,
       depthWrite: false,
@@ -237,7 +239,18 @@ export class GuitarHands3D {
       side: THREE.FrontSide,
     });
 
-    material.customProgramCacheKey = () => `pianovis-guitar-hand-glass-v6-${rig.side}`;
+    const wristFadeMin = isRight ? '0.002' : '-0.008';
+    const wristFadeMax = isRight ? '0.038' : '0.032';
+    const alphaBase = isRight ? '0.68' : '0.50';
+    const alphaEdge = isRight ? '0.96' : '0.95';
+    const rimGain = isRight ? '0.90' : '1.20';
+    const rimBoostGain = isRight ? '0.32' : '0.56';
+    const bodyShade = isRight ? '0.76' : '0.88';
+    const rimMix = isRight ? '0.52' : '0.82';
+    const peakGain = isRight ? '0.12' : '0.32';
+    const peakBoostGain = isRight ? '0.18' : '0.36';
+
+    material.customProgramCacheKey = () => `pianovis-guitar-hand-glass-v8-${rig.side}`;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uOpacity = uniforms.uOpacity;
       shader.uniforms.uRimBoost = uniforms.uRimBoost;
@@ -274,13 +287,13 @@ varying float vPalmDist;`,
 float pvOm = 1.0 - pvNdv;
 float pvSqrt = sqrt(pvOm);
 float pvFresnel = pvOm * pvSqrt * sqrt(pvSqrt);
-float pvWristFade = smoothstep(-0.004, 0.038, vPalmDist);
-float pvGlassAlpha = mix(0.60, 0.94, pvFresnel) * uOpacity * pvWristFade;
-vec3 pvRimGlow = uRimColor * (1.10 + uRimBoost * 0.55);
-outgoingLight = mix(outgoingLight * 0.85, pvRimGlow, pvFresnel * 0.72 * pvWristFade);
+float pvWristFade = smoothstep(${wristFadeMin}, ${wristFadeMax}, vPalmDist);
+float pvGlassAlpha = mix(${alphaBase}, ${alphaEdge}, pvFresnel) * uOpacity * pvWristFade;
+vec3 pvRimGlow = uRimColor * (${rimGain} + uRimBoost * ${rimBoostGain});
+outgoingLight = mix(outgoingLight * ${bodyShade}, pvRimGlow, pvFresnel * ${rimMix} * pvWristFade);
 float pvF3 = pvFresnel * pvFresnel * pvFresnel;
-outgoingLight += uRimColor * pvF3 * (0.28 + uRimBoost * 0.34) * pvWristFade;
-diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.96);
+outgoingLight += uRimColor * pvF3 * (${peakGain} + uRimBoost * ${peakBoostGain}) * pvWristFade;
+diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.97);
 #include <opaque_fragment>`,
         );
     };
@@ -381,7 +394,7 @@ diffuseColor.a = clamp(pvGlassAlpha, 0.0, 0.96);
       depthTest: true,
       side: THREE.FrontSide,
     });
-    prepassMat.customProgramCacheKey = () => `pianovis-guitar-hand-prepass-v6-${rig.side}`;
+    prepassMat.customProgramCacheKey = () => `pianovis-guitar-hand-prepass-v8-${rig.side}`;
     prepassMat.onBeforeCompile = (shader) => {
       shader.uniforms.uWristPos = uniforms.uWristPos;
       shader.uniforms.uWristFwd = uniforms.uWristFwd;
@@ -398,6 +411,7 @@ varying float vPalmDist;`,
           `#include <begin_vertex>
 vPalmDist = dot(position - uWristPos, uWristFwd);`,
         );
+      const prepassDiscard = rig.side === 'right' ? '0.020' : '0.016';
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
@@ -407,7 +421,7 @@ varying float vPalmDist;`,
         .replace(
           'void main() {',
           `void main() {
-if (vPalmDist < 0.018) discard;`,
+if (vPalmDist < ${prepassDiscard}) discard;`,
         );
     };
     this.disposables.push(prepassMat);
@@ -603,22 +617,36 @@ if (vPalmDist < 0.018) discard;`,
     rig.targetQuat.set(pt.palmQuat.x, pt.palmQuat.y, pt.palmQuat.z, pt.palmQuat.w);
     rig.targetRimBoost = pt.rimBoost;
 
+    const shiftZ = Math.abs(rig.targetPos.z - rig.currentPos.z);
+    const isLeftShift = rig.side === 'left' && shiftZ > 0.16;
     const posTau = isPlaying
       ? snappyStrum
-        ? 0.026
-        : 0.065
-      : isScrubbing
         ? 0.018
-        : 0.075;
+        : isLeftShift
+          ? 0.052
+          : 0.064
+      : isScrubbing
+        ? 0.016
+        : 0.072;
+    const rotTau = isPlaying
+      ? snappyStrum
+        ? 0.016
+        : isLeftShift
+          ? 0.062
+          : 0.064
+      : isScrubbing
+        ? 0.016
+        : 0.072;
     const tipTau = isPlaying
       ? snappyStrum
-        ? 0.015
+        ? 0.012
         : 0.028
       : isScrubbing
         ? 0.012
-        : 0.055;
+        : 0.052;
     const instant = !rig.initialized || scrubSnap;
     const posRate = instant ? 1.0 : 1 - Math.exp(-dt / posTau);
+    const rotRate = instant ? 1.0 : 1 - Math.exp(-dt / rotTau);
     const tipRate = instant ? 1.0 : 1 - Math.exp(-dt / tipTau);
 
     let animating = false;
@@ -631,7 +659,7 @@ if (vPalmDist < 0.018) discard;`,
     }
 
     if (1 - Math.abs(rig.currentQuat.dot(rig.targetQuat)) > 1e-6) {
-      rig.currentQuat.slerp(rig.targetQuat, posRate);
+      rig.currentQuat.slerp(rig.targetQuat, rotRate);
       animating = true;
     } else if (!rig.currentQuat.equals(rig.targetQuat)) {
       rig.currentQuat.copy(rig.targetQuat);
@@ -666,7 +694,7 @@ if (vPalmDist < 0.018) discard;`,
       }
 
       if (Math.abs(pt.barreBlend[i] - st.barreBlend) > 0.004) {
-        st.barreBlend += (pt.barreBlend[i] - st.barreBlend) * posRate;
+        st.barreBlend += (pt.barreBlend[i] - st.barreBlend) * rotRate;
         animating = true;
       } else {
         st.barreBlend = pt.barreBlend[i];
@@ -715,27 +743,30 @@ if (vPalmDist < 0.018) discard;`,
     this.theme = theme;
     const isLight = theme === 'light';
     this.leftRig.baseOpacity = isLight ? 0.84 : 0.80;
-    this.rightRig.baseOpacity = 0.92;
+    this.rightRig.baseOpacity = isLight ? 0.93 : 0.92;
 
     const leftBody = isLight ? 0x0284c7 : 0x38bdf8;
     const leftBase = isLight ? 0x0369a1 : 0x0284c7;
-    const leftRim = isLight ? 0x38bdf8 : 0xbae6fd;
+    const leftRim = isLight ? 0x7dd3fc : 0xbae6fd;
 
-    const rightBody = isLight ? 0x6b250e : 0x7c2d12;
-    const rightBase = 0x3b1206;
-    const rightRim = isLight ? 0xd97706 : 0xf59e0b;
+    const rightBody = isLight ? 0x6b210c : 0x7c2d12;
+    const rightBase = isLight ? 0x320d05 : 0x3b1106;
+    const rightRim = isLight ? 0xb45309 : 0xd97706;
+    const rightSpecular = isLight ? 0xd97706 : 0xf59e0b;
 
     if (this.leftRig.glassMat && this.leftRig.uniforms) {
       this.leftRig.glassMat.color.setHex(leftBody);
       this.leftRig.glassMat.emissive.setHex(leftBase);
-      this.leftRig.glassMat.emissiveIntensity = isLight ? 0.28 : 0.24;
+      this.leftRig.glassMat.specular.setHex(leftRim);
+      this.leftRig.glassMat.emissiveIntensity = isLight ? 0.24 : 0.22;
       this.leftRig.uniforms.uRimColor.value.setHex(leftRim);
       this.leftRig.uniforms.uOpacity.value = this.leftRig.baseOpacity;
     }
     if (this.rightRig.glassMat && this.rightRig.uniforms) {
       this.rightRig.glassMat.color.setHex(rightBody);
       this.rightRig.glassMat.emissive.setHex(rightBase);
-      this.rightRig.glassMat.emissiveIntensity = isLight ? 0.24 : 0.28;
+      this.rightRig.glassMat.specular.setHex(rightSpecular);
+      this.rightRig.glassMat.emissiveIntensity = isLight ? 0.20 : 0.24;
       this.rightRig.uniforms.uRimColor.value.setHex(rightRim);
       this.rightRig.uniforms.uOpacity.value = this.rightRig.baseOpacity;
     }
@@ -749,6 +780,7 @@ if (vPalmDist < 0.018) discard;`,
     activePlans: GuitarNotePlan[],
     manualNotes: ManualGuitarNote[],
     settings: GuitarVisualizerSettings,
+    strumTimeline?: readonly GuitarStrumEvent[],
   ): boolean {
     const visible = settings.showHands;
     this.group.visible = visible;
@@ -766,6 +798,7 @@ if (vPalmDist < 0.018) discard;`,
         activePlans,
         manualNotes,
         this.rightRig.poseTarget,
+        strumTimeline,
       );
     }
 
@@ -774,12 +807,20 @@ if (vPalmDist < 0.018) discard;`,
     const scrubSnap = !isPlaying && beatDelta > 0.75;
     this.lastBeat = currentBeat;
 
-    const hasActiveStrum = activePlans.some(
-      (p) =>
-        p.strumDirection ||
-        p.rightHandFinger === 'strum-down' ||
-        p.rightHandFinger === 'strum-up',
-    );
+    const hasActiveStrum =
+      activePlans.some(
+        (p) =>
+          p.strumDirection ||
+          p.rightHandFinger === 'strum-down' ||
+          p.rightHandFinger === 'strum-up',
+      ) ||
+      Boolean(
+        strumTimeline &&
+          strumTimeline.length > 0 &&
+          strumTimeline.some(
+            (ev) => ev.startBeat >= currentBeat - 2.4 && ev.startBeat <= currentBeat + 1.0,
+          ),
+      );
     const leftAnim = this.stepRig(this.leftRig, dt, isPlaying, false, scrubSnap, isScrubbing);
     const rightAnim = this.stepRig(
       this.rightRig,

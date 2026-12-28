@@ -14,6 +14,7 @@ struct ControlBarView: View {
     let onManualPedalChange: (Bool) -> Void
     let onTogglePlay: () -> Void
     let onRestart: () -> Void
+    let onToggleLoop: () -> Void
     let onSeekBeat: (Double) -> Void
     let onResetCamera: () -> Void
     let onUpdateSettings: ((inout VisualizerSettings) -> Void) -> Void
@@ -22,6 +23,11 @@ struct ControlBarView: View {
     let onNextTrack: (() -> Void)?
     let onCyclePlayOrderMode: (() -> Void)?
     let onOpenPlaylist: (() -> Void)?
+    let isFavorite: Bool
+    let showFavoriteButton: Bool
+    let onToggleFavorite: (() -> Void)?
+    let edgeLeadingInset: CGFloat
+    let edgeTrailingInset: CGFloat
 
     @State private var isScrubbing = false
     @State private var scrubBeat: Double = 0
@@ -42,6 +48,7 @@ struct ControlBarView: View {
         onManualPedalChange: @escaping (Bool) -> Void,
         onTogglePlay: @escaping () -> Void,
         onRestart: @escaping () -> Void,
+        onToggleLoop: @escaping () -> Void,
         onSeekBeat: @escaping (Double) -> Void,
         onResetCamera: @escaping () -> Void,
         onUpdateSettings: @escaping ((inout VisualizerSettings) -> Void) -> Void,
@@ -49,7 +56,12 @@ struct ControlBarView: View {
         onPrevTrack: (() -> Void)? = nil,
         onNextTrack: (() -> Void)? = nil,
         onCyclePlayOrderMode: (() -> Void)? = nil,
-        onOpenPlaylist: (() -> Void)? = nil
+        onOpenPlaylist: (() -> Void)? = nil,
+        isFavorite: Bool = false,
+        showFavoriteButton: Bool = false,
+        onToggleFavorite: (() -> Void)? = nil,
+        edgeLeadingInset: CGFloat = 0,
+        edgeTrailingInset: CGFloat = 0
     ) {
         self.song = song
         self.engine = engine
@@ -62,6 +74,7 @@ struct ControlBarView: View {
         self.onManualPedalChange = onManualPedalChange
         self.onTogglePlay = onTogglePlay
         self.onRestart = onRestart
+        self.onToggleLoop = onToggleLoop
         self.onSeekBeat = onSeekBeat
         self.onResetCamera = onResetCamera
         self.onUpdateSettings = onUpdateSettings
@@ -70,6 +83,11 @@ struct ControlBarView: View {
         self.onNextTrack = onNextTrack
         self.onCyclePlayOrderMode = onCyclePlayOrderMode
         self.onOpenPlaylist = onOpenPlaylist
+        self.isFavorite = isFavorite
+        self.showFavoriteButton = showFavoriteButton
+        self.onToggleFavorite = onToggleFavorite
+        self.edgeLeadingInset = edgeLeadingInset
+        self.edgeTrailingInset = edgeTrailingInset
         self.waveformProfile = WaveformProfile.cached(for: song)
     }
 
@@ -79,6 +97,20 @@ struct ControlBarView: View {
 
     private var isDefaultTempo: Bool {
         abs(settings.tempoScale - 1.0) < 0.005
+    }
+
+    private let tempoRange = 0.25...1.5
+    private let tempoStep = 0.05
+
+    private var tempoBinding: Binding<Double> {
+        Binding(
+            get: { settings.tempoScale },
+            set: { value in
+                let stepped = (value / tempoStep).rounded() * tempoStep
+                let scale = min(tempoRange.upperBound, max(tempoRange.lowerBound, stepped))
+                onUpdateSettings { $0.tempoScale = scale }
+            }
+        )
     }
 
     private var volumeBinding: Binding<Double> {
@@ -94,36 +126,70 @@ struct ControlBarView: View {
         )
     }
 
-    private enum ControlDensity {
-        case regular
-        case portraitMedium
-        case compact
+    private var renderContext: ControlBarContext {
+        ControlBarContext(
+            theme: theme,
+            hudState: hudState,
+            snapshot: snapshot,
+            settings: settings,
+            metrics: metrics,
+            isEnglish: isEnglish,
+            manualPedal: manualPedal,
+            playlistState: playlistState,
+            isFavorite: isFavorite,
+            showFavoriteButton: showFavoriteButton,
+            tempoRange: tempoRange,
+            tempoStep: tempoStep,
+            tempoBinding: tempoBinding,
+            volumeBinding: volumeBinding,
+            onManualPedalChange: onManualPedalChange,
+            onTogglePlay: onTogglePlay,
+            onRestart: onRestart,
+            onResetCamera: onResetCamera,
+            onUpdateSettings: onUpdateSettings,
+            onPrevTrack: onPrevTrack,
+            onNextTrack: onNextTrack,
+            onCyclePlayOrderMode: onCyclePlayOrderMode,
+            onOpenPlaylist: onOpenPlaylist,
+            onToggleFavorite: onToggleFavorite,
+            onToggleMute: toggleMute
+        )
     }
 
     var body: some View {
-        let rowSpacing: CGFloat = metrics.isCompactHeight
-            ? (metrics.size.width < 760 ? 3 : 4)
-            : (metrics.isDuoInnerLandscape ? 5 : 6)
-
-        VStack(spacing: rowSpacing) {
-            Group {
-                if metrics.isWideSingleRowConsole {
-                    tabletWideControlsRow
-                } else if metrics.isExpandedTwoRowConsole {
-                    expandedTwoRowControls
-                } else if metrics.layoutClass == .compactLandscape {
-                    compactLandscapeControlsRow
-                } else {
-                    compactPortraitControlsRows
+        let ctx = renderContext
+        VStack(spacing: metrics.isCompactHeight ? 4 : 6) {
+            if metrics.isWideSingleRowConsole {
+                ViewThatFits(in: .horizontal) {
+                    ControlBarWideSection(ctx: ctx, density: .regular)
+                    ControlBarWideSection(ctx: ctx, density: .portraitMedium)
+                    ControlBarWideSection(ctx: ctx, density: .compact)
+                    ControlBarTwoRowSection(ctx: ctx)
                 }
+            } else {
+                ControlBarTwoRowSection(ctx: ctx)
             }
-            .zIndex(1)
 
-            waveformTimelineRow
-                .zIndex(20)
+            ControlBarWaveformRow(
+                song: song,
+                engine: engine,
+                snapshot: snapshot,
+                settings: settings,
+                metrics: metrics,
+                theme: theme,
+                isEnglish: isEnglish,
+                waveformProfile: waveformProfile,
+                safeTotalBeats: safeTotalBeats,
+                isScrubbing: $isScrubbing,
+                scrubBeat: $scrubBeat,
+                scrubRatio: $scrubRatio,
+                onToggleLoop: onToggleLoop,
+                onSeekBeat: onSeekBeat
+            )
+            .zIndex(20)
         }
-        .padding(.leading, metrics.controlBarLeadingPadding)
-        .padding(.trailing, metrics.controlBarTrailingPadding)
+        .padding(.leading, edgeLeadingInset + metrics.controlBarLeadingPadding)
+        .padding(.trailing, edgeTrailingInset + metrics.controlBarTrailingPadding)
         .padding(.top, metrics.controlBarTopPadding)
         .padding(.bottom, metrics.controlBarBottomPadding)
         .background(controlBarBackground)
@@ -146,9 +212,95 @@ struct ControlBarView: View {
         .ignoresSafeArea(edges: .bottom)
     }
 
-    // MARK: - 120-Bar Hand-Colored Waveform Timeline Scrubber
+    // MARK: - Helpers
 
-    private var waveformTimelineRow: some View {
+    private func toggleMute() {
+        if settings.volume > 0.01 {
+            lastNonZeroVolume = settings.volume
+            onUpdateSettings { $0.volume = 0 }
+        } else {
+            onUpdateSettings { $0.volume = max(0.2, lastNonZeroVolume) }
+        }
+    }
+}
+
+// MARK: - Shallow Nominal Subviews (Prevents Deep Generic Type Metadata Stack Overflow on iOS Devices)
+
+private struct PracticeLoopButton: View {
+    let loop: PracticeLoop
+    let isEnglish: Bool
+    let theme: PianoTheme
+    let height: CGFloat
+    let action: () -> Void
+
+    private var label: String {
+        switch loop {
+        case .off: return isEnglish ? "Set loop start A" : "设置循环起点 A"
+        case .start: return isEnglish ? "Set loop end B" : "设置循环终点 B"
+        case .active: return isEnglish ? "Clear A–B loop" : "清除 A–B 循环"
+        }
+    }
+
+    var body: some View {
+        Button {
+            HapticsManager.selection()
+            action()
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: "repeat")
+                Text(loop == .off || loop.range != nil ? "A–B" : "A…")
+            }
+            .font(PianoFont.mono(10.5, weight: .bold))
+            .foregroundColor(loop == .off ? theme.textSecondary : theme.goldBright)
+            .frame(width: 48, height: height)
+            .background(Capsule().fill(loop == .off ? theme.surfaceHover : theme.goldSoft))
+            .overlay(Capsule().strokeBorder(loop == .off ? theme.borderHairline : theme.borderGold))
+            .contentShape(Rectangle().inset(by: -4))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("controlBar.practiceLoop")
+        .accessibilityLabel(label)
+    }
+}
+
+private struct PracticeLoopMarkers: View {
+    let loop: PracticeLoop
+    let widthPerBeat: CGFloat
+    let color: Color
+
+    var body: some View {
+        switch loop {
+        case .off:
+            EmptyView()
+        case let .start(a):
+            Rectangle().fill(color).frame(width: 2).offset(x: widthPerBeat * a)
+        case let .active(range):
+            Rectangle()
+                .fill(color.opacity(0.2))
+                .overlay(Rectangle().strokeBorder(color, lineWidth: 1))
+                .frame(width: max(2, widthPerBeat * (range.upperBound - range.lowerBound)))
+                .offset(x: widthPerBeat * range.lowerBound)
+        }
+    }
+}
+
+private struct ControlBarWaveformRow: View {
+    let song: SongDefinition
+    @ObservedObject var engine: PlaybackEngine
+    let snapshot: PlaybackSnapshot
+    let settings: VisualizerSettings
+    let metrics: AdaptiveLayoutMetrics
+    let theme: PianoTheme
+    let isEnglish: Bool
+    let waveformProfile: WaveformProfile
+    let safeTotalBeats: Double
+    @Binding var isScrubbing: Bool
+    @Binding var scrubBeat: Double
+    @Binding var scrubRatio: CGFloat
+    let onToggleLoop: () -> Void
+    let onSeekBeat: (Double) -> Void
+
+    var body: some View {
         TimelineView(.animation(minimumInterval: isScrubbing ? (1.0 / 30.0) : (1.0 / 4.0), paused: !snapshot.isPlaying && !isScrubbing)) { _ in
             let liveMatchesSong = (engine.liveState.songId == song.id)
             let liveBeat = isScrubbing ? scrubBeat : (liveMatchesSong ? engine.liveState.currentBeat : 0)
@@ -201,6 +353,12 @@ struct ControlBarView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             }
                         }
+
+                        PracticeLoopMarkers(
+                            loop: engine.practiceLoop,
+                            widthPerBeat: trackWidth / safeTotalBeats,
+                            color: theme.leftHandBright
+                        )
 
                         Rectangle()
                             .fill(
@@ -266,8 +424,14 @@ struct ControlBarView: View {
                     )
                 }
                 .frame(height: metrics.waveformHeight)
+                .controlBounds(.waveform)
 
                 timePill(formatDuration(snapshot.totalTimeSec), highlighted: false)
+                PracticeLoopButton(
+                    loop: engine.practiceLoop, isEnglish: isEnglish, theme: theme,
+                    height: metrics.waveformHeight, action: onToggleLoop
+                )
+                .controlBounds(.practiceLoop)
             }
         }
     }
@@ -327,283 +491,325 @@ struct ControlBarView: View {
             )
     }
 
-    // MARK: - Responsive Console Layouts
+    private func formatDuration(_ sec: Double) -> String {
+        let clamped = max(0, Int(sec.rounded()))
+        return String(format: "%d:%02d", clamped / 60, clamped % 60)
+    }
+}
 
-    private var tabletWideControlsRow: some View {
-        let isMediumWide = metrics.size.width < 1020
-        let isTightWide = metrics.size.width < 900
-        let isUltraTightWide = metrics.size.width < 820
-        let density: ControlDensity = isTightWide ? .compact : (isMediumWide ? .portraitMedium : .regular)
-        let outerSpacing: CGFloat = isUltraTightWide ? 4 : (isTightWide ? 5 : (isMediumWide ? 6 : 10))
-        let middleSpacing: CGFloat = isUltraTightWide ? 3 : (isTightWide ? 3.5 : (isMediumWide ? 5 : 8))
-        let volumeSliderWidth: CGFloat = isUltraTightWide ? 32 : (isTightWide ? 38 : (isMediumWide ? 46 : 62))
-        let showSeparators = !isMediumWide
+private enum ControlBarDensity {
+    case regular
+    case portraitMedium
+    case compact
 
-        return HStack(spacing: outerSpacing) {
-            transportButtons(
-                playSize: isTightWide ? 30 : (isMediumWide ? 31 : 38),
-                restartSize: isTightWide ? 25 : (isMediumWide ? 26 : 32),
-                spacing: isTightWide ? 3.5 : (isMediumWide ? 4 : 5)
-            )
-
-            if !isMediumWide {
-                Spacer(minLength: 4)
-            }
-
-            ViewThatFits(in: .horizontal) {
-                wideMiddleControlsCluster(
-                    density: density,
-                    spacing: middleSpacing,
-                    showSeparators: showSeparators
-                )
-                trailingFadeScroll(fadeWidth: isMediumWide ? 10 : 12) {
-                    wideMiddleControlsCluster(
-                        density: density,
-                        spacing: middleSpacing,
-                        showSeparators: showSeparators
-                    )
-                    .padding(.trailing, isMediumWide ? 10 : 12)
-                }
-            }
-            .frame(maxWidth: .infinity)
-
-            if !isMediumWide {
-                Spacer(minLength: 4)
-            }
-
-            HStack(spacing: isTightWide ? 4 : (isMediumWide ? 5 : 8)) {
-                compactSpeedControlPill(compact: isMediumWide)
-                if settings.showPedal {
-                    if showSeparators {
-                        verticalSeparator
-                    }
-                    PedalLyreObserverView(
-                        hudState: hudState,
-                        manualPedal: manualPedal,
-                        isEnglish: isEnglish,
-                        compact: isMediumWide,
-                        onManualPedalChange: onManualPedalChange
-                    )
-                }
-                if !isTightWide {
-                    verticalSeparator
-                }
-                volumeControl(sliderWidth: volumeSliderWidth, compact: isMediumWide)
-            }
+    var groupGap: CGFloat {
+        switch self {
+        case .regular: return 12
+        case .portraitMedium: return 8
+        case .compact: return 5
         }
     }
+}
 
-    private func wideMiddleControlsCluster(
-        density: ControlDensity,
-        spacing: CGFloat,
-        showSeparators: Bool
-    ) -> some View {
-        HStack(spacing: spacing) {
-            if hasPlaylistControls {
-                playlistModeAndToggleGroup(density: density)
-                if showSeparators {
-                    verticalSeparator
-                }
-            }
-            handModeSegmented(density: density)
-            if showSeparators {
-                verticalSeparator
-            }
-            noteBadgeSegmented(density: density)
-            if showSeparators {
-                verticalSeparator
-            }
-            metronomeButton(density: density)
-            vocalSolfegeButton(density: density)
-            cameraPresetSegmented(density: density)
-        }
-        .padding(.vertical, 1)
+private struct ControlBarContext {
+    let theme: PianoTheme
+    let hudState: PlaybackHudState
+    let snapshot: PlaybackSnapshot
+    let settings: VisualizerSettings
+    let metrics: AdaptiveLayoutMetrics
+    let isEnglish: Bool
+    let manualPedal: Bool
+    let playlistState: PlaylistState
+    let isFavorite: Bool
+    let showFavoriteButton: Bool
+    let tempoRange: ClosedRange<Double>
+    let tempoStep: Double
+    let tempoBinding: Binding<Double>
+    let volumeBinding: Binding<Double>
+    let onManualPedalChange: (Bool) -> Void
+    let onTogglePlay: () -> Void
+    let onRestart: () -> Void
+    let onResetCamera: () -> Void
+    let onUpdateSettings: ((inout VisualizerSettings) -> Void) -> Void
+    let onPrevTrack: (() -> Void)?
+    let onNextTrack: (() -> Void)?
+    let onCyclePlayOrderMode: (() -> Void)?
+    let onOpenPlaylist: (() -> Void)?
+    let onToggleFavorite: (() -> Void)?
+    let onToggleMute: () -> Void
+
+    var isDefaultTempo: Bool {
+        abs(settings.tempoScale - 1.0) < 0.005
     }
 
-    private var expandedTwoRowControls: some View {
-        let compactRow1 = metrics.size.width < 720
-        let row2Density: ControlDensity = metrics.size.width < 760 ? .portraitMedium : .regular
-
-        return VStack(spacing: 6) {
-            HStack(spacing: compactRow1 ? 6 : 8) {
-                transportButtons(
-                    playSize: compactRow1 ? 31 : 38,
-                    restartSize: compactRow1 ? 26 : 32,
-                    spacing: compactRow1 ? 4 : 5
-                )
-                Spacer(minLength: 6)
-                compactSpeedControlPill(compact: compactRow1)
-                if settings.showPedal {
-                    PedalLyreObserverView(
-                        hudState: hudState,
-                        manualPedal: manualPedal,
-                        isEnglish: isEnglish,
-                        compact: compactRow1,
-                        onManualPedalChange: onManualPedalChange
-                    )
-                }
-                volumeControl(
-                    sliderWidth: metrics.size.width >= 740 ? 58 : 42,
-                    compact: compactRow1
-                )
-            }
-
-            trailingFadeScroll(fadeWidth: 10) {
-                HStack(spacing: row2Density == .portraitMedium ? 5.5 : 7) {
-                    if hasPlaylistControls {
-                        playlistModeAndToggleGroup(density: row2Density)
-                        verticalSeparator
-                    }
-                    handModeSegmented(density: row2Density)
-                    verticalSeparator
-                    noteBadgeSegmented(density: row2Density)
-                    verticalSeparator
-                    metronomeButton(density: row2Density)
-                    vocalSolfegeButton(density: row2Density)
-                    cameraPresetSegmented(density: row2Density)
-                }
-                .padding(.vertical, 1)
-            }
-        }
-    }
-
-    private var compactLandscapeControlsRow: some View {
-        let isTightLandscape = metrics.size.width < 740
-
-        return HStack(spacing: isTightLandscape ? 3.5 : 4) {
-            transportButtons(
-                playSize: isTightLandscape ? 28 : 29,
-                restartSize: isTightLandscape ? 23 : 24,
-                spacing: isTightLandscape ? 2.5 : 3.5
-            )
-
-            trailingFadeScroll(fadeWidth: isTightLandscape ? 8 : 6) {
-                HStack(spacing: isTightLandscape ? 3 : 3.5) {
-                    if hasPlaylistControls {
-                        playlistModeAndToggleGroup(density: .compact)
-                    }
-                    handModeSegmented(density: .compact)
-                    noteBadgeSegmented(density: .compact)
-                    metronomeButton(density: .compact)
-                    vocalSolfegeButton(density: .compact)
-                    cameraPresetSegmented(density: .compact)
-                    compactSpeedControlPill(compact: true)
-                    volumeControl(sliderWidth: 28, compact: true)
-                }
-                .padding(.vertical, 1)
-                .padding(.trailing, isTightLandscape ? 8 : 4)
-            }
-            .frame(maxWidth: .infinity)
-
-            // Keep docked frameless brass 3-pedal lyre pinned visibly on landscape!
-            if settings.showPedal {
-                PedalLyreObserverView(
-                    hudState: hudState,
-                    manualPedal: manualPedal,
-                    isEnglish: isEnglish,
-                    compact: true,
-                    onManualPedalChange: onManualPedalChange
-                )
-            }
-        }
-    }
-
-    private var compactPortraitControlsRows: some View {
-        let density: ControlDensity = metrics.size.width < 415 ? .compact : .portraitMedium
-        let itemSpacing: CGFloat = density == .compact ? 4 : 5
-
-        return VStack(spacing: 6) {
-            HStack(spacing: 5) {
-                transportButtons(playSize: 33, restartSize: 27, spacing: 3.5)
-                if hasPlaylistControls {
-                    playlistModeAndToggleGroup(density: .compact)
-                }
-                Spacer(minLength: 2)
-                if settings.showPedal {
-                    PedalLyreObserverView(
-                        hudState: hudState,
-                        manualPedal: manualPedal,
-                        isEnglish: isEnglish,
-                        compact: true,
-                        onManualPedalChange: onManualPedalChange
-                    )
-                }
-            }
-
-            trailingFadeScroll(fadeWidth: density == .compact ? 10 : 12) {
-                HStack(spacing: itemSpacing) {
-                    handModeSegmented(density: density)
-                    noteBadgeSegmented(density: density)
-                    metronomeButton(density: density)
-                    vocalSolfegeButton(density: density)
-                    verticalSeparator
-                    cameraPresetSegmented(density: density)
-                    compactSpeedControlPill(compact: true)
-                    volumeControl(sliderWidth: 48, compact: density == .compact)
-                }
-                .padding(.vertical, 1)
-                .padding(.trailing, 12)
-            }
-        }
-    }
-
-    private func trailingFadeScroll<Content: View>(
-        fadeWidth: CGFloat = 12,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            content()
-        }
-        .mask(
-            HStack(spacing: 0) {
-                Color.black
-                LinearGradient(
-                    colors: [Color.black, Color.black.opacity(0.0)],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-                .frame(width: fadeWidth)
-            }
-        )
-    }
-
-    // MARK: - Console Sub-Controls
-
-    private var hasPlaylistControls: Bool {
+    var hasPlaylistControls: Bool {
         onPrevTrack != nil || onNextTrack != nil || onCyclePlayOrderMode != nil || onOpenPlaylist != nil
     }
 
-    private func playlistModeAndToggleGroup(density: ControlDensity) -> some View {
+    var compactLabelPadding: CGFloat { isEnglish ? 1.5 : 4 }
+
+    var segmentedShell: some View {
+        RoundedRectangle(cornerRadius: 9, style: .continuous)
+            .fill(theme.isDark ? Color.black.opacity(0.36) : Color.black.opacity(0.05))
+            .overlay(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(theme.borderHairline, lineWidth: 0.8)
+            )
+    }
+
+    var verticalSeparator: some View {
+        Rectangle()
+            .fill(theme.borderHairline)
+            .frame(width: 1, height: 20)
+    }
+
+    func handModeActiveColor(_ mode: HandPracticeMode) -> Color {
+        switch mode {
+        case .both: return theme.goldBright
+        case .right: return theme.rightHandBright
+        case .left: return theme.leftHandBright
+        }
+    }
+
+    func handModeBgColor(_ mode: HandPracticeMode) -> Color {
+        switch mode {
+        case .both: return theme.goldSoft
+        case .right: return theme.rightHandSoft
+        case .left: return theme.leftHandSoft
+        }
+    }
+
+    func noteBadgeLabel(_ mode: NoteBadgeMode) -> String {
+        switch mode {
+        case .finger: return isEnglish ? "Finger" : "指法"
+        case .solfege: return isEnglish ? "Solfege" : "唱名"
+        case .note: return isEnglish ? "Note" : "音名"
+        case .jianpu: return isEnglish ? "Jianpu" : "简谱"
+        case .none: return isEnglish ? "Off" : "关"
+        }
+    }
+
+    func cameraPresetLabel(_ preset: CameraPreset) -> String {
+        switch preset {
+        case .classic: return isEnglish ? "Classic" : "经典"
+        case .performer: return isEnglish ? "Player" : "演奏者"
+        case .cinematic: return isEnglish ? "Cinema" : "电影"
+        }
+    }
+}
+
+private struct ControlBarWideSection: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+
+    var body: some View {
+        HStack(spacing: density == .compact ? 6 : 10) {
+            ControlBarPlaybackRow(ctx: ctx, density: density, showsSlider: true)
+            ctx.verticalSeparator
+            ControlBarPracticeRow(ctx: ctx, density: density)
+        }
+    }
+}
+
+private struct ControlBarTwoRowSection: View {
+    let ctx: ControlBarContext
+
+    var body: some View {
+        VStack(spacing: ctx.metrics.isCompactHeight ? 2 : 6) {
+            ControlBarFittingPlaybackRow(ctx: ctx)
+            ControlBarFittingPracticeRow(ctx: ctx)
+        }
+    }
+}
+
+private struct ControlBarFittingPlaybackRow: View {
+    let ctx: ControlBarContext
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            if !ctx.metrics.isCompactHeight {
+                ControlBarPlaybackRow(ctx: ctx, density: .regular, showsSlider: true)
+            }
+            ControlBarPlaybackRow(ctx: ctx, density: .portraitMedium, showsSlider: true)
+            ControlBarPlaybackRow(ctx: ctx, density: .compact, showsSlider: true)
+            if ctx.metrics.layoutClass == .compactPortrait {
+                ControlBarPlaybackRow(ctx: ctx, density: .compact, showsSlider: false)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    ControlBarPlaybackRow(ctx: ctx, density: .compact, showsSlider: false)
+                        .padding(.trailing, 12)
+                }
+                .mask(
+                    HStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: 12)
+                    }
+                )
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .center)
+    }
+}
+
+private struct ControlBarFittingPracticeRow: View {
+    let ctx: ControlBarContext
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            if !ctx.metrics.isCompactHeight {
+                ControlBarPracticeRow(ctx: ctx, density: .regular)
+            }
+            ControlBarPracticeRow(ctx: ctx, density: .portraitMedium)
+            ControlBarPracticeRow(ctx: ctx, density: .compact)
+            if ctx.metrics.layoutClass == .compactPortrait {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    ControlBarPracticeRow(ctx: ctx, density: .compact)
+                        .padding(.trailing, 12)
+                }
+                .mask(
+                    HStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: 12)
+                    }
+                )
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .center)
+    }
+}
+
+private struct ControlBarPlaybackRow: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+    let showsSlider: Bool
+
+    var body: some View {
+        let regular = density == .regular
+        let compact = density == .compact
+        let volumeWidth: CGFloat = ctx.metrics.isWideSingleRowConsole ? 76 : (regular ? 148 : (compact ? 52 : 112))
+        HStack(spacing: density.groupGap) {
+            ControlBarTransportGroup(
+                ctx: ctx,
+                playSize: regular ? 38 : (compact ? 28 : 30),
+                restartSize: regular ? 32 : (compact ? 23 : 26),
+                spacing: compact ? 3 : 5
+            )
+            .controlBounds(.transport)
+            if ctx.showFavoriteButton, let onToggleFavorite = ctx.onToggleFavorite {
+                ControlBarFavoriteButton(ctx: ctx, density: density, action: onToggleFavorite)
+                    .controlBounds(.favorite)
+            }
+            if ctx.hasPlaylistControls {
+                ControlBarPlaylistGroup(ctx: ctx, density: density)
+                    .controlBounds(.playlist)
+            }
+            ControlBarTempoGroup(ctx: ctx, density: density, showsSlider: showsSlider)
+                .controlBounds(.tempo)
+            ControlBarVolumeGroup(ctx: ctx, sliderWidth: volumeWidth, compact: !regular)
+                .controlBounds(.volume)
+        }
+    }
+}
+
+private struct ControlBarPracticeRow: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+
+    var body: some View {
+        HStack(spacing: density.groupGap) {
+            ControlBarHandModeGroup(ctx: ctx, density: density)
+                .controlBounds(.hands)
+            ControlBarNoteBadgeGroup(ctx: ctx, density: density)
+                .controlBounds(.badges)
+            ControlBarMetronomeButton(ctx: ctx, density: density)
+                .controlBounds(.metronome)
+            ControlBarVocalButton(ctx: ctx, density: density)
+                .controlBounds(.vocal)
+            ControlBarCameraGroup(ctx: ctx, density: density)
+                .controlBounds(.camera)
+            if ctx.settings.showPedal {
+                PedalLyreObserverView(
+                    hudState: ctx.hudState,
+                    manualPedal: ctx.manualPedal,
+                    isEnglish: ctx.isEnglish,
+                    compact: density != .regular,
+                    onManualPedalChange: ctx.onManualPedalChange
+                )
+                .controlBounds(.pedals)
+            }
+        }
+    }
+}
+
+private struct ControlBarFavoriteButton: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+    let action: () -> Void
+
+    var body: some View {
+        let height: CGFloat = density == .compact ? 24 : (density == .portraitMedium ? 26 : 28)
+        let iconSize: CGFloat = density == .compact ? 11.5 : (density == .portraitMedium ? 12.5 : 13.5)
+        Button {
+            HapticsManager.selection()
+            action()
+        } label: {
+            Image(systemName: ctx.isFavorite ? "heart.fill" : "heart")
+                .font(.system(size: iconSize, weight: .semibold))
+                .foregroundColor(ctx.isFavorite ? ctx.theme.rose : ctx.theme.textSecondary)
+                .frame(width: height, height: height)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(ctx.isFavorite ? ctx.theme.rose.opacity(0.16) : ctx.theme.surfaceHover)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(ctx.isFavorite ? ctx.theme.rose.opacity(0.45) : ctx.theme.borderHairline, lineWidth: 0.8)
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("controlBar.favorite")
+        .accessibilityLabel(ctx.isFavorite
+            ? (ctx.isEnglish ? "Remove Favorite" : "取消收藏")
+            : (ctx.isEnglish ? "Favorite" : "收藏"))
+    }
+}
+
+private struct ControlBarPlaylistGroup: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+
+    var body: some View {
         let height: CGFloat = density == .compact ? 24 : (density == .portraitMedium ? 26 : 28)
         let iconSize: CGFloat = density == .compact ? 10.5 : (density == .portraitMedium ? 11.5 : 12)
         let fontSize: CGFloat = density == .compact ? 9.5 : (density == .portraitMedium ? 10.5 : 11)
-        let mode = playlistState.mode
+        let mode = ctx.playlistState.mode
         let isSpecial = mode != .listLoop
 
-        return HStack(spacing: density == .compact ? 3 : 4) {
-            if let onCyclePlayOrderMode {
+        HStack(spacing: density == .compact ? 3 : 4) {
+            if let onCyclePlayOrderMode = ctx.onCyclePlayOrderMode {
                 Button {
                     HapticsManager.selection()
                     onCyclePlayOrderMode()
                 } label: {
                     Image(systemName: mode.systemImage)
                         .font(.system(size: iconSize, weight: isSpecial ? .bold : .semibold))
-                        .foregroundColor(isSpecial ? theme.goldBright : theme.textSecondary)
+                        .foregroundColor(isSpecial ? ctx.theme.goldBright : ctx.theme.textSecondary)
                         .frame(width: height, height: height)
                         .background(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(isSpecial ? theme.goldSoft : theme.surfaceHover)
+                                .fill(isSpecial ? ctx.theme.goldSoft : ctx.theme.surfaceHover)
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .strokeBorder(isSpecial ? theme.borderGold : theme.borderHairline, lineWidth: 0.8)
+                                .strokeBorder(isSpecial ? ctx.theme.borderGold : ctx.theme.borderHairline, lineWidth: 0.8)
                         )
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(mode.label(isEnglish: isEnglish))
+                .accessibilityLabel(mode.label(isEnglish: ctx.isEnglish))
             }
 
-            if let onOpenPlaylist {
+            if let onOpenPlaylist = ctx.onOpenPlaylist {
                 Button {
                     HapticsManager.selection()
                     onOpenPlaylist()
@@ -611,66 +817,73 @@ struct ControlBarView: View {
                     HStack(spacing: 3.5) {
                         Image(systemName: "list.bullet")
                             .font(.system(size: iconSize - 0.5, weight: .semibold))
-                        if playlistState.totalCount > 0 {
-                            Text("\(playlistState.displayPosition)/\(playlistState.totalCount)")
+                        if ctx.playlistState.totalCount > 0 {
+                            Text("\(ctx.playlistState.displayPosition)/\(ctx.playlistState.totalCount)")
                                 .font(PianoFont.mono(fontSize, weight: .semibold))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
                         }
                     }
-                    .foregroundColor(theme.textPrimary)
+                    .foregroundColor(ctx.theme.textPrimary)
                     .padding(.horizontal, density == .compact ? 6.5 : 8)
                     .frame(height: height)
                     .background(
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(theme.surfaceHover)
+                            .fill(ctx.theme.surfaceHover)
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .strokeBorder(theme.borderHairline, lineWidth: 0.8)
+                            .strokeBorder(ctx.theme.borderHairline, lineWidth: 0.8)
                     )
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isEnglish ? "Playlist" : "播放列表")
+                .accessibilityLabel(ctx.isEnglish ? "Playlist" : "播放列表")
             }
         }
     }
+}
 
-    private func transportButtons(playSize: CGFloat, restartSize: CGFloat, spacing: CGFloat = 5) -> some View {
-        let canStep = playlistState.canStep
+private struct ControlBarTransportGroup: View {
+    let ctx: ControlBarContext
+    let playSize: CGFloat
+    let restartSize: CGFloat
+    let spacing: CGFloat
 
-        return HStack(spacing: spacing) {
-            if let onPrevTrack {
+    var body: some View {
+        let canStep = ctx.playlistState.canStep
+
+        HStack(spacing: spacing) {
+            if let onPrevTrack = ctx.onPrevTrack {
                 Button {
                     HapticsManager.light()
                     onPrevTrack()
                 } label: {
                     Image(systemName: "backward.end.fill")
                         .font(.system(size: restartSize * 0.40, weight: .semibold))
-                        .foregroundColor(canStep ? theme.textPrimary : theme.textMuted.opacity(0.45))
+                        .foregroundColor(canStep ? ctx.theme.textPrimary : ctx.theme.textMuted.opacity(0.45))
                         .frame(width: restartSize, height: restartSize)
-                        .background(Circle().fill(theme.surfaceHover))
-                        .overlay(Circle().strokeBorder(theme.borderHairline, lineWidth: 0.8))
+                        .background(Circle().fill(ctx.theme.surfaceHover))
+                        .overlay(Circle().strokeBorder(ctx.theme.borderHairline, lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
                 .disabled(!canStep)
-                .accessibilityLabel(isEnglish ? "Previous track" : "上一首")
+                .accessibilityLabel(ctx.isEnglish ? "Previous track" : "上一首")
             }
 
             Button {
                 HapticsManager.light()
-                onTogglePlay()
+                ctx.onTogglePlay()
             } label: {
-                Image(systemName: snapshot.isPlaying ? "pause.fill" : "play.fill")
+                Image(systemName: ctx.snapshot.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: playSize * 0.42, weight: .bold))
                     .foregroundColor(Color(hex: 0x0B0D14))
-                    .offset(x: snapshot.isPlaying ? 0 : 1.5)
+                    .offset(x: ctx.snapshot.isPlaying ? 0 : 1.5)
                     .frame(width: playSize, height: playSize)
                     .background(
                         Circle()
                             .fill(
                                 LinearGradient(
-                                    colors: [Color(hex: 0xFBE08C), theme.goldBright, theme.gold],
+                                    colors: [Color(hex: 0xFBE08C), PianoTheme.dark.goldBright, PianoTheme.dark.gold],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
@@ -680,205 +893,245 @@ struct ControlBarView: View {
                         Circle()
                             .strokeBorder(Color(hex: 0xFFF0BE, opacity: 0.42), lineWidth: 1)
                     )
-                    .shadow(color: theme.gold.opacity(0.36), radius: 8, y: 2)
+                    .shadow(color: ctx.theme.gold.opacity(0.36), radius: 8, y: 2)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(snapshot.isPlaying ? (isEnglish ? "Pause" : "暂停") : (isEnglish ? "Play" : "播放"))
+            .accessibilityLabel(ctx.snapshot.isPlaying ? (ctx.isEnglish ? "Pause" : "暂停") : (ctx.isEnglish ? "Play" : "播放"))
 
-            if let onNextTrack {
+            if let onNextTrack = ctx.onNextTrack {
                 Button {
                     HapticsManager.light()
                     onNextTrack()
                 } label: {
                     Image(systemName: "forward.end.fill")
                         .font(.system(size: restartSize * 0.40, weight: .semibold))
-                        .foregroundColor(canStep ? theme.textPrimary : theme.textMuted.opacity(0.45))
+                        .foregroundColor(canStep ? ctx.theme.textPrimary : ctx.theme.textMuted.opacity(0.45))
                         .frame(width: restartSize, height: restartSize)
-                        .background(Circle().fill(theme.surfaceHover))
-                        .overlay(Circle().strokeBorder(theme.borderHairline, lineWidth: 0.8))
+                        .background(Circle().fill(ctx.theme.surfaceHover))
+                        .overlay(Circle().strokeBorder(ctx.theme.borderHairline, lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
                 .disabled(!canStep)
-                .accessibilityLabel(isEnglish ? "Next track" : "下一首")
+                .accessibilityLabel(ctx.isEnglish ? "Next track" : "下一首")
             }
 
             Button {
                 HapticsManager.light()
-                onRestart()
+                ctx.onRestart()
             } label: {
                 Image(systemName: "arrow.counterclockwise")
                     .font(.system(size: restartSize * 0.44, weight: .semibold))
-                    .foregroundColor(theme.textSecondary)
+                    .foregroundColor(ctx.theme.textSecondary)
                     .frame(width: restartSize, height: restartSize)
-                    .background(Circle().fill(theme.surfaceHover))
-                    .overlay(Circle().strokeBorder(theme.borderHairline, lineWidth: 0.8))
+                    .background(Circle().fill(ctx.theme.surfaceHover))
+                    .overlay(Circle().strokeBorder(ctx.theme.borderHairline, lineWidth: 0.8))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isEnglish ? "Restart" : "重新开始")
+            .accessibilityLabel(ctx.isEnglish ? "Restart" : "重新开始")
         }
     }
+}
 
-    private func compactSpeedControlPill(compact: Bool) -> some View {
-        let btnSize: CGFloat = compact ? 17 : 20
-        let height: CGFloat = compact ? 27 : 31
-        let speedText = isDefaultTempo ? "1.0x" : String(format: "%.2fx", settings.tempoScale)
+private struct ControlBarTempoGroup: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+    let showsSlider: Bool
 
-        return HStack(spacing: compact ? 2 : 3.5) {
+    var body: some View {
+        let compact = density != .regular
+        let sliderWidth: CGFloat = (ctx.metrics.isWideSingleRowConsole && density == .compact)
+            ? 44
+            : (compact ? (density == .compact ? 68 : 92) : 120)
+        let buttonSize: CGFloat = showsSlider ? (compact ? 20 : 24) : 17
+        let speed = !showsSlider && ctx.isDefaultTempo ? "1.0x" : String(format: "%.2fx", ctx.settings.tempoScale)
+        let bpm = "\(Int(ctx.snapshot.effectiveBpm.rounded())) BPM"
+
+        HStack(spacing: showsSlider ? (compact ? 4 : 6) : 2) {
+            tempoButton(increase: false, size: buttonSize)
+            if showsSlider {
+                SlimGoldSlider(value: ctx.tempoBinding, range: ctx.tempoRange, step: ctx.tempoStep, isDark: ctx.theme.isDark)
+                    .frame(width: sliderWidth, height: compact ? 22 : 24)
+                    .controlBounds(.tempoSlider)
+                tempoButton(increase: true, size: buttonSize)
+            }
             Button {
                 HapticsManager.selection()
-                stepTempo(delta: -0.1)
+                ctx.tempoBinding.wrappedValue = 1
             } label: {
-                Image(systemName: "minus")
-                    .font(.system(size: compact ? 8.5 : 9, weight: .bold))
-                    .foregroundColor(theme.textSecondary)
-                    .frame(width: btnSize, height: btnSize)
-                    .background(Circle().fill(theme.surfaceHover))
+                VStack(spacing: 0) {
+                    Text(speed)
+                        .font(PianoFont.mono(compact ? 10 : 11.5, weight: .semibold))
+                        .foregroundColor(ctx.isDefaultTempo ? ctx.theme.textPrimary : ctx.theme.goldBright)
+                    if showsSlider {
+                        Text(bpm)
+                            .font(PianoFont.mono(compact ? 9 : 10, weight: .medium))
+                            .foregroundColor(ctx.theme.textSecondary)
+                    }
+                }
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minWidth: showsSlider ? (compact ? 46 : 54) : 30)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isEnglish ? "Decrease Speed" : "减速")
-
-            Button {
-                HapticsManager.selection()
-                onUpdateSettings { $0.tempoScale = 1.0 }
-            } label: {
-                Text(speedText)
-                    .font(PianoFont.mono(compact ? 9.5 : 10.5, weight: .semibold))
-                    .foregroundColor(isDefaultTempo ? theme.textPrimary : theme.goldBright)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .frame(minWidth: compact ? 29 : 34)
+            .accessibilityLabel(ctx.isEnglish ? "Reset speed to 1.0x" : "恢复原速")
+            .accessibilityValue("\(speed), \(bpm)")
+            if !showsSlider {
+                tempoButton(increase: true, size: buttonSize)
             }
-            .buttonStyle(.plain)
-            .disabled(isDefaultTempo)
-            .accessibilityLabel(isEnglish ? "Reset speed to 1.0x" : "恢复原速")
-
-            Button {
-                HapticsManager.selection()
-                stepTempo(delta: 0.1)
-            } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: compact ? 8.5 : 9, weight: .bold))
-                    .foregroundColor(theme.textSecondary)
-                    .frame(width: btnSize, height: btnSize)
-                    .background(Circle().fill(theme.surfaceHover))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(isEnglish ? "Increase Speed" : "加速")
         }
         .padding(.horizontal, compact ? 4 : 6)
-        .frame(height: height)
+        .frame(height: compact ? 27 : 31)
         .background(
             RoundedRectangle(cornerRadius: 8.5, style: .continuous)
-                .fill(isDefaultTempo ? theme.surfaceHover.opacity(0.55) : theme.goldSoft.opacity(0.45))
+                .fill(ctx.isDefaultTempo ? ctx.theme.surfaceHover.opacity(0.55) : ctx.theme.goldSoft.opacity(0.45))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 8.5, style: .continuous)
-                .strokeBorder(isDefaultTempo ? theme.borderHairline : theme.borderGold.opacity(0.7), lineWidth: 0.8)
+                .strokeBorder(ctx.isDefaultTempo ? ctx.theme.borderHairline : ctx.theme.borderGold.opacity(0.7), lineWidth: 0.8)
         )
     }
 
-    private func handModeSegmented(density: ControlDensity) -> some View {
+    private func tempoButton(increase: Bool, size: CGFloat) -> some View {
+        Button {
+            HapticsManager.selection()
+            ctx.tempoBinding.wrappedValue = ctx.settings.tempoScale + (increase ? ctx.tempoStep : -ctx.tempoStep)
+        } label: {
+            Image(systemName: increase ? "plus" : "minus")
+                .font(.system(size: size * 0.45, weight: .bold))
+                .foregroundColor(ctx.theme.textSecondary)
+                .frame(width: size, height: size)
+                .background(Circle().fill(ctx.theme.surfaceHover))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(increase ? (ctx.isEnglish ? "Increase Speed" : "加速") : (ctx.isEnglish ? "Decrease Speed" : "减速"))
+    }
+}
+
+private struct ControlBarHandModeGroup: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+
+    var body: some View {
         let fontSize: CGFloat = density == .compact ? 10 : (density == .portraitMedium ? 10.5 : 11.5)
-        let hPad: CGFloat = density == .compact ? 4 : (density == .portraitMedium ? 5 : 8.5)
+        let hPad: CGFloat = density == .compact ? ctx.compactLabelPadding : (density == .portraitMedium ? 5 : 8.5)
         let itemHeight: CGFloat = density == .compact ? 24 : (density == .portraitMedium ? 26 : 28)
 
-        return HStack(spacing: density == .compact ? 1 : 1.5) {
+        HStack(spacing: density == .compact ? 1 : 1.5) {
             ForEach(HandPracticeMode.allCases, id: \.self) { mode in
-                let selected = settings.handMode == mode
+                let selected = ctx.settings.handMode == mode
                 Button {
                     HapticsManager.selection()
-                    onUpdateSettings { $0.handMode = mode }
+                    ctx.onUpdateSettings { $0.handMode = mode }
                 } label: {
-                    Text(handModeLabel(mode))
+                    Text(mode.label(isEnglish: ctx.isEnglish))
                         .font(.system(size: fontSize, weight: selected ? .bold : .medium))
-                        .foregroundColor(selected ? handModeActiveColor(mode) : theme.textSecondary)
+                        .foregroundColor(selected ? ctx.handModeActiveColor(mode) : ctx.theme.textSecondary)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, hPad)
                         .frame(height: itemHeight)
                         .background(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(selected ? handModeBgColor(mode) : Color.clear)
+                                .fill(selected ? ctx.handModeBgColor(mode) : Color.clear)
                         )
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(2.5)
-        .background(segmentedShell)
+        .background(ctx.segmentedShell)
     }
+}
 
-    private func noteBadgeSegmented(density: ControlDensity) -> some View {
+private struct ControlBarNoteBadgeGroup: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+
+    var body: some View {
         let fontSize: CGFloat = density == .compact ? 10 : (density == .portraitMedium ? 10.5 : 11.5)
-        let hPad: CGFloat = density == .compact ? 4 : (density == .portraitMedium ? 5 : 8)
+        let hPad: CGFloat = density == .compact ? ctx.compactLabelPadding : (density == .portraitMedium ? 5 : 8)
         let itemHeight: CGFloat = density == .compact ? 24 : (density == .portraitMedium ? 26 : 28)
 
-        return HStack(spacing: density == .compact ? 1 : 1.5) {
+        HStack(spacing: density == .compact ? 1 : 1.5) {
             ForEach(NoteBadgeMode.allCases, id: \.self) { mode in
-                let selected = settings.noteBadgeMode == mode
+                let selected = ctx.settings.noteBadgeMode == mode
                 Button {
                     HapticsManager.selection()
-                    onUpdateSettings {
+                    ctx.onUpdateSettings {
                         $0.noteBadgeMode = mode
+                        $0.showLyricsBar = (mode != .none)
                         $0.showFingering = (mode != .none)
                     }
                 } label: {
-                    Text(noteBadgeLabel(mode))
+                    Text(ctx.noteBadgeLabel(mode))
                         .font(.system(size: fontSize, weight: selected ? .bold : .medium))
-                        .foregroundColor(selected ? theme.goldBright : theme.textSecondary)
+                        .foregroundColor(selected ? ctx.theme.goldBright : ctx.theme.textSecondary)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, hPad)
                         .frame(height: itemHeight)
                         .background(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(selected ? theme.goldSoft : Color.clear)
+                                .fill(selected ? ctx.theme.goldSoft : Color.clear)
                         )
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(2.5)
-        .background(segmentedShell)
+        .background(ctx.segmentedShell)
     }
+}
 
-    private func metronomeButton(density: ControlDensity) -> some View {
-        let active = settings.metronomeEnabled
+private struct ControlBarMetronomeButton: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+
+    var body: some View {
+        let active = ctx.settings.metronomeEnabled
         let iconSize: CGFloat = density == .compact ? 11.5 : (density == .portraitMedium ? 12.5 : 14)
         let buttonWidth: CGFloat = density == .compact ? 26 : (density == .portraitMedium ? 29 : 34)
         let buttonHeight: CGFloat = density == .compact ? 29 : (density == .portraitMedium ? 31 : 34)
 
-        return Button {
+        Button {
             HapticsManager.selection()
-            onUpdateSettings { $0.metronomeEnabled.toggle() }
+            ctx.onUpdateSettings { $0.metronomeEnabled.toggle() }
         } label: {
             Image(systemName: "metronome")
                 .font(.system(size: iconSize, weight: .semibold))
-                .foregroundColor(active ? theme.goldBright : theme.textSecondary)
+                .foregroundColor(active ? ctx.theme.goldBright : ctx.theme.textSecondary)
                 .frame(width: buttonWidth, height: buttonHeight)
                 .background(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(active ? theme.goldSoft : theme.surfaceHover.opacity(0.7))
+                        .fill(active ? ctx.theme.goldSoft : ctx.theme.surfaceHover.opacity(0.7))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(active ? theme.borderGold : theme.borderHairline, lineWidth: 0.8)
+                        .strokeBorder(active ? ctx.theme.borderGold : ctx.theme.borderHairline, lineWidth: 0.8)
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isEnglish ? "Metronome" : "节拍器")
+        .accessibilityLabel(ctx.isEnglish ? "Metronome" : "节拍器")
     }
+}
 
-    private func vocalSolfegeButton(density: ControlDensity) -> some View {
-        let active = settings.vocalSolfegeMode != .off
+private struct ControlBarVocalButton: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+
+    var body: some View {
+        let active = ctx.settings.vocalSolfegeMode != .off
         let iconSize: CGFloat = density == .compact ? 10 : (density == .portraitMedium ? 11 : 12)
         let fontSize: CGFloat = density == .compact ? 10 : (density == .portraitMedium ? 10.5 : 11.5)
-        let hPad: CGFloat = density == .compact ? 4.5 : (density == .portraitMedium ? 6 : 9)
+        let hPad: CGFloat = density == .compact ? ctx.compactLabelPadding : (density == .portraitMedium ? 6 : 9)
         let buttonHeight: CGFloat = density == .compact ? 29 : (density == .portraitMedium ? 31 : 34)
 
-        return Button {
+        Button {
             HapticsManager.selection()
-            onUpdateSettings {
+            ctx.onUpdateSettings {
                 if $0.vocalSolfegeMode == .off {
                     $0.vocalSolfegeMode = ($0.solfegeSystem == .movable) ? .movable : .fixed
                 } else {
@@ -889,65 +1142,70 @@ struct ControlBarView: View {
             HStack(spacing: density == .compact ? 2.5 : 3.5) {
                 Image(systemName: active ? "mic.fill" : "mic")
                     .font(.system(size: iconSize, weight: .semibold))
-                Text(isEnglish ? "Vocal" : "唱名")
+                Text(ctx.isEnglish ? "Vocal" : "唱名")
                     .font(.system(size: fontSize, weight: .semibold))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             }
-            .foregroundColor(active ? theme.goldBright : theme.textSecondary)
+            .foregroundColor(active ? ctx.theme.goldBright : ctx.theme.textSecondary)
             .padding(.horizontal, hPad)
             .frame(height: buttonHeight)
             .background(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(active ? theme.goldSoft : theme.surfaceHover.opacity(0.7))
+                    .fill(active ? ctx.theme.goldSoft : ctx.theme.surfaceHover.opacity(0.7))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(active ? theme.borderGold : theme.borderHairline, lineWidth: 0.8)
+                    .strokeBorder(active ? ctx.theme.borderGold : ctx.theme.borderHairline, lineWidth: 0.8)
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isEnglish ? "Vocal Solfege" : "人声唱名")
+        .accessibilityLabel(ctx.isEnglish ? "Vocal Solfege" : "人声唱名")
     }
+}
 
-    private func cameraPresetSegmented(density: ControlDensity) -> some View {
+private struct ControlBarCameraGroup: View {
+    let ctx: ControlBarContext
+    let density: ControlBarDensity
+
+    var body: some View {
         let iconSize: CGFloat = density == .compact ? 9.5 : (density == .portraitMedium ? 10.5 : 11.5)
         let iconWidth: CGFloat = density == .compact ? 18 : (density == .portraitMedium ? 20 : 24)
         let fontSize: CGFloat = density == .compact ? 9.5 : (density == .portraitMedium ? 10.5 : 11.5)
-        let hPad: CGFloat = density == .compact ? 3.5 : (density == .portraitMedium ? 5 : 8)
+        let hPad: CGFloat = density == .compact ? ctx.compactLabelPadding : (density == .portraitMedium ? 5 : 8)
         let itemHeight: CGFloat = density == .compact ? 24 : (density == .portraitMedium ? 26 : 28)
 
-        return HStack(spacing: 1) {
+        HStack(spacing: 1) {
             Button {
                 HapticsManager.selection()
-                onResetCamera()
+                ctx.onResetCamera()
             } label: {
                 Image(systemName: "video")
                     .font(.system(size: iconSize, weight: .semibold))
-                    .foregroundColor(theme.textMuted)
+                    .foregroundColor(ctx.theme.textMuted)
                     .frame(width: iconWidth, height: itemHeight)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isEnglish ? "Reset Camera View" : "恢复默认视角")
+            .accessibilityLabel(ctx.isEnglish ? "Reset Camera View" : "恢复默认视角")
 
             ForEach(CameraPreset.allCases, id: \.self) { preset in
-                let selected = settings.cameraPreset == preset
+                let selected = ctx.settings.cameraPreset == preset
                 Button {
                     HapticsManager.selection()
-                    onUpdateSettings { $0.cameraPreset = preset }
-                    onResetCamera()
+                    ctx.onUpdateSettings { $0.cameraPreset = preset }
+                    ctx.onResetCamera()
                 } label: {
-                    Text(cameraPresetLabel(preset))
+                    Text(ctx.cameraPresetLabel(preset))
                         .font(.system(size: fontSize, weight: selected ? .bold : .medium))
-                        .foregroundColor(selected ? theme.goldBright : theme.textSecondary)
+                        .foregroundColor(selected ? ctx.theme.goldBright : ctx.theme.textSecondary)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, hPad)
                         .frame(height: itemHeight)
                         .background(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(selected ? theme.goldSoft : Color.clear)
+                                .fill(selected ? ctx.theme.goldSoft : Color.clear)
                         )
                         .contentShape(Rectangle())
                 }
@@ -955,123 +1213,79 @@ struct ControlBarView: View {
             }
         }
         .padding(2.5)
-        .background(segmentedShell)
+        .background(ctx.segmentedShell)
     }
+}
 
-    private func volumeControl(sliderWidth: CGFloat, compact: Bool) -> some View {
+private struct ControlBarVolumeGroup: View {
+    let ctx: ControlBarContext
+    let sliderWidth: CGFloat
+    let compact: Bool
+
+    var body: some View {
         HStack(spacing: compact ? 3 : 4) {
             Button {
                 HapticsManager.selection()
-                toggleMute()
+                ctx.onToggleMute()
             } label: {
-                Image(systemName: settings.volume > 0.01 ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                Image(systemName: ctx.settings.volume > 0.01 ? "speaker.wave.2.fill" : "speaker.slash.fill")
                     .font(.system(size: compact ? 11 : 13, weight: .semibold))
-                    .foregroundColor(settings.volume > 0.01 ? theme.textSecondary : theme.rose)
+                    .foregroundColor(ctx.settings.volume > 0.01 ? ctx.theme.textSecondary : ctx.theme.rose)
                     .frame(width: compact ? 22 : 28, height: compact ? 22 : 28)
                     .background(
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(theme.surfaceHover.opacity(0.7))
+                            .fill(ctx.theme.surfaceHover.opacity(0.7))
                     )
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(settings.volume > 0.01 ? (isEnglish ? "Mute" : "静音") : (isEnglish ? "Unmute" : "取消静音"))
+            .accessibilityLabel(ctx.settings.volume > 0.01 ? (ctx.isEnglish ? "Mute" : "静音") : (ctx.isEnglish ? "Unmute" : "取消静音"))
 
             SlimGoldSlider(
-                value: volumeBinding,
+                value: ctx.volumeBinding,
                 range: 0.0...1.0,
                 step: 0.01,
-                isDark: theme.isDark
+                isDark: ctx.theme.isDark
             )
             .frame(width: sliderWidth, height: compact ? 22 : 24)
+            .controlBounds(.volumeSlider)
         }
         .padding(.horizontal, compact ? 4 : 5)
         .frame(height: compact ? 29 : 34)
         .background(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(theme.surfaceHover.opacity(0.45))
+                .fill(ctx.theme.surfaceHover.opacity(0.45))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(theme.borderHairline, lineWidth: 0.8)
+                .strokeBorder(ctx.theme.borderHairline, lineWidth: 0.8)
         )
     }
+}
 
-    private var segmentedShell: some View {
-        RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .fill(theme.isDark ? Color.black.opacity(0.36) : Color.black.opacity(0.05))
-            .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(theme.borderHairline, lineWidth: 0.8)
-            )
+// 需求 3：仅在调试构建中记录实际显示的控件边界，供布局测试读取。
+enum ControlBarPart {
+    case waveform, practiceLoop
+    case transport, favorite, playlist, tempo, volume, tempoSlider, volumeSlider
+    case hands, badges, metronome, vocal, camera, pedals
+}
+
+#if DEBUG
+struct ControlBarBounds: PreferenceKey {
+    static let defaultValue: [ControlBarPart: Anchor<CGRect>] = [:]
+
+    static func reduce(value: inout Value, nextValue: () -> Value) {
+        value.merge(nextValue()) { _, next in next }
     }
+}
+#endif
 
-    private var verticalSeparator: some View {
-        Rectangle()
-            .fill(theme.borderHairline)
-            .frame(width: 1, height: 20)
-    }
-
-    // MARK: - Helpers
-
-    private func stepTempo(delta: Double) {
-        let next = min(1.5, max(0.25, ((settings.tempoScale + delta) * 20).rounded() / 20))
-        onUpdateSettings { $0.tempoScale = next }
-    }
-
-    private func toggleMute() {
-        if settings.volume > 0.01 {
-            lastNonZeroVolume = settings.volume
-            onUpdateSettings { $0.volume = 0 }
-        } else {
-            onUpdateSettings { $0.volume = max(0.2, lastNonZeroVolume) }
-        }
-    }
-
-    private func handModeLabel(_ mode: HandPracticeMode) -> String {
-        switch mode {
-        case .both: return isEnglish ? "Both" : "双手"
-        case .right: return isEnglish ? "RH" : "右手"
-        case .left: return isEnglish ? "LH" : "左手"
-        }
-    }
-
-    private func handModeActiveColor(_ mode: HandPracticeMode) -> Color {
-        switch mode {
-        case .both: return theme.goldBright
-        case .right: return theme.rightHandBright
-        case .left: return theme.leftHandBright
-        }
-    }
-
-    private func handModeBgColor(_ mode: HandPracticeMode) -> Color {
-        switch mode {
-        case .both: return theme.goldSoft
-        case .right: return theme.rightHandSoft
-        case .left: return theme.leftHandSoft
-        }
-    }
-
-    private func noteBadgeLabel(_ mode: NoteBadgeMode) -> String {
-        switch mode {
-        case .finger: return isEnglish ? "Finger" : "指法"
-        case .solfege: return isEnglish ? "Solfege" : "唱名"
-        case .note: return isEnglish ? "Note" : "音名"
-        case .jianpu: return isEnglish ? "Jianpu" : "简谱"
-        case .none: return isEnglish ? "Off" : "关"
-        }
-    }
-
-    private func cameraPresetLabel(_ preset: CameraPreset) -> String {
-        switch preset {
-        case .classic: return isEnglish ? "Classic" : "经典"
-        case .performer: return isEnglish ? "Player" : "演奏者"
-        case .cinematic: return isEnglish ? "Cinema" : "电影"
-        }
-    }
-
-    private func formatDuration(_ sec: Double) -> String {
-        let clamped = max(0, Int(sec.rounded()))
-        return String(format: "%d:%02d", clamped / 60, clamped % 60)
+private extension View {
+    func controlBounds(_ part: ControlBarPart) -> some View {
+        #if DEBUG
+        transformAnchorPreference(key: ControlBarBounds.self, value: .bounds) { $0[part] = $1 }
+        #else
+        self
+        #endif
     }
 }
 

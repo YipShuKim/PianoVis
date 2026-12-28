@@ -618,9 +618,11 @@ final class PianoKeyboard3DNode: SCNNode {
 
     // MARK: - Frame Update (60/120fps, Zero Node Allocations)
 
+    private var previousContacts: [Int: String] = [:]
+
     func update(
         dt: Float,
-        activeNotes: [NoteEvent],
+        contacts: HandContactFrame,
         manualActiveNotes: Set<Int>,
         pedalActive: Bool,
         settings: VisualizerSettings
@@ -636,10 +638,8 @@ final class PianoKeyboard3DNode: SCNNode {
             entry.targetOwner = .none
         }
 
-        // 2. Apply score active notes (respecting handMode & showDynamics)
-        for note in activeNotes {
-            if settings.handMode == .left && note.hand != .left { continue }
-            if settings.handMode == .right && note.hand != .right { continue }
+        // 同键重击即使落在相邻两帧，也按新的音符编号触发波纹。
+        for note in contacts.notes {
             guard note.midi >= PianoStageMetrics.minMidi, note.midi <= PianoStageMetrics.maxMidi,
                   let entry = keyByMidi[note.midi] else { continue }
             let vel = settings.showDynamics ? PianoStageMetrics.normalizeVelocity(note.velocity) : 0.72
@@ -659,7 +659,7 @@ final class PianoKeyboard3DNode: SCNNode {
                     let active = note.hand == .right ? Self.rhWhiteActive : Self.lhWhiteActive
                     entry.targetColor = simd_mix(deep, active, SIMD3<Float>(repeating: pressVel * 0.45))
                 }
-                if !entry.wasPressed {
+                if !entry.wasPressed || previousContacts[note.midi] != note.id {
                     spawnRipple(
                         midi: note.midi,
                         color: note.hand == .right ? Self.rhBright : Self.lhBright,
@@ -669,6 +669,8 @@ final class PianoKeyboard3DNode: SCNNode {
                 }
             }
         }
+
+        previousContacts = contacts.contactIds
 
         // 3. Apply live manual multi-touch notes (vivid emerald highlight + ripple)
         for midi in manualActiveNotes {

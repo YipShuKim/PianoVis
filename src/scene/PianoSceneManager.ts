@@ -129,6 +129,10 @@ export class PianoSceneManager {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly staticCanvas: HTMLCanvasElement | null;
   private readonly staticCtx: CanvasRenderingContext2D | null;
+  private staticBlitScene: THREE.Scene | null = null;
+  private staticBlitCamera: THREE.OrthographicCamera | null = null;
+  private staticBlitMaterial: THREE.ShaderMaterial | null = null;
+  private staticBlitMesh: THREE.Mesh | null = null;
   private readonly gridOverlayEl: HTMLDivElement | null;
   private readonly gridLineEls: HTMLDivElement[] = [];
   private readonly gridLineIsMeas: boolean[] = [];
@@ -146,9 +150,8 @@ export class PianoSceneManager {
   private staticCaptureKey = '';
   private resizeSettling = false;
   private resizeSettleTimer: number | null = null;
-  private pendingWidth = 0;
-  private pendingHeight = 0;
-  private pendingDpr = 1;
+  private allocPxW = 0;
+  private allocPxH = 0;
   private deferPartialFrames = 0;
   private partialReenterCooldownUntil = 0;
   private readonly tmpProjVec = new THREE.Vector3();
@@ -179,8 +182,9 @@ export class PianoSceneManager {
   private readonly keyboard: PianoKeyboard3D;
   private readonly hands: TranslucentHands3D;
   private readonly warmingHands: THREE.Object3D[] = [];
+  private readonly scenePrograms: THREE.WebGLProgram[];
   private readonly handPrograms: THREE.WebGLProgram[] = [];
-  private handWarmupDeadline = 0;
+  private warmupDeadline = 0;
   private readonly waterfall: WaterfallNotes3D;
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly keyLight: THREE.DirectionalLight;
@@ -285,12 +289,17 @@ export class PianoSceneManager {
     this.container = container;
     this.callbacks = callbacks;
 
-    // Ensure container anchors absolutely positioned layers (static 4K snapshot, 2D grid overlay, dynamic WebGL).
-    if (container.style && (!container.style.position || container.style.position === 'static')) {
-      container.style.position = 'relative';
+    // Ensure container anchors absolutely positioned layers (static 4K snapshot, 2D grid overlay, dynamic WebGL) and clips monotonic buffers.
+    if (container.style) {
+      if (!container.style.position || container.style.position === 'static') {
+        container.style.position = 'relative';
+      }
+      if (!container.style.overflow || container.style.overflow === 'visible') {
+        container.style.overflow = 'hidden';
+      }
     }
 
-    // Native alpha:true keeps ANGLE D3D11 fast and lets partial-region sub-canvas composite cleanly over the static 4K layer.
+    // 动态画面开启抗锯齿，静态钢琴仍由独立的多重采样目标绘制。
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
@@ -301,10 +310,14 @@ export class PianoSceneManager {
     const initW = Math.max(1, Math.floor(rect.width || window.innerWidth));
     const initH = Math.max(1, Math.floor(rect.height || window.innerHeight));
     const initDpr = this.computeTargetDpr(initW, initH);
+    const initPxW = Math.max(1, Math.round(initW * initDpr));
+    const initPxH = Math.max(1, Math.round(initH * initDpr));
     this.lastWidth = initW;
     this.lastHeight = initH;
     this.lastDpr = initDpr;
-    this.renderer.setPixelRatio(initDpr);
+    this.allocPxW = initPxW;
+    this.allocPxH = initPxH;
+    this.renderer.setPixelRatio(1);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.22;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -313,12 +326,10 @@ export class PianoSceneManager {
     this.renderer.domElement.style.position = 'absolute';
     this.renderer.domElement.style.left = '0px';
     this.renderer.domElement.style.top = '0px';
-    this.renderer.domElement.style.width = '100%';
-    this.renderer.domElement.style.height = '100%';
     this.renderer.domElement.style.zIndex = '2';
     this.renderer.domElement.style.pointerEvents = 'none';
     this.renderer.domElement.style.touchAction = 'none';
-    this.renderer.setSize(initW, initH, false);
+    this.renderer.setSize(initPxW, initPxH, false);
     container.style.touchAction = 'none';
     container.style.cursor = 'pointer';
     // Keep WebGL canvas first in DOM order while static/overlay canvases render behind it via z-index.
@@ -328,8 +339,10 @@ export class PianoSceneManager {
       this.staticCanvas = document.createElement('canvas');
       this.staticCanvas.className = 'piano-static-layer';
       this.staticCanvas.setAttribute('aria-hidden', 'true');
+      this.staticCanvas.width = initPxW;
+      this.staticCanvas.height = initPxH;
       this.staticCanvas.style.cssText =
-        'position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;pointer-events:none;display:none;contain:strict;';
+        'position:absolute;left:0;top:0;z-index:0;pointer-events:none;display:none;contain:strict;';
       this.staticCtx = this.staticCanvas.getContext('2d', { alpha: false });
       container.appendChild(this.staticCanvas);
 
@@ -344,6 +357,8 @@ export class PianoSceneManager {
       this.staticCtx = null;
       this.gridOverlayEl = null;
     }
+
+    this.syncCanvasViewport(initW, initH, initDpr);
 
     // Scene & bright shadowless concert hall backdrop (aligned with iOS clarity, no dark fog)
     this.scene = new THREE.Scene();
@@ -395,10 +410,12 @@ export class PianoSceneManager {
     this.hands = new TranslucentHands3D(maxAnisotropy);
     this.scene.add(this.keyboard.group, this.waterfall.group, this.hands.group);
 
-    // Submit all variants & pre-upload static/atlas textures before first draw
+    // The first contact snapshot packs the hand badges using the solved chord lookup.
     this.waterfall.initTextures(this.renderer);
     this.hands.initTextures(this.renderer);
     this.renderer.compile(this.scene, this.camera);
+    this.scenePrograms = this.renderer.info.programs?.slice() ?? [];
+    this.warmupDeadline = performance.now() + 500;
     this.hands.group.traverse((node) => {
       if (node instanceof THREE.Group) node.addEventListener('childadded', this.onHandAdded);
     });
@@ -448,6 +465,7 @@ export class PianoSceneManager {
       this.cancelScheduledFrame();
       this.setRenderActivity(false);
       this.resetJankWindow();
+      this.scenePrograms.length = 0;
       this.releaseWarmingHands();
       reportClientEvent('webgl_context_lost', {
         songId: this.lastSongId,
@@ -460,6 +478,7 @@ export class PianoSceneManager {
       this.contextLost = false;
       this.cameraSettled = false;
       this.invalidateStaticLayer(true);
+      this.syncCanvasViewport(this.lastWidth, this.lastHeight, this.lastDpr);
       this.forceNextFrame = true;
       this.lastFrameTime = performance.now();
       this.resetJankWindow();
@@ -605,29 +624,24 @@ export class PianoSceneManager {
         this.requestRender();
         return;
       }
-      if (!this.warmingHands.length) this.handWarmupDeadline = performance.now() + 500;
+      if (!this.warmingHands.length && !this.scenePrograms.length) this.warmupDeadline = performance.now() + 500;
       child.visible = false;
       this.warmingHands.push(child);
       this.requestRender();
     });
   };
 
-  private finishHandWarmup(): void {
+  // Poll in the existing render loop. Reading uniforms before parallel linking
+  // finishes blocks the browser until the GPU can draw the entire scene.
+  private programsReady(programs: THREE.WebGLProgram[]): boolean {
     const gl = this.renderer.getContext();
     const extension = gl.getExtension('KHR_parallel_shader_compile');
-    // Fall back to normal rendering if the driver never signals completion.
-    if (!extension || gl.isContextLost() || performance.now() >= this.handWarmupDeadline) {
-      this.releaseWarmingHands();
-      return;
+    if (!extension || gl.isContextLost() || performance.now() >= this.warmupDeadline) return true;
+    for (const shader of programs) {
+      if (!gl.getProgramParameter(shader.program, extension.COMPLETION_STATUS_KHR)) return false;
     }
-    // Poll in the existing frame loop so leaving the page cancels the work.
-    // Both hands share programs. Resolve their uniforms together before any
-    // draw calls are queued between the depth and glass passes.
-    for (const shader of this.handPrograms) {
-      if (!gl.getProgramParameter(shader.program, extension.COMPLETION_STATUS_KHR)) return;
-    }
-    for (const shader of this.handPrograms) shader.getUniforms();
-    this.releaseWarmingHands();
+    for (const shader of programs) shader.getUniforms();
+    return true;
   }
 
   private releaseWarmingHands(): void {
@@ -643,6 +657,25 @@ export class PianoSceneManager {
     return Math.max(1, Math.min(nativeDpr, pixelBudgetDpr));
   }
 
+  private syncCanvasViewport(width: number, height: number, dpr: number): void {
+    const pxW = Math.min(this.allocPxW, Math.max(1, Math.round(width * dpr)));
+    const pxH = Math.min(this.allocPxH, Math.max(1, Math.round(height * dpr)));
+    const cssW = pxW === this.allocPxW ? '100%' : `${((width * this.allocPxW) / pxW).toFixed(3)}px`;
+    const cssH = pxH === this.allocPxH ? '100%' : `${((height * this.allocPxH) / pxH).toFixed(3)}px`;
+
+    this.renderer.domElement.style.width = cssW;
+    this.renderer.domElement.style.height = cssH;
+    if (this.staticCanvas) {
+      this.staticCanvas.style.width = cssW;
+      this.staticCanvas.style.height = cssH;
+    }
+
+    // WebGL viewport origin is bottom-left; (0, allocPxH - pxH, pxW, pxH) maps 1:1 to top-left CSS region [0..width, 0..height].
+    // Keep ScissorTest disabled permanently so ANGLE D3D11 preserves hardware fast-clear (clipping is guaranteed by viewport frustum + container overflow:hidden).
+    this.renderer.setViewport(0, this.allocPxH - pxH, pxW, pxH);
+    this.renderer.setScissorTest(false);
+  }
+
   private handleResize(width: number, height: number): void {
     if (this.disposed || width < 64 || height < 64) return;
     const dpr = this.computeTargetDpr(width, height);
@@ -655,63 +688,85 @@ export class PianoSceneManager {
       return;
     }
 
-    // Keep the fixed full-viewport static + dynamic layers CSS-scaled in 1:1 lockstep during drag
-    // (ZERO renderer.setSize() calls while dragging), then commit one native swapchain after 160ms.
-    this.pendingWidth = width;
-    this.pendingHeight = height;
-    this.pendingDpr = dpr;
-    this.resizeSettling = true;
-    if (this.gridOverlayEl) {
-      this.gridOverlayEl.style.display = 'none';
+    // Immediately exit partial mode without touching the WebGL buffer so the old-ratio static snapshot never stretches.
+    this.invalidateStaticLayer(true);
+
+    this.lastWidth = width;
+    this.lastHeight = height;
+    this.lastDpr = dpr;
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+
+    const canSnap =
+      Boolean(this.latestSettings) &&
+      this.cameraDragMode === 'none' &&
+      !this.twoFingerGestureActive &&
+      !(this.latestSettings!.mode !== 'sheet' && this.latestSettings!.cameraPreset === 'cinematic');
+    if (canSnap && this.latestSettings) {
+      this.updateCameraTargets(this.latestSettings);
+      this.cameraTargetDirty = false;
+      this.currentCamPos.copy(this.targetCamPos);
+      this.currentLookAt.copy(this.targetLookAt);
+      this.camera.position.copy(this.currentCamPos);
+      this.camera.lookAt(this.currentLookAt);
+      this.cameraSettled = true;
+    } else {
+      this.cameraTargetDirty = true;
+      this.cameraSettled = false;
     }
+
+    const targetPxW = Math.max(1, Math.round(width * dpr));
+    const targetPxH = Math.max(1, Math.round(height * dpr));
+    if (targetPxW <= this.allocPxW && targetPxH <= this.allocPxH) {
+      // Backing buffer fits: zero setSize calls, exact native pixel density and 1:1 aspect ratio on frame 1.
+      this.syncCanvasViewport(width, height, dpr);
+    } else {
+      // Growing past the largest seen backing size: fill container while camera.aspect matches width/height
+      // so geometry stays strictly 1:1 during drag, then grow the buffer once after drag settles.
+      this.renderer.domElement.style.width = '100%';
+      this.renderer.domElement.style.height = '100%';
+      this.renderer.setViewport(0, 0, this.allocPxW, this.allocPxH);
+      this.renderer.setScissorTest(false);
+    }
+
+    this.resizeSettling = true;
+    this.forceNextFrame = true;
+    this.requestRender();
+
     if (this.resizeSettleTimer !== null) {
       window.clearTimeout(this.resizeSettleTimer);
     }
     this.resizeSettleTimer = window.setTimeout(() => {
       this.resizeSettleTimer = null;
       this.resizeSettling = false;
-      if (this.disposed) return;
-      if (typeof document !== 'undefined' && document.hidden) {
-        return;
-      }
-      const nextW = this.pendingWidth;
-      const nextH = this.pendingHeight;
-      const nextDpr = this.pendingDpr;
-      if (nextW < 64 || nextH < 64) return;
+      if (this.disposed || (typeof document !== 'undefined' && document.hidden)) return;
+      if (this.lastWidth < 64 || this.lastHeight < 64) return;
 
-      this.lastWidth = nextW;
-      this.lastHeight = nextH;
-      this.lastDpr = nextDpr;
-      this.invalidateStaticLayer(true);
-      this.camera.aspect = nextW / nextH;
-      this.camera.updateProjectionMatrix();
-
-      const canSnap =
-        Boolean(this.latestSettings) &&
-        this.cameraDragMode === 'none' &&
-        !this.twoFingerGestureActive &&
-        !(this.latestSettings!.mode !== 'sheet' && this.latestSettings!.cameraPreset === 'cinematic');
-      if (canSnap && this.latestSettings) {
-        this.updateCameraTargets(this.latestSettings);
-        this.cameraTargetDirty = false;
-        this.currentCamPos.copy(this.targetCamPos);
-        this.currentLookAt.copy(this.targetLookAt);
-        this.camera.position.copy(this.currentCamPos);
-        this.camera.lookAt(this.currentLookAt);
-        this.cameraSettled = true;
-      } else {
-        this.cameraTargetDirty = true;
-        this.cameraSettled = false;
+      const needPxW = Math.max(1, Math.round(this.lastWidth * this.lastDpr));
+      const needPxH = Math.max(1, Math.round(this.lastHeight * this.lastDpr));
+      if (needPxW > this.allocPxW || needPxH > this.allocPxH) {
+        let nextAllocW = Math.max(this.allocPxW, needPxW);
+        let nextAllocH = Math.max(this.allocPxH, needPxH);
+        // Prevent extreme aspect flips from exceeding the backing pixel budget.
+        if (nextAllocW * nextAllocH > PianoSceneManager.MAX_BACKING_PIXELS) {
+          nextAllocW = needPxW;
+          nextAllocH = needPxH;
+        }
+        this.allocPxW = nextAllocW;
+        this.allocPxH = nextAllocH;
+        this.renderer.setSize(this.allocPxW, this.allocPxH, false);
+        this.partialDebug.resizes++;
+        if (this.staticCanvas) {
+          this.staticCanvas.width = this.allocPxW;
+          this.staticCanvas.height = this.allocPxH;
+        }
+        this.deferPartialFrames = 1;
       }
 
-      this.renderer.setPixelRatio(nextDpr);
-      this.renderer.setSize(nextW, nextH, false);
-      this.partialDebug.resizes++;
-      // Split the native-4K swapchain commit and static snapshot capture across separate frames.
-      this.deferPartialFrames = 1;
+      this.syncCanvasViewport(this.lastWidth, this.lastHeight, this.lastDpr);
       this.forceNextFrame = true;
       this.requestRender();
-    }, 160);
+    }, 180);
   }
 
   private invalidateStaticLayer(exitPartial = false): void {
@@ -753,14 +808,14 @@ export class PianoSceneManager {
     if (!this.staticCanvas || !this.staticCtx || this.lastWidth <= 0 || this.lastHeight <= 0) {
       return false;
     }
-    const pxW = Math.max(1, Math.round(this.lastWidth * this.lastDpr));
-    const pxH = Math.max(1, Math.round(this.lastHeight * this.lastDpr));
-    if (this.staticCanvas.width !== pxW || this.staticCanvas.height !== pxH) {
-      this.staticCanvas.width = pxW;
-      this.staticCanvas.height = pxH;
+    const pxW = Math.min(this.allocPxW, Math.max(1, Math.round(this.lastWidth * this.lastDpr)));
+    const pxH = Math.min(this.allocPxH, Math.max(1, Math.round(this.lastHeight * this.lastDpr)));
+    if (this.staticCanvas.width !== this.allocPxW || this.staticCanvas.height !== this.allocPxH) {
+      this.staticCanvas.width = this.allocPxW;
+      this.staticCanvas.height = this.allocPxH;
     }
 
-    // WebGL buffer is always full-viewport native DPR — zero setSize() needed for static capture.
+    // WebGL buffer is monotonic in physical pixels — zero setSize() or staticCanvas reallocation needed for static capture.
     const wasPartial = this.partialActive;
     if (wasPartial) {
       this.keyboard.setPartialDynamicMode(false);
@@ -772,13 +827,11 @@ export class PianoSceneManager {
     const wf = this.waterfall as unknown as {
       gridMesh?: THREE.Object3D;
       barMesh?: THREE.Object3D;
-      tipMesh?: THREE.Object3D;
       badgeMesh?: THREE.Object3D;
       sparkMesh?: THREE.Object3D;
     };
     const prevGrid = wf.gridMesh?.visible ?? false;
     const prevBar = wf.barMesh?.visible ?? false;
-    const prevTip = wf.tipMesh?.visible ?? false;
     const prevBadge = wf.badgeMesh?.visible ?? false;
     const prevSpark = wf.sparkMesh?.visible ?? false;
     const prevKeyLight = this.keyLight.intensity;
@@ -789,13 +842,77 @@ export class PianoSceneManager {
     this.hands.group.visible = false;
     if (wf.gridMesh) wf.gridMesh.visible = false;
     if (wf.barMesh) wf.barMesh.visible = false;
-    if (wf.tipMesh) wf.tipMesh.visible = false;
     if (wf.badgeMesh) wf.badgeMesh.visible = false;
     if (wf.sparkMesh) wf.sparkMesh.visible = false;
     this.keyboard.prepareStaticCapture();
 
-    this.renderer.render(this.scene, this.camera);
-    this.staticCtx.drawImage(this.renderer.domElement, 0, 0, pxW, pxH);
+    if (this.renderer.capabilities.isWebGL2) {
+      const msaaSamples = Math.min(4, this.renderer.capabilities.maxSamples || 4);
+      const rt = new THREE.WebGLRenderTarget(pxW, pxH, {
+        samples: msaaSamples,
+        minFilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
+        depthBuffer: true,
+        stencilBuffer: false,
+      });
+      rt.texture.colorSpace = THREE.SRGBColorSpace;
+      // Force RGBA8 on both the multisampled renderbuffer and resolved texture so glBlitFramebuffer formats match.
+      rt.texture.internalFormat = 'RGBA8';
+      // Match default framebuffer ACESFilmic tone mapping and sRGB output without extra shader variants.
+      (rt as THREE.WebGLRenderTarget & { isXRRenderTarget?: boolean }).isXRRenderTarget = true;
+
+      try {
+        this.renderer.setRenderTarget(rt);
+        this.renderer.render(this.scene, this.camera);
+        this.renderer.setRenderTarget(null);
+
+        if (!this.staticBlitScene || !this.staticBlitCamera || !this.staticBlitMaterial) {
+          this.staticBlitScene = new THREE.Scene();
+          this.staticBlitCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+          this.staticBlitMaterial = new THREE.ShaderMaterial({
+            uniforms: { uMap: { value: null } },
+            vertexShader: /* glsl */ `
+              varying vec2 vUv;
+              void main() {
+                vUv = uv;
+                gl_Position = vec4(position.xy, 0.0, 1.0);
+              }
+            `,
+            fragmentShader: /* glsl */ `
+              /* colorspace-passthrough: srgb */
+              uniform sampler2D uMap;
+              varying vec2 vUv;
+              void main() {
+                gl_FragColor = texture2D(uMap, vUv);
+              }
+            `,
+            depthTest: false,
+            depthWrite: false,
+            toneMapped: false,
+            blending: THREE.NoBlending,
+          });
+          this.staticBlitMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(2, 2),
+            this.staticBlitMaterial,
+          );
+          this.staticBlitMesh.frustumCulled = false;
+          this.staticBlitScene.add(this.staticBlitMesh);
+        }
+
+        this.staticBlitMaterial.uniforms.uMap.value = rt.texture;
+        this.renderer.setViewport(0, this.allocPxH - pxH, pxW, pxH);
+        this.renderer.setScissorTest(false);
+        this.renderer.render(this.staticBlitScene, this.staticBlitCamera);
+        this.staticBlitMaterial.uniforms.uMap.value = null;
+        this.staticCtx.drawImage(this.renderer.domElement, 0, 0, pxW, pxH, 0, 0, pxW, pxH);
+      } finally {
+        this.renderer.setRenderTarget(null);
+        rt.dispose();
+      }
+    } else {
+      this.renderer.render(this.scene, this.camera);
+      this.staticCtx.drawImage(this.renderer.domElement, 0, 0, pxW, pxH, 0, 0, pxW, pxH);
+    }
 
     this.keyboard.restoreAfterStaticCapture();
     if (wasPartial) {
@@ -805,7 +922,6 @@ export class PianoSceneManager {
     this.hands.group.visible = prevHandsVisible;
     if (wf.gridMesh) wf.gridMesh.visible = prevGrid;
     if (wf.barMesh) wf.barMesh.visible = prevBar;
-    if (wf.tipMesh) wf.tipMesh.visible = prevTip;
     if (wf.badgeMesh) wf.badgeMesh.visible = prevBadge;
     if (wf.sparkMesh) wf.sparkMesh.visible = prevSpark;
     this.keyLight.intensity = prevKeyLight;
@@ -817,10 +933,7 @@ export class PianoSceneManager {
     return true;
   }
 
-  private updatePartialDynamicFrame(
-    settings: VisualizerSettings,
-    isPlaying: boolean,
-  ): void {
+  private updatePartialDynamicFrame(settings: VisualizerSettings): void {
     if (!this.staticCanvas || !this.staticCtx) {
       if (this.partialActive) {
         this.exitPartialDynamicMode();
@@ -831,40 +944,24 @@ export class PianoSceneManager {
     const wfSettled =
       settings.mode === 'sheet' ? !wfInfo.visible : wfInfo.visibilityAlpha >= 0.995;
 
-    // While resizing, keep existing partial layers alive so static + dynamic CSS-scale together at 165 FPS.
+    // While resizing, handleResize already exited partial mode so wait until drag settles before recapturing.
     if (this.resizeSettling) {
-      if (this.partialActive) {
-        this.keyLight.intensity = this.keyLightBaseIntensity;
-        let dragMinX = Infinity;
-        let dragMaxX = -Infinity;
-        if (settings.showHands || settings.noteBadgeMode !== 'none') {
-          const rigs = [this.hands.leftRig, this.hands.rightRig];
-          for (let i = 0; i < rigs.length; i++) {
-            const rig = rigs[i];
-            if (!rig || !rig.root?.visible) continue;
-            if (settings.showHands && rig.loaded && rig.palmGroup.visible) {
-              const px = rig.palmGroup.position.x;
-              if (px - 1.45 < dragMinX) dragMinX = px - 1.45;
-              if (px + 1.45 > dragMaxX) dragMaxX = px + 1.45;
-            }
-          }
-        }
-        if (wfInfo.visible && wfInfo.maxX >= wfInfo.minX && wfInfo.maxDist > 0) {
-          if (wfInfo.minX < dragMinX) dragMinX = wfInfo.minX;
-          if (wfInfo.maxX > dragMaxX) dragMaxX = wfInfo.maxX;
-        }
-        this.keyboard.syncPartialDynamicBuffers(dragMinX, dragMaxX);
-      }
       return;
     }
+
+    const userOrbited =
+      Math.abs(this.currentUserYawDelta) > 0.005 ||
+      Math.abs(this.currentUserPitchDelta) > 0.005 ||
+      Math.abs(this.targetUserYawDelta) > 0.005 ||
+      Math.abs(this.targetUserPitchDelta) > 0.005;
 
     const canPartial =
       !this.disposed &&
       !this.contextLost &&
-      isPlaying &&
       this.cameraSettled &&
       this.cameraDragMode === 'none' &&
       !this.twoFingerGestureActive &&
+      !userOrbited &&
       !(settings.mode !== 'sheet' && settings.cameraPreset === 'cinematic') &&
       this.lastWidth >= 256 &&
       this.lastHeight >= 160 &&
@@ -1581,7 +1678,6 @@ export class PianoSceneManager {
 
     if (song.id !== this.lastSongId) {
       this.lastSongId = song.id;
-      this.hands.setSong(song, this.renderer);
       const bounds = getSongMidiBounds(song.notes);
       this.songCenterX = bounds.centerX;
       this.songSpanWidth = bounds.width;
@@ -1626,11 +1722,20 @@ export class PianoSceneManager {
       return;
     }
 
+    if (this.scenePrograms.length) {
+      if (!this.programsReady(this.scenePrograms)) {
+        this.rafId = requestAnimationFrame(this.boundTick);
+        return;
+      }
+      this.scenePrograms.length = 0;
+    }
     if (!this.forceNextFrame && !shouldRenderFrame(now)) {
       this.rafId = requestAnimationFrame(this.boundTick);
       return;
     }
     this.forceNextFrame = false;
+
+    if (this.warmingHands.length && this.programsReady(this.handPrograms)) this.releaseWarmingHands();
 
     const rawFrameMs = now - this.lastFrameTime;
     const dt = Math.min(0.05, Math.max(0.001, rawFrameMs / 1000));
@@ -1821,9 +1926,8 @@ export class PianoSceneManager {
         this.latestManualNotes.length > 0;
     }
 
-    if (this.warmingHands.length) this.finishHandWarmup();
     if (this.latestSettings) {
-      this.updatePartialDynamicFrame(this.latestSettings, isPlaying);
+      this.updatePartialDynamicFrame(this.latestSettings);
     }
     this.renderer.render(this.scene, this.camera);
 
@@ -1891,6 +1995,16 @@ export class PianoSceneManager {
     this.releaseWarmingHands();
     this.hands.dispose();
     this.waterfall.dispose();
+    if (this.staticBlitMesh) {
+      this.staticBlitMesh.geometry.dispose();
+      this.staticBlitMesh = null;
+    }
+    if (this.staticBlitMaterial) {
+      this.staticBlitMaterial.dispose();
+      this.staticBlitMaterial = null;
+    }
+    this.staticBlitScene = null;
+    this.staticBlitCamera = null;
     this.scene.clear();
 
     this.latestSnapshot = null;

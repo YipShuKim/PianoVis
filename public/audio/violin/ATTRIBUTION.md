@@ -10,6 +10,6 @@ The 38 self-hosted stereo solo violin recordings in this directory originate fro
   - **12 Stereo Pizzicato** (`pizz-G3.mp3` – `pizz-A6.mp3`, from `Pizz/LLVln_Pizz_*_f_RR1.wav`)
 - **Local Processing for PianoVis Violin Edition**:
   - Leading silence trimmed and onsets aligned uniformly across registers so attacks speak crisply with minimal latency.
-  - Per-note stereo RMS loudness balanced smoothly across G3–C7 with gentle upper-register headroom trimming.
-  - Matched stereo zero-crossing steady-state loop points and slur-continuation offsets measured per Arco sample.
+  - 离线按左右声道均方根电平分别校准，保留原有立体声时间差。按音区轻微均衡琴箱与琴桥频段，按奏法调整电平并预留峰值余量。长弓 A3 和拨弦 G4 保留原文件。
+  - 在最终 MP3 解码波形上逐音测量 15 个长弓采样的双声道稳态过零循环点与连奏入口。
   - Self-hosted locally under `/audio/violin/*.mp3` with zero external CDN requests at runtime.

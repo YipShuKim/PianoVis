@@ -162,7 +162,7 @@ final class NowPlayingManager {
 
     func configure(handlers: NowPlayingCommandHandlers) {
         self.handlers = handlers
-        guard !isRegistered else { return }
+        guard !PianoAudioEngine.usesOfflineAudio, !isRegistered else { return }
         isRegistered = true
 
         let center = MPRemoteCommandCenter.shared()
@@ -231,6 +231,7 @@ final class NowPlayingManager {
         playlistState: PlaylistState,
         isEnglish: Bool
     ) {
+        guard !PianoAudioEngine.usesOfflineAudio else { return }
         let center = MPRemoteCommandCenter.shared()
         let hasQueue = playlistState.totalCount > 0
         center.playCommand.isEnabled = true
@@ -254,6 +255,7 @@ final class NowPlayingManager {
     }
 
     func clear() {
+        guard !PianoAudioEngine.usesOfflineAudio else { return }
         let center = MPRemoteCommandCenter.shared()
         center.playCommand.isEnabled = false
         center.pauseCommand.isEnabled = false

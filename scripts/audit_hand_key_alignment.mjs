@@ -1176,6 +1176,7 @@ function buildAuditBundle() {
     [
       "export * as THREE from 'three';",
       `export { TranslucentHands3D, planDisplaySongForHands } from '${rootPosix}/src/scene/TranslucentHands3D.ts';`,
+      `export { reservesThumbForHeldChord } from '${rootPosix}/src/scene/hands/FingeringEngine.ts';`,
       `export { TrajectoryPlanner } from '${rootPosix}/src/scene/hands/TrajectoryPlanner.ts';`,
       `export { getCachedKeySpec } from '${rootPosix}/src/scene/PianoKeyboard3D.ts';`,
       `export { WHITE_KEY_PITCH, WHITE_KEY_TOP_Y, BLACK_KEY_HEIGHT, KEY_BACK_Z, BLACK_KEY_DEPTH, KEY_FRONT_Z } from '${rootPosix}/src/utils/musicTheory.ts';`,
@@ -2170,11 +2171,13 @@ function createOfflineEvaluator(C, mod, leftNodes, rightNodes, bpmMap) {
             ns.some((n) => prvPose.notes.some((pn) => pn.id === n.id && pn.finger === n.finger)));
         let unnaturalReason = "";
         if (!isRolledChainPose && ns.length < 5) {
+          const needsThumb = !fs.includes(1) && (spanSt >= 10 || spanKeys >= 5.0) &&
+            !mod.reservesThumbForHeldChord(sp, pi);
           if (ns.length >= 3 && (spanSt >= 8 || spanKeys >= 4.5) && !fs.includes(5)) {
             unnaturalReason = `wide-chord-no-pinky(${spanSt}st,${spanKeys.toFixed(1)}k)`;
-          } else if (ns.length >= 2 && spanSt >= 10 && (!fs.includes(1) || !fs.includes(5))) {
+          } else if (ns.length >= 2 && spanSt >= 10 && (needsThumb || !fs.includes(5))) {
             unnaturalReason = `octave-missing-1-5(${spanSt}st)`;
-          } else if (ns.length >= 2 && spanKeys >= 5.0 && !fs.includes(1)) {
+          } else if (ns.length >= 2 && spanKeys >= 5.0 && needsThumb) {
             unnaturalReason = `wide-chord-no-thumb(${spanKeys.toFixed(1)}k)`;
           } else if (ns.length >= 2) {
             for (let k = 1; k < ns.length; k++) {
@@ -3712,7 +3715,7 @@ async function runOfflineScan(C, bundlePath, leftNodes, rightNodes, bpmMap, prel
     return mergeOfflineResults([ev.getResult()], C, Date.now() - t0);
   }
 
-  const numWorkers = Math.max(1, Math.min(os.cpus().length - 1, 10, files.length));
+  const numWorkers = Math.max(1, Math.min(os.cpus().length - 1, WORKERS_OVERRIDE ?? 10, files.length));
   let nextIdx = 0;
   const partials = [];
 
@@ -4176,6 +4179,16 @@ async function runFullCatalogMultiFrameAndFingeringAudit(C, preloadedMod = null,
 
               if (ns.length === 2) {
                 const companion = ns[0] === n ? ns[1] : ns[0];
+                // A marked third can keep the thumb on the inside black
+                // key when the opposite hand moves to within one tone.
+                if (n.finger === 1 && companion.finger === 3 && !getCachedKeySpec(companion.midi).isBlack &&
+                    Math.abs(n.midi - companion.midi) >= 3 &&
+                    ns.every(m => m.durationBeats >= 1 && song.notes.some(src => src.id === m.id && src.finger === m.finger))) {
+                  const other = isRight ? hands.leftRig : hands.rightRig;
+                  if (other.poses.some(q => q.beat > pose.beat && q.beat < Math.min(n.release, companion.release) &&
+                      q.notes.some(m => m.startBeat === q.beat && (n.midi - m.midi) * (isRight ? 1 : -1) > 0 &&
+                        Math.abs(n.midi - m.midi) <= 2))) continue;
+                }
                 const isWeak34Locked = (adjPose) => {
                   if (!adjPose || adjPose.notes.length !== 2) return false;
                   const [a, b] = adjPose.notes;

@@ -40,6 +40,7 @@ export type SortByMode =
   | 'title';
 
 export interface HomeFilterState {
+  favorites?: { artist: string; searchQuery: string; sortBy: SortByMode };
   category: CategoryFilter;
   groupBy: GroupByMode;
   difficulty: DifficultyFilter;
@@ -745,6 +746,19 @@ export function orderAltCatalogEntries<T extends AltCatalogEntry>(
     return true;
   });
 
+  return sortCatalogSongs(filtered, sortBy, playCounts, resolvedLang, localizedCatalog);
+}
+
+export function sortCatalogSongs<T extends {
+  id: string; titleZh: string; titleEn: string; bpm: number; totalBeats: number;
+  difficulty: number; popularityScore?: number;
+}>(
+  filtered: readonly T[],
+  sortBy: SortByMode,
+  playCounts: PlayCountsMap | undefined,
+  resolvedLang: AppLanguage,
+  localizedCatalog?: LocalizedCatalogBundle | null,
+): T[] {
   const collator = COLLATORS_BY_LANG[resolvedLang];
   const isZh = isChineseLanguage(resolvedLang);
   const getTitle = (s: T) =>

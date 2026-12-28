@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Drum,
   Hand,
+  Heart,
   Loader2,
   Moon,
   Music,
@@ -47,6 +48,7 @@ import { useViolinMetaEn } from '../data/violin/violinMetaEnLoader';
 import { useGuitarMetaEn } from '../data/guitar/guitarMetaEnLoader';
 import { useDrumMetaEn } from '../data/drums/drumMetaEnLoader';
 import {
+  resolveLocalizedSongTitle,
   useLocalizedCatalog,
   type LocalizedSongCardMeta,
 } from '../data/localizedCatalogLoader';
@@ -86,6 +88,9 @@ import {
   getDifficultyTierLabel,
 } from '../utils/difficulty';
 import { SONG_CATALOG } from '../data/songCatalog';
+import { SongCardFrame, useFavorites } from './FavoriteButton';
+import { CollectionSongList } from './CollectionSongList';
+import { buildComposerAliases, buildComposerFacets, filterFavorites } from '../utils/composerCatalog';
 import { extractDisplayArtist } from '../data/songPopularity';
 import { PlayCountsMap } from '../utils/playHistory';
 import type { ImportedMidiRecord } from '../utils/midiImport';
@@ -186,6 +191,10 @@ const GROUP_MODE_OPTIONS: { value: GroupByMode }[] = [
   { value: 'key' },
   { value: 'artist' },
 ];
+
+const DEFAULT_FAVORITE_FILTERS: NonNullable<HomeFilterState['favorites']> = {
+  artist: '', searchQuery: '', sortBy: 'popular',
+};
 
 const SORT_OPTIONS: { value: SortByMode }[] = [
   { value: 'popular' },
@@ -293,7 +302,7 @@ const SongCard: React.FC<SongCardProps> = React.memo(
         ? enMeta?.techniqueFocus ?? []
         : entry.techniqueFocus;
 
-    return (
+    return (<SongCardFrame instrument="piano" id={entry.id}>
       <button
         type="button"
         className={`song-card ${isLoading ? 'is-loading' : ''}`}
@@ -396,7 +405,7 @@ const SongCard: React.FC<SongCardProps> = React.memo(
         </div>
         </div>
       </button>
-    );
+    </SongCardFrame>);
   },
 );
 
@@ -463,7 +472,7 @@ const ViolinSongCard: React.FC<ViolinSongCardProps> = React.memo(
       [entry, previewNotes],
     );
 
-    return (
+    return (<SongCardFrame instrument="violin" id={entry.id}>
       <button
         type="button"
         className={`song-card ${isLoading ? 'is-loading' : ''}`}
@@ -575,7 +584,7 @@ const ViolinSongCard: React.FC<ViolinSongCardProps> = React.memo(
         </div>
         </div>
       </button>
-    );
+    </SongCardFrame>);
   },
 );
 
@@ -648,7 +657,7 @@ const GuitarSongCard: React.FC<GuitarSongCardProps> = React.memo(
       [entry, previewNotes],
     );
 
-    return (
+    return (<SongCardFrame instrument="guitar" id={entry.id}>
       <button
         type="button"
         className={`song-card ${isLoading ? 'is-loading' : ''}`}
@@ -767,7 +776,7 @@ const GuitarSongCard: React.FC<GuitarSongCardProps> = React.memo(
         </div>
         </div>
       </button>
-    );
+    </SongCardFrame>);
   },
 );
 
@@ -837,7 +846,7 @@ const DrumSongCard: React.FC<DrumSongCardProps> = React.memo(
       [entry, previewNotes],
     );
 
-    return (
+    return (<SongCardFrame instrument="drums" id={entry.id}>
       <button
         type="button"
         className={`song-card ${isLoading ? 'is-loading' : ''}`}
@@ -936,7 +945,7 @@ const DrumSongCard: React.FC<DrumSongCardProps> = React.memo(
           </div>
         </div>
       </button>
-    );
+    </SongCardFrame>);
   },
 );
 
@@ -1325,6 +1334,59 @@ export const HomePage: React.FC<HomePageProps> = ({
       : isDrums
         ? (drumCatalog ?? [])
         : [];
+
+  const { ids, isFavorite, onToggleFavorite } = useFavorites(instrument);
+  const favoriteFilters = activeFilters.favorites;
+  const favoriteSongs = useMemo(() => {
+    if (!ids.length) return [];
+    const saved = new Set(ids);
+    const items = isAltInstrument
+      ? altCatalogList.filter((entry) => saved.has(entry.id)).map((entry) => ({
+          ...catalogEntryToPlaylistItem(entry, instrument), popularityScore: entry.popularityScore,
+        }))
+      : SONG_CATALOG.filter((entry) => saved.has(entry.id)).map((entry) => ({
+          ...catalogEntryToPlaylistItem(entry, 'piano'), popularityScore: entryMetaMap.get(entry.id)?.popularity,
+        }));
+    const local = isAltInstrument ? [] : importedSongs.filter((item) => saved.has(item.id)).map(importedRecordToPlaylistItem);
+    const byId = new Map([...items, ...local].map((song) => [song.id, song]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
+  }, [ids, instrument, isAltInstrument, altCatalogList, importedSongs, entryMetaMap]);
+  const aliases = useMemo(() => buildComposerAliases(favoriteSongs), [favoriteSongs]);
+  const facets = useMemo(() => buildComposerFacets(favoriteSongs, lang, localizedCatalog, aliases),
+    [favoriteSongs, lang, localizedCatalog, aliases]);
+  // 取消某位作者的最后一首收藏后，保留搜索与排序，显示其他作者的收藏。
+  const favorites = favoriteFilters?.artist && !facets.some((facet) => facet.key === favoriteFilters.artist)
+    ? { ...favoriteFilters, artist: '' } : favoriteFilters;
+  const matchingFavorites = useMemo(() => favorites
+    ? filterFavorites(favoriteSongs, favorites, lang, playCounts, localizedCatalog, aliases)
+    : favoriteSongs, [favoriteSongs, favorites, lang, playCounts, localizedCatalog, aliases]);
+  const setFavoritesView = (next?: HomeFilterState['favorites']) => {
+    updateFilters({ favorites: next });
+    if (Boolean(favorites) !== Boolean(next)) pageRef.current?.scrollTo(0, 0);
+  };
+  const selectFavorite = (item: PlaylistItem) => {
+    const source: PlaylistSourceInfo = {
+      ...DEFAULT_HOME_FILTERS,
+      kind: 'favorites',
+      instrument,
+      artist: facets.find((facet) => facet.key === favorites?.artist)?.displayName ?? 'all',
+      sortBy: favorites?.sortBy ?? 'popular',
+      searchQuery: favorites?.searchQuery ?? '',
+    };
+    const context = { items: matchingFavorites, source };
+    if (item.isImported) {
+      const record = importedSongs.find((record) => record.id === item.id);
+      if (record) onSelectImportedSong?.(record, context);
+    } else if (isAltInstrument) {
+      const entry = altCatalogList.find((entry) => entry.id === item.id);
+      if (entry?.instrument === 'violin') onSelectViolinSong?.(entry, context);
+      if (entry?.instrument === 'guitar') onSelectGuitarSong?.(entry, context);
+      if (entry?.instrument === 'drums') onSelectDrumSong?.(entry, context);
+    } else {
+      const entry = SONG_CATALOG.find((entry) => entry.id === item.id);
+      if (entry) onSelectSong(entry, context);
+    }
+  };
 
   const altCategoryCounts = useMemo(() => {
     const counts: Record<CategoryFilter, number> = {
@@ -1847,7 +1909,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </a>
           </div>
 
-          {/* Primary Category Tabs + Desktop Grouping Mode Switcher (Shared by Piano & Violin) */}
+          {!favorites && (<>
           <div className="catalog-toolbar">
             <div className="category-tabs" role="tablist" aria-label={t.home.categoriesAria}>
               {CATEGORY_TABS.map((tab) => {
@@ -2101,8 +2163,42 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
             </div>
           </div>
+          </>)}
         </div>
 
+        {favorites ? (
+          <section className="favorites-view repertoire-section">
+            <div className="favorites-heading">
+              <button type="button" className="composer-button" onClick={() => setFavoritesView()}>
+                <ChevronLeft size={14} /> {t.visualizer.backToLibrary}
+              </button>
+              <h2>{t.home.favorites} · {t.home.songCountSuffix(matchingFavorites.length)}</h2>
+            </div>
+            <div className="favorites-tools">
+              <input type="search" className="collection-search" value={favorites.searchQuery}
+                aria-label={t.home.searchFavorites} placeholder={t.home.searchFavorites}
+                onChange={(event) => setFavoritesView({ ...favorites, searchQuery: event.target.value })} />
+              <select className="sort-select" value={favorites.sortBy} aria-label={t.home.sortAria}
+                onChange={(event) => setFavoritesView({ ...favorites, sortBy: event.target.value as SortByMode })}>
+                {SORT_OPTIONS.map(({ value }) => <option key={value} value={value}>{t.home.sortModes[value]}</option>)}
+              </select>
+            </div>
+            <div className="favorite-facets" role="group" aria-label={t.home.allComposers}>
+              {[{ key: '', displayName: t.home.allComposers, count: favoriteSongs.length }, ...facets].map((facet) => (
+                <button key={facet.key} type="button" aria-pressed={favorites.artist === facet.key}
+                  className={`artist-chip ${favorites.artist === facet.key ? 'active' : ''}`}
+                  onClick={() => setFavoritesView({ ...favorites, artist: facet.key })}>
+                  {facet.displayName} <span className="artist-chip-count">{facet.count}</span>
+                </button>
+              ))}
+            </div>
+            {loadError && <p role="alert">{loadError}</p>}
+            {!favoriteSongs.length ? <p className="empty-catalog-state">{t.home.favoritesEmpty}</p> : (
+              <CollectionSongList songs={matchingFavorites} localized={localizedCatalog} onSelect={selectFavorite}
+                isFavorite={isFavorite} onToggleFavorite={onToggleFavorite} />
+            )}
+          </section>
+        ) : (
         <section
           className="repertoire-section"
           aria-label={
@@ -2116,6 +2212,21 @@ export const HomePage: React.FC<HomePageProps> = ({
           }
         >
 
+          {favoriteSongs.length > 0 && (
+            <div className="favorites-preview">
+              <strong><Heart size={15} fill="currentColor" /> {t.home.favorites}</strong>
+              <div className="favorites-preview-songs">
+                {favoriteSongs.slice(0, 5).map((item) => (
+                  <button key={item.id} type="button" onClick={() => selectFavorite(item)}>
+                    {resolveLocalizedSongTitle(item, lang, localizedCatalog)}
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="composer-button" onClick={() => setFavoritesView(DEFAULT_FAVORITE_FILTERS)}>
+                {t.home.viewAll} ({favoriteSongs.length}) <ChevronRight size={14} />
+              </button>
+            </div>
+          )}
           {/* Pop Artist / Etude Method / Modern, OST & Classical Composer Chip Bar */}
           {showArtistBar && activeArtistChips.length > 0 && (
             <div
@@ -2520,6 +2631,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </nav>
           )}
         </section>
+        )}
 
         <footer className="home-footer">
           {isDrums ? (

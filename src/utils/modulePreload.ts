@@ -1094,11 +1094,20 @@ export async function prefetchDrumAudio(options?: {
   return { total: DRUM_AUDIO_URLS.length, skipped, fetched, failed };
 }
 
-export async function preloadPlayerAssets(options?: {
+type PlayerPreloadOptions = {
   loader?: () => Promise<VisualizerPageModule>;
   fetchFn?: typeof fetch;
   preloadAudio?: boolean;
-}): Promise<boolean> {
+};
+
+export function preloadPlayerAssets(options?: PlayerPreloadOptions): Promise<boolean> {
+  return warmPianoPlayer(options);
+}
+
+async function warmPianoPlayer(
+  options?: PlayerPreloadOptions,
+  mediaReady?: Promise<boolean>,
+): Promise<boolean> {
   const loader = options?.loader ?? defaultPlayerLoader;
   silentPreloadingCount += 1;
   try {
@@ -1115,14 +1124,17 @@ export async function preloadPlayerAssets(options?: {
 
     const [modResult, handResult] = await Promise.allSettled([
       moduleTask,
-      preloadHandModels(options?.fetchFn),
+      mediaReady
+        ? mediaReady.then((active) => active ? preloadHandModels(options?.fetchFn) : null)
+        : preloadHandModels(options?.fetchFn),
     ]);
+    if (handResult.status === 'fulfilled' && handResult.value === null) return false;
     const shouldPreloadAudio =
       options?.preloadAudio ?? (typeof window !== 'undefined' && !isSaveDataEnabled());
     if (shouldPreloadAudio) {
       void prefetchSalamanderAudio({ fetchFn: options?.fetchFn });
     }
-    return modResult.status === 'fulfilled' && handResult.status === 'fulfilled' && handResult.value;
+    return modResult.status === 'fulfilled' && handResult.status === 'fulfilled' && handResult.value === true;
   } catch {
     return false;
   } finally {
@@ -2308,24 +2320,22 @@ export function scheduleIdlePlayerPreload(options: IdlePreloadOptions = {}): () 
 
   const fallbackDelayMs = options.fallbackDelayMs ?? IDLE_PRELOAD_FALLBACK_DELAY_MS;
   const idleTimeoutMs = options.idleTimeoutMs ?? IDLE_PRELOAD_TIMEOUT_MS;
-  const runPreload = options.onLoad ?? (() => preloadPlayerAssets());
   const shouldWaitForSw =
     options.waitForServiceWorker ??
     (typeof import.meta !== 'undefined' && Boolean((import.meta as { env?: { PROD?: boolean } }).env?.PROD));
 
   const trigger = () => {
     if (cancelled) return;
-    const execute = async () => {
-      if (cancelled) return;
-      if (shouldWaitForSw) {
-        await waitBrieflyForServiceWorkerReady(SW_READY_WAIT_MS);
-      }
-      if (cancelled) return;
-      if (!cachedPlayerModule || !handModelsWarmed || options.onLoad) {
-        await runPreload();
-      }
-    };
-    void execute();
+    const ready = shouldWaitForSw ? waitBrieflyForServiceWorkerReady(SW_READY_WAIT_MS) : Promise.resolve();
+    if (options.onLoad) {
+      void ready.then(() => {
+        if (!cancelled) return options.onLoad?.();
+      });
+    } else if (!cachedPlayerModule || !handModelsWarmed) {
+      // A click reuses the in-flight import. Only the models and samples need
+      // to wait for the service worker to take control of the page.
+      void warmPianoPlayer(undefined, ready.then(() => !cancelled));
+    }
   };
 
   const scheduleWhenIdle = () => {

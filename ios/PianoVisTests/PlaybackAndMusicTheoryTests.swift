@@ -94,6 +94,24 @@ final class PlaybackAndMusicTheoryTests: XCTestCase {
         XCTAssertFalse(engine.hudState.pedalActive)
     }
 
+    func testFastSheetPaging() {
+        XCTAssertFalse(SheetPages.enabled(bpm: 200, tempoScale: 0.5))
+        XCTAssertTrue(SheetPages.enabled(bpm: 100, tempoScale: 1.5))
+        let bars: [Double] = [0, 4, 8, 12, 16, 20]
+        let pages = SheetPages(bars: bars, total: 24, visibleBeats: 11)
+        XCTAssertEqual(pages.start(at: 7.99), 0)
+        XCTAssertEqual(pages.start(at: 8), 8)
+        XCTAssertEqual(pages.start(at: 15.9), 8)
+        XCTAssertEqual(pages.start(at: 24), 16)
+        XCTAssertEqual(pages.start(at: 0), 0)
+
+        // Pickup, meter change, and a bar too wide for one phone screen.
+        let phone = SheetPages(bars: [1, 5, 8, 11], total: 14, visibleBeats: 4)
+        for beat in stride(from: 0.0, through: 14, by: 0.125) {
+            XCTAssertTrue((0...3.36).contains(beat - phone.start(at: beat)))
+        }
+    }
+
     // MARK: - LeadMelodyExtractor, SheetMusicView, HandPlanner on Real Bundled Songs
 
     func testMusicAnalysisAndPlanningOnTwinkleVariationsAndLaCampanella() async throws {

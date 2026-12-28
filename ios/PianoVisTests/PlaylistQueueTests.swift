@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 import XCTest
@@ -212,6 +213,121 @@ final class PlaylistQueueTests: XCTestCase {
         XCTAssertEqual(PlaylistQueueEngine.jump(in: multi, to: 99).action, .none)
     }
 
+    func testSearchCompositionResetAndKeyboardOnManualSelection() async throws {
+        guard PianoAudioEngine.usesOfflineAudio else { return XCTFail("The test host must isolate hardware audio.") }
+        let vm = AppViewModel()
+        vm.playOrderMode = .listLoop
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previousWindow = scene.keyWindow
+        let window = UIWindow(windowScene: scene)
+        let home = UIHostingController(rootView: HomeView(appVM: vm))
+        window.rootViewController = home
+        window.makeKeyAndVisible()
+        defer {
+            vm.closeVisualizer()
+            window.isHidden = true
+            previousWindow?.makeKey()
+        }
+        func searchField(in view: UIView) -> UITextField? {
+            if let field = view as? UITextField { return field }
+            for child in view.subviews {
+                if let field = searchField(in: child) { return field }
+            }
+            return nil
+        }
+
+        try await waitForCondition("library search field") { searchField(in: home.view) != nil }
+        let field = try XCTUnwrap(searchField(in: home.view))
+        XCTAssertTrue(field.becomeFirstResponder())
+        XCTAssertLessThan(field.bounds.height, 44)
+        field.insertText("moon")
+        field.sendActions(for: .editingChanged)
+        vm.resetFilters()
+        try await Task.sleep(nanoseconds: 250_000_000)
+        XCTAssertEqual(field.text, "")
+        XCTAssertEqual(vm.searchQuery, "")
+
+        field.setMarkedText("xiaobang", selectedRange: NSRange(location: 8, length: 0))
+        field.sendActions(for: .editingChanged)
+        vm.selectedCategory = .beginner
+        try await Task.sleep(nanoseconds: 250_000_000)
+        XCTAssertEqual(vm.searchQuery, "")
+        XCTAssertNotNil(field.markedTextRange)
+        XCTAssertEqual(field.delegate?.textFieldShouldReturn?(field), false)
+        XCTAssertEqual(field.text, "xiaobang")
+        XCTAssertTrue(field.isFirstResponder)
+        field.insertText("肖邦")
+        field.unmarkText()
+        field.sendActions(for: .editingChanged)
+        // A new composition may begin before the confirmed query reaches the list.
+        XCTAssertEqual(vm.searchQuery, "")
+        field.setMarkedText("ye", selectedRange: NSRange(location: 2, length: 0))
+        field.sendActions(for: .editingChanged)
+        XCTAssertTrue(field.resignFirstResponder())
+        XCTAssertEqual(field.text, "肖邦")
+        XCTAssertEqual(vm.searchQuery, "肖邦")
+        let entry = try XCTUnwrap(vm.filteredEntries.first)
+
+        XCTAssertTrue(field.becomeFirstResponder())
+        field.setMarkedText("ye", selectedRange: NSRange(location: 2, length: 0))
+        field.sendActions(for: .editingChanged)
+        vm.selectSong(entry, seekBeat: 0)
+        XCTAssertFalse(field.isFirstResponder)
+        XCTAssertEqual(field.text, "肖邦")
+        try await waitForCondition("open selected song") { vm.selectedSong?.id == entry.id }
+        XCTAssertEqual(vm.playlistState.source.searchQuery, "肖邦")
+
+        let list = UIHostingController(rootView: PlaylistSheet(appVM: vm))
+        home.present(list, animated: false)
+        try await waitForCondition("playlist search field") { searchField(in: list.view)?.window != nil }
+        let filter = try XCTUnwrap(searchField(in: list.view))
+        XCTAssertTrue(filter.becomeFirstResponder())
+        filter.insertText("肖邦")
+        vm.playlistSongEnded()
+        try await waitForCondition("automatic advance") { vm.selectedSong?.id != entry.id }
+        XCTAssertTrue(filter.isFirstResponder)
+        let next = vm.playlistState.nextQueueIndex
+        vm.playlistJump(to: next)
+        XCTAssertFalse(filter.isFirstResponder)
+        try await waitForCondition("jump to search result") { vm.playlistState.currentIndex == next }
+
+        home.dismiss(animated: false)
+        vm.closeVisualizer()
+        XCTAssertTrue(field.becomeFirstResponder())
+        let visible = vm.orderedHomeEntries
+        field.insertText("zzz")
+        field.sendActions(for: .editingChanged)
+        vm.selectSong(entry, seekBeat: 0)
+        try await waitForCondition("quick selection") { vm.selectedSong?.id == entry.id }
+        XCTAssertEqual(vm.playlistState.baseEntries.map(\.id), visible.map(\.id))
+        XCTAssertEqual(vm.playlistState.source.searchQuery, "肖邦")
+        XCTAssertEqual(vm.searchQuery, "肖邦zzz")
+        XCTAssertFalse(PianoAudioEngine.shared.isRunning)
+    }
+
+    func testGlobalSearchFallbackOmitsInactiveFiltersFromPlaylistSource() async throws {
+        let vm = AppViewModel()
+        defer { vm.closeVisualizer() }
+        vm.selectedCategory = .pop
+        vm.selectedDifficulty = 1
+        vm.keyFilter = .sharp
+        vm.searchQuery = "Chopin"
+        XCTAssertTrue(vm.isCrossCategorySearchFallback)
+        let results = vm.orderedHomeEntries
+        let entry = try XCTUnwrap(results.first)
+        vm.selectSong(entry, seekBeat: 0)
+        try await waitForCondition("selected fallback search result") { vm.selectedSong?.id == entry.id }
+        let source = vm.playlistState.source
+        XCTAssertEqual(vm.playlistState.baseEntries.map(\.id), results.map(\.id))
+        XCTAssertNil(source.category)
+        XCTAssertNil(source.difficulty)
+        XCTAssertEqual(source.keyFilter, .all)
+        XCTAssertEqual(source.searchQuery, "Chopin")
+        XCTAssertEqual(vm.selectedCategory, .pop)
+        XCTAssertEqual(vm.selectedDifficulty, 1)
+        XCTAssertEqual(vm.keyFilter, .sharp)
+    }
+
     func testSourceLabelFormattingHasZeroCJKInEnglishMode() {
         let zhSource = PlaylistSourceInfo(
             category: .classical,
@@ -289,6 +405,47 @@ final class PlaylistQueueTests: XCTestCase {
             try await Task.sleep(nanoseconds: 20_000_000)
         }
         XCTFail("Timed out waiting for: \(description)")
+    }
+
+    func testForegroundAutoplayWaitsForBothTheEndPauseAndTheNewLeadIn() async throws {
+        guard PianoAudioEngine.usesOfflineAudio else { return XCTFail("Offline test audio required") }
+        let engine = PlaybackEngine()
+        let app = AppViewModel(playbackEngine: engine)
+        defer { app.closeVisualizer() }
+        app.setPlayOrderMode(.listLoop)
+        let entries = app.orderedHomeEntries
+        guard entries.count >= 2 else { return XCTFail("Expected two bundled songs") }
+        var selected: [Double] = []
+        var starts: [Double] = []
+        let selections = app.$selectedSong.compactMap { $0 }.sink { _ in
+            selected.append(CACurrentMediaTime())
+        }
+        let playback = engine.$snapshot.map(\.isPlaying).removeDuplicates().sink { playing in
+            if playing { starts.append(CACurrentMediaTime()) }
+        }
+        defer { selections.cancel(); playback.cancel() }
+
+        app.selectSong(entries[0])
+        try await waitForCondition("opening autoplay") { starts.count == 1 }
+        guard let first = starts.first, let opened = selected.first else { return }
+        XCTAssertGreaterThanOrEqual(first - opened, 0.5)
+        app.pauseCurrentTrack()
+        let ended = CACurrentMediaTime()
+        engine.onEnded?()
+        try await waitForCondition("next track autoplay") { starts.count == 2 }
+        XCTAssertEqual(app.selectedSong?.id, entries[1].id)
+        XCTAssertEqual(selected.count, 2)
+        guard selected.count == 2, starts.count == 2 else { return }
+        XCTAssertGreaterThanOrEqual(selected[1] - ended, 0.8)
+        XCTAssertGreaterThanOrEqual(starts[1] - selected[1], 0.5)
+        print("Foreground intervals (ms):", [first - opened, selected[1] - ended, starts[1] - selected[1]].map { Int($0 * 1000) })
+
+        app.playlistNext()
+        app.closeVisualizer()
+        try await Task.sleep(nanoseconds: 550_000_000)
+        XCTAssertNil(app.selectedSong)
+        XCTAssertFalse(engine.snapshot.isPlaying)
+        XCTAssertEqual(starts.count, 2)
     }
 
     func testVisualizerViewTrackSwitchUpdatesPlaybackEngineToNewSongAcrossNextPrevJumpAndShuffle() async throws {

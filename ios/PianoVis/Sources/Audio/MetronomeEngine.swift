@@ -1,13 +1,30 @@
 import Foundation
 
 /// Pre-synthesized acoustic wooden metronome played directly inside the shared
-/// `AVAudioEngine` render callback with zero heap allocation and zero jitter.
+/// `AVAudioEngine` render callback with zero locks, zero heap allocation, and
+/// sample-accurate onset delay offsets.
 final class MetronomeEngine: @unchecked Sendable {
     private struct ClickSlot {
         var isActive: Bool = false
         var isAccent: Bool = false
         var sampleIndex: Int = 0
+        var delayFrames: Int = 0
         var gain: Float = 0.0
+    }
+
+    /// Pure value-type command passed over lock-free ring buffers (zero ARC).
+    private struct MetronomeCommand {
+        // 0 = trigger, 1 = stopAll, 2 = swapBuffer
+        var kind: UInt8 = 0
+        var isAccent: Bool = false
+        var volume: Float = 0.0
+        var delayFrames: Int = 0
+        var epoch: Int64 = 0
+        var sampleRate: Double = 48_000.0
+        var accentPointer: UnsafePointer<Float>? = nil
+        var accentLength: Int = 0
+        var beatPointer: UnsafePointer<Float>? = nil
+        var beatLength: Int = 0
     }
 
     private final class ClickBufferStorage {
@@ -40,20 +57,54 @@ final class MetronomeEngine: @unchecked Sendable {
 
     private static let maxSlots = 4
 
-    private let lock = AudioUnfairLock()
-    private let slots: UnsafeMutablePointer<ClickSlot>
-    private var activeStorage: ClickBufferStorage
-    private var retiredStorages: [ClickBufferStorage] = []
-    private var preparedSampleRate: Double = 44_100.0
+    // Non-real-time retention state (never touched by the audio render thread).
+    private let producerLock = AudioUnfairLock()
+    private var preparedSampleRate: Double
+    private var retainedStorages: [ClickBufferStorage] = []
 
-    init(sampleRate: Double = 44_100.0) {
-        let validRate = sampleRate > 8_000 ? sampleRate : 44_100.0
-        preparedSampleRate = validRate
+    // Lock-free command queues:
+    // - externalCommandRing: MPSC from main/engine threads (consumer is lock-free)
+    // - sequencerCommandRing: SPSC from PianoAudioEngine real-time sequencer thread
+    private let externalCommandRing = AudioCommandRingBuffer<MetronomeCommand>(
+        capacity: 128,
+        defaultElement: MetronomeCommand(),
+        useProducerLock: true
+    )
+    private let sequencerCommandRing = AudioCommandRingBuffer<MetronomeCommand>(
+        capacity: 128,
+        defaultElement: MetronomeCommand(),
+        useProducerLock: false
+    )
+    private let stopEpochAtomic = AudioAtomicInt64(0)
+
+    // Real-time audio thread exclusive state (only mutated inside `render`).
+    private let slots: UnsafeMutablePointer<ClickSlot>
+    private var rtAccentPointer: UnsafePointer<Float>
+    private var rtAccentLength: Int
+    private var rtBeatPointer: UnsafePointer<Float>
+    private var rtBeatLength: Int
+    private var rtSampleRate: Double
+    private var rtLastAppliedStopEpoch: Int64 = 0
+
+    var currentStopEpoch: Int64 {
+        stopEpochAtomic.load()
+    }
+
+    init(sampleRate: Double = 48_000.0) {
+        let validRate = sampleRate > 8_000 ? sampleRate : 48_000.0
+        let initialStorage = MetronomeEngine.buildStorage(sampleRate: validRate)
+        self.preparedSampleRate = validRate
+        self.retainedStorages = [initialStorage]
+        self.rtAccentPointer = UnsafePointer(initialStorage.accentPointer)
+        self.rtAccentLength = initialStorage.accentLength
+        self.rtBeatPointer = UnsafePointer(initialStorage.beatPointer)
+        self.rtBeatLength = initialStorage.beatLength
+        self.rtSampleRate = validRate
+
         slots = UnsafeMutablePointer<ClickSlot>.allocate(capacity: MetronomeEngine.maxSlots)
         for idx in 0..<MetronomeEngine.maxSlots {
             slots.advanced(by: idx).initialize(to: ClickSlot())
         }
-        activeStorage = MetronomeEngine.buildStorage(sampleRate: validRate)
     }
 
     deinit {
@@ -61,63 +112,83 @@ final class MetronomeEngine: @unchecked Sendable {
         slots.deallocate()
     }
 
-    /// Rebuilds the pre-rendered woodblock buffers when hardware sample rate changes.
+    /// Rebuilds the pre-rendered woodblock buffers off the render thread and queues an
+    /// atomic pointer swap when hardware sample rate changes.
     func prepare(sampleRate: Double) {
-        let validRate = sampleRate > 8_000 ? sampleRate : 44_100.0
-        let currentRate = lock.withLock { preparedSampleRate }
-        if abs(currentRate - validRate) < 1.0 {
-            return
+        let validRate = sampleRate > 8_000 ? sampleRate : 48_000.0
+        let shouldRebuild = producerLock.withLock { () -> Bool in
+            if abs(preparedSampleRate - validRate) < 1.0 {
+                return false
+            }
+            return true
         }
+        guard shouldRebuild else { return }
+
         let nextStorage = MetronomeEngine.buildStorage(sampleRate: validRate)
-        lock.withLock {
-            retiredStorages.append(activeStorage)
-            activeStorage = nextStorage
+        producerLock.withLock {
+            if abs(preparedSampleRate - validRate) < 1.0 {
+                return
+            }
+            retainedStorages.append(nextStorage)
             preparedSampleRate = validRate
-            for idx in 0..<MetronomeEngine.maxSlots {
-                slots[idx].isActive = false
-            }
-        }
-    }
-
-    /// Triggers a crisp woodblock click on the next hardware render quantum.
-    func trigger(isAccent: Bool, volume: Float = 0.72) {
-        let clampedVolume = max(0.0, min(1.0, volume))
-        guard clampedVolume > 0.001 else { return }
-
-        lock.withLock {
-            var chosenIndex = 0
-            var oldestProgress = -1
-            for idx in 0..<MetronomeEngine.maxSlots {
-                if !slots[idx].isActive {
-                    chosenIndex = idx
-                    break
-                }
-                if slots[idx].sampleIndex > oldestProgress {
-                    oldestProgress = slots[idx].sampleIndex
-                    chosenIndex = idx
-                }
-            }
-            slots[chosenIndex] = ClickSlot(
-                isActive: true,
-                isAccent: isAccent,
-                sampleIndex: 0,
-                gain: clampedVolume
+            externalCommandRing.enqueue(
+                MetronomeCommand(
+                    kind: 2,
+                    isAccent: false,
+                    volume: 0.0,
+                    delayFrames: 0,
+                    epoch: 0,
+                    sampleRate: validRate,
+                    accentPointer: UnsafePointer(nextStorage.accentPointer),
+                    accentLength: nextStorage.accentLength,
+                    beatPointer: UnsafePointer(nextStorage.beatPointer),
+                    beatLength: nextStorage.beatLength
+                )
             )
         }
     }
 
-    /// Immediately silences all active metronome clicks.
+    /// Triggers a crisp woodblock click from a non-real-time thread.
+    func trigger(isAccent: Bool, volume: Float = 0.72, delayFrames: Int = 0) {
+        let clampedVolume = max(0.0, min(1.0, volume))
+        guard clampedVolume > 0.001 else { return }
+        let epoch = stopEpochAtomic.load()
+        externalCommandRing.enqueue(
+            MetronomeCommand(
+                kind: 0,
+                isAccent: isAccent,
+                volume: clampedVolume,
+                delayFrames: max(0, delayFrames),
+                epoch: epoch
+            )
+        )
+    }
+
+    /// Lock-free, wait-free SPSC trigger invoked exclusively by the real-time sequencer thread.
+    func triggerFromSequencer(isAccent: Bool, volume: Float = 0.72, delayFrames: Int = 0, epoch: Int64) {
+        let clampedVolume = max(0.0, min(1.0, volume))
+        guard clampedVolume > 0.001 else { return }
+        sequencerCommandRing.enqueue(
+            MetronomeCommand(
+                kind: 0,
+                isAccent: isAccent,
+                volume: clampedVolume,
+                delayFrames: max(0, delayFrames),
+                epoch: epoch
+            )
+        )
+    }
+
+    /// Immediately invalidates queued sequencer clicks and silences all active clicks.
     func stopAll() {
-        lock.withLock {
-            for idx in 0..<MetronomeEngine.maxSlots {
-                slots[idx].isActive = false
-                slots[idx].sampleIndex = 0
-            }
-        }
+        let newEpoch = stopEpochAtomic.incrementAndLoad()
+        externalCommandRing.enqueue(
+            MetronomeCommand(kind: 1, epoch: newEpoch)
+        )
     }
 
     /// Real-time render method: writes stereo metronome samples into `left`/`right`.
-    /// Returns `true` if any audible signal was rendered.
+    /// Completely lock-free and allocation-free; returns `true` if any audible signal was rendered.
     func render(
         left: UnsafeMutablePointer<Float>,
         right: UnsafeMutablePointer<Float>?,
@@ -129,17 +200,62 @@ final class MetronomeEngine: @unchecked Sendable {
             right?[frame] = 0.0
         }
 
-        guard lock.tryLock() else { return false }
-        defer { lock.unlock() }
+        externalCommandRing.drain { cmd in
+            switch cmd.kind {
+            case 0:
+                if cmd.epoch >= rtLastAppliedStopEpoch {
+                    insertClickRealtime(
+                        isAccent: cmd.isAccent,
+                        volume: cmd.volume,
+                        delayFrames: cmd.delayFrames
+                    )
+                }
+            case 1:
+                clearSlotsRealtime()
+                if cmd.epoch > rtLastAppliedStopEpoch {
+                    rtLastAppliedStopEpoch = cmd.epoch
+                }
+            case 2:
+                if let accentPtr = cmd.accentPointer, let beatPtr = cmd.beatPointer {
+                    rtAccentPointer = accentPtr
+                    rtAccentLength = cmd.accentLength
+                    rtBeatPointer = beatPtr
+                    rtBeatLength = cmd.beatLength
+                    rtSampleRate = cmd.sampleRate
+                    clearSlotsRealtime()
+                }
+            default:
+                break
+            }
+        }
 
-        let storage = activeStorage
+        let latestStopEpoch = stopEpochAtomic.load()
+        sequencerCommandRing.drain { cmd in
+            if cmd.kind == 0 && cmd.epoch >= rtLastAppliedStopEpoch && cmd.epoch >= latestStopEpoch {
+                insertClickRealtime(
+                    isAccent: cmd.isAccent,
+                    volume: cmd.volume,
+                    delayFrames: cmd.delayFrames
+                )
+            }
+        }
+
         var renderedAny = false
 
         for slotIndex in 0..<MetronomeEngine.maxSlots {
             guard slots[slotIndex].isActive else { continue }
+            let delay = slots[slotIndex].delayFrames
+            if delay >= frameCount {
+                slots[slotIndex].delayFrames = delay - frameCount
+                continue
+            }
+
+            let startFrame = max(0, delay)
+            slots[slotIndex].delayFrames = 0
+
             let isAccent = slots[slotIndex].isAccent
-            let srcPointer = isAccent ? storage.accentPointer : storage.beatPointer
-            let srcLength = isAccent ? storage.accentLength : storage.beatLength
+            let srcPointer = isAccent ? rtAccentPointer : rtBeatPointer
+            let srcLength = isAccent ? rtAccentLength : rtBeatLength
             let slotGain = slots[slotIndex].gain * masterGain
             var pos = slots[slotIndex].sampleIndex
 
@@ -148,13 +264,14 @@ final class MetronomeEngine: @unchecked Sendable {
                 continue
             }
 
-            let framesToCopy = min(frameCount, srcLength - pos)
+            let framesToCopy = min(frameCount - startFrame, srcLength - pos)
             if framesToCopy > 0 {
                 renderedAny = true
-                for frame in 0..<framesToCopy {
+                for offset in 0..<framesToCopy {
+                    let outIdx = startFrame + offset
                     let sample = srcPointer[pos] * slotGain
-                    left[frame] += sample
-                    right?[frame] += sample
+                    left[outIdx] += sample
+                    right?[outIdx] += sample
                     pos += 1
                 }
             }
@@ -166,6 +283,45 @@ final class MetronomeEngine: @unchecked Sendable {
         }
 
         return renderedAny
+    }
+
+    // MARK: - Real-Time Thread Private Helpers
+
+    @inline(__always)
+    private func insertClickRealtime(isAccent: Bool, volume: Float, delayFrames: Int) {
+        var chosenIndex = 0
+        var foundFree = false
+        var oldestProgress = -1
+        for idx in 0..<MetronomeEngine.maxSlots {
+            if !slots[idx].isActive {
+                chosenIndex = idx
+                foundFree = true
+                break
+            }
+            if slots[idx].sampleIndex > oldestProgress {
+                oldestProgress = slots[idx].sampleIndex
+                chosenIndex = idx
+            }
+        }
+        if !foundFree && oldestProgress < 0 {
+            chosenIndex = 0
+        }
+        slots[chosenIndex] = ClickSlot(
+            isActive: true,
+            isAccent: isAccent,
+            sampleIndex: 0,
+            delayFrames: max(0, delayFrames),
+            gain: volume
+        )
+    }
+
+    @inline(__always)
+    private func clearSlotsRealtime() {
+        for idx in 0..<MetronomeEngine.maxSlots {
+            slots[idx].isActive = false
+            slots[idx].sampleIndex = 0
+            slots[idx].delayFrames = 0
+        }
     }
 
     // MARK: - Acoustic Woodblock Synthesis (Offline Pre-render)

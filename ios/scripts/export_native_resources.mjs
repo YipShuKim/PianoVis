@@ -138,6 +138,7 @@ function copyDirectoryFiles(srcDir, dstDir, filterFn) {
 
 async function loadTypeScriptDataModules() {
   const entrySource = `
+    export { resolveScorePedals } from './src/utils/scorePedal.ts';
     export { SONG_CATALOG } from './src/data/songCatalog.ts';
     export { SONG_META_EN } from './src/data/songMetaEn.ts';
     export { getSongPopularity, extractDisplayArtist } from './src/data/songPopularity.ts';
@@ -932,6 +933,7 @@ async function main() {
 
   const {
     SONG_CATALOG,
+    resolveScorePedals,
     SONG_META_EN,
     getSongPopularity,
     extractDisplayArtist,
@@ -1004,6 +1006,11 @@ async function main() {
     const previewNotesBytes = validatePreviewField(previewField, entry.id);
 
     const strippedScore = stripPreviewFromScore(parsed);
+    if (strippedScore.pedalEvents?.length) {
+      strippedScore.pedalEvents = resolveScorePedals(
+        strippedScore.notes, strippedScore.pedalEvents, entry.timeSignature, entry.bpm,
+      );
+    }
     const rawJsonString = JSON.stringify(strippedScore);
     const rawBuf = Buffer.from(rawJsonString, 'utf8');
     const contentHash = sha256Hex(rawBuf);

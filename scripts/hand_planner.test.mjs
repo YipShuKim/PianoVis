@@ -866,43 +866,49 @@ test('Merry Christmas Mr. Lawrence m1-m12 sustained LH chords stay stable at 60H
   try {
     const { mod, inst, kb } = harness;
     const score = JSON.parse(readFileSync(new URL('../public/scores/ost-merry-christmas-mr-lawrence.json', import.meta.url), 'utf8'));
-    const song = { ...score, id: 'ost-merry-christmas-mr-lawrence', bpm: 100, notes: mod.assignRolledVoices(score.notes) };
-    inst.setSong(song);
     const settings = { showHands: true, showDynamics: true, handMode: 'both', noteBadgeMode: 'finger', solfegeSystem: 'fixed', playbackSpeed: 1.0 };
     const dt = 1 / 60;
     const totalSec = (48 / 100) * 60;
-    const segments = [];
-    let curSeg = null;
-    for (let t = 0; t <= totalSec; t += dt) {
-      const beat = (t * 100) / 60;
-      const activeNotes = song.notes.filter(n => n.startBeat <= beat && n.startBeat + n.durationBeats > beat);
-      const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: beat, effectiveBpm: 100, activeNotes }, song, settings);
-      const rl = [], rr = [];
-      mod.resolvePhysicalTwoHandNotes(snap.activeNotes, rl, rr);
-      inst.update(dt, snap, settings, kb, song.keySignature, { left: rl, right: rr });
-      const rig = inst.leftRig;
-      const key = rig.activeNotes.map(n => n.id).sort().join(',');
-      if (rig.hasActive && rig.activeNotes.length >= 2 && key) {
-        if (!curSeg || curSeg.key !== key) {
-          if (curSeg && curSeg.frames.length >= 45) segments.push(curSeg);
-          curSeg = { key, frames: [] };
+    const runStabilityPass = (song, minFrames, trimHead, trimTail) => {
+      inst.setSong(song);
+      const segments = [];
+      let curSeg = null;
+      for (let t = 0; t <= totalSec; t += dt) {
+        const beat = (t * 100) / 60;
+        const activeNotes = song.notes.filter(n => n.startBeat <= beat && n.startBeat + n.durationBeats > beat);
+        const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: beat, effectiveBpm: 100, activeNotes }, song, settings);
+        const rl = [], rr = [];
+        mod.resolvePhysicalTwoHandNotes(snap.activeNotes, rl, rr);
+        inst.update(dt, snap, settings, kb, song.keySignature, { left: rl, right: rr });
+        const rig = inst.leftRig;
+        const key = rig.activeNotes.map(n => n.id).sort().join(',');
+        if (rig.hasActive && rig.activeNotes.length >= 2 && key) {
+          if (!curSeg || curSeg.key !== key) {
+            if (curSeg && curSeg.frames.length >= minFrames) segments.push(curSeg);
+            curSeg = { key, frames: [] };
+          }
+          curSeg.frames.push({ x: rig.palmGroup.position.x, z: rig.palmGroup.position.z });
+        } else {
+          if (curSeg && curSeg.frames.length >= minFrames) segments.push(curSeg);
+          curSeg = null;
         }
-        curSeg.frames.push({ x: rig.palmGroup.position.x, z: rig.palmGroup.position.z });
-      } else {
-        if (curSeg && curSeg.frames.length >= 45) segments.push(curSeg);
-        curSeg = null;
       }
-    }
-    if (curSeg && curSeg.frames.length >= 45) segments.push(curSeg);
-    assert.ok(segments.length >= 10, `expected >= 10 sustained LH segments, got ${segments.length}`);
-    for (const seg of segments) {
-      const inner = seg.frames.slice(15, Math.max(16, seg.frames.length - 6));
-      const xs = inner.map(f => f.x), zs = inner.map(f => f.z);
-      assert.ok(Math.max(...xs) - Math.min(...xs) < 0.09, `LH X jitter on ${seg.key}`);
-      assert.ok(Math.max(...zs) - Math.min(...zs) < 0.04, `LH Z jitter on ${seg.key}`);
-      assert.ok(countReversals(xs) <= 2, `LH X reversals on ${seg.key}`);
-      assert.ok(countReversals(zs) <= 2, `LH Z reversals on ${seg.key}`);
-    }
+      if (curSeg && curSeg.frames.length >= minFrames) segments.push(curSeg);
+      assert.ok(segments.length >= 10, `expected >= 10 sustained LH segments, got ${segments.length}`);
+      for (const seg of segments) {
+        const inner = seg.frames.slice(trimHead, Math.max(trimHead + 1, seg.frames.length - trimTail));
+        const xs = inner.map(f => f.x), zs = inner.map(f => f.z);
+        assert.ok(Math.max(...xs) - Math.min(...xs) < 0.09, `LH X jitter on ${seg.key}`);
+        assert.ok(Math.max(...zs) - Math.min(...zs) < 0.04, `LH Z jitter on ${seg.key}`);
+        assert.ok(countReversals(xs) <= 2, `LH X reversals on ${seg.key}`);
+        assert.ok(countReversals(zs) <= 2, `LH Z reversals on ${seg.key}`);
+      }
+    };
+    const baseNotes = mod.assignRolledVoices(score.notes);
+    // Dry version preserves the original >= 45-frame full-duration SUSTAIN_LOCK stability bar.
+    runStabilityPass({ ...score, id: 'ost-merry-christmas-mr-lawrence', bpm: 100, notes: baseNotes, pedalEvents: [] }, 45, 15, 6);
+    // Pedalled version releases wide chords naturally after a weighted dwell while staying rock-solid before release.
+    runStabilityPass({ ...score, id: 'ost-merry-christmas-mr-lawrence', bpm: 100, notes: baseNotes }, 28, 8, 4);
   } finally {
     harness.dispose();
   }
@@ -2028,17 +2034,32 @@ test('Stage 2 continuous playback: 60Hz/165Hz idle tip invariance, splay-cone re
 
     // 4. Strip-fingers SUSTAIN_LOCK trailing stability on ost-luv-letter (no phantom drift/collapse)
     const luvStripped = loadScore('ost-luv-letter', 90, true);
-    inst.setSong(luvStripped);
+    const luvDry = { ...luvStripped, pedalEvents: [] };
+    inst.setSong(luvDry);
     const dtLuv = 1 / 60;
     const dBeatLuv = (luvStripped.bpm / 60) * dtLuv;
-    const holdXs = [];
+    const dryHoldXs = [];
+    for (let b = 0; b <= 10.0; b += dBeatLuv) {
+      const activeNotes = luvDry.notes.filter(n => n.startBeat <= b && n.startBeat + Math.max(0.01, n.durationBeats) > b);
+      const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: b, effectiveBpm: luvDry.bpm, activeNotes }, luvDry, settings);
+      inst.update(dtLuv, snap, settings, kb);
+      if (b >= 4.2 && b <= 5.6) dryHoldXs.push(inst.leftRig.palmCenter.x);
+    }
+    assert.ok(Math.max(...dryHoldXs) - Math.min(...dryHoldXs) < 0.005, `ost-luv-letter dry stripped LH hold expected < 0.005, got ${(Math.max(...dryHoldXs) - Math.min(...dryHoldXs)).toFixed(4)}`);
+
+    // Pedalled version stays locked during weighted dwell (4.2..4.55) then relaxes cleanly off the keys after 5.6.
+    inst.setSong(luvStripped);
+    const wetDwellXs = [];
+    let wetReleased = false;
     for (let b = 0; b <= 10.0; b += dBeatLuv) {
       const activeNotes = luvStripped.notes.filter(n => n.startBeat <= b && n.startBeat + Math.max(0.01, n.durationBeats) > b);
       const snap = inst.contactSnapshot({ isPlaying: true, currentBeat: b, effectiveBpm: luvStripped.bpm, activeNotes }, luvStripped, settings);
       inst.update(dtLuv, snap, settings, kb);
-      if (b >= 4.2 && b <= 5.6) holdXs.push(inst.leftRig.palmCenter.x);
+      if (b >= 4.2 && b <= 4.55) wetDwellXs.push(inst.leftRig.palmCenter.x);
+      if (b >= 5.6 && b <= 7.0 && !inst.leftRig.hasActive) wetReleased = true;
     }
-    assert.ok(Math.max(...holdXs) - Math.min(...holdXs) < 0.005, `ost-luv-letter stripped LH hold expected < 0.005, got ${(Math.max(...holdXs) - Math.min(...holdXs)).toFixed(4)}`);
+    assert.ok(Math.max(...wetDwellXs) - Math.min(...wetDwellXs) < 0.005, `ost-luv-letter pedalled dwell LH hold expected < 0.005, got ${(Math.max(...wetDwellXs) - Math.min(...wetDwellXs)).toFixed(4)}`);
+    assert.equal(wetReleased, true, 'ost-luv-letter pedalled LH wide chord should relax off the keys after beat 5.6');
 
     // 5. Spotlight 60Hz biomechanics & jump regressions (MCML, Let It Go, Luv Letter, Sym5)
     const run60HzWindow = (songId, windows, checkFrame, bpm = 100) => {
@@ -2644,13 +2665,15 @@ function loadPianoStudy(id, bpm) {
 }
 
 test('held bass, moving melody, nearby black keys and pedal tails follow the same physical contacts', () => {
-  for (const [id, bpm, beats, hand, fingers] of [
-    ['ost-luv-letter', 90, [4.6, 6.25, 6.72, 7.5], 'left', '5321'],
-    ['ost-kiss-the-rain', 58, [8.9, 9.45, 10.3], 'right', '135'],
-    ['mod-spider-at-midnight', 144, [90.22, 90.7, 91.2], 'left', '31'],
-    ['wu-wang-xin-an', 130, [26.18, 26.37], 'left', '41'],
+  for (const [id, bpm, beats, hand, fingers, stripPedal] of [
+    ['ost-luv-letter', 90, [4.6, 6.25, 6.72, 7.5], 'left', '5321', true],
+    ['ost-kiss-the-rain', 58, [8.9, 9.45, 10.3], 'right', '135', false],
+    ['mod-spider-at-midnight', 144, [90.22, 90.7, 91.2], 'left', '31', false],
+    ['wu-wang-xin-an', 130, [26.18, 26.37], 'left', '41', false],
   ]) {
-    const song = loadPianoStudy(id, bpm), original = structuredClone(song);
+    const rawSong = loadPianoStudy(id, bpm);
+    const song = stripPedal ? { ...rawSong, pedalEvents: [] } : rawSong;
+    const original = structuredClone(song);
     const planner = createHandPlanner();
     let held;
     for (const currentBeat of [...beats, beats[0]]) {
@@ -2674,6 +2697,24 @@ test('held bass, moving melody, nearby black keys and pedal tails follow the sam
     assert.deepEqual(hidden.displaySong.notes.map(n => n.durationBeats), song.notes.map(n => n.durationBeats));
     assert.deepEqual(song, original);
   }
+
+  // Pedalled ost-luv-letter holds '5321' at beat 4.6, then naturally releases LH under the barline pedal while preserving 4-beat written durations.
+  const luvWet = loadPianoStudy('ost-luv-letter', 90);
+  const wetPlanner = createHandPlanner();
+  for (const currentBeat of [4.6, 6.25, 6.72, 7.5]) {
+    const activeNotes = luvWet.notes.filter(n => n.startBeat <= currentBeat && n.startBeat + n.durationBeats > currentBeat);
+    const frame = wetPlanner.contactSnapshot({ currentBeat, activeNotes }, luvWet, { handMode: 'both', showHands: true });
+    const pressed = frame.activeNotes.filter(n => n.hand === 'left');
+    const bars = frame.displaySong.notes.filter(n => n.startBeat <= currentBeat && n.startBeat + n.durationBeats > currentBeat);
+    assert.deepEqual(bars.map(n => n.id).sort(), frame.activeNotes.map(n => n.id).sort());
+    if (currentBeat === 4.6) {
+      assert.equal(pressed.map(n => n.finger).join(''), '5321');
+    } else {
+      assert.equal(pressed.length, 0, `expected LH pedal release at beat ${currentBeat}`);
+    }
+  }
+  const wetHidden = wetPlanner.contactSnapshot({ currentBeat: 4.6, activeNotes: [] }, luvWet, { handMode: 'both', showHands: false });
+  assert.deepEqual(wetHidden.displaySong.notes.map(n => n.durationBeats), luvWet.notes.map(n => n.durationBeats));
 });
 
 test('a repeated inner key in a wide dyad stays with its previous hand on the first pass', () => {
@@ -2773,12 +2814,12 @@ test('pedalled final chords relax their wrist before the written ending at both 
       Object.assign(song, { bpm, totalBeats: 8, pedalEvents: [{ startBeat: 0, endBeat: 8 }] });
       const planned = mod.TranslucentHands3D.computePlannedHands(song, 'both');
       const release = planned[hand + 'Poses'][0].notes[0].release;
-      assert.ok(release * 60 / bpm >= 0.78 - 1e-6 && release * 60 / bpm <= 0.96 + 1e-6);
+      assert.ok(release * 60 / bpm >= 0.44 - 1e-6 && release * 60 / bpm <= 0.58 + 1e-6);
       for (const hz of [60, 165]) {
         let state, before;
         for (let t = 0; t < 1.8; t += 1 / hz) {
           state = tp.sample(planned.trajectoryPlan, hand, t * bpm / 60, true, 1 / hz, state, true);
-          if (t < 0.5) before = state.y;
+          if (t < 0.3) before = state.y;
         }
         assert.equal(state.regime, 'IDLE_PARK');
         assert.equal(state.activeNotes.length, 0);
@@ -2798,10 +2839,28 @@ test('a wide rolled chord finishes every attack before a unified pedal release',
     assert.equal(last.notes.length, 3);
     assert.equal(last.pedalRelaxed, true);
     assert.equal(new Set(last.notes.map(n => n.release)).size, 1);
-    assert.ok(last.notes[0].release >= 0.16 + 0.78 * 2);
+    assert.ok(last.notes[0].release >= 0.16 + 0.44 * 2 - 1e-6);
     assert.ok(last.notes[0].release < 3);
     assert.ok(poses.slice(0, -1).every(p => !p.pedalRelaxed));
   }
+});
+
+test('Luv Letter wide chords release naturally across barline pedal breaths', () => {
+  const song = loadPianoStudy('ost-luv-letter', 90);
+  const plan = hands.TranslucentHands3D.computePlannedHands(song, 'both');
+  for (const beat of [0, 2, 4, 8, 10, 12, 16, 18, 20]) {
+    const pose = plan.leftPoses.find(p => Math.abs(p.beat - beat) < 1e-6);
+    assert.ok(pose, `missing left pose at beat ${beat}`);
+    assert.equal(pose.pedalRelaxed, true, `expected pedalRelaxed at beat ${beat}`);
+    const writtenEnd = Math.max(...pose.notes.map(n => n.startBeat + n.durationBeats));
+    for (const n of pose.notes) {
+      assert.ok(n.release < writtenEnd - 0.15, `expected early release at beat ${beat}`);
+    }
+  }
+  assert.ok(
+    plan.trajectoryPlan.left.segments.some(s => s.regime === 'IDLE_PARK' && s.startBeat >= 0.5 && s.endBeat <= 8),
+    'expected visible IDLE_PARK relaxation inside the opening bars',
+  );
 });
 
 test('a pedal-covered leap gets a continuous flight longer than the old transfer window', () => {

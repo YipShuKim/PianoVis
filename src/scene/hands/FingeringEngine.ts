@@ -795,19 +795,35 @@ function relaxPedalledHolds(poses: HandPose[], song: PlanSongLike): void {
         (notes[0].midi > 53 || Math.abs(next.notes[0].midi - notes[0].midi) <= 4) &&
         (next.beat - writtenEnd) / beatsPerSec < 0.65) continue;
     const availableEnd = Math.min(firstRelease, next?.beat ?? Infinity);
-    if ((availableEnd - lastAttack) / beatsPerSec < (moving ? 0.7 : wide ? 0.9 : 1.2)) continue;
+    if ((availableEnd - lastAttack) / beatsPerSec < (moving ? 0.7 : wide ? 0.85 : 1.2)) continue;
     const velocity = Math.max(...notes.map(n => clampNumber(n.velocity, 0, 1)));
     // Seconds preserve an audible-looking, weighted landing across tempo changes.
+    // Wide strained grips (9th/10th/octave+ chords) release tension promptly once
+    // the sustain pedal catches them, while narrow lyrical holds stay calm.
     const dwellSec = moving
       ? clampNumber(0.32 + 0.14 * velocity + 0.12 / beatsPerSec, 0.38, 0.6)
-      : clampNumber((wide ? 0.6 : 0.66) + 0.16 * velocity + 0.16 / beatsPerSec, 0.78, 0.96);
+      : wide
+        ? clampNumber(0.36 + 0.14 * velocity + 0.10 / beatsPerSec, 0.44, 0.58)
+        : clampNumber(0.66 + 0.16 * velocity + 0.16 / beatsPerSec, 0.78, 0.96);
     const naturalRelease = Math.max(pose.beat, lastAttack + dwellSec * beatsPerSec);
-    const pedal = song.pedalEvents.find(p => p.endBeat >= writtenEnd - BEAT_EPS &&
-      Math.max(naturalRelease, p.startBeat + 0.04 * beatsPerSec) <= availableEnd - 0.18 * beatsPerSec);
+    // Standard per-measure pedal changes lift 0.04–0.16 beats right before the next chord
+    // to clear old harmony cleanly; accept that barline breath when the next chord arrives
+    // at writtenEnd, while strictly rejecting mid-note lifts (A1) and uncovered final tails.
+    const barlineClearance = Math.min(0.16, 0.12 * beatsPerSec);
+    const tailThreshold =
+      next !== undefined && next.beat <= writtenEnd + BEAT_EPS
+        ? writtenEnd - barlineClearance
+        : writtenEnd;
+    const pedal = song.pedalEvents.find(p => {
+      if (p.endBeat < tailThreshold - BEAT_EPS) return false;
+      const candidate = Math.max(naturalRelease, p.startBeat + 0.04 * beatsPerSec);
+      return candidate <= availableEnd - 0.18 * beatsPerSec &&
+        candidate <= p.endBeat - 0.06 * beatsPerSec;
+    });
     if (!pedal) continue;
     const release = Math.max(naturalRelease, pedal.startBeat + 0.04 * beatsPerSec);
     const freeSec = next ? (next.beat - release) / beatsPerSec : Infinity;
-    const minFreeSec = moving ? clampNumber(0.24 + leap * 0.025, 0.34, 0.6) : 0.65;
+    const minFreeSec = moving ? clampNumber(0.24 + leap * 0.025, 0.34, 0.6) : (wide ? 0.56 : 0.65);
     if (freeSec < minFreeSec) continue;
     for (const n of notes) n.release = Math.min(n.release, release);
     pose.pedalRelaxed = true;

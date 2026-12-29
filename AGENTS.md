@@ -35,6 +35,7 @@
   - **版权与合规一致性**：内置曲库默认 `--edition=public-domain`；Swift 源码与界面不引用 `SCORE_SOURCES.md`、不使用“完整曲库 / 公有领域”字样、商店文案不写死精确曲目数字；`ios/appstore/privacy-policy.html`、`ios/appstore/support.html` 与 `public/` 同名文件逐字节一致。
   - **音频、同步与交互核心要求**：实时音频保持音频线程无锁采样级排程与退后台平滑发声（锁屏与控制中心控制完整，退后台暂停 Metal 与五线谱刷新）；iCloud 同步保留 `.icloud` 未下载存根、内部状态放私有 `SyncData/`、就地打开 `.pianodb` 走 `NSFileCoordinator`；搜索输入防抖并隔离键盘安全区，进出演奏页无异常放大与返回突变。
   - **纯 iOS 改动隔离**：纯 iOS 改动不得触发或顺带重新部署网页应用（若更新隐私政策或支持页，仅同步对应静态 HTML）。
+  - **TestFlight 仅推内测**：应用已正式上架 App Store，后续推送 TestFlight 仅做内部测试（处理完成后设非豁免加密为否并填写测试说明即可自动分发内测组），不再挂载外部测试组，也不提交外测审核；App Store 正式审核待用户明确确认后再提交。
 
 ## 自主协作、验收与交付习惯
 

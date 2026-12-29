@@ -536,6 +536,11 @@ test('8. Shipped localized catalog JSON files cover 100% of IDs and pass script 
             false,
             `[${lang}/${inst} ${bundleLabel}] Simplified-only char leaked: ${raw.match(JA_SIMPLIFIED_ONLY_RE)?.[0]}`,
           );
+          assert.equal(
+            /北京語|北京官話/.test(raw),
+            false,
+            `[${lang}/${inst} ${bundleLabel}] non-standard Chinese label (北京語/北京官話) leaked`,
+          );
         }
         if (['ko', 'fr', 'de', 'es'].includes(lang)) {
           assert.equal(

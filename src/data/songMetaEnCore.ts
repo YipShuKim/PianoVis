@@ -35,7 +35,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
   'happy-new-year': {
     techniqueFocus: ['3/4 pulse', 'Double notes', 'Phrasing', 'Dynamic build'],
     eraOrStyle: 'Traditional Festive Song · 3/4 Miniature',
-    year: '19th Century',
+    year: '19th century',
     originalLang: 'English',
     catalogOpus: 'Traditional Triple-Meter Carol',
     detailedIntro:
@@ -209,7 +209,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Crisp grace notes', 'Pearlish sixteenths', 'Light pedal', 'Octave agility'],
     eraOrStyle: 'Classical · Sonata Rondo Finale',
     year: 'c. 1783',
-    originalLang: 'Italian / German',
+    originalLang: 'German / Italian',
     catalogOpus: 'K. 331 / 300i (3rd Mvt.)',
     detailedIntro:
       'The Turkish March is the finale of Mozart\'s Piano Sonata No. 11 in A major, K. 331, written around 1783.\n\nIts title, Alla Turca, nods to the Ottoman military bands then fashionable in Vienna. A minor theme alternates with brighter A-major episodes over drum-like bass chords.',
@@ -235,7 +235,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Explosive arpeggios', 'Forearm weight', 'Trills & speed', 'Inner-voice pulse'],
     eraOrStyle: 'Late Classical / Early Romantic · Dramatic Finale',
     year: '1801',
-    originalLang: 'Italian / German',
+    originalLang: 'German / Italian',
     catalogOpus: 'Op. 27 No. 2 (3rd Mvt.)',
     detailedIntro:
       'The finale of Beethoven\'s Moonlight Sonata, Op. 27 No. 2, is marked Presto agitato.\n\nA rising right-hand arpeggio is followed by two forceful chords, and the music then surges on in C♯ minor. It is the most demanding movement of the sonata.',
@@ -261,7 +261,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Same-hand voicing', 'Ab-major warmth', 'Cantabile line', 'Triplet transition'],
     eraOrStyle: 'Classical · Lyrical Slow Rondo',
     year: '1798',
-    originalLang: 'Italian / French',
+    originalLang: 'French / Italian',
     catalogOpus: 'Op. 13 (2nd Mvt.)',
     detailedIntro:
       'The second movement of Beethoven\'s Pathétique Sonata, Op. 13, is a slow Adagio cantabile in A♭ major, written in 1798.\n\nCast as a rondo, it sets a singing melody on top of a steady triplet accompaniment in the inner voices.',
@@ -533,7 +533,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
   },
   'la-campanella': {
     techniqueFocus: ['Two-octave leaps', 'Repeated-note agility', 'Sparkling trills', 'Light bravura'],
-    eraOrStyle: 'Romantic · Transcendental Virtuoso Etude',
+    eraOrStyle: 'Romantic · Transcendental Virtuoso Étude',
     year: '1851',
     originalLang: 'Italian',
     catalogOpus: 'Grandes études de Paganini, S. 141 No. 3',
@@ -639,7 +639,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Ground-bass focus', 'Variation pacing', 'Texture building', 'Pedal layering'],
     eraOrStyle: 'Baroque Theme / Romantic Variation Arrangement',
     year: '1720 / 1894',
-    originalLang: 'Italian / English',
+    originalLang: 'English / Italian',
     catalogOpus: 'HWV 432 (arr. Halvorsen; transposed to A minor)',
     detailedIntro:
       'Passacaglia is drawn from the final movement of Handel\'s Harpsichord Suite No. 7 in G minor, HWV 432, and became widely known through Johan Halvorsen\'s version.\n\nHandel\'s suite appeared in 1720; Halvorsen turned the movement into a string duet in 1894. A passacaglia builds variations over a repeating harmonic frame, growing denser as it goes. This piano version is in A minor.',
@@ -693,7 +693,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Delicate piano intro', 'Chorus layering', 'Syncopated melody', 'Clean pedal'],
     eraOrStyle: 'Mandopop · Campus Ballad Rock',
     year: '2007',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Film OST "Secret" (2007)',
     detailedIntro:
       'Secret is the title song Jay Chou wrote for his own film Secret (2007).\n\nThis 89-bar piano version runs about five minutes. The right hand opens on a repeated C5 before settling to B4, and the left hand rests on G (G2+D3, G3) before dipping to F♯3. Dynamics range from p to f.',
@@ -706,7 +706,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Unhurried pacing', 'Pickup legato', 'Top-voice projection', 'Dynamic arc'],
     eraOrStyle: 'Mandopop · Slow Ballad',
     year: '2001',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'EP "Fantasy Plus" (first sung by SBDW, 1998)',
     detailedIntro:
       'End of the World is a Jay Chou composition on his 2001 EP Fantasy Plus, first recorded by another group in 1998.\n\nThe 72-bar piano version stays near the middle of the keyboard: the right hand moves in small steps around D4, C4+E4 and F♯4, over left-hand triads that start on G2+D3+G3 and move to C3+E3+G3.',
@@ -719,7 +719,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Pentatonic phrasing', 'Gentle syncopation', 'Open textures', 'Subtle pedal'],
     eraOrStyle: 'Mandopop · Pentatonic R&B ("Zhongguo Feng")',
     year: '2003',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Yeh Hui-Mei" (2003)',
     detailedIntro:
       'Featured on Jay Chou\'s 2003 album Yeh Hui-Mei with lyrics by Vincent Fang, East Wind Breaks blends Chinese pentatonic lines with R&B warmth.\n\nRight-hand D4–A4–B4–E4 phrases evoke plucked traditional strings over gentle G2–D3–G3 accompaniment across 94 bars.',
@@ -732,7 +732,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['E-major sharps', 'Long dynamic build', 'Sustained climax', 'Spacious pedal'],
     eraOrStyle: 'Mandopop · Cinematic Slow Ballad',
     year: '2007',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "On the Run" (2007)',
     detailedIntro:
       'Self-written by Jay Chou for his 2007 album On the Run, The Longest Movie builds patiently from a hushed monologue to a sweeping climax.\n\nRepeated E4+G♯4 and D4+G♯4 intervals float above a descending E2–D2–C♯2 bass line across 116 measures.',
@@ -745,7 +745,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Ab-major flats', 'Crisp vs legato contrast', 'R&B syncopation', 'Relaxed wrist'],
     eraOrStyle: 'Mandopop · R&B Narrative Ballad',
     year: '2002',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Eight Dimensions" (2002)',
     detailedIntro:
       'Appearing on Jay Chou\'s 2002 album Eight Dimensions, Peninsula Ironbox blends breezy conversational rhythm with a warm R&B chorus.\n\nRight-hand figures dart between B♭4, G5, and E♭4 over syncopated E♭3–B♭3–D3 left-hand patterns across 85 bars.',
@@ -758,7 +758,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['B-major black keys', 'Crisp vs singing touch', 'Octave bass climax', 'Clean pedal'],
     eraOrStyle: 'Mandopop · Classical Chinese-Style Ballad',
     year: '2005',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "November\'s Chopin" (2005)',
     detailedIntro:
       'Combining Vincent Fang\'s classical imagery with Jay Chou\'s pentatonic lyricism, Hair Like Snow stands out on 2005\'s November\'s Chopin.\n\nCrisp opening chords on C♯4+D♯4+B4 spark a zither-like shimmer before sweeping across 137 measures.',
@@ -771,7 +771,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Even intro ostinato', 'Syncopated verse', 'Bass-line clarity', 'Nocturnal tone'],
     eraOrStyle: 'Mandopop · Classical-Crossover Hip-Hop Ballad',
     year: '2005',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "November\'s Chopin" (2005)',
     detailedIntro:
       'Opening Jay Chou\'s 2005 album November\'s Chopin, Nocturne pairs a haunting looped accompaniment with poetic rhythmic phrasing.\n\nRepeated A♭5 calls float above sweeping F2–C3–F3–A♭3 and E♭2–C3–E♭3–G3 left-hand arpeggios throughout 81 measures.',
@@ -784,7 +784,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['A-major sharps', 'R&B melodic turns', 'Wrist shifts', 'Dynamic arc'],
     eraOrStyle: 'Mandopop · R&B Slow Ballad',
     year: '2001',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Fantasy" (2001)',
     detailedIntro:
       'With lyrics by Vivian Hsu on Jay Chou\'s 2001 album Fantasy, Can\'t Speak captures shy longing through soaring melodic leaps.\n\nRight-hand phrases lift from C♯4+B4 toward C♯5 over descending A2, E2, and D2 bass octaves across 82 measures.',
@@ -797,7 +797,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['F-major Bb control', 'Tidal dynamics', 'Octave support', 'Gentle releases'],
     eraOrStyle: 'Mandopop · Dramatic Slow Ballad',
     year: '2004',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Common Jasmin Orange" (2004)',
     detailedIntro:
       'Released on Jay Chou\'s 2004 album Common Jasmin Orange, Stranded rises from quiet regret to a heart-wrenching vocal summit.\n\nOpening right-hand intervals descend gently from A4+C5 through G4+B♭4 to G4+A4 above broad A2 and B♭2 bass figures.',
@@ -810,7 +810,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Smooth legato', 'Balanced chorus', 'A-major chords', 'Atmospheric pedal'],
     eraOrStyle: 'Mandopop · Brit-Pop Influenced Ballad',
     year: '2012',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Opus 12" (2012)',
     detailedIntro:
       'Featured on Jay Chou\'s 2012 album Opus 12 with lyrics by Vincent Fang, Obviously pairs cool coastal atmosphere with symmetrical phrasing.\n\nTreble tones step gently from E5 to F♯5 before settling into C♯4+A4 chords over smooth D3 and C♯3 bass shifts.',
@@ -823,7 +823,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Clean picked intro', 'G-major F#', 'Rock-ballad pulse', 'Gentle ritardando'],
     eraOrStyle: 'Mandopop · Campus Rock Ballad',
     year: '2003',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Yeh Hui-Mei" (2003)',
     detailedIntro:
       'From Jay Chou\'s 2003 album Yeh Hui-Mei, Sunny Day sparks instant recognition with its clean, acoustic-guitar-inspired intro.\n\nRight-hand chimes bounce between E4+G4 and D5 while the left-hand bass steps smoothly down from G3 through F♯3 and E3 to C3.',
@@ -836,7 +836,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Retro R&B groove', 'Light rhythmic touch', 'Chorus legato', 'Ab-major agility'],
     eraOrStyle: 'Mandopop · Retro R&B Groove',
     year: '2001',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Fantasy" (2001)',
     detailedIntro:
       'One of the standout hits from Jay Chou\'s 2001 Fantasy, Love Before AD pairs Vincent Fang\'s ancient-world lyrics with buoyant R&B groove.\n\nRepeated E♭4 pulses open the right hand over bouncy A♭2–E♭3–A♭3 bass figures across 61 crisp measures.',
@@ -849,7 +849,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Buoyant staccato', 'E-major sharps', 'Short clean pedal', 'Playful accents'],
     eraOrStyle: 'Mandopop · Upbeat Campus Pop',
     year: '2007',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "On the Run" (2007)',
     detailedIntro:
       'Featured on Jay Chou\'s 2007 album On the Run with lyrics by Vincent Fang, Sweet sparkles with breezy campus charm.\n\nBright right-hand arches rise from E4 through B4 to E5 over buoyant E3 and A2+A3 accompaniment across 114 measures.',
@@ -862,7 +862,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['White-key clarity', 'Syncopated bounce', 'Phrase energy', 'Light pedal'],
     eraOrStyle: 'Mandopop · Breezy Campus Rock',
     year: '2001',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Fantasy" (2001)',
     detailedIntro:
       'With lyrics by Vivian Hsu on Jay Chou\'s 2001 album Fantasy, Simple Love radiates sunny optimism and effortless charm.\n\nClean right-hand intervals skip from G4 to D5 and E4+D5 over open C3–G3 and G2–G3 patterns across 106 measures.',
@@ -875,7 +875,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Db-major ergonomics', 'Verse-to-chorus swell', 'Octave bass', 'Pedal timing'],
     eraOrStyle: 'Mandopop · Emotional Ballad Rock',
     year: '2014',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Aiyo, Not Bad" (2014)',
     detailedIntro:
       'Self-written by Jay Chou for 2014\'s Aiyo, Not Bad, What Kind of Man turns raw regret into a sweeping 125-measure ballad.\n\nRight-hand phrases drift down F5–E♭5–D♭5 into warm E♭4+E♭5 intervals above a steady D♭3+A♭3 pulse.',
@@ -888,7 +888,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Pentatonic flow', 'C-major balance', 'Chorus legato', 'Arpeggio backing'],
     eraOrStyle: 'Mandopop · Wuxia Chinese-Style Ballad',
     year: '2012',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Opus 12" (2012)',
     detailedIntro:
       'Reuniting Jay Chou and Vincent Fang on 2012\'s Opus 12, Mundane Inn evokes a sweeping martial-arts romance in pentatonic colors.\n\nRight-hand lines rise from G4 and A4 to E5 before dipping to D4 over wide F3-to-E2 bass shifts across 101 measures.',
@@ -901,7 +901,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Long singing lines', 'Relaxed high register', 'Flowing left hand', 'Open pedal'],
     eraOrStyle: 'Mandopop · Healing Slow Ballad',
     year: '2008',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Capricorn" (2008)',
     detailedIntro:
       'Featured on Jay Chou\'s 2008 album Capricorn, Ocean of Flowers pairs island-folk warmth with expansive vocal contours.\n\nA gentle right-hand climb (A4–B4–C♯5–E5) floats above sweeping D2–A2–D3 and E2–B2–E3 broken chords across 81 bars.',
@@ -914,7 +914,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Slow stately pacing', 'Space & silence', 'Warm finger-pad tone', 'Gentle swell'],
     eraOrStyle: 'Mandopop · Historical Film Ballad',
     year: '2006',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Still Fantasy" / Film "Curse of the Golden Flower"',
     detailedIntro:
       'Serving as the closing theme to Curse of the Golden Flower on Jay Chou\'s 2006 Still Fantasy, Chrysanthemum Terrace evokes ancient grief.\n\nUnadorned C4–D4 steps bloom into gentle D4+F4 and D4+A4 chords over unhurried bass lines across 85 Adagio bars.',
@@ -927,7 +927,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Transparent intro', 'Gentle dynamics', 'Even broken chords', 'Clean pedaling'],
     eraOrStyle: 'Mandopop · Nostalgic Campus Ballad',
     year: '2007',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "On the Run" (2007)',
     detailedIntro:
       'Inspired by Jay Chou\'s own school days on 2007\'s On the Run, Dandelion\'s Promise drifts back to sunlit afternoons.\n\nA clear E4–G4–C5–E5–F5 arch climbs above wide F2–A3–C3–F3 left-hand arpeggios across 69 gentle measures.',
@@ -940,7 +940,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['D-major sharps', 'Fragile intro', 'Chorus support', 'Ritardando close'],
     eraOrStyle: 'Mandopop · Film Theme Piano Ballad',
     year: '2010',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "The Era" / Film "Ocean Heaven" (2010)',
     detailedIntro:
       'From Jay Chou\'s 2010 album The Era and the film Ocean Heaven, Said Goodbye unfolds as an intimate piano-led farewell.\n\nRight-hand phrases circle A4, D5, and C♯5 over flowing G2–D3–G3–B3 and F♯2–C♯3 arpeggios across 71 measures.',
@@ -953,7 +953,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['White-key clarity', 'Restrained intro', 'Harmonic minor colors', 'Emotional build'],
     eraOrStyle: 'Mandopop · Piano Heartbreak Ballad',
     year: '2008',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Capricorn" (2008)',
     detailedIntro:
       'Pairing Jay Chou\'s stark piano writing with Vincent Fang\'s lyrics on 2008\'s Capricorn, Where Is the Promised Happiness opens in quiet stillness.\n\nA steady pulse of repeated G4 notes hovers above rising F2+F3, G2+G3, and E2+E3 bass octaves for 121 bars.',
@@ -966,7 +966,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Bb-major flats', 'Free R&B phrasing', 'Verse-chorus shift', 'Colorful pedal'],
     eraOrStyle: 'Mandopop · Classic R&B Ballad',
     year: '2000',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Debut Album "Jay" (2000)',
     detailedIntro:
       'From Jay Chou\'s 2000 debut album Jay, Black Humor showcases bold early harmonic turns and soaring R&B lyricism.\n\nRight-hand D4+B♭4+D5 chords unwind into A4–B♭4–G4–B♭4 lines over B♭2+B♭3 and E♭2 bass octaves across 75 measures.',
@@ -979,7 +979,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['A-major sharps', 'Restrained verse tension', 'Ascending drive', 'Flexible wrist'],
     eraOrStyle: 'Mandopop · R&B Rock Ballad',
     year: '2000',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Debut Album "Jay" (2000)',
     detailedIntro:
       'Also from 2000\'s Jay with lyrics by Vivian Hsu, Tornado delivers urgent rhythmic drive and sweeping young energy.\n\nThe right hand winds briskly from E4 through C♯5 and D5 above steady A2+E3 and A3 pulses across 73 measures.',
@@ -992,7 +992,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['D-major sharps', 'Starry intro touch', 'High-register support', 'Lush arpeggios'],
     eraOrStyle: 'Mandopop · Sci-Fi Slow Ballad',
     year: '2005',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "No. 89757" (2005)',
     detailedIntro:
       'Closing JJ Lin\'s 2005 album No. 89757, A Thousand Years Later frames a futuristic tale of devotion in sweeping lyricism.\n\nRight-hand octaves plunge from D6 to D5 and rebound through F♯4+F♯5 to B5 over flowing D3–F♯2–C♯3 bass lines across 58 bars.',
@@ -1005,7 +1005,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Intimate verse touch', 'Breath & phrasing', 'Bass thickness', 'Clean pedal'],
     eraOrStyle: 'Mandopop · Heartbreak Slow Ballad',
     year: '2006',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Cao Cao" (2006)',
     detailedIntro:
       'Contrasting the title track of JJ Lin\'s 2006 album Cao Cao, What You Want Isn\'t Me speaks with quiet heartbreak.\n\nTender right-hand intervals—A4+B4, E4+C♯5, C♯4+B4—drift over steady A2–E3–A3–B3 and F♯2–C♯3 arpeggios across 67 bars.',
@@ -1018,7 +1018,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Eb-major flats', 'Unhurried intro', 'Octave bass build', 'Quiet ending'],
     eraOrStyle: 'Mandopop · Symphonic Piano Ballad',
     year: '2013',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Stories Untold" (2013)',
     detailedIntro:
       'Released on JJ Lin\'s 2013 album Stories Untold, Practice Love turns unspoken memory into a noble piano-driven tribute.\n\nRight-hand phrases curl gently through G4–A♭4–G4 into D4+F4 and D4+G4 above wide E♭2–G3–B♭2 arpeggios across 80 bars.',
@@ -1031,7 +1031,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['White-key flow', 'R&B phrasing', 'Warm bass waves', 'Clear pedal'],
     eraOrStyle: 'Mandopop · Early R&B Ballad',
     year: '2003',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Debut Album "Music Voyager" (2003)',
     detailedIntro:
       'With lyrics by Eric Lin on JJ Lin\'s 2003 debut Music Voyager, Freeze captures a youthful wish to hold onto a first encounter.\n\nRight-hand lines lift from E4 and G4 up to D5 and E5 above colorful left-hand shifts to A♯2+A♯3 across 144 bars.',
@@ -1044,7 +1044,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Gb-major black keys', 'Spacious opening', 'Full-arm climax', 'Rich legato'],
     eraOrStyle: 'Mandopop · Symphonic Piano Ballad',
     year: '2011',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Lost N Found" (2011)',
     detailedIntro:
       'Recorded in Prague with orchestra for his 2011 album Lost N Found, JJ Lin\'s Never Learn sweeps from lonely stillness to grand catharsis.\n\nA spare descending motif (B♭4–G♭4–E♭4) opens over wide black-key arpeggios across 58 dramatic measures.',
@@ -1057,7 +1057,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Light bounce', 'Simple syncopation', 'Clean white keys', 'Dynamic charm'],
     eraOrStyle: 'Mandopop · Sweet Pop Ballad',
     year: '2010 (orig. Cyndi Wang, 2003)',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "She Says" (2010; first sung 2003)',
     detailedIntro:
       'Written by JJ Lin for Cyndi Wang in 2003 and re-recorded on his 2010 album She Says, When You glows with everyday tenderness.\n\nWarm E4+C5 and C4+E4 intervals open the melody over friendly C3+G3 and D3+F3 accompaniment across 69 measures.',
@@ -1070,7 +1070,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['A-major sharps', 'Long breath arcs', 'Smooth wrist', 'Even backing'],
     eraOrStyle: 'Mandopop · Nostalgic Ballad',
     year: '2008',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Sixology" (2008)',
     detailedIntro:
       'From JJ Lin\'s 2008 album Sixology with lyrics by Hsing Tseng-Hua, I Still Miss Her pairs unadorned melody with lingering regret.\n\nRight-hand lines vault from C♯4 up to E5 and F♯5 before winding back through F♯4+C♯5 over F♯2–F♯3–A3 arpeggios.',
@@ -1083,7 +1083,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Crisp rock touch', 'Driving octave bass', 'Short pedal', 'Rhythmic grip'],
     eraOrStyle: 'Mandopop · Historical Pop Rock',
     year: '2006',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Cao Cao" (2006)',
     detailedIntro:
       'Title track of his 2006 album, JJ Lin\'s Cao Cao fuses Three Kingdoms drama with driving rock momentum.\n\nSharp upper phrases—E6, G6, F♯6, A6—drop abruptly to E4 above crisp E2–C3–D3–E3 left-hand fifths across 72 energetic measures.',
@@ -1096,7 +1096,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Db-major warmth', 'Wide lyrical leaps', 'Dynamic contrast', 'Smooth legato'],
     eraOrStyle: 'Mandopop · Healing Slow Ballad',
     year: '2010 (orig. Vivian Hsu, 2005)',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "She Says" (2010; first sung 2005)',
     detailedIntro:
       'Composed by JJ Lin with lyrics by Rui Ye for Vivian Hsu in 2005 and reimagined on his 2010 album She Says, Smiling Eyes radiates gentle resilience.\n\nRight-hand lines dip from D♭5 across an octave to D♭4 before warming into F4+C5 over D♭3 and C3 bass roots.',
@@ -1109,7 +1109,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Wide dynamic range', 'Arm-weight release', 'Phrase silence', 'C-major poise'],
     eraOrStyle: 'Mandopop · Classic Rock Ballad',
     year: '1993 (JJ live cover aired 2017)',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Orig. Zhao Chuan (1993, Jonathan Lee); JJ cover (2017)',
     detailedIntro:
       'How to Say I Love You was first recorded by Zhao Chuan in 1993 for the album Yue Ding, with words and music by Jonathan Lee.\n\nJJ Lin later sang it on the TV show Sound of My Dream. This piano version runs 59 bars, with the right hand ranging from C4 to C6 and dynamics climbing from mp to ff.',
@@ -1122,7 +1122,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Velvet black-key tone', 'Harmonic listening', 'Measured climax', 'Smooth pedal'],
     eraOrStyle: 'Mandopop · Philosophical Piano Ballad',
     year: '2014',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Genesis" (2014)',
     detailedIntro:
       'Sheng Sheng is a JJ Lin song from the album New Earth (GENESIS).\n\nThe piano version runs 62 bars at a slow tempo with more than five notes per beat. The right hand reaches C7 and the left hand starts low on D♭2, so the keyboard range is wide.',
@@ -1135,7 +1135,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['B-major hand shape', 'Luminous treble', 'Flowing left hand', 'Clean pedal'],
     eraOrStyle: 'Mandopop · Uplifting Slow Ballad',
     year: '2003',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Debut Album "Music Voyager" (2003)',
     detailedIntro:
       'Wings is a ballad from JJ Lin\'s 2003 album Le Xing Zhe.\n\nIn this piano version the right hand opens on F♯4, followed by a D♯4+B4 double note. The left hand starts on a deep B1 and leaps to B3, and the range stretches from B1 to C♯7.',
@@ -1148,7 +1148,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Eb-major flats', 'Restrained tension', 'Heavy chordal chorus', 'Syncopated holds'],
     eraOrStyle: 'Mandopop · Dramatic Piano Ballad',
     year: '2009',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Hundred Days" (2009)',
     detailedIntro:
       'Back to Back Hug is a JJ Lin song from his 2009 album 100 Days.\n\nThe right hand opens by repeating E♭4 with E♭5 octaves, while the left hand starts on deep C2 and G2 notes. The piece runs 63 bars from B♭1 to A♭6.',
@@ -1161,7 +1161,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['G-major clarity', 'Singing intro', 'Arm-weight swells', 'Soft fade'],
     eraOrStyle: 'Mandopop · Classic Piano Ballad',
     year: '2010 (orig. A-Mei, 2001)',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "She Says" (2010; first sung 2001)',
     detailedIntro:
       'Remember was first sung by A-Mei in 2001, and JJ Lin\'s 2010 version appears on his album She Says.\n\nThe right hand opens on G4 and circles E4 and F♯4 before reaching A4. The left hand opens with a wide span from E2 to B3. It runs 71 bars, nearly five minutes.',
@@ -1174,10 +1174,10 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Playful R&B bounce', 'Light accompaniment', 'Short pedal', 'Cheerful phrasing'],
     eraOrStyle: 'Mandopop · Upbeat Everyday Pop',
     year: '2004',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Haven / River South" (2004)',
     detailedIntro:
-      'Soy Milk & Youtiao is a track from JJ Lin\'s 2004 album Second Paradise, which was released in mainland China as Jiangnan.\n\nThe right hand leaps from D4 to D5 at the start over left-hand D2 and E2 bass notes. The piece runs 91 bars, with dynamics ranging from pp to f.',
+      'Soy Milk & Youtiao is a track from JJ Lin\'s 2004 album Second Paradise, which was released in some editions under the title Jiangnan.\n\nThe right hand leaps from D4 to D5 at the start over left-hand D2 and E2 bass notes. The piece runs 91 bars, with dynamics ranging from pp to f.',
     practiceTips: [
       'Repeat the opening D5 notes slowly, giving each one the same weight, then continue to B4 and A4.',
       'Dynamics fall as low as pp over 91 bars. Find the quietest passage and rehearse it alone until the volume is steady.',
@@ -1187,7 +1187,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['D-major sharps', 'Quiet space', 'High-register ease', 'Octave grounding'],
     eraOrStyle: 'Mandopop · Grand Piano Ballad',
     year: '2011',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Lost N Found" (2011)',
     detailedIntro:
       'Those Were the Days is a JJ Lin song from the 2011 album Lost N Found.\n\nThe right hand starts with B4, B4, then drops to D4 and leaps to F♯5. The left hand begins on G2, then moves to F♯2 and C♯3, so the bass keeps changing direction. It runs 66 bars from D2 to D6.',
@@ -1200,7 +1200,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['B-major black keys', 'Midnight whisper', 'Wrist transfer', 'Subtle pedal'],
     eraOrStyle: 'Mandopop · Intimate Slow Ballad',
     year: '2008',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Don\'t Want to Let Go" / Film "Fashion" (2008)',
     detailedIntro:
       'Don\'t Want to Talk is an Eason Chan song from his 2008 album Don\'t Want to Let Go, with words and music by Xiao Ke.\n\nThe piano version opens with the right hand repeating D♯3 eight times, over repeated B2 in the left hand, like a low murmur. It runs 77 bars from F♯1 to E6.',
@@ -1213,10 +1213,10 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Ab-major flats', 'Restrained tone', 'Subtle chorus lift', 'Clean pedal'],
     eraOrStyle: 'Mandopop · Iconic Piano Ballad',
     year: '2003 (Cantonese orig. 2002)',
-    originalLang: 'Mandarin Chinese (Cantonese: "Next Year Today")',
-    catalogOpus: 'Album "Black · White · Gray" (2003)',
+    originalLang: 'Chinese (Mandarin)',
+    catalogOpus: 'Album "Black, White & Grey" (2003)',
     detailedIntro:
-      'Ten Years is a song from Eason Chan\'s 2003 album Black, White, Grey, with music by Chen Xiaoxia and words by Lin Xi.\n\nIt is adapted from his 2002 Cantonese original, Ming Nian Jin Ri. The right hand opens on E♭4 and falls to A♭3, C4 and F3. It runs 102 bars at roughly three notes per beat.',
+      'Ten Years is a song from Eason Chan\'s 2003 album Black, White & Grey, with music by Chen Xiaoxia and words by Lin Xi.\n\nIt is adapted from his 2002 Cantonese original, Ming Nian Jin Ri. The right hand opens on E♭4 and falls to A♭3, C4 and F3. It runs 102 bars at roughly three notes per beat.',
     practiceTips: [
       'Shape the opening right-hand E♭4, E♭4, A♭3, C4, F3 as one falling phrase before adding the left-hand A♭2 and E♭3.',
       'With only about 3.4 notes per beat over 102 bars, let each long note ring its full value before moving on.',
@@ -1239,10 +1239,10 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Long-phrase breath', 'F-major Bb', 'Compact chorus shifts', 'Rolling accompaniment'],
     eraOrStyle: 'Mandopop · Long-Phrase Narrative Ballad',
     year: '2007 (Cantonese orig. 2006)',
-    originalLang: 'Mandarin Chinese (Cantonese: "Under Mount Fuji")',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Admit It" (2007)',
     detailedIntro:
-      'Love Transfer is a Mandarin song on Eason Chan\'s 2007 album Ren Le Ba, with music by Christopher Chak and words by Lin Xi.\n\nIt is the Mandarin counterpart of the 2006 Cantonese song Under Mount Fuji. The right hand begins high on F6 and F7 and descends to C5, over wide left-hand arpeggios from D2.',
+      'Love Transfer is a Mandarin song on Eason Chan\'s 2007 album Admit It (Ren Le Ba), with music by Christopher Chak and words by Lin Xi.\n\nIt is the Mandarin counterpart of the 2006 Cantonese song Under Mount Fuji. The right hand begins high on F6 and F7 and descends to C5, over wide left-hand arpeggios from D2.',
     practiceTips: [
       'The opening right hand falls from F7 through E7 to F5, E5, D5 and C5. Practise it in two halves and keep F6 and F7 light.',
       'Left-hand arpeggios on D2, A2, D3, A3 form the base. Count each note\'s length slowly before adding the right hand.',
@@ -1252,7 +1252,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['Gb-major black keys', 'Extended-chord voicing', 'Subtle shading', 'Soft touch'],
     eraOrStyle: 'Mandopop · Jazz-Tinged Healing Ballad',
     year: '2014',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Rice & Shine" (2014, composed by JJ Lin)',
     detailedIntro:
       'Cloudy Day Happiness is a song from Eason Chan\'s 2014 album Rice & Shine, with music by JJ Lin and words by Yi Jiayang.\n\nThe piano version is dense at about seven notes per beat over 69 bars. The right hand opens with G♭4+B♭4 double notes and the left hand pairs G♭2 with B♭3.',
@@ -1265,7 +1265,7 @@ export const SONG_META_EN_CORE: SongEnglishSourceMap = {
     techniqueFocus: ['F-major Bb', 'Dynamic headroom', 'Taut chorus rhythm', 'Octave finale'],
     eraOrStyle: 'Mandopop · Grand Cathartic Ballad',
     year: '2014',
-    originalLang: 'Mandarin Chinese',
+    originalLang: 'Chinese (Mandarin)',
     catalogOpus: 'Album "Rice & Shine" (2014, composed by JJ Lin)',
     detailedIntro:
       'It\'s Okay is a song from Eason Chan\'s 2014 album Rice & Shine, with music by JJ Lin and words by Lin Yifeng.\n\nThe piano version runs 76 bars at about six and a half notes per beat. The right hand alternates C4 with A4 double notes, and the left hand rocks between F and C octave and bass notes.',

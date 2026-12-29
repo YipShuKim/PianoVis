@@ -107,7 +107,7 @@ export const LOCALE_DE: LocalePack = {
       viewAll: 'Alle anzeigen',
       addFavorite: 'Zu Favoriten hinzufügen',
       removeFavorite: 'Aus Favoriten entfernen',
-      favoritesEmpty: 'Tippe auf das Herz neben einem Stück, um es hier zu speichern.',
+      favoritesEmpty: 'Tippen Sie auf das Herz neben einem Stück, um es hier zu speichern.',
       searchFavorites: 'Titel oder Interpret',
       composerSongs: 'Werke dieses Künstlers',
       backToInfo: 'Zurück zu den Details',
@@ -263,7 +263,7 @@ export const LOCALE_DE: LocalePack = {
       audioUnlockHint: 'Klicken, um Ton zu aktivieren und abzuspielen',
       stage3dUnavailable: (instrument) => `3D-Bühne (${instrument}) nicht verfügbar`,
       webglErrorBody:
-        'WebGL-Rendering konnte in diesem Browser nicht gestartet werden. Bitte prüfe die Einstellungen zur Hardwarebeschleunigung oder lade die Seite neu.',
+        'WebGL-Rendering konnte in diesem Browser nicht gestartet werden. Bitte prüfen Sie die Einstellungen zur Hardwarebeschleunigung oder laden Sie die Seite neu.',
       restoringContext: '3D-Renderkontext wird wiederhergestellt…',
       stageAriaPiano: '3D-Klavierbühne',
       stageAriaViolin: '3D-Violinbühne',
@@ -376,7 +376,7 @@ export const LOCALE_DE: LocalePack = {
       locateCurrent: 'Aktuell',
       locateCurrentTitle: 'Zum aktuellen Titel scrollen',
       emptyList: 'Wiedergabeliste ist leer',
-      emptyMatch: 'Keine Titel entsprechen deinem Filter',
+      emptyMatch: 'Keine Titel entsprechen Ihrem Filter',
       filteredCount: (shown, total) => `${shown} / ${total} Treffer`,
       jumpNextBtn: 'Als Nächstes spielen',
       importedTag: 'Lokal',
@@ -393,14 +393,14 @@ export const LOCALE_DE: LocalePack = {
         { value: 'concert', label: 'Konzert' },
       ],
       sectionStage: '3D-Bühne & Kamera',
-      waterfallOnlyBadge: 'Wasserfallansicht',
+      waterfallOnlyBadge: 'Notenfall-Ansicht',
       cameraLabel: 'Kameravoreinstellung',
       cameraResetBtn: 'Ansicht zurücksetzen',
       cameraResetHint:
         'Auf die aktive Voreinstellung oder „Ansicht zurücksetzen“ klicken, um den Kamerawinkel wiederherzustellen',
       handsLabel: 'Halbtransparente Hände',
       handsDesc: 'Gelenkige 3D-Hände folgen Fingersatz und Handkreuzungen',
-      fallRate: 'Wasserfall-Geschwindigkeit',
+      fallRate: 'Notenfall-Geschwindigkeit',
       sectionPerformance: 'Anzeige & Leistung',
       frameRateLabel: 'Bildwiederholrate',
       frameRateNativeOption: 'Nativ',
@@ -411,13 +411,13 @@ export const LOCALE_DE: LocalePack = {
       sectionKeyLabels: 'Tastenbeschriftung',
       sectionBadge: 'Notenhinweis-Einblendung',
       badgeHint:
-        'Beschriftungen zwischen Wasserfall-Noten, Fingerspitzen und Notenblatt synchronisieren',
+        'Beschriftungen zwischen Notenfall-Noten, Fingerspitzen und Notenblatt synchronisieren',
       dynamicsLabel: 'Dynamik-Markierungen',
       dynamicsDesc: 'Tastenleuchten und Wellen reagieren auf die Anschlagstärke (pp–ff)',
       pedalDesc: 'Haltepedal-Ereignisse anwenden und visualisieren',
       showLyricsBarLabel: 'Solfège-Leiste',
       showLyricsBarDesc:
-        'Nach Phrasen gruppierte Melodie-Solfège-Leiste anzeigen (Wasserfallansicht)',
+        'Nach Phrasen gruppierte Melodie-Solfège-Leiste anzeigen (Notenfall-Ansicht)',
       sectionVocalLyrics: 'Solfège & Gesangshilfe',
       solfegeSystemLabel: 'Solfège-System',
       fixedDoOption: 'Absolutes Do',
@@ -438,7 +438,7 @@ export const LOCALE_DE: LocalePack = {
       keyboardGuideSummary: 'A–L · Leertaste · R · Umschalt · Esc',
       keyboardGuideAria: 'Zuordnung von Computertastatur zu Klaviertasten',
       keyboardGuideNote:
-        'Spiele mit A–L / ; (weiße Tasten) und W E T Y U O P (schwarze Tasten) oder klicke / wische über die 3D-Tasten.',
+        'Spielen Sie mit A–L / ; (weiße Tasten) und W E T Y U O P (schwarze Tasten) oder klicken / wischen Sie über die 3D-Tasten.',
       shortcutPlayPause: 'Abspielen / Pause',
       shortcutRestart: 'Stück neu starten',
       shortcutPedal: 'Haltepedal halten',
@@ -457,7 +457,7 @@ export const LOCALE_DE: LocalePack = {
       ],
       keyLabelChoices: [
         { value: 'none', label: 'Aus' },
-        { value: 'note', label: 'Note (C4)' },
+        { value: 'note', label: 'Tonhöhe (C4)' },
         { value: 'solfege', label: 'Solfège' },
       ],
       cameraChoices: [
@@ -744,7 +744,7 @@ export const LOCALE_DE: LocalePack = {
         },
         {
           value: 'first-person',
-          label: 'POV',
+          label: '1. Person',
           title: 'Sitzende Spielerperspektive des Schlagzeugers (2)',
         },
         {
@@ -774,7 +774,7 @@ export const LOCALE_DE: LocalePack = {
       backingToggleMuteTitle: 'Klicken, um die Begleitspur stummzuschalten',
       backingToggleEnableTitle: 'Klicken, um die Begleitspur zu aktivieren',
       backingEnabled: 'Begleitspur aktivieren',
-      backingEnabledDesc: 'Quellgleiche Begleitspur taktsynchron auf derselben Audio-Uhr abspielen',
+      backingEnabledDesc: 'Original-Begleitspur exakt synchron zum Schlagzeug abspielen',
       backingVolume: 'Begleitlautstärke',
       pureDrumHint: 'Dieses Stück ist eine reine Solo-Schlagzeugspur',
       accentTag: 'Akzent >',
@@ -829,7 +829,7 @@ export const LOCALE_DE: LocalePack = {
       guitarGroupTitle: 'Gitarren-Repertoire (361 · 6 Quellen)',
       drumsGroupTitle: 'Schlagzeug-Repertoire (83 · 5 Quellen)',
       drumsGroupNote:
-        '51 mit quellgleicher Begleitspur, 14 menschliche Einspielungen, 18 CC0-Etüden',
+        '51 mit Original-Begleitspur, 14 Live-Einspielungen, 18 CC0-Etüden',
       songCountChip: (count) => `${count}`,
       audioDescs: {
         salamander: 'Klavier-Samples · Alexander Holm',

@@ -8,7 +8,7 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "English Traditional Air · Clementi Lesson 20",
-    "year": "18th Century",
+    "year": "18th century",
     "originalLang": "English",
     "catalogOpus": "Clementi Method, Lesson 20",
     "detailedIntro": "Air 'Fal lal la' (Clementi Lesson 20) is a cheerful traditional English air filled with playful 2/4 energy.\n\nIn G major, its jaunty right-hand tune pairs cleanly with a light, rhythmic left-hand accompaniment.",
@@ -40,8 +40,8 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "Baroque Italian School · Clementi Lesson 6",
-    "year": "Late 17th Century",
-    "originalLang": "Italian / German",
+    "year": "Late 17th century",
+    "originalLang": "German / Italian",
     "catalogOpus": "Clementi Method, Lesson 6",
     "detailedIntro": "This Allegro in C major by Italian Baroque master Arcangelo Corelli was selected by Clementi for Lesson 6, offering brisk, string-like vitality.\n\nIn C major and 4/4 time, sequential right-hand patterns interlock cleanly with a clear Baroque bass.",
     "practiceTips": [
@@ -56,7 +56,7 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "English Traditional Carol · Beginner",
-    "year": "18th Century",
+    "year": "18th century",
     "originalLang": "English",
     "catalogOpus": "Traditional Carol Piano Arrangement",
     "detailedIntro": "The First Noel is a beloved traditional English carol from Cornwall, famed for its warm, rising triple-meter melody.\n\nArranged in D major and 3/4 time, its hymn-like four-part texture lets beginners produce a rich, resonant choral sound.",
@@ -88,7 +88,7 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "Baroque Pedagogy · Clementi Lesson 4",
-    "year": "18th Century",
+    "year": "18th century",
     "originalLang": "English / German",
     "catalogOpus": "Clementi Method, Lesson 4",
     "detailedIntro": "This Baroque Air in C major by Handel, featured as Lesson 4 in Clementi's piano method, is admired for its noble triple-meter lines and clear two-voice dialogue.\n\nIn C major and 3/4 time, both hands sing independently, offering an ideal introduction to Baroque phrasing.",
@@ -104,7 +104,7 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "Baroque Pedagogy · Clementi Lesson 8",
-    "year": "18th Century",
+    "year": "18th century",
     "originalLang": "English / German",
     "catalogOpus": "Clementi Method, Lesson 8",
     "detailedIntro": "Handel's Air in F major (Lesson 8 in Clementi's method) is written in crisp 2/4 time, showcasing Baroque clarity and grace.\n\nIn F major, flowing right-hand eighth-note phrases are balanced by a clean, supportive bass line.",
@@ -120,7 +120,7 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "Baroque March · Clementi Lesson 9",
-    "year": "18th Century",
+    "year": "18th century",
     "originalLang": "English / German",
     "catalogOpus": "Clementi Method, Lesson 9",
     "detailedIntro": "Handel's March in F major (Clementi Lesson 9) rings with festive Baroque fanfare and steady processional energy.\n\nIn F major and 4/4 time, crisp right-hand dotted figures and triadic lines stride over a firm quarter-note bass.",
@@ -136,7 +136,7 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "Baroque Minuet · Clementi Lesson 26",
-    "year": "18th Century",
+    "year": "18th century",
     "originalLang": "English / German",
     "catalogOpus": "Clementi Method, Lesson 26",
     "detailedIntro": "Handel's Minuet in G major (Clementi Lesson 26) uses a nimble 3/8 meter for light, flowing Baroque dance phrasing.\n\nIn G major, lively right-hand eighth- and sixteenth-note patterns build finger agility for advancing beginners.",
@@ -152,7 +152,7 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "Classical Adagio · Clementi Lesson 27",
-    "year": "18th Century",
+    "year": "18th century",
     "originalLang": "German",
     "catalogOpus": "Clementi Method, Lesson 27",
     "detailedIntro": "Joseph Haydn's Adagio in G major (Clementi Lesson 27) showcases the serene, unhurried beauty of Classical slow-movement writing.\n\nSet in G major and 2/2 time, its broad, singing phrases are ideal for practicing slow tone control and voice balance.",
@@ -216,7 +216,7 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "Classical Minuet · Clementi Lesson 13",
-    "year": "18th Century",
+    "year": "18th century",
     "originalLang": "German",
     "catalogOpus": "Clementi Method, Lesson 13",
     "detailedIntro": "Featured in Lesson 13 of Clementi's piano method, this Mozart Minuet in F major combines crystal-clear classical poise with singing lyricism.\n\nIn F major and 3/4 time, delicate right-hand phrases glide over a clean, supportive bass.",
@@ -264,7 +264,7 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "American Nursery Rhyme · Beginner",
-    "year": "Early 20th Century",
+    "year": "Early 20th century",
     "originalLang": "English",
     "catalogOpus": "Traditional Nursery Rhyme",
     "detailedIntro": "Old MacDonald Had a Farm is one of the English-speaking world's most famous cumulative nursery songs, full of playful barnyard spirit.\n\nWritten in C major and 4/4 time, its pentatonic melody is easy to memorize and sight-read.",
@@ -280,7 +280,7 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "Classical Pedagogy · Clementi Lesson 23",
-    "year": "Late 18th Century",
+    "year": "Late 18th century",
     "originalLang": "German",
     "catalogOpus": "Clementi Method, Lesson 23",
     "detailedIntro": "Written by Haydn's pupil Ignaz Pleyel, this Theme in G major (Clementi Lesson 23) offers an approachable melody with balanced Classical symmetry.\n\nIn G major and 2/4 time, it helps beginners practice clean phrasing and light two-hand balance.",
@@ -312,7 +312,7 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "English Traditional Ballad · Beginner",
-    "year": "17th Century",
+    "year": "17th century",
     "originalLang": "English",
     "catalogOpus": "Traditional English Ballad Arrangement",
     "detailedIntro": "Scarborough Fair is a traditional English ballad from Yorkshire, renowned for its haunting modal melody.\n\nArranged in 3/4 time in A minor / Dorian color, the left hand weaves flowing broken chords beneath a lyrical right-hand song line.",
@@ -328,7 +328,7 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "American Spiritual · Beginner",
-    "year": "19th Century",
+    "year": "19th century",
     "originalLang": "English",
     "catalogOpus": "Traditional Spiritual",
     "detailedIntro": "Swing Low, Sweet Chariot is one of the most iconic 19th-century African-American spirituals, celebrated for its warm pentatonic melody.\n\nSet in F major and 2/4 time, its gentle syncopations and soulful phrasing make it ideal for expressive legato practice.",
@@ -344,7 +344,7 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "French Classical Air · Clementi Lesson 19",
-    "year": "18th Century",
+    "year": "18th century",
     "originalLang": "French",
     "catalogOpus": "Clementi Method, Lesson 19",
     "detailedIntro": "Triste raison (Clementi Lesson 19) is a graceful French air whose gentle triple-meter melody carries a touch of bittersweet charm.\n\nIn G major and 3/4 time, a lyrical right-hand tune is supported by transparent left-hand thirds and sixths.",
@@ -360,7 +360,7 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "Nordic Swedish Folk · Triple Meter",
-    "year": "19th Century",
+    "year": "19th century",
     "originalLang": "Swedish",
     "catalogOpus": "Traditional Swedish Folk Arrangement",
     "detailedIntro": "Tryggare kan ingen vara (Children of the Heavenly Father) is a beloved 19th-century Swedish folk hymn known for its serene Nordic triple-meter tune.\n\nIn D major and 3/4 time, eight compact bars of warm four-part harmony offer ideal practice in quiet legato voicing.",
@@ -456,7 +456,7 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "Northumbrian Folk · 6/8 Meter",
-    "year": "19th Century",
+    "year": "19th century",
     "originalLang": "English",
     "catalogOpus": "Traditional English Folk Arrangement",
     "detailedIntro": "The Water of Tyne is a traditional Northumbrian folk song from northeastern England, telling of longing across the river.\n\nSet in D major and 6/8 time, its gentle compound-meter sway evokes calmly flowing water.",
@@ -472,7 +472,7 @@ export const SONG_META_EN_PD_BEGINNER_WORLD: SongEnglishSourceMap = {
       "Folk and classical articulation"
     ],
     "eraOrStyle": "American Folk March · Beginner",
-    "year": "18th Century",
+    "year": "18th century",
     "originalLang": "English",
     "catalogOpus": "Traditional March Arrangement",
     "detailedIntro": "Yankee Doodle is an 18th-century American folk march famous for its brisk, humorous tune.\n\nSet in G major and 4/4 time, it pairs a lively right-hand melody with crisp left-hand march accents.",

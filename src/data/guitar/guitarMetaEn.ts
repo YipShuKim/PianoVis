@@ -301,7 +301,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gcl-bach-bwv1000-fuga": {
-    "detailedIntroEn": "Sourced from the CC0 PDMX corpus, Bach’s Fugue in G Minor, BWV 1000 enriches the celebrated solo violin fugue BWV 1001 with fuller lute bass counterpoint. Its iconic repeated-note subject builds relentlessly through sweeping sequences and towering chords to an unforgettable summit of Baroque polyphony.",
+    "detailedIntroEn": "Bach’s Fugue in G Minor, BWV 1000 enriches the celebrated solo violin fugue BWV 1001 with fuller lute bass counterpoint. Its iconic repeated-note subject builds relentlessly through sweeping sequences and towering chords to an unforgettable summit of Baroque polyphony.",
     "practiceTipsEn": [
       "Give the repeated-note subject clear rhythmic momentum and subtle directional crescendo instead of hammering mechanically.",
       "Release shoulder and left-thumb tension between dense chordal peaks to preserve transparent, resonant voicing.",
@@ -773,7 +773,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gcl-scarlatti-k77": {
-    "detailedIntroEn": "Sourced from the CC0 PDMX corpus, Domenico Scarlatti’s Minuetto from Sonata K. 77 brings Iberian harpsichord sparkle vibrantly onto six strings. Nimble 3/8 phrasing and crisp Baroque counterpoint feel effortlessly native to the guitar.",
+    "detailedIntroEn": "Domenico Scarlatti’s Minuetto from Sonata K. 77 brings Iberian harpsichord sparkle vibrantly onto six strings. Nimble 3/8 phrasing and crisp Baroque counterpoint feel effortlessly native to the guitar.",
     "practiceTipsEn": [
       "Favor crisp, articulated Baroque clarity rather than heavy Romantic legato across the agile voices.",
       "Feel a breezy 3/8 dance pulse while letting contrasting phrases answer each other playfully.",
@@ -781,7 +781,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gcl-scarlatti-k11": {
-    "detailedIntroEn": "Long championed by concert guitarists, Scarlatti’s Sonata K. 11 (L. 352) marries crisp Baroque imitation with unmistakable Spanish guitar swagger. Over two hundred brisk chords and darting scales radiate razor-sharp wit and vitality.",
+    "detailedIntroEn": "Long championed by concert guitarists in E minor (transposed from its original C minor), Scarlatti’s Sonata K. 11 (L. 352) marries crisp Baroque imitation with unmistakable Spanish guitar swagger. Over two hundred brisk chords and darting scales radiate razor-sharp wit and vitality.",
     "practiceTipsEn": [
       "Align both hands cleanly below tempo on syncopated sequences before accelerating to Allegro sparkle.",
       "Pluck slightly nearer the bridge for bright, harpsichord-inspired transient crispness.",
@@ -1597,7 +1597,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gbg-bach-minuet-g": {
-    "detailedIntroEn": "Immortalized in the Notebook for Anna Magdalena Bach, this beloved G major Minuet (now attributed to Christian Petzold) shines on solo guitar. Sourced from CC0 open notation, fifty-two crisp two-voice counterpoints capture authentic Baroque courtly grace.",
+    "detailedIntroEn": "Immortalized in the Notebook for Anna Magdalena Bach, this beloved G major Minuet (now attributed to Christian Petzold) shines on solo guitar. Fifty-two crisp two-voice counterpoints capture authentic Baroque courtly grace.",
     "practiceTipsEn": [
       "Practice soprano and bass lines independently so both Baroque voices speak as equal partners.",
       "Give beat one poised elegance while keeping beats two and three light and articulated.",
@@ -1605,7 +1605,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gbg-bach-minuet-em": {
-    "detailedIntroEn": "This CC0 solo guitar setting transposes classic Baroque minuet counterpoint into the guitar's resonant home key of E minor. Sixty-seven poised double-stops flow across open-string warmth with quiet, contemplative grace.",
+    "detailedIntroEn": "This solo guitar setting transposes classic Baroque minuet counterpoint into the guitar's resonant home key of E minor. Sixty-seven poised double-stops flow across open-string warmth with quiet, contemplative grace.",
     "practiceTipsEn": [
       "Track contrary motion between bass and treble lines to bring Baroque dialogue vividly alive.",
       "Bridge subtle left-hand shifts with ringing open E and B tones for uninterrupted legato.",
@@ -1613,7 +1613,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gbg-beethoven-russian-folk": {
-    "detailedIntroEn": "From Beethoven's spirited late folk-song arrangements, this CC0 solo guitar score sparks with rustic G major 2/4 vitality. Forty-eight tidy double-stops and light triads make it an energetic, quickly learned staple.",
+    "detailedIntroEn": "From Beethoven's spirited late folk-song arrangements, this solo guitar arrangement sparks with rustic G major 2/4 vitality. Forty-eight tidy double-stops and light triads make it an energetic, quickly learned staple.",
     "practiceTipsEn": [
       "Anchor downbeats with cheerful stomp-like poise and keep offbeats nimble and airy.",
       "Boost dynamic contrast on repeated phrases to evoke lively village ensemble playing.",
@@ -2037,7 +2037,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gmp-eva-fly-me-to-the-moon": {
-    "detailedIntroEn": "Bart Howard’s 1954 jazz standard gained a passionate new generation of fans as the iconic ending theme of Neon Genesis Evangelion (1995). Sourced from an authentic jazz-guitar MusicXML tab in C major, this arrangement features 467 notes and 86 lush chords—over 60 of them four- to six-note voicings—for glowing midnight sophistication.",
+    "detailedIntroEn": "Bart Howard’s 1954 jazz standard gained a passionate new generation of fans as the iconic ending theme of Neon Genesis Evangelion (1995). Arranged as an authentic jazz-guitar chart in C major, this arrangement features 467 notes and 86 lush chords—over 60 of them four- to six-note voicings—for glowing midnight sophistication.",
     "practiceTipsEn": [
       "Drill the recurring ii–V–I jazz chord grips smoothly using shared pivot fingers to avoid audible position gaps.",
       "Tilt the right hand slightly to voice the top melodic note brightly above dense four- and five-note extensions.",
@@ -2045,7 +2045,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gmp-eva-komm-susser-tod": {
-    "detailedIntroEn": "Shiro Sagisu’s hauntingly bittersweet anthem from The End of Evangelion (1997) juxtaposes sunlit C major chord progressions against poignant emotional surrender. Sourced from an authentic fingerstyle MusicXML arrangement, its 978 notes and 212 chords steadily swell from whispered solitude into a towering, hymn-like refrain.",
+    "detailedIntroEn": "Shiro Sagisu’s hauntingly bittersweet anthem from The End of Evangelion (1997) juxtaposes sunlit C major chord progressions against poignant emotional surrender. Arranged as a complete solo fingerstyle edition, its 978 notes and 212 chords steadily swell from whispered solitude into a towering, hymn-like refrain.",
     "practiceTipsEn": [
       "Pace dynamics patiently across the extended structure—keep early verses intimate so the soaring finale hits with genuine weight.",
       "Anchor steady bass roots through the broad 4/4 pulse to avoid rushing during the emotional chorus build.",
@@ -2053,7 +2053,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gmp-sakamoto-merry-christmas": {
-    "detailedIntroEn": "Ryuichi Sakamoto’s transcendent 1983 film theme fuses delicate Japanese pentatonicism with luminous Western minimalist harmony. This authentic fingerstyle MusicXML arrangement spans five full minutes in A minor, weaving 1,323 notes and 386 rich chords—up to five voices wide—into a crystalline meditation of snow-dusted warmth and longing.",
+    "detailedIntroEn": "Ryuichi Sakamoto’s transcendent 1983 film theme fuses delicate Japanese pentatonicism with luminous Western minimalist harmony. This authentic fingerstyle arrangement spans five full minutes in A minor, weaving 1,323 notes and 386 rich chords—up to five voices wide—into a crystalline meditation of snow-dusted warmth and longing.",
     "practiceTipsEn": [
       "Refresh recurring melodic cycles by gradually migrating right-hand plucking color between glassy near-bridge and warm tasto positions.",
       "Strike the iconic syncopated pentatonic motif cleanly with controlled lightness so notes glisten like falling snow.",
@@ -2061,7 +2061,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gmp-angel-beats-brave-song": {
-    "detailedIntroEn": "Jun Maeda’s stirring 2010 ending anthem for Angel Beats! surges brilliantly on solo guitar. Sourced from a complete fingerstyle MusicXML score in lush E-flat major, its 1,545 notes and 291 chords—including 34 soaring six-string grips—deliver sweeping harmonic breadth and heartfelt anime-ballad catharsis.",
+    "detailedIntroEn": "Jun Maeda’s stirring 2010 ending anthem for Angel Beats! surges brilliantly on solo guitar. Arranged as a complete fingerstyle edition in lush E-flat major, its 1,545 notes and 291 chords—including 34 soaring six-string grips—deliver sweeping harmonic breadth and heartfelt anime-ballad catharsis.",
     "practiceTipsEn": [
       "Build endurance on E-flat major closed-chord shapes with brief hand-release checks between sections to prevent tension.",
       "Anchor a smooth right-hand wrist motion when shifting between six-note chorus sweeps and delicate arpeggiated bridges.",
@@ -2069,7 +2069,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gmp-kanon-last-regrets": {
-    "detailedIntroEn": "Jun Maeda’s snow-kissed theme for the 1999 visual novel Kanon endures as a staple of acoustic anime fingerstyle. Taken from an authentic MusicXML tab in sparkling D major, its 821 notes and 197 chords pair ringing open strings with tender bass motion to evoke crisp winter nostalgia.",
+    "detailedIntroEn": "Jun Maeda’s snow-kissed theme for the 1999 visual novel Kanon endures as a staple of acoustic anime fingerstyle. Transcribed as a solo fingerstyle tab in sparkling D major, its 821 notes and 197 chords pair ringing open strings with tender bass motion to evoke crisp winter nostalgia.",
     "practiceTipsEn": [
       "Let D major’s resonant open D and A strings ring freely underneath upper-neck shifts for continuous warmth.",
       "Accent syncopated melody entries delicately while keeping inner arpeggios glassy and translucent.",
@@ -2077,7 +2077,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gmp-little-busters-song-friends": {
-    "detailedIntroEn": "From the 2007 visual novel Little Busters!, Jun Maeda’s Song for Friends stands out for its poignant, gently lopsided 7/8 pulse. Sourced from a genuine fingerstyle MusicXML arrangement in warm D major, its 798 notes and 184 chords (up to full six-string voicings) radiate sunlit camaraderie and tender farewell.",
+    "detailedIntroEn": "From the 2007 visual novel Little Busters!, Jun Maeda’s Song for Friends stands out for its poignant, gently lopsided 7/8 pulse. Transcribed as a genuine fingerstyle arrangement in warm D major, its 798 notes and 184 chords (up to full six-string voicings) radiate sunlit camaraderie and tender farewell.",
     "practiceTipsEn": [
       "Sing through the 7/8 bars slowly in soft 2+2+3 or 3+2+2 phrasing until the asymmetric lilt feels completely natural.",
       "Pluck with poised, light right-hand touch to keep passing subdivisions smooth rather than angular.",
@@ -2085,7 +2085,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gmp-ff-to-zanarkand": {
-    "detailedIntroEn": "Nobuo Uematsu’s unforgettable opening theme for Final Fantasy X (2001) has become an emblem of modern game music. Naturally suited to resonant E minor solo guitar, this authentic MusicXML tab distills the campfire lament into 326 luminous notes and 70 poised chords culminating in a full six-string resolution.",
+    "detailedIntroEn": "Nobuo Uematsu’s unforgettable opening theme for Final Fantasy X (2001) has become an emblem of modern game music. Naturally suited to resonant E minor solo guitar, this authentic solo guitar tab distills the campfire lament into 326 luminous notes and 70 poised chords culminating in a full six-string resolution.",
     "practiceTipsEn": [
       "Let each low bass string ring freely across opening arpeggio figures to build serene, cathedral-like space.",
       "Bring out the upper melody gently with clear, focused tone while keeping the emotional mood hushed and noble.",
@@ -2093,7 +2093,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gmp-naruto-sadness-sorrow": {
-    "detailedIntroEn": "Toshio Masuda’s poignant 2002 cue from Naruto has touched listeners worldwide with its quiet ache and sincerity. Transcribed in an authentic E minor MusicXML guitar tab at a stately 60 BPM, its 380 singing notes and 63 chords—including two resonant six-note voicings—capture rain-soaked stillness with pure acoustic grace.",
+    "detailedIntroEn": "Toshio Masuda’s poignant 2002 cue from Naruto has touched listeners worldwide with its quiet ache and sincerity. Transcribed in an authentic E minor guitar tab at a stately 60 BPM, its 380 singing notes and 63 chords—including two resonant six-note voicings—capture rain-soaked stillness with pure acoustic grace.",
     "practiceTipsEn": [
       "Subdivide silently in gentle eighth notes at 60 BPM so the slow pace breathes evenly without sagging or rushing.",
       "Pluck softly over the lower fingerboard to give sustained minor tones a warm, sighing intimacy.",
@@ -2109,7 +2109,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gmp-hisaishi-summer": {
-    "detailedIntroEn": "Joe Hisaishi’s radiant 1999 theme for Takeshi Kitano’s Kikujiro instantly evokes sunlit roads, cicadas, and carefree childhood adventure. This crisp C major MusicXML fingerstyle arrangement weaves 1,022 buoyant notes and 240 snappy chords—up to five voices wide—capturing the signature skipping intro and exuberant summer refrain.",
+    "detailedIntroEn": "Joe Hisaishi’s radiant 1999 theme for Takeshi Kitano’s Kikujiro instantly evokes sunlit roads, cicadas, and carefree childhood adventure. This crisp C major fingerstyle arrangement weaves 1,022 buoyant notes and 240 snappy chords—up to five voices wide—capturing the signature skipping intro and exuberant summer refrain.",
     "practiceTipsEn": [
       "Pluck slightly closer to the bridge with crisp, bouncy articulation for a sparkling midday acoustic shimmer.",
       "Check the iconic syncopated opening figure against a metronome so enthusiastic energy never turns into rushing.",
@@ -2117,7 +2117,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gmp-silent-hill-promise": {
-    "detailedIntroEn": "Akira Yamaoka’s unforgettable 2001 rock-ballad cue from Silent Hill 2 carries unmistakable bittersweet urgency on solo guitar. Sourced from a complete MusicXML score in moody E minor, its 796 notes and 173 chords erupt from solitary verse arpeggios into 30 thunderous five- and six-note chorus voicings.",
+    "detailedIntroEn": "Akira Yamaoka’s unforgettable 2001 rock-ballad cue from Silent Hill 2 carries unmistakable bittersweet urgency on solo guitar. Arranged as a complete solo guitar score in moody E minor, its 796 notes and 173 chords erupt from solitary verse arpeggios into 30 thunderous five- and six-note chorus voicings.",
     "practiceTipsEn": [
       "Hold the intro back with spare, crystalline tone so early lines echo as if across empty, mist-filled streets.",
       "Drive the chorus’s dense five- and six-note voicings from a loose wrist, damping cleanly so chords hit tight rather than muddy.",
@@ -2397,7 +2397,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gpop-kokyo-no-genfukei": {
-    "detailedIntroEn": "Sojiro’s 1991 instrumental classic The Original Scenery of Hometown became famous across East Asia for its serene pastoral melody and television soundtrack appearances. Set in radiant D major with a fifth-fret capo, this solo guitar version captures the airy stillness of the original ocarina lead.",
+    "detailedIntroEn": "Sojiro’s 1991 instrumental classic Hometown Scenery became famous across East Asia for its serene pastoral melody and television soundtrack appearances. Set in radiant D major with a fifth-fret capo, this solo guitar version captures the airy stillness of the original ocarina lead.",
     "practiceTipsEn": [
       "Pluck slightly closer to the fretboard to evoke the warm, breathy roundness of the original ocarina tone.",
       "Use a light fretting touch above the fifth-fret capo to keep upper intervals pure and centered.",
@@ -2437,7 +2437,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gpop-tu-ran-de-zi-wo": {
-    "detailedIntroEn": "Written by Wu Bai in 2004, Sudden Self became an enduring singalong rock classic across the Chinese-speaking world. Framed in open G major, this solo chart pairs driving bass momentum with resonant six-string chord bursts.",
+    "detailedIntroEn": "Written by Wu Bai in 2004, Suddenly, Myself became an enduring singalong rock classic across the Chinese-speaking world. Framed in open G major, this solo chart pairs driving bass momentum with resonant six-string chord bursts.",
     "practiceTipsEn": [
       "Keep the right wrist loose and elastic so the steady four-beat rock pulse feels buoyant.",
       "Roll full six-string chords slightly rather than attacking stiffly for fuller resonance.",
@@ -3093,7 +3093,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gpop-ceng-jing-de-ni": {
-    "detailedIntroEn": "Xu Wei’s 2004 Chinese folk-rock classic The Former You radiates open-road warmth and nostalgia. Spanning 3,238 notes and 873 full-bodied chords, this complete guitar arrangement captures the driving acoustic rhythm, heartfelt verses, and soaring anthemic chorus.",
+    "detailedIntroEn": "Xu Wei’s 2004 Chinese folk-rock classic Once You radiates open-road warmth and nostalgia. Spanning 3,238 notes and 873 full-bodied chords, this complete guitar arrangement captures the driving acoustic rhythm, heartfelt verses, and soaring anthemic chorus.",
     "practiceTipsEn": [
       "Keep the strumming wrist springy and relaxed throughout high-density rhythm bars.",
       "Emphasize signature syncopated accents to evoke the song’s free-spirited stride.",
@@ -3117,7 +3117,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gpop-hua-hai": {
-    "detailedIntroEn": "From Jay Chou’s 2008 album Capricorn, Ocean of Flowers pairs a radiant guitar intro with a sweeping, tender Mandopop chorus. Spanning 912 notes and 113 chords, this solo fingerstyle edition renders the glistening arpeggios and heartfelt vocal arc cleanly.",
+    "detailedIntroEn": "From Jay Chou’s 2008 album Capricorn, Floral Sea pairs a radiant guitar intro with a sweeping, tender Mandopop chorus. Spanning 912 notes and 113 chords, this solo fingerstyle edition renders the glistening arpeggios and heartfelt vocal arc cleanly.",
     "practiceTipsEn": [
       "Let neighboring strings blend gently during the intro arpeggios to create a warm harmonic halo.",
       "Connect left-hand chord transitions smoothly through the lyrical chorus.",
@@ -3133,7 +3133,7 @@ export const GUITAR_META_EN: Record<string, GuitarSongMetaEn> = {
     ]
   },
   "gpop-qi-yue-shang": {
-    "detailedIntroEn": "Indie singer-songwriter Jam’s breezy 2015 folk favorite On July blends infectious acoustic strumming with clean melodic charm. Featuring 565 notes and 85 approachable chords, this accessible fingerstyle arrangement is a joyful workout in rhythm and phrasing.",
+    "detailedIntroEn": "Indie singer-songwriter Jam’s breezy 2015 folk favorite Early July blends infectious acoustic strumming with clean melodic charm. Featuring 565 notes and 85 approachable chords, this accessible fingerstyle arrangement is a joyful workout in rhythm and phrasing.",
     "practiceTipsEn": [
       "Keep the right-hand folk groove buoyant and unforced during verse patterns.",
       "Balance volume evenly when moving between brushed chords and picked melody lines.",

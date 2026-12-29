@@ -381,7 +381,7 @@ export const POP_CATALOG: SongCatalogEntry[] = [
   {
     id: 'hong-chen-ke-zhan',
     titleZh: '红尘客栈',
-    titleEn: 'Mundane Inn',
+    titleEn: 'Hong-Chen Inn',
     composer: '周杰伦 Jay Chou',
     category: 'pop',
     difficulty: 7,
@@ -882,7 +882,7 @@ export const POP_CATALOG: SongCatalogEntry[] = [
   {
     id: 'bei-dui-bei-yong-bao',
     titleZh: '背对背拥抱',
-    titleEn: 'Back to Back Hug',
+    titleEn: 'Back-to-Back Hug',
     composer: '林俊杰 JJ Lin',
     category: 'pop',
     difficulty: 6,

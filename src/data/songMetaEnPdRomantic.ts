@@ -73,7 +73,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1839",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 28, No. 2",
     "detailedIntro": "No. 2 from Chopin’s 24 Preludes, Op. 28 (completed 1839). Notable for its dissonant, chromatically shifting left-hand accompaniment beneath a stark right-hand lament.",
     "practiceTips": [
@@ -89,7 +89,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1839",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 28, No. 5",
     "detailedIntro": "No. 5 from Chopin’s 24 Preludes, Op. 28 (completed 1839). A fleeting, sunlit miniature built from shimmering, interlocked sixteenth-note figures in both hands.",
     "practiceTips": [
@@ -105,7 +105,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1839",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 28, No. 8",
     "detailedIntro": "No. 8 from Chopin’s 24 Preludes, Op. 28 (completed 1839). A turbulent masterwork weaving an inner thumb melody through rapid thirty-second-note figurations and sweeping left-hand arpeggios.",
     "practiceTips": [
@@ -121,7 +121,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1839",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 28, No. 9",
     "detailedIntro": "No. 9 from Chopin’s 24 Preludes, Op. 28 (completed 1839). A solemn, orchestral miniature built on broad chords, dotted rhythms, and persistent triplet motion.",
     "practiceTips": [
@@ -137,7 +137,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1839",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 28, No. 10",
     "detailedIntro": "No. 10 from Chopin’s 24 Preludes, Op. 28 (completed 1839). Brief cascades of descending sixteenth notes answered by crisp, mazurka-like cadential sighs.",
     "practiceTips": [
@@ -153,7 +153,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1839",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 28, No. 11",
     "detailedIntro": "No. 11 from Chopin’s 24 Preludes, Op. 28 (completed 1839). A brief, airy 6/8 sketch shimmering with light arpeggiated grace and delicate phrasing.",
     "practiceTips": [
@@ -169,7 +169,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1839",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 28, No. 12",
     "detailedIntro": "No. 12 from Chopin’s 24 Preludes, Op. 28 (completed 1839). A breathless Presto driven by restless chromatic figures and tight, insistent rhythmic energy.",
     "practiceTips": [
@@ -185,7 +185,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1839",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 28, No. 13",
     "detailedIntro": "No. 13 from Chopin’s 24 Preludes, Op. 28 (completed 1839). A spacious, nocturne-like piece in 6/4 meter where a lyrical melody glides over rolling left-hand arpeggios.",
     "practiceTips": [
@@ -201,7 +201,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1839",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 28, No. 14",
     "detailedIntro": "No. 14 from Chopin’s 24 Preludes, Op. 28 (completed 1839). A fierce, unison storm of hushed triplets sweeping rapidly up and down the keyboard in just nineteen bars.",
     "practiceTips": [
@@ -217,7 +217,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1839",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 28, No. 17",
     "detailedIntro": "No. 17 from Chopin’s 24 Preludes, Op. 28 (completed 1839). A radiant, songful work buoyed by repeated chordal pulses and a resonant low A♭ bell pedal at the close.",
     "practiceTips": [
@@ -233,7 +233,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1839",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 28, No. 18",
     "detailedIntro": "No. 18 from Chopin’s 24 Preludes, Op. 28 (completed 1839). A dramatic, recitative-like outburst of rushing chromatic scales punctuated by sharp, decisive chords.",
     "practiceTips": [
@@ -249,7 +249,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1839",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 28, No. 19",
     "detailedIntro": "No. 19 from Chopin’s 24 Preludes, Op. 28 (completed 1839). A joyful, soaring study in wide-spanning legato triplets shared equally between both hands.",
     "practiceTips": [
@@ -265,7 +265,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1839",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 28, No. 21",
     "detailedIntro": "No. 21 from Chopin’s 24 Preludes, Op. 28 (completed 1839). A warm, singing Cantabile balancing lyrical right-hand double notes against fluid chromatic accompaniment.",
     "practiceTips": [
@@ -281,7 +281,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1839",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 28, No. 23",
     "detailedIntro": "No. 23 from Chopin’s 24 Preludes, Op. 28 (completed 1839). A delicate, pearly cascade of sixteenth-note arpeggios ending on an enigmatic, floating seventh chord.",
     "practiceTips": [
@@ -297,7 +297,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1833",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 10, No. 2",
     "detailedIntro": "Étude Op. 10 No. 2 by Frédéric Chopin (published 1833). Develops independence of the outer right-hand fingers playing rapid chromatic scales while thumb and index supply delicate chord tones.",
     "practiceTips": [
@@ -313,7 +313,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1833",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 10, No. 4",
     "detailedIntro": "Étude Op. 10 No. 4 by Frédéric Chopin (published 1833). A blistering Presto passing rapid sixteenth-note torrents swiftly between both hands with razor-sharp clarity.",
     "practiceTips": [
@@ -329,7 +329,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1833",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 10, No. 6",
     "detailedIntro": "Étude Op. 10 No. 6 by Frédéric Chopin (published 1833). A brooding Andante training seamless cantabile control over a sinuous chromatic inner voice.",
     "practiceTips": [
@@ -345,7 +345,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1833",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 10, No. 7",
     "detailedIntro": "Étude Op. 10 No. 7 by Frédéric Chopin (published 1833). A crisp toccata study built from sparkling alternating sixths and thirds in the right hand.",
     "practiceTips": [
@@ -361,7 +361,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1833",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 10, No. 8",
     "detailedIntro": "Étude Op. 10 No. 8 by Frédéric Chopin (published 1833). Luminous right-hand sixteenth-note cascades soar across a buoyant, melodic left-hand foundation.",
     "practiceTips": [
@@ -377,7 +377,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1833",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 10, No. 9",
     "detailedIntro": "Étude Op. 10 No. 9 by Frédéric Chopin (published 1833). Trains expansive left-hand stretches and supple wrist rotation supporting an impassioned upper melody.",
     "practiceTips": [
@@ -393,7 +393,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1833",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 10, No. 10",
     "detailedIntro": "Étude Op. 10 No. 10 by Frédéric Chopin (published 1833). Explores shifting accents, articulation contrasts, and supple wrist control across sweeping arpeggiated figures.",
     "practiceTips": [
@@ -409,7 +409,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1833",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 10, No. 11",
     "detailedIntro": "Étude Op. 10 No. 11 by Frédéric Chopin (published 1833). A study in wide, rolled arpeggiated chords that demand flexible lateral motion and warm harp-like voicing.",
     "practiceTips": [
@@ -425,7 +425,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1837",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 25, No. 5",
     "detailedIntro": "Étude Op. 25 No. 5 by Frédéric Chopin (published 1837). Pairs wry, spiky minor-second grace figures in the outer sections with a warm, singing E major middle section.",
     "practiceTips": [
@@ -441,7 +441,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1837",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 25, No. 6",
     "detailedIntro": "Étude Op. 25 No. 6 by Frédéric Chopin (published 1837). Relentless, gossamer streams of rapid chromatic double thirds in the right hand above lyrical left-hand figures.",
     "practiceTips": [
@@ -457,7 +457,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1837",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 25, No. 7",
     "detailedIntro": "Étude Op. 25 No. 7 by Frédéric Chopin (published 1837). A poignant duet giving a soaring cello-like cantilena to the left hand beneath sighing right-hand replies.",
     "practiceTips": [
@@ -473,7 +473,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1837",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 25, No. 8",
     "detailedIntro": "Étude Op. 25 No. 8 by Frédéric Chopin (published 1837). Continuous legato double sixths glide brightly across the black keys, demanding effortless fingering transitions.",
     "practiceTips": [
@@ -489,7 +489,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1837",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 25, No. 9",
     "detailedIntro": "Étude Op. 25 No. 9 by Frédéric Chopin (published 1837). Light, springing octaves and crisp wrist rebounds evoke fluttering wings in a sparkling miniature.",
     "practiceTips": [
@@ -505,7 +505,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1837",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 25, No. 10",
     "detailedIntro": "Étude Op. 25 No. 10 by Frédéric Chopin (published 1837). Alternates stormy, rapid-fire octave passages with a serene, lyrical B major trio.",
     "practiceTips": [
@@ -521,7 +521,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1832",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 9, No. 3",
     "detailedIntro": "Frédéric Chopin’s Nocturne in B major, Op. 9 No. 3 (1832). Opens with ornate, graceful lyricism before surging into a stormy B minor central episode.",
     "practiceTips": [
@@ -537,7 +537,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1833",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 15, No. 1",
     "detailedIntro": "Frédéric Chopin’s Nocturne in F major, Op. 15 No. 1 (1833). A serene, cantabile F major theme framed around a dramatic, turbulent F minor middle section.",
     "practiceTips": [
@@ -553,7 +553,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1833",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 15, No. 2",
     "detailedIntro": "Frédéric Chopin’s Nocturne in F♯ major, Op. 15 No. 2 (1833). Celebrated for its crystalline quintuplet ornaments and passionate central doppio movimento section.",
     "practiceTips": [
@@ -569,7 +569,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1833",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 15, No. 3",
     "detailedIntro": "Frédéric Chopin’s Nocturne in G minor, Op. 15 No. 3 (1833). Begins with a somber, brooding melody and resolves in a solemn, hymn-like religious closing section.",
     "practiceTips": [
@@ -585,7 +585,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1837",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 32, No. 1",
     "detailedIntro": "Frédéric Chopin’s Nocturne in B major, Op. 32 No. 1 (1837). Peaceful, singing lyricism interrupted at the close by a sudden, stark dramatic recitative.",
     "practiceTips": [
@@ -601,7 +601,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1837",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 32, No. 2",
     "detailedIntro": "Frédéric Chopin’s Nocturne in A♭ major, Op. 32 No. 2 (1837). A dreamy, arching melody floated over rolling triplets, later swelling into an impassioned 12/8 middle section.",
     "practiceTips": [
@@ -617,7 +617,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1840",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 37, No. 1",
     "detailedIntro": "Frédéric Chopin’s Nocturne in G minor, Op. 37 No. 1 (1840). Balances a mournful, sighing G minor opening against a calm, glowing E♭ major chorale.",
     "practiceTips": [
@@ -633,7 +633,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1840",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 37, No. 2",
     "detailedIntro": "Frédéric Chopin’s Nocturne in G major, Op. 37 No. 2 (1840). Shimmering right-hand double thirds and sixths alternate with a warm, rocking barcarolle-like second theme.",
     "practiceTips": [
@@ -649,7 +649,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1841",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 48, No. 1",
     "detailedIntro": "Frédéric Chopin’s Nocturne in C minor, Op. 48 No. 1 (1841). Among Chopin’s grandest, most tragic nocturnes, ascending from solemn lament through a monumental storm of octaves and chords.",
     "practiceTips": [
@@ -665,7 +665,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1841",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 48, No. 2",
     "detailedIntro": "Frédéric Chopin’s Nocturne in F♯ minor, Op. 48 No. 2 (1841). A pensive, flowing cantabile contrasted with a bold, declamatory D♭ major central section.",
     "practiceTips": [
@@ -681,7 +681,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1844",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 55, No. 1",
     "detailedIntro": "Frédéric Chopin’s Nocturne in F minor, Op. 55 No. 1 (1844). A poised, melancholy theme returns in richer textures before resolving peacefully into F major.",
     "practiceTips": [
@@ -697,7 +697,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1844",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 55, No. 2",
     "detailedIntro": "Frédéric Chopin’s Nocturne in E♭ major, Op. 55 No. 2 (1844). Intertwines two singing melodic strands like an intimate duet over flowing 12/8 harmonies.",
     "practiceTips": [
@@ -713,7 +713,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1846",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 62, No. 1",
     "detailedIntro": "Frédéric Chopin’s Nocturne in B major, Op. 62 No. 1 (1846). A late masterwork crowned by a radiant reprise adorned with shimmering trills and intricate ornamentation.",
     "practiceTips": [
@@ -729,7 +729,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1846",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 62, No. 2",
     "detailedIntro": "Frédéric Chopin’s Nocturne in E major, Op. 62 No. 2 (1846). The final nocturne published in Chopin’s lifetime, richly voiced with warm harmonies and serene farewell intimacy.",
     "practiceTips": [
@@ -745,7 +745,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1827",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 72, No. 1 (posth.)",
     "detailedIntro": "Frédéric Chopin’s Nocturne in E minor, Op. 72 No. 1 (1827). Composed in Chopin’s youth and published posthumously in 1855, pairing a tender lament with steady left-hand triplets.",
     "practiceTips": [
@@ -761,7 +761,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1835",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 34, No. 1",
     "detailedIntro": "Frédéric Chopin’s Waltz in A♭ major, Op. 34 No. 1 (1835). Opens with a sparkling fanfare before launching into bright, sweeping salon waltz themes.",
     "practiceTips": [
@@ -777,7 +777,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1831",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 34, No. 2",
     "detailedIntro": "Frédéric Chopin’s Waltz in A minor, Op. 34 No. 2 (1831). One of Chopin’s most poetic, introspective waltzes, opening with a soulful cello-like bass melody.",
     "practiceTips": [
@@ -793,7 +793,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1838",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 34, No. 3",
     "detailedIntro": "Frédéric Chopin’s Waltz in F major, Op. 34 No. 3 (1838). Known as the “Cat Waltz,” sparkling with brisk spinning eighths and buoyant wit.",
     "practiceTips": [
@@ -809,7 +809,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1840",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 42",
     "detailedIntro": "Frédéric Chopin’s Waltz in A♭ major, Op. 42 (1840). Famous for its sparkling two-against-three cross-rhythm pitting a duple melody against a brisk waltz bass.",
     "practiceTips": [
@@ -825,7 +825,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1847",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 64, No. 3",
     "detailedIntro": "Frédéric Chopin’s Waltz in A♭ major, Op. 64 No. 3 (1847). Graceful and aristocratic, contrasting a nimble outer waltz with a warm, singing central section.",
     "practiceTips": [
@@ -841,7 +841,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1835",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 69, No. 1 (posth.)",
     "detailedIntro": "Frédéric Chopin’s Waltz in A♭ major, Op. 69 No. 1 (Farewell) (1835). Known as the Farewell Waltz (1835, published posthumously), filled with tender nostalgia and gentle elegance.",
     "practiceTips": [
@@ -857,7 +857,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1829",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 69, No. 2 (posth.)",
     "detailedIntro": "Frédéric Chopin’s Waltz in B minor, Op. 69 No. 2 (1829). A wistful, graceful youthful waltz gliding through delicate chromatic turns and warm nostalgia.",
     "practiceTips": [
@@ -873,7 +873,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1832",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 70, No. 1 (posth.)",
     "detailedIntro": "Frédéric Chopin’s Waltz in G♭ major, Op. 70 No. 1 (1832). Bright and playful across the black keys, pairing bounding right-hand figures with a crisp waltz pulse.",
     "practiceTips": [
@@ -889,7 +889,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1841",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 70, No. 2 (posth.)",
     "detailedIntro": "Frédéric Chopin’s Waltz in F minor, Op. 70 No. 2 (1841). Intimate and softly sighing, combining delicate melancholy with poised salon charm.",
     "practiceTips": [
@@ -905,7 +905,7 @@ export const SONG_META_EN_PD_ROMANTIC: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Classical Piano",
     "year": "1829",
-    "originalLang": "European classical",
+    "originalLang": "French",
     "catalogOpus": "Op. 70, No. 3 (posth.)",
     "detailedIntro": "Frédéric Chopin’s Waltz in D♭ major, Op. 70 No. 3 (1829). A warm, lyrical youthful waltz in D♭ major with flowing phrases and gentle charm.",
     "practiceTips": [

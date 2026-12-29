@@ -25,11 +25,11 @@ enum NativeStrings {
         ],
         "native.controlBar.badge.note": [
             .simplifiedChinese: "音名", .traditionalChinese: "音名", .english: "Note",
-            .japanese: "音名", .korean: "음이름", .french: "Note", .german: "Ton", .spanish: "Nota",
+            .japanese: "音名", .korean: "음이름", .french: "Note", .german: "Ton", .spanish: "Altura",
         ],
         "native.controlBar.badge.jianpu": [
             .simplifiedChinese: "简谱", .traditionalChinese: "簡譜", .english: "Jianpu",
-            .japanese: "数字譜", .korean: "숫자보", .french: "Jianpu", .german: "Ziffern", .spanish: "Cifra",
+            .japanese: "数字譜", .korean: "숫자보", .french: "Jianpu", .german: "Ziffern", .spanish: "Jianpu",
         ],
         "native.controlBar.badge.none": [
             .simplifiedChinese: "关", .traditionalChinese: "關", .english: "Off",
@@ -37,15 +37,15 @@ enum NativeStrings {
         ],
         "native.controlBar.camera.classic": [
             .simplifiedChinese: "经典", .traditionalChinese: "經典", .english: "Classic",
-            .japanese: "標準", .korean: "기본", .french: "Class.", .german: "Klassik", .spanish: "Clásica",
+            .japanese: "クラシック", .korean: "기본", .french: "Class.", .german: "Klassik", .spanish: "Clásica",
         ],
         "native.controlBar.camera.performer": [
             .simplifiedChinese: "演奏者", .traditionalChinese: "演奏者", .english: "Player",
-            .japanese: "演奏者", .korean: "연주", .french: "Pianiste", .german: "Spieler", .spanish: "Intérp.",
+            .japanese: "演奏者", .korean: "연주자", .french: "Pianiste", .german: "Spieler", .spanish: "Intérp.",
         ],
         "native.controlBar.camera.cinematic": [
             .simplifiedChinese: "电影", .traditionalChinese: "電影", .english: "Cinema",
-            .japanese: "映画", .korean: "영화", .french: "Cinéma", .german: "Kino", .spanish: "Cine",
+            .japanese: "シネマ", .korean: "시네마틱", .french: "Cinéma", .german: "Kino", .spanish: "Cine",
         ],
         "native.controlBar.vocal": [
             .simplifiedChinese: "唱名", .traditionalChinese: "唱名", .english: "Vocal",
@@ -57,11 +57,11 @@ enum NativeStrings {
         ],
         "native.pedal.sostenuto": [
             .simplifiedChinese: "持音", .traditionalChinese: "持音", .english: "Sost",
-            .japanese: "保持", .korean: "유지", .french: "Sost", .german: "Sost", .spanish: "Sost",
+            .japanese: "保持", .korean: "소스테.", .french: "Sost", .german: "Sost", .spanish: "Sost",
         ],
         "native.pedal.sustain": [
             .simplifiedChinese: "延音", .traditionalChinese: "延音", .english: "Ped",
-            .japanese: "延音", .korean: "댐퍼", .french: "Péd", .german: "Ped", .spanish: "Ped",
+            .japanese: "ダンパー", .korean: "댐퍼", .french: "Péd", .german: "Ped", .spanish: "Ped",
         ],
         "native.originalLanguage": [
             .simplifiedChinese: "原语种", .traditionalChinese: "原語種", .english: "Original language",
@@ -71,7 +71,7 @@ enum NativeStrings {
         "native.scoreSourcesHeading": [
             .simplifiedChinese: "曲谱来源（按收录数量排序）", .traditionalChinese: "曲譜來源（按收錄數量排序）",
             .english: "Score sources (by piece count)", .japanese: "楽譜ソース（曲数順）",
-            .korean: "악보 출처(곡 수순)", .french: "Sources des partitions (par nombre de pièces)",
+            .korean: "악보 출처 (곡 수 순)", .french: "Sources des partitions (par nombre de pièces)",
             .german: "Notenquellen (nach Stückzahl)", .spanish: "Fuentes de partituras (por cantidad)",
         ],
         "native.library": [
@@ -96,7 +96,7 @@ enum NativeStrings {
         ],
         "native.autoImport": [
             .simplifiedChinese: "自动识别",
-            .traditionalChinese: "自動識別",
+            .traditionalChinese: "自動辨識",
             .english: "Auto",
             .japanese: "自動判別",
             .korean: "자동 감지",
@@ -106,17 +106,17 @@ enum NativeStrings {
         ],
         "native.autoImportExplanation": [
             .simplifiedChinese: "「自动识别」会在导入标准曲库包时整库替换，导入扩展包时按编号与内容摘要合并去重。",
-            .traditionalChinese: "「自動識別」會在導入標準曲庫包時整庫替換，導入擴展包時按編號與內容摘要合併去重。",
+            .traditionalChinese: "「自動辨識」會在匯入標準曲庫包時整庫替換，匯入擴充包時按編號與內容摘要合併去重。",
             .english: "Auto mode replaces on standard library packs and merges/deduplicates on expansion packs by song ID and content hash.",
             .japanese: "自動モードでは標準パックはライブラリを置換し、拡張パックは曲IDと内容のハッシュで重複を除去して統合します。",
-            .korean: "자동 방식은 표준 팩으로 라이브러리를 교체하고, 확장 팩은 곡 ID와 내용 해시로 중복을 제거하여 병합합니다.",
+            .korean: "자동 감지 모드는 표준 팩으로 라이브러리를 교체하고, 확장 팩은 곡 ID와 내용 해시로 중복을 제거하여 병합합니다.",
             .french: "Le mode automatique remplace la bibliothèque avec les packs standard et fusionne les extensions, en éliminant les doublons par identifiant et empreinte du contenu.",
             .german: "Im Automatikmodus ersetzen Standardpakete die Bibliothek. Erweiterungspakete werden anhand von Stück-ID und Inhalts-Hash ohne Duplikate zusammengeführt.",
             .spanish: "El modo automático reemplaza la biblioteca con paquetes estándar y combina las ampliaciones, eliminando duplicados por identificador y hash del contenido.",
         ],
         "native.autoImportHint": [
             .simplifiedChinese: "标准曲库包自动整库替换，扩展包自动按编号合并去重。",
-            .traditionalChinese: "標準曲庫包自動整庫替換，擴展包自動按編號合併去重。",
+            .traditionalChinese: "標準曲庫包自動整庫替換，擴充包自動按編號合併去重。",
             .english: "Automatically replaces on standard library packs and merges on expansion packs.",
             .japanese: "標準パックは置換、拡張パックは統合を自動で行います。",
             .korean: "표준 팩은 자동 교체하고 확장 팩은 병합합니다.",
@@ -146,7 +146,7 @@ enum NativeStrings {
         ],
         "native.builtIn": [
             .simplifiedChinese: "内置",
-            .traditionalChinese: "內置",
+            .traditionalChinese: "內建",
             .english: "Built-in",
             .japanese: "内蔵",
             .korean: "기본",
@@ -156,7 +156,7 @@ enum NativeStrings {
         ],
         "native.builtInLibrary": [
             .simplifiedChinese: "内置曲库",
-            .traditionalChinese: "內置曲庫",
+            .traditionalChinese: "內建曲庫",
             .english: "Built-in Library",
             .japanese: "内蔵ライブラリ",
             .korean: "기본 라이브러리",
@@ -176,7 +176,7 @@ enum NativeStrings {
         ],
         "native.chooseLibrary": [
             .simplifiedChinese: "选择本地曲库文件（.pianodb / .sqlite）",
-            .traditionalChinese: "選擇本地曲庫文件（.pianodb / .sqlite）",
+            .traditionalChinese: "選擇本機曲庫檔案（.pianodb / .sqlite）",
             .english: "Import Local Library (.pianodb / .sqlite)",
             .japanese: "ライブラリを選ぶ（.pianodb / .sqlite）",
             .korean: "라이브러리 파일 선택 (.pianodb / .sqlite)",
@@ -186,7 +186,7 @@ enum NativeStrings {
         ],
         "native.chooseMIDI": [
             .simplifiedChinese: "选择本地 MIDI 文件",
-            .traditionalChinese: "選擇本地 MIDI 文件",
+            .traditionalChinese: "選擇本機 MIDI 檔案",
             .english: "Choose MIDI File",
             .japanese: "MIDIファイルを選ぶ",
             .korean: "MIDI 파일 선택",
@@ -226,7 +226,7 @@ enum NativeStrings {
         ],
         "native.crossCategorySearch": [
             .simplifiedChinese: "当前筛选下无匹配结果，已展示全曲库搜索结果",
-            .traditionalChinese: "當前篩選下無匹配結果，已展示全曲庫搜索結果",
+            .traditionalChinese: "目前篩選下無符合結果，已展示全曲庫搜尋結果",
             .english: "No matches in current filters — showing results across all pieces",
             .japanese: "現在の絞り込みで見つからないため、すべての曲の検索結果を表示しています",
             .korean: "현재 필터에 맞는 곡이 없어 전체 곡의 검색 결과를 표시합니다",
@@ -236,7 +236,7 @@ enum NativeStrings {
         ],
         "native.currentLibrary": [
             .simplifiedChinese: "当前曲库状态",
-            .traditionalChinese: "當前曲庫狀態",
+            .traditionalChinese: "目前曲庫狀態",
             .english: "Current Library",
             .japanese: "現在のライブラリ",
             .korean: "현재 라이브러리",
@@ -246,7 +246,7 @@ enum NativeStrings {
         ],
         "native.deleteImportedMIDI": [
             .simplifiedChinese: "删除本地导入曲目",
-            .traditionalChinese: "刪除本地導入曲目",
+            .traditionalChinese: "刪除本機匯入曲目",
             .english: "Delete imported MIDI",
             .japanese: "読み込んだMIDIを削除",
             .korean: "가져온 MIDI 삭제",
@@ -256,7 +256,7 @@ enum NativeStrings {
         ],
         "native.expansion": [
             .simplifiedChinese: "扩展",
-            .traditionalChinese: "擴展",
+            .traditionalChinese: "擴充",
             .english: "Expansion",
             .japanese: "拡張",
             .korean: "확장",
@@ -266,7 +266,7 @@ enum NativeStrings {
         ],
         "native.exportLibrary": [
             .simplifiedChinese: "导出当前曲库（.pianodb）",
-            .traditionalChinese: "導出當前曲庫（.pianodb）",
+            .traditionalChinese: "匯出目前曲庫（.pianodb）",
             .english: "Export Current Library (.pianodb)",
             .japanese: "現在のライブラリを書き出す（.pianodb）",
             .korean: "현재 라이브러리 내보내기 (.pianodb)",
@@ -276,7 +276,7 @@ enum NativeStrings {
         ],
         "native.exportLibraryGuide": [
             .simplifiedChinese: "可随时在上方点击「导出当前曲库（.pianodb）」，通过隔空投送或存储到「文件」备份与分享。",
-            .traditionalChinese: "可隨時在上方點擊「導出當前曲庫（.pianodb）」，通過隔空投送或存儲到「文件」備份與分享。",
+            .traditionalChinese: "可隨時在上方點擊「匯出目前曲庫（.pianodb）」，透過 AirDrop 或儲存到「檔案」備份與分享。",
             .english: "Tap Export Current Library (.pianodb) above anytime to back up or share via Files and AirDrop.",
             .japanese: "上の「現在のライブラリを書き出す（.pianodb）」から、ファイルやAirDropでバックアップ・共有できます。",
             .korean: "위의 현재 라이브러리 내보내기(.pianodb)를 눌러 파일 앱이나 AirDrop으로 백업하고 공유할 수 있습니다.",
@@ -306,17 +306,17 @@ enum NativeStrings {
         ],
         "native.iCloudExplanation": [
             .simplifiedChinese: "与库乐队体验一致：已导入的曲库、本地 MIDI、演奏设置与播放次数会在同一 Apple ID 的设备间及换机时自动同步。可将文件放入「文件 → iCloud 云盘 → PianoVis」后点「立即同步」；导入后会自动收纳至私有同步空间，避免双份占用云盘。",
-            .traditionalChinese: "與庫樂隊體驗一致：已導入的曲庫、本地 MIDI、演奏設置與播放次數會在同一 Apple ID 的設備間及換機時自動同步。可將文件放入「文件 → iCloud 雲盤 → PianoVis」後點「立即同步」；導入後會自動收納至私有同步空間，避免雙份佔用雲盤。",
-            .english: "Like GarageBand, your imported libraries, MIDI pieces, settings, and play counts automatically sync across devices signed in with the same Apple ID. You can drop files into Files → iCloud Drive → PianoVis and tap Sync Now — imported libraries are moved into private sync storage to avoid duplicate space.",
-            .japanese: "読み込んだライブラリ、MIDI、設定、再生回数は、同じApple IDのデバイス間で自動同期されます。「ファイル → iCloud Drive → PianoVis」にファイルを置き、「今すぐ同期」をタップしてください。読み込み後のライブラリは専用同期領域に移動され、重複して容量を使いません。",
-            .korean: "가져온 라이브러리, MIDI, 설정, 재생 횟수가 같은 Apple ID의 기기 간에 자동으로 동기화됩니다. 파일 → iCloud Drive → PianoVis에 파일을 넣고 지금 동기화를 탭하세요. 가져온 라이브러리는 전용 동기화 공간으로 이동되어 중복 공간을 사용하지 않습니다.",
-            .french: "Les bibliothèques importées, les MIDI, les réglages et les lectures se synchronisent entre les appareils utilisant le même identifiant Apple. Déposez les fichiers dans Fichiers → iCloud Drive → PianoVis, puis touchez Synchroniser. Les bibliothèques sont déplacées vers un espace de synchronisation privé, sans copie supplémentaire.",
-            .german: "Importierte Bibliotheken, MIDI-Dateien, Einstellungen und Wiedergabezähler werden zwischen Geräten mit derselben Apple-ID synchronisiert. Legen Sie Dateien unter Dateien → iCloud Drive → PianoVis ab und tippen Sie auf Jetzt synchronisieren. Bibliotheken werden danach ohne zusätzliche Kopie in den privaten Synchronisierungsspeicher verschoben.",
-            .spanish: "Las bibliotecas importadas, los MIDI, los ajustes y las reproducciones se sincronizan entre dispositivos con el mismo ID de Apple. Añade archivos en Archivos → iCloud Drive → PianoVis y toca Sincronizar ahora. Las bibliotecas se trasladan al espacio privado de sincronización sin duplicar el almacenamiento.",
+            .traditionalChinese: "與 GarageBand 體驗一致：已匯入的曲庫、本機 MIDI、演奏設定與播放次數會在同一 Apple 帳號的裝置間及換機時自動同步。可將檔案放入「檔案 → iCloud 雲碟 → PianoVis」後點「立即同步」；匯入後會自動收納至私有同步空間，避免雙份佔用雲碟。",
+            .english: "Like GarageBand, your imported libraries, MIDI pieces, settings, and play counts automatically sync across devices signed in with the same Apple Account. You can drop files into Files → iCloud Drive → PianoVis and tap Sync Now — imported libraries are moved into private sync storage to avoid duplicate space.",
+            .japanese: "読み込んだライブラリ、MIDI、設定、再生回数は、同じApple Accountのデバイス間で自動同期されます。「ファイル → iCloud Drive → PianoVis」にファイルを置き、「今すぐ同期」をタップしてください。読み込み後のライブラリは専用同期領域に移動され、重複して容量を使いません。",
+            .korean: "가져온 라이브러리, MIDI, 설정, 재생 횟수가 같은 Apple 계정의 기기 간에 자동으로 동기화됩니다. 파일 → iCloud Drive → PianoVis에 파일을 넣고 지금 동기화를 탭하세요. 가져온 라이브러리는 전용 동기화 공간으로 이동되어 중복 공간을 사용하지 않습니다.",
+            .french: "Les bibliothèques importées, les MIDI, les réglages et les lectures se synchronisent entre les appareils utilisant le même compte Apple. Déposez les fichiers dans Fichiers → iCloud Drive → PianoVis, puis touchez Synchroniser. Les bibliothèques sont déplacées vers un espace de synchronisation privé, sans copie supplémentaire.",
+            .german: "Importierte Bibliotheken, MIDI-Dateien, Einstellungen und Wiedergabezähler werden zwischen Geräten mit demselben Apple Account synchronisiert. Legen Sie Dateien unter Dateien → iCloud Drive → PianoVis ab und tippen Sie auf Jetzt synchronisieren. Bibliotheken werden danach ohne zusätzliche Kopie in den privaten Synchronisierungsspeicher verschoben.",
+            .spanish: "Las bibliotecas importadas, los MIDI, los ajustes y las reproducciones se sincronizan entre dispositivos con la misma cuenta de Apple. Añade archivos en Archivos → iCloud Drive → PianoVis y toca Sincronizar ahora. Las bibliotecas se trasladan al espacio privado de sincronización sin duplicar el almacenamiento.",
         ],
         "native.iCloudNotSignedIn": [
             .simplifiedChinese: "iCloud：未登录（仅随整机备份保留）",
-            .traditionalChinese: "iCloud：未登錄（僅隨整機備份保留）",
+            .traditionalChinese: "iCloud：未登入（僅隨整機備份保留）",
             .english: "iCloud: Not signed in (device backup only)",
             .japanese: "iCloud：未サインイン（デバイスのバックアップのみ）",
             .korean: "iCloud: 로그인 안 됨(기기 백업만 사용)",
@@ -356,7 +356,7 @@ enum NativeStrings {
         ],
         "native.iCloudSynced": [
             .simplifiedChinese: "iCloud：已开启换机与跨设备自动同步",
-            .traditionalChinese: "iCloud：已開啓換機與跨設備自動同步",
+            .traditionalChinese: "iCloud：已開啟換機與跨裝置自動同步",
             .english: "iCloud: Synced across devices",
             .japanese: "iCloud：デバイス間で同期済み",
             .korean: "iCloud: 기기 간 동기화됨",
@@ -376,7 +376,7 @@ enum NativeStrings {
         ],
         "native.importGuide": [
             .simplifiedChinese: "支持格式与导入引导",
-            .traditionalChinese: "支持格式與導入引導",
+            .traditionalChinese: "支援格式與匯入引導",
             .english: "Supported Formats & Guide",
             .japanese: "対応形式と読み込みガイド",
             .korean: "지원 형식 및 가져오기 안내",
@@ -386,7 +386,7 @@ enum NativeStrings {
         ],
         "native.importLibrary": [
             .simplifiedChinese: "导入外部曲库",
-            .traditionalChinese: "導入外部曲庫",
+            .traditionalChinese: "匯入外部曲庫",
             .english: "Import External Library",
             .japanese: "外部ライブラリを読み込む",
             .korean: "외부 라이브러리 가져오기",
@@ -396,7 +396,7 @@ enum NativeStrings {
         ],
         "native.importMIDICloudHint": [
             .simplifiedChinese: "打开 .mid 或 .midi 文件即可直接播放。导入的单曲会随 iCloud 自动同步到同账号设备，恢复内置曲库时不会被清除。",
-            .traditionalChinese: "打開 .mid 或 .midi 文件即可直接播放。導入的單曲會隨 iCloud 自動同步到同賬號設備，恢復內置曲庫時不會被清除。",
+            .traditionalChinese: "開啟 .mid 或 .midi 檔案即可直接播放。匯入的單曲會隨 iCloud 自動同步到同帳號裝置，還原內建曲庫時不會被清除。",
             .english: "Open a local .mid or .midi file to play right away. Imported MIDI pieces sync across your devices via iCloud and are kept when resetting to the built-in library.",
             .japanese: ".midまたは.midiを開くとすぐに再生できます。読み込んだ曲はiCloudで同期され、内蔵ライブラリに戻しても保持されます。",
             .korean: ".mid 또는 .midi 파일을 열어 바로 재생하세요. 가져온 곡은 iCloud로 동기화되며 기본 라이브러리로 복원해도 유지됩니다.",
@@ -406,7 +406,7 @@ enum NativeStrings {
         ],
         "native.importMIDILocalHint": [
             .simplifiedChinese: "打开 .mid 或 .midi 文件即可直接播放。导入的单曲保存在本机，恢复内置曲库时不会被清除。",
-            .traditionalChinese: "打開 .mid 或 .midi 文件即可直接播放。導入的單曲保存在本機，恢復內置曲庫時不會被清除。",
+            .traditionalChinese: "開啟 .mid 或 .midi 檔案即可直接播放。匯入的單曲保存在本機，還原內建曲庫時不會被清除。",
             .english: "Open a local .mid or .midi file to play right away. Imported MIDI pieces are stored on device and kept when resetting to the built-in library.",
             .japanese: ".midまたは.midiを開くとすぐに再生できます。読み込んだ曲はデバイスに保存され、内蔵ライブラリに戻しても保持されます。",
             .korean: ".mid 또는 .midi 파일을 열어 바로 재생하세요. 가져온 곡은 기기에 저장되며 기본 라이브러리로 복원해도 유지됩니다.",
@@ -416,7 +416,7 @@ enum NativeStrings {
         ],
         "native.importMode": [
             .simplifiedChinese: "导入模式",
-            .traditionalChinese: "導入模式",
+            .traditionalChinese: "匯入模式",
             .english: "Import Mode",
             .japanese: "読み込みモード",
             .korean: "가져오기 방식",
@@ -436,7 +436,7 @@ enum NativeStrings {
         ],
         "native.importSingleMIDI": [
             .simplifiedChinese: "导入单首 MIDI",
-            .traditionalChinese: "導入單首 MIDI",
+            .traditionalChinese: "匯入單首 MIDI",
             .english: "Import Single MIDI",
             .japanese: "MIDIを読み込む",
             .korean: "MIDI 곡 가져오기",
@@ -446,7 +446,7 @@ enum NativeStrings {
         ],
         "native.importWayCloud": [
             .simplifiedChinese: "3. 放入「文件 → iCloud 云盘 → PianoVis」自动导入并跨设备同步（曲库导入后会自动收纳至私有同步空间，不重复占用云盘）。",
-            .traditionalChinese: "3. 放入「文件 → iCloud 雲盤 → PianoVis」自動導入並跨設備同步（曲庫導入後會自動收納至私有同步空間，不重復佔用雲盤）。",
+            .traditionalChinese: "3. 放入「檔案 → iCloud 雲碟 → PianoVis」自動匯入並跨裝置同步（曲庫匯入後會自動收納至私有同步空間，不重複佔用雲碟）。",
             .english: "3. Drop files into Files → iCloud Drive → PianoVis to import and sync across devices automatically (libraries are moved into private sync storage without duplicate copies).",
             .japanese: "3. 「ファイル → iCloud Drive → PianoVis」に置くと、自動で読み込み・同期します。ライブラリは専用同期領域へ移動され、容量を重複使用しません。",
             .korean: "3. 파일 → iCloud Drive → PianoVis에 넣으면 자동으로 가져오고 기기 간에 동기화합니다. 라이브러리는 전용 공간으로 이동되어 저장 공간을 중복 사용하지 않습니다.",
@@ -456,7 +456,7 @@ enum NativeStrings {
         ],
         "native.importWayOpen": [
             .simplifiedChinese: "1. 在「文件」、Safari 下载、隔空投送或其他应用中点开 .pianodb / .sqlite / .mid，直接用 PianoVis 打开导入。",
-            .traditionalChinese: "1. 在「文件」、Safari 下載、隔空投送或其他應用中點開 .pianodb / .sqlite / .mid，直接用 PianoVis 打開導入。",
+            .traditionalChinese: "1. 在「檔案」、Safari 下載、AirDrop 或其他 App 中點開 .pianodb / .sqlite / .mid，直接用 PianoVis 開啟匯入。",
             .english: "1. Open .pianodb, .sqlite, or .mid files directly in PianoVis from Files, Safari downloads, AirDrop, or other apps.",
             .japanese: "1. ファイル、Safari、AirDrop、他のアプリから.pianodb、.sqlite、.midをPianoVisで直接開きます。",
             .korean: "1. 파일 앱, Safari 다운로드, AirDrop 또는 다른 앱에서 .pianodb, .sqlite, .mid 파일을 PianoVis로 여세요.",
@@ -466,7 +466,7 @@ enum NativeStrings {
         ],
         "native.importWayPicker": [
             .simplifiedChinese: "2. 在本页直接选择本地曲库包或 MIDI 文件导入。",
-            .traditionalChinese: "2. 在本頁直接選擇本地曲庫包或 MIDI 文件導入。",
+            .traditionalChinese: "2. 在本頁直接選擇本機曲庫包或 MIDI 檔案匯入。",
             .english: "2. Pick local library or MIDI files right here on this page.",
             .japanese: "2. このページでライブラリまたはMIDIファイルを選びます。",
             .korean: "2. 이 페이지에서 라이브러리 또는 MIDI 파일을 선택하세요.",
@@ -496,7 +496,7 @@ enum NativeStrings {
         ],
         "native.landscape": [
             .simplifiedChinese: "横屏",
-            .traditionalChinese: "橫屏",
+            .traditionalChinese: "橫向",
             .english: "Landscape",
             .japanese: "横向き",
             .korean: "가로",
@@ -506,7 +506,7 @@ enum NativeStrings {
         ],
         "native.libraryBuiltAt": [
             .simplifiedChinese: "构建日期：{p0}",
-            .traditionalChinese: "構建日期：{p0}",
+            .traditionalChinese: "建置日期：{p0}",
             .english: "Built: {p0}",
             .japanese: "作成日：{p0}",
             .korean: "생성일: {p0}",
@@ -516,7 +516,7 @@ enum NativeStrings {
         ],
         "native.libraryFormatExplanation": [
             .simplifiedChinese: "采用 PianoVis 专属 .pianodb 后缀（底层为标准 SQLite 3 单文件，兼容 .sqlite / .db）。在「文件」、Safari 下载或隔空投送中点开 .pianodb 即可直接导入，也可放入 iCloud 云盘自动同步；合并模式按曲目编号与内容摘要自动去重。",
-            .traditionalChinese: "採用 PianoVis 專屬 .pianodb 後綴（底層為標準 SQLite 3 單文件，兼容 .sqlite / .db）。在「文件」、Safari 下載或隔空投送中點開 .pianodb 即可直接導入，也可放入 iCloud 雲盤自動同步；合併模式按曲目編號與內容摘要自動去重。",
+            .traditionalChinese: "採用 PianoVis 專屬 .pianodb 副檔名（底層為標準 SQLite 3 單一檔案，相容 .sqlite / .db）。在「檔案」、Safari 下載或 AirDrop 中點開 .pianodb 即可直接匯入，也可放入 iCloud 雲碟自動同步；合併模式按曲目編號與內容摘要自動去重。",
             .english: "Uses the dedicated .pianodb format (standard SQLite 3 single file; compatible with .sqlite / .db extensions). Open .pianodb files directly from Files, Safari downloads, or AirDrop, or drop them into iCloud Drive. Merging deduplicates automatically by song ID and content hash.",
             .japanese: ".pianodbは標準SQLite 3の単一ファイル形式で、.sqlite / .dbとも互換性があります。ファイル、Safariのダウンロード、AirDropから開くか、iCloud Driveに置いて読み込めます。統合時は曲IDと内容のハッシュで重複を除去します。",
             .korean: ".pianodb는 표준 SQLite 3 단일 파일 형식이며 .sqlite 및 .db와 호환됩니다. 파일 앱, Safari 다운로드, AirDrop에서 열거나 iCloud Drive에 넣어 가져올 수 있습니다. 병합 시 곡 ID와 내용 해시로 중복을 제거합니다.",
@@ -546,7 +546,7 @@ enum NativeStrings {
         ],
         "native.loadingSamples": [
             .simplifiedChinese: "采样加载中…",
-            .traditionalChinese: "採樣加載中…",
+            .traditionalChinese: "採樣載入中…",
             .english: "Loading Samples…",
             .japanese: "音源を読み込み中…",
             .korean: "샘플 불러오는 중…",
@@ -556,7 +556,7 @@ enum NativeStrings {
         ],
         "native.manageLibrary": [
             .simplifiedChinese: "管理 / 导入外部曲库",
-            .traditionalChinese: "管理 / 導入外部曲庫",
+            .traditionalChinese: "管理 / 匯入外部曲庫",
             .english: "Manage / Import External Library",
             .japanese: "外部ライブラリの管理・読み込み",
             .korean: "외부 라이브러리 관리 및 가져오기",
@@ -596,7 +596,7 @@ enum NativeStrings {
         ],
         "native.mergeLibraryHint": [
             .simplifiedChinese: "将新曲目并入当前曲库，自动跳过重复编号与相同内容摘要。",
-            .traditionalChinese: "將新曲目併入當前曲庫，自動跳過重復編號與相同內容摘要。",
+            .traditionalChinese: "將新曲目併入目前曲庫，自動跳過重複編號與相同內容摘要。",
             .english: "Adds new pieces into the current library while skipping duplicate IDs and hashes.",
             .japanese: "新しい曲を追加し、同じIDや内容の重複を除去します。",
             .korean: "새 곡을 추가하고 ID나 내용이 중복되는 곡은 건너뜁니다.",
@@ -616,17 +616,17 @@ enum NativeStrings {
         ],
         "native.midiFormatGuide": [
             .simplifiedChinese: "标准 MIDI（SMF 0 / 1），自动识别速度、拍号、调号与延音踏板并分轨左右手与指法。暂不支持 SMPTE / MusicXML / ABC。",
-            .traditionalChinese: "標準 MIDI（SMF 0 / 1），自動識別速度、拍號、調號與延音踏板並分軌左右手與指法。暫不支持 SMPTE / MusicXML / ABC。",
-            .english: "Standard MIDI (SMF 0 / 1). Automatically reads tempo, meter, key signature, sustain pedal, and computes hands & fingering. SMPTE / MusicXML / ABC are not supported yet.",
+            .traditionalChinese: "標準 MIDI（SMF 0 / 1），自動辨識速度、拍號、調號與延音踏板並分軌左右手與指法。暫不支援 SMPTE / MusicXML / ABC。",
+            .english: "Standard MIDI (SMF 0 / 1). Automatically reads tempo, meter, key signature, sustain pedal, and assigns left/right hands and fingering. SMPTE / MusicXML / ABC are not supported yet.",
             .japanese: "標準MIDI（SMF 0 / 1）に対応。テンポ、拍子、調号、ダンパーペダルを読み取り、左右の手と運指を計算します。SMPTE / MusicXML / ABCには未対応です。",
-            .korean: "표준 MIDI(SMF 0 / 1)를 지원합니다. 템포, 박자표, 조표, 서스테인 페달을 읽고 양손과 운지를 계산합니다. SMPTE, MusicXML, ABC는 아직 지원하지 않습니다.",
+            .korean: "표준 MIDI(SMF 0 / 1)를 지원합니다. 템포, 박자표, 조표, 댐퍼 페달을 읽고 양손을 나누고 운지를 계산합니다. SMPTE, MusicXML, ABC는 아직 지원하지 않습니다.",
             .french: "MIDI standard (SMF 0 / 1). Lecture du tempo, de la mesure, de l’armure et de la pédale, avec calcul des mains et du doigté. SMPTE, MusicXML et ABC ne sont pas encore pris en charge.",
-            .german: "Standard-MIDI (SMF 0 / 1). Tempo, Taktart, Tonart und Haltepedal werden gelesen; Hände und Fingersätze werden berechnet. SMPTE, MusicXML und ABC werden noch nicht unterstützt.",
+            .german: "Standard-MIDI (SMF 0 / 1). Tempo, Taktart, Tonart und Haltepedal werden gelesen; Hände werden aufgeteilt und Fingersätze berechnet. SMPTE, MusicXML und ABC werden noch nicht unterstützt.",
             .spanish: "MIDI estándar (SMF 0 / 1). Detecta tempo, compás, armadura y pedal, y calcula las manos y la digitación. SMPTE, MusicXML y ABC aún no son compatibles.",
         ],
         "native.missingAttribution": [
             .simplifiedChinese: "当前曲库未附带来源明细记录。",
-            .traditionalChinese: "當前曲庫未附帶來源明細記錄。",
+            .traditionalChinese: "目前曲庫未附帶來源明細記錄。",
             .english: "No source attribution records in this library.",
             .japanese: "このライブラリに出典情報はありません。",
             .korean: "이 라이브러리에는 출처 정보가 없습니다.",
@@ -636,7 +636,7 @@ enum NativeStrings {
         ],
         "native.notSignedIn": [
             .simplifiedChinese: "未登录 iCloud",
-            .traditionalChinese: "未登錄 iCloud",
+            .traditionalChinese: "未登入 iCloud",
             .english: "Not Signed In",
             .japanese: "未サインイン",
             .korean: "로그인 안 됨",
@@ -666,7 +666,7 @@ enum NativeStrings {
         ],
         "native.openLibraryManager": [
             .simplifiedChinese: "打开曲库管理",
-            .traditionalChinese: "打開曲庫管理",
+            .traditionalChinese: "開啟曲庫管理",
             .english: "Open score library manager",
             .japanese: "ライブラリ管理を開く",
             .korean: "라이브러리 관리 열기",
@@ -686,7 +686,7 @@ enum NativeStrings {
         ],
         "native.pianodbFormatGuide": [
             .simplifiedChinese: "PianoVis 专属曲库后缀（底层为标准 SQLite 3 单文件，兼容 .sqlite / .db）。在「文件」、Safari 下载或隔空投送中点开即可直接唤起导入，校验通过后才生效，损坏文件不会覆盖现有曲库。",
-            .traditionalChinese: "PianoVis 專屬曲庫後綴（底層為標準 SQLite 3 單文件，兼容 .sqlite / .db）。在「文件」、Safari 下載或隔空投送中點開即可直接喚起導入，校驗通過後才生效，損壞文件不會覆蓋現有曲庫。",
+            .traditionalChinese: "PianoVis 專屬曲庫副檔名（底層為標準 SQLite 3 單一檔案，相容 .sqlite / .db）。在「檔案」、Safari 下載或 AirDrop 中點開即可直接喚起匯入，驗證通過後才生效，損壞檔案不會覆蓋現有曲庫。",
             .english: "Dedicated PianoVis library format (standard SQLite 3 single file; compatible with .sqlite / .db extensions). Opens directly with PianoVis from Files, Safari downloads, or AirDrop, and validates integrity before loading.",
             .japanese: "PianoVis専用の.pianodbは、標準SQLite 3の単一ファイル形式です（.sqlite / .db互換）。ファイル、Safari、AirDropから直接開けます。読み込み前に整合性を確認し、壊れたファイルが既存ライブラリを上書きすることはありません。",
             .korean: "PianoVis 전용 .pianodb는 표준 SQLite 3 단일 파일입니다(.sqlite 및 .db 호환). 파일 앱, Safari, AirDrop에서 바로 열 수 있습니다. 가져오기 전에 무결성을 확인하므로 손상된 파일은 기존 라이브러리를 덮어쓰지 않습니다.",
@@ -716,7 +716,7 @@ enum NativeStrings {
         ],
         "native.portrait": [
             .simplifiedChinese: "竖屏",
-            .traditionalChinese: "竪屏",
+            .traditionalChinese: "直向",
             .english: "Portrait",
             .japanese: "縦向き",
             .korean: "세로",
@@ -726,7 +726,7 @@ enum NativeStrings {
         ],
         "native.preparingLibrary": [
             .simplifiedChinese: "正在准备曲库文件…",
-            .traditionalChinese: "正在準備曲庫文件…",
+            .traditionalChinese: "正在準備曲庫檔案…",
             .english: "Preparing Library File…",
             .japanese: "ライブラリファイルを準備中…",
             .korean: "라이브러리 파일 준비 중…",
@@ -756,7 +756,7 @@ enum NativeStrings {
         ],
         "native.replaceLibraryHint": [
             .simplifiedChinese: "使用新导入的曲库包完整替换当前曲库目录。",
-            .traditionalChinese: "使用新導入的曲庫包完整替換當前曲庫目錄。",
+            .traditionalChinese: "使用新匯入的曲庫包完整替換目前曲庫目錄。",
             .english: "Replaces the active catalog with the imported library pack.",
             .japanese: "現在の曲目一覧を読み込んだライブラリで置き換えます。",
             .korean: "현재 곡 목록을 가져온 라이브러리로 교체합니다.",
@@ -766,7 +766,7 @@ enum NativeStrings {
         ],
         "native.resetLibrary": [
             .simplifiedChinese: "恢复内置曲库",
-            .traditionalChinese: "恢復內置曲庫",
+            .traditionalChinese: "還原內建曲庫",
             .english: "Restore Built-in Library",
             .japanese: "内蔵ライブラリに戻す",
             .korean: "기본 라이브러리로 복원",
@@ -776,7 +776,7 @@ enum NativeStrings {
         ],
         "native.resetLibraryExplanation": [
             .simplifiedChinese: "移除当前外部曲库并恢复为应用内置曲库。设置、播放计数与已导入的 MIDI 文件均会保留。",
-            .traditionalChinese: "移除當前外部曲庫並恢復為應用內置曲庫。設置、播放計數與已導入的 MIDI 文件均會保留。",
+            .traditionalChinese: "移除目前外部曲庫並還原為 App 內建曲庫。設定、播放計數與已匯入的 MIDI 檔案均會保留。",
             .english: "Remove the external library pack and return to the built-in library. Settings, play counts, and imported MIDI files remain intact.",
             .japanese: "外部ライブラリを削除し、内蔵ライブラリに戻します。設定、再生回数、読み込んだMIDIは保持されます。",
             .korean: "외부 라이브러리를 제거하고 기본 라이브러리로 복원합니다. 설정, 재생 횟수, 가져온 MIDI는 유지됩니다.",
@@ -786,7 +786,7 @@ enum NativeStrings {
         ],
         "native.resetLibraryGuide": [
             .simplifiedChinese: "随时可一键恢复内置曲库，界面设置、播放计数与已导入 MIDI 均会保留。",
-            .traditionalChinese: "隨時可一鍵恢復內置曲庫，界面設置、播放計數與已導入 MIDI 均會保留。",
+            .traditionalChinese: "隨時可一鍵還原內建曲庫，介面設定、播放計數與已匯入 MIDI 均會保留。",
             .english: "You can reset to the built-in library anytime while keeping settings, play counts, and MIDI pieces.",
             .japanese: "設定、再生回数、MIDIを保持したまま、いつでも内蔵ライブラリに戻せます。",
             .korean: "설정, 재생 횟수, MIDI를 유지하면서 언제든 기본 라이브러리로 복원할 수 있습니다.",
@@ -796,7 +796,7 @@ enum NativeStrings {
         ],
         "native.resetLibraryQuestion": [
             .simplifiedChinese: "确认恢复内置曲库？",
-            .traditionalChinese: "確認恢復內置曲庫？",
+            .traditionalChinese: "確認還原內建曲庫？",
             .english: "Reset to Built-in Library?",
             .japanese: "内蔵ライブラリに戻しますか？",
             .korean: "기본 라이브러리로 복원할까요?",
@@ -816,7 +816,7 @@ enum NativeStrings {
         ],
         "native.seekHint": [
             .simplifiedChinese: "拖动或点击跳转",
-            .traditionalChinese: "拖動或點擊跳轉",
+            .traditionalChinese: "拖曳或點擊跳轉",
             .english: "Drag or tap to seek",
             .japanese: "ドラッグまたはタップして移動",
             .korean: "드래그하거나 탭하여 이동",
@@ -826,7 +826,7 @@ enum NativeStrings {
         ],
         "native.showImportGuide": [
             .simplifiedChinese: "查看支持的文件格式与三种导入方式",
-            .traditionalChinese: "查看支持的文件格式與三種導入方式",
+            .traditionalChinese: "查看支援的檔案格式與三種匯入方式",
             .english: "View supported formats & 3 import ways",
             .japanese: "対応形式と3つの読み込み方法を見る",
             .korean: "지원 형식과 세 가지 가져오기 방법 보기",
@@ -836,7 +836,7 @@ enum NativeStrings {
         ],
         "native.supportedFormats": [
             .simplifiedChinese: "支持格式",
-            .traditionalChinese: "支持格式",
+            .traditionalChinese: "支援格式",
             .english: "SUPPORTED FORMATS",
             .japanese: "対応形式",
             .korean: "지원 형식",
@@ -846,7 +846,7 @@ enum NativeStrings {
         ],
         "native.syncExternalLibrary": [
             .simplifiedChinese: "通过 iCloud 同步外部曲库",
-            .traditionalChinese: "通過 iCloud 同步外部曲庫",
+            .traditionalChinese: "透過 iCloud 同步外部曲庫",
             .english: "Sync External Library via iCloud",
             .japanese: "外部ライブラリをiCloudで同期",
             .korean: "iCloud로 외부 라이브러리 동기화",
@@ -856,7 +856,7 @@ enum NativeStrings {
         ],
         "native.syncExternalLibraryHint": [
             .simplifiedChinese: "关闭可节省云盘空间，仍保留设置与 MIDI 同步",
-            .traditionalChinese: "關閉可節省雲盤空間，仍保留設置與 MIDI 同步",
+            .traditionalChinese: "關閉可節省雲碟空間，仍保留設定與 MIDI 同步",
             .english: "Disable to save iCloud Drive space; settings & MIDI still sync",
             .japanese: "オフにするとiCloud Driveの容量を節約できます。設定とMIDIは引き続き同期されます",
             .korean: "끄면 iCloud Drive 공간을 절약합니다. 설정과 MIDI는 계속 동기화됩니다",
@@ -916,7 +916,7 @@ enum NativeStrings {
         ],
         "native.threeImportWays": [
             .simplifiedChinese: "三种导入方式",
-            .traditionalChinese: "三種導入方式",
+            .traditionalChinese: "三種匯入方式",
             .english: "3 EASY WAYS TO IMPORT",
             .japanese: "3つの読み込み方法",
             .korean: "세 가지 가져오기 방법",
@@ -926,7 +926,7 @@ enum NativeStrings {
         ],
         "native.toggleOrientation": [
             .simplifiedChinese: "切换横竖屏",
-            .traditionalChinese: "切換橫竪屏",
+            .traditionalChinese: "切換橫直向",
             .english: "Toggle Screen Orientation",
             .japanese: "画面の向きを切り替え",
             .korean: "화면 방향 전환",

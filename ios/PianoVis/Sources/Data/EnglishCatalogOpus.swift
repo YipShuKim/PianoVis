@@ -532,7 +532,7 @@ enum EnglishCatalogOpus {
         "sheng-sheng": "Album \"Genesis\" (2014)",
         "sheng-xia": "Album \"An Ordinary Day\"",
         "shi-jie-mo-ri": "EP \"Fantasy Plus\" (first sung by SBDW, 1998)",
-        "shi-nian": "Album \"Black · White · Gray\" (2003)",
+        "shi-nian": "Album \"Black, White & Grey\" (2003)",
         "shuo-hao-de-xing-fu-ne": "Album \"Capricorn\" (2008)",
         "shuo-huang": "Album \"Senses / World\"",
         "shuo-le-zai-jian": "Album \"The Era\" / Film \"Ocean Heaven\" (2010)",

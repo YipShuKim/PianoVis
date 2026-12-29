@@ -709,7 +709,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     "names": {
       "officialZh": "C 大调前奏曲 Op.32 No.1",
       "officialEn": "Prelude in C major, Op. 32 No. 1",
-      "original": "Prelude in C major, Op. 32 No. 1",
+      "original": "Прелюдия до мажор, соч. 32 № 1",
       "originalLang": "俄语",
       "catalogOpus": "Op. 32, No. 1"
     },
@@ -725,7 +725,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     "names": {
       "officialZh": "音画练习曲 d 小调 Op.33 No.5",
       "officialEn": "Étude-Tableau in D minor, Op. 33 No. 5",
-      "original": "Étude-Tableau in D minor, Op. 33 No. 5",
+      "original": "Этюд-картина ре минор, соч. 33 № 5",
       "originalLang": "俄语",
       "catalogOpus": "Op. 33, No. 5"
     },
@@ -741,7 +741,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     "names": {
       "officialZh": "音画练习曲 降 e 小调 Op.33 No.6",
       "officialEn": "Étude-Tableau in E-flat minor, Op. 33 No. 6",
-      "original": "Étude-Tableau in E-flat minor, Op. 33 No. 6",
+      "original": "Этюд-картина ми-бемоль минор, соч. 33 № 6",
       "originalLang": "俄语",
       "catalogOpus": "Op. 33, No. 6"
     },
@@ -757,7 +757,7 @@ export const PD_CLASSICAL_MASTERS_SONG_DETAILS: Record<string, SongDetailedMeta>
     "names": {
       "officialZh": "音画练习曲 g 小调 Op.33 No.8",
       "officialEn": "Étude-Tableau in G minor, Op. 33 No. 8",
-      "original": "Étude-Tableau in G minor, Op. 33 No. 8",
+      "original": "Этюд-картина соль минор, соч. 33 № 8",
       "originalLang": "俄语",
       "catalogOpus": "Op. 33, No. 8"
     },

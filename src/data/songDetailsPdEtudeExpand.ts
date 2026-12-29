@@ -6,7 +6,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "库劳小奏鸣曲 Op.55 No.1 第一乐章",
       "officialEn": "Kuhlau Sonatina Op. 55 No. 1 - I. Allegro",
-      "original": "Kuhlau Sonatina Op. 55 No. 1 - I. Allegro",
+      "original": "Sonatine C-Dur, Op. 55 Nr. 1 - I. Allegro",
       "originalLang": "德语",
       "catalogOpus": "Op. 55, No. 1"
     },
@@ -23,7 +23,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "库劳小奏鸣曲 Op.55 No.1 第二乐章",
       "officialEn": "Kuhlau Sonatina Op. 55 No. 1 - II. Vivace",
-      "original": "Kuhlau Sonatina Op. 55 No. 1 - II. Vivace",
+      "original": "Sonatine C-Dur, Op. 55 Nr. 1 - II. Vivace",
       "originalLang": "德语",
       "catalogOpus": "Op. 55, No. 1"
     },
@@ -40,7 +40,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "库劳小奏鸣曲 Op.55 No.3 第一乐章",
       "officialEn": "Kuhlau Sonatina Op. 55 No. 3 - I. Allegro con spirito",
-      "original": "Kuhlau Sonatina Op. 55 No. 3 - I. Allegro con spirito",
+      "original": "Sonatine C-Dur, Op. 55 Nr. 3 - I. Allegro con spirito",
       "originalLang": "德语",
       "catalogOpus": "Op. 55, No. 3"
     },
@@ -57,7 +57,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "库劳小奏鸣曲 Op.55 No.3 第二乐章",
       "officialEn": "Kuhlau Sonatina Op. 55 No. 3 - II. Allegretto grazioso",
-      "original": "Kuhlau Sonatina Op. 55 No. 3 - II. Allegretto grazioso",
+      "original": "Sonatine C-Dur, Op. 55 Nr. 3 - II. Allegretto grazioso",
       "originalLang": "德语",
       "catalogOpus": "Op. 55, No. 3"
     },
@@ -74,7 +74,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "贝多芬 G 大调小奏鸣曲 Anh.5 No.1 第一乐章",
       "officialEn": "Beethoven Sonatina in G, Anh. 5 No. 1 - I. Moderato",
-      "original": "Beethoven Sonatina in G, Anh. 5 No. 1 - I. Moderato",
+      "original": "Sonatine G-Dur, Anh. 5 Nr. 1 - I. Moderato",
       "originalLang": "德语",
       "catalogOpus": "Anh. 5, No. 1"
     },
@@ -91,7 +91,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "贝多芬 G 大调小奏鸣曲 Anh.5 No.1 第二乐章",
       "officialEn": "Beethoven Sonatina in G, Anh. 5 No. 1 - II. Romanze",
-      "original": "Beethoven Sonatina in G, Anh. 5 No. 1 - II. Romanze",
+      "original": "Sonatine G-Dur, Anh. 5 Nr. 1 - II. Romanze",
       "originalLang": "德语",
       "catalogOpus": "Anh. 5, No. 1"
     },
@@ -108,7 +108,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "贝多芬 F 大调小奏鸣曲 Anh.5 No.2 第一乐章",
       "officialEn": "Beethoven Sonatina in F, Anh. 5 No. 2 - I. Allegro assai",
-      "original": "Beethoven Sonatina in F, Anh. 5 No. 2 - I. Allegro assai",
+      "original": "Sonatine F-Dur, Anh. 5 Nr. 2 - I. Allegro assai",
       "originalLang": "德语",
       "catalogOpus": "Anh. 5, No. 2"
     },
@@ -125,7 +125,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "贝多芬 F 大调小奏鸣曲 Anh.5 No.2 第二乐章",
       "officialEn": "Beethoven Sonatina in F, Anh. 5 No. 2 - II. Rondo",
-      "original": "Beethoven Sonatina in F, Anh. 5 No. 2 - II. Rondo",
+      "original": "Sonatine F-Dur, Anh. 5 Nr. 2 - II. Rondo",
       "originalLang": "德语",
       "catalogOpus": "Anh. 5, No. 2"
     },
@@ -142,7 +142,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "车尔尼 160 首八小节练习曲 Op.821 No.11",
       "officialEn": "Czerny 160 Eight-Measure Exercises, Op. 821 No. 11",
-      "original": "Czerny 160 Eight-Measure Exercises, Op. 821 No. 11",
+      "original": "160 acht-taktige Übungen, Op. 821 Nr. 11",
       "originalLang": "德语",
       "catalogOpus": "Op. 821, No. 11"
     },
@@ -159,7 +159,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "车尔尼 160 首八小节练习曲 Op.821 No.13",
       "officialEn": "Czerny 160 Eight-Measure Exercises, Op. 821 No. 13",
-      "original": "Czerny 160 Eight-Measure Exercises, Op. 821 No. 13",
+      "original": "160 acht-taktige Übungen, Op. 821 Nr. 13",
       "originalLang": "德语",
       "catalogOpus": "Op. 821, No. 13"
     },
@@ -176,7 +176,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "车尔尼 160 首八小节练习曲 Op.821 No.14",
       "officialEn": "Czerny 160 Eight-Measure Exercises, Op. 821 No. 14",
-      "original": "Czerny 160 Eight-Measure Exercises, Op. 821 No. 14",
+      "original": "160 acht-taktige Übungen, Op. 821 Nr. 14",
       "originalLang": "德语",
       "catalogOpus": "Op. 821, No. 14"
     },
@@ -193,7 +193,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "车尔尼 160 首八小节练习曲 Op.821 No.15",
       "officialEn": "Czerny 160 Eight-Measure Exercises, Op. 821 No. 15",
-      "original": "Czerny 160 Eight-Measure Exercises, Op. 821 No. 15",
+      "original": "160 acht-taktige Übungen, Op. 821 Nr. 15",
       "originalLang": "德语",
       "catalogOpus": "Op. 821, No. 15"
     },
@@ -210,7 +210,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "车尔尼 160 首八小节练习曲 Op.821 No.16",
       "officialEn": "Czerny 160 Eight-Measure Exercises, Op. 821 No. 16",
-      "original": "Czerny 160 Eight-Measure Exercises, Op. 821 No. 16",
+      "original": "160 acht-taktige Übungen, Op. 821 Nr. 16",
       "originalLang": "德语",
       "catalogOpus": "Op. 821, No. 16"
     },
@@ -227,7 +227,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "车尔尼 160 首八小节练习曲 Op.821 No.18",
       "officialEn": "Czerny 160 Eight-Measure Exercises, Op. 821 No. 18",
-      "original": "Czerny 160 Eight-Measure Exercises, Op. 821 No. 18",
+      "original": "160 acht-taktige Übungen, Op. 821 Nr. 18",
       "originalLang": "德语",
       "catalogOpus": "Op. 821, No. 18"
     },
@@ -244,7 +244,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "车尔尼 160 首八小节练习曲 Op.821 No.19",
       "officialEn": "Czerny 160 Eight-Measure Exercises, Op. 821 No. 19",
-      "original": "Czerny 160 Eight-Measure Exercises, Op. 821 No. 19",
+      "original": "160 acht-taktige Übungen, Op. 821 Nr. 19",
       "originalLang": "德语",
       "catalogOpus": "Op. 821, No. 19"
     },
@@ -261,7 +261,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "车尔尼旋律练习曲 Op.840 No.9",
       "officialEn": "Czerny Melodic Etude, Op. 840 No. 9",
-      "original": "Czerny Melodic Etude, Op. 840 No. 9",
+      "original": "50 melodische Übungsstücke, Op. 840 Nr. 9",
       "originalLang": "德语",
       "catalogOpus": "Op. 840, No. 9"
     },
@@ -278,7 +278,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "车尔尼旋律练习曲 Op.840 No.10",
       "officialEn": "Czerny Melodic Etude, Op. 840 No. 10",
-      "original": "Czerny Melodic Etude, Op. 840 No. 10",
+      "original": "50 melodische Übungsstücke, Op. 840 Nr. 10",
       "originalLang": "德语",
       "catalogOpus": "Op. 840, No. 10"
     },
@@ -295,7 +295,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "万哈尔回旋曲 Op.42 No.1",
       "officialEn": "Vanhal Rondo, Op. 42 No. 1",
-      "original": "Vanhal Rondo, Op. 42 No. 1",
+      "original": "Rondo, Op. 42 Nr. 1",
       "originalLang": "德语",
       "catalogOpus": "Op. 42, No. 1"
     },
@@ -312,8 +312,8 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯特里鲍格《金色星辰》第 1 首圆舞曲",
       "officialEn": "Streabbog Les Étoiles d'or, No. 1 Valse",
-      "original": "Streabbog Les Étoiles d'or, No. 1 Valse",
-      "originalLang": "德语",
+      "original": "Les Étoiles d'or, n° 1: Valse",
+      "originalLang": "法语",
       "catalogOpus": "Les Étoiles d'or, No. 1"
     },
     "year": "1875",
@@ -329,7 +329,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "普莱耶尔 C 大调小步舞曲",
       "officialEn": "Pleyel Menuett in C Major",
-      "original": "Pleyel Menuett in C Major",
+      "original": "Menuett C-Dur",
       "originalLang": "德语",
       "catalogOpus": "Menuett in C"
     },
@@ -346,7 +346,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "米勒 a 小调西西里舞曲",
       "officialEn": "A. E. Müller Siciliano in A Minor",
-      "original": "A. E. Müller Siciliano in A Minor",
+      "original": "Siciliano a-Moll",
       "originalLang": "德语",
       "catalogOpus": "Siciliano in A Minor"
     },
@@ -363,7 +363,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "C.P.E. 巴赫 降 E 大调回旋曲 H.288",
       "officialEn": "C. P. E. Bach Rondo in E-flat Major, H. 288",
-      "original": "C. P. E. Bach Rondo in E-flat Major, H. 288",
+      "original": "Rondo Es-Dur, Wq. 61/1 (H. 288)",
       "originalLang": "德语",
       "catalogOpus": "H. 288"
     },
@@ -380,7 +380,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "莫什科夫斯基《火花》Op.36 No.6",
       "officialEn": "Moszkowski Étincelles (Sparks), Op. 36 No. 6",
-      "original": "Moszkowski Étincelles (Sparks), Op. 36 No. 6",
+      "original": "Étincelles, Op. 36 n° 6",
       "originalLang": "法语",
       "catalogOpus": "Op. 36, No. 6"
     },
@@ -397,7 +397,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 D 小调键盘奏鸣曲 K.52",
       "officialEn": "Scarlatti Keyboard Sonata in D Minor, K. 52 (L. 267)",
-      "original": "Scarlatti Keyboard Sonata in D Minor, K. 52 (L. 267)",
+      "original": "Sonata in re minore, K. 52 (L. 267)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 52 (L. 267)"
     },
@@ -414,7 +414,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 G 大调键盘奏鸣曲 K.55",
       "officialEn": "Scarlatti Keyboard Sonata in G Major, K. 55 (L. 335)",
-      "original": "Scarlatti Keyboard Sonata in G Major, K. 55 (L. 335)",
+      "original": "Sonata in sol maggiore, K. 55 (L. 335)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 55 (L. 335)"
     },
@@ -431,7 +431,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 G 大调键盘奏鸣曲 K.75",
       "officialEn": "Scarlatti Keyboard Sonata in G Major, K. 75 (L. 53)",
-      "original": "Scarlatti Keyboard Sonata in G Major, K. 75 (L. 53)",
+      "original": "Sonata in sol maggiore, K. 75 (L. 53)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 75 (L. 53)"
     },
@@ -448,7 +448,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 C 小调键盘奏鸣曲 K.84",
       "officialEn": "Scarlatti Keyboard Sonata in C Minor, K. 84 (L. 10)",
-      "original": "Scarlatti Keyboard Sonata in C Minor, K. 84 (L. 10)",
+      "original": "Sonata in do minore, K. 84 (L. 10)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 84 (L. 10)"
     },
@@ -465,7 +465,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 F 大调键盘奏鸣曲 K.85",
       "officialEn": "Scarlatti Keyboard Sonata in F Major, K. 85 (L. 166)",
-      "original": "Scarlatti Keyboard Sonata in F Major, K. 85 (L. 166)",
+      "original": "Sonata in fa maggiore, K. 85 (L. 166)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 85 (L. 166)"
     },
@@ -482,7 +482,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 G 小调键盘奏鸣曲 K.93",
       "officialEn": "Scarlatti Keyboard Sonata in G Minor, K. 93 (L. 336)",
-      "original": "Scarlatti Keyboard Sonata in G Minor, K. 93 (L. 336)",
+      "original": "Sonata in sol minore, K. 93 (L. 336)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 93 (L. 336)"
     },
@@ -499,7 +499,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 A 大调键盘奏鸣曲 K.114",
       "officialEn": "Scarlatti Keyboard Sonata in A Major, K. 114 (L. 344)",
-      "original": "Scarlatti Keyboard Sonata in A Major, K. 114 (L. 344)",
+      "original": "Sonata in la maggiore, K. 114 (L. 344)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 114 (L. 344)"
     },
@@ -516,7 +516,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 C 小调键盘奏鸣曲 K.139",
       "officialEn": "Scarlatti Keyboard Sonata in C Minor, K. 139 (L. 6)",
-      "original": "Scarlatti Keyboard Sonata in C Minor, K. 139 (L. 6)",
+      "original": "Sonata in do minore, K. 139 (L. 6)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 139 (L. 6)"
     },
@@ -533,7 +533,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 A 小调键盘奏鸣曲 K.148",
       "officialEn": "Scarlatti Keyboard Sonata in A Minor, K. 148 (L. 64)",
-      "original": "Scarlatti Keyboard Sonata in A Minor, K. 148 (L. 64)",
+      "original": "Sonata in la minore, K. 148 (L. 64)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 148 (L. 64)"
     },
@@ -550,7 +550,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 D 大调键盘奏鸣曲 K.160",
       "officialEn": "Scarlatti Keyboard Sonata in D Major, K. 160 (L. 15)",
-      "original": "Scarlatti Keyboard Sonata in D Major, K. 160 (L. 15)",
+      "original": "Sonata in re maggiore, K. 160 (L. 15)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 160 (L. 15)"
     },
@@ -567,7 +567,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 C 大调键盘奏鸣曲 K.165",
       "officialEn": "Scarlatti Keyboard Sonata in C Major, K. 165 (L. 52)",
-      "original": "Scarlatti Keyboard Sonata in C Major, K. 165 (L. 52)",
+      "original": "Sonata in do maggiore, K. 165 (L. 52)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 165 (L. 52)"
     },
@@ -584,7 +584,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 C 大调键盘奏鸣曲 K.166",
       "officialEn": "Scarlatti Keyboard Sonata in C Major, K. 166 (L. 51)",
-      "original": "Scarlatti Keyboard Sonata in C Major, K. 166 (L. 51)",
+      "original": "Sonata in do maggiore, K. 166 (L. 51)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 166 (L. 51)"
     },
@@ -601,7 +601,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 C 大调键盘奏鸣曲 K.170",
       "officialEn": "Scarlatti Keyboard Sonata in C Major, K. 170 (L. 303)",
-      "original": "Scarlatti Keyboard Sonata in C Major, K. 170 (L. 303)",
+      "original": "Sonata in do maggiore, K. 170 (L. 303)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 170 (L. 303)"
     },
@@ -618,7 +618,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 F 大调键盘奏鸣曲 K.205",
       "officialEn": "Scarlatti Keyboard Sonata in F Major, K. 205 (L. 523)",
-      "original": "Scarlatti Keyboard Sonata in F Major, K. 205 (L. 523)",
+      "original": "Sonata in fa maggiore, K. 205 (L. 523)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 205 (L. 523)"
     },
@@ -635,7 +635,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 A 大调键盘奏鸣曲 K.220",
       "officialEn": "Scarlatti Keyboard Sonata in A Major, K. 220 (L. 342)",
-      "original": "Scarlatti Keyboard Sonata in A Major, K. 220 (L. 342)",
+      "original": "Sonata in la maggiore, K. 220 (L. 342)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 220 (L. 342)"
     },
@@ -652,7 +652,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 C 大调键盘奏鸣曲 K.225",
       "officialEn": "Scarlatti Keyboard Sonata in C Major, K. 225 (L. 351)",
-      "original": "Scarlatti Keyboard Sonata in C Major, K. 225 (L. 351)",
+      "original": "Sonata in do maggiore, K. 225 (L. 351)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 225 (L. 351)"
     },
@@ -669,7 +669,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 G 大调键盘奏鸣曲 K.235",
       "officialEn": "Scarlatti Keyboard Sonata in G Major, K. 235 (L. 154)",
-      "original": "Scarlatti Keyboard Sonata in G Major, K. 235 (L. 154)",
+      "original": "Sonata in sol maggiore, K. 235 (L. 154)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 235 (L. 154)"
     },
@@ -686,7 +686,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 F 小调键盘奏鸣曲 K.238",
       "officialEn": "Scarlatti Keyboard Sonata in F Minor, K. 238 (L. 27)",
-      "original": "Scarlatti Keyboard Sonata in F Minor, K. 238 (L. 27)",
+      "original": "Sonata in fa minore, K. 238 (L. 27)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 238 (L. 27)"
     },
@@ -703,7 +703,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 B 大调键盘奏鸣曲 K.244",
       "officialEn": "Scarlatti Keyboard Sonata in B Major, K. 244 (L. 348)",
-      "original": "Scarlatti Keyboard Sonata in B Major, K. 244 (L. 348)",
+      "original": "Sonata in si maggiore, K. 244 (L. 348)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 244 (L. 348)"
     },
@@ -720,7 +720,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 C 大调键盘奏鸣曲 K.305",
       "officialEn": "Scarlatti Keyboard Sonata in C Major, K. 305 (L. 251)",
-      "original": "Scarlatti Keyboard Sonata in C Major, K. 305 (L. 251)",
+      "original": "Sonata in do maggiore, K. 305 (L. 251)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 305 (L. 251)"
     },
@@ -737,7 +737,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 D 大调键盘奏鸣曲 K.258",
       "officialEn": "Scarlatti Keyboard Sonata in D Major, K. 258 (L. 178)",
-      "original": "Scarlatti Keyboard Sonata in D Major, K. 258 (L. 178)",
+      "original": "Sonata in re maggiore, K. 258 (L. 178)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 258 (L. 178)"
     },
@@ -754,7 +754,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 A 大调键盘奏鸣曲 K.307",
       "officialEn": "Scarlatti Keyboard Sonata in A Major, K. 307 (L. 269)",
-      "original": "Scarlatti Keyboard Sonata in A Major, K. 307 (L. 269)",
+      "original": "Sonata in la maggiore, K. 307 (L. 269)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 307 (L. 269)"
     },
@@ -771,7 +771,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 D 大调键盘奏鸣曲 K.281",
       "officialEn": "Scarlatti Keyboard Sonata in D Major, K. 281 (L. 56)",
-      "original": "Scarlatti Keyboard Sonata in D Major, K. 281 (L. 56)",
+      "original": "Sonata in re maggiore, K. 281 (L. 56)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 281 (L. 56)"
     },
@@ -788,7 +788,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 F 大调键盘奏鸣曲 K.296",
       "officialEn": "Scarlatti Keyboard Sonata in F Major, K. 296 (L. 198)",
-      "original": "Scarlatti Keyboard Sonata in F Major, K. 296 (L. 198)",
+      "original": "Sonata in fa maggiore, K. 296 (L. 198)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 296 (L. 198)"
     },
@@ -805,7 +805,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 A 大调键盘奏鸣曲 K.320",
       "officialEn": "Scarlatti Keyboard Sonata in A Major, K. 320 (L. 341)",
-      "original": "Scarlatti Keyboard Sonata in A Major, K. 320 (L. 341)",
+      "original": "Sonata in la maggiore, K. 320 (L. 341)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 320 (L. 341)"
     },
@@ -822,7 +822,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 D 大调键盘奏鸣曲 K.336",
       "officialEn": "Scarlatti Keyboard Sonata in D Major, K. 336 (L. 337)",
-      "original": "Scarlatti Keyboard Sonata in D Major, K. 336 (L. 337)",
+      "original": "Sonata in re maggiore, K. 336 (L. 337)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 336 (L. 337)"
     },
@@ -839,7 +839,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 降 B 大调键盘奏鸣曲 K.360",
       "officialEn": "Scarlatti Keyboard Sonata in Bb Major, K. 360 (L. 400)",
-      "original": "Scarlatti Keyboard Sonata in Bb Major, K. 360 (L. 400)",
+      "original": "Sonata in si bemolle maggiore, K. 360 (L. 400)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 360 (L. 400)"
     },
@@ -856,7 +856,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 C 大调键盘奏鸣曲 K.406",
       "officialEn": "Scarlatti Keyboard Sonata in C Major, K. 406 (L. 5)",
-      "original": "Scarlatti Keyboard Sonata in C Major, K. 406 (L. 5)",
+      "original": "Sonata in do maggiore, K. 406 (L. 5)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 406 (L. 5)"
     },
@@ -873,7 +873,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 B 小调键盘奏鸣曲 K.408",
       "officialEn": "Scarlatti Keyboard Sonata in B Minor, K. 408 (L. 346)",
-      "original": "Scarlatti Keyboard Sonata in B Minor, K. 408 (L. 346)",
+      "original": "Sonata in si minore, K. 408 (L. 346)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 408 (L. 346)"
     },
@@ -890,7 +890,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 G 大调键盘奏鸣曲 K.425",
       "officialEn": "Scarlatti Keyboard Sonata in G Major, K. 425 (L. 333)",
-      "original": "Scarlatti Keyboard Sonata in G Major, K. 425 (L. 333)",
+      "original": "Sonata in sol maggiore, K. 425 (L. 333)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 425 (L. 333)"
     },
@@ -907,7 +907,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 D 小调键盘奏鸣曲 K.434",
       "officialEn": "Scarlatti Keyboard Sonata in D Minor, K. 434 (L. 343)",
-      "original": "Scarlatti Keyboard Sonata in D Minor, K. 434 (L. 343)",
+      "original": "Sonata in re minore, K. 434 (L. 343)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 434 (L. 343)"
     },
@@ -924,7 +924,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 G 小调键盘奏鸣曲 K.450",
       "officialEn": "Scarlatti Keyboard Sonata in G Minor, K. 450 (L. 338)",
-      "original": "Scarlatti Keyboard Sonata in G Minor, K. 450 (L. 338)",
+      "original": "Sonata in sol minore, K. 450 (L. 338)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 450 (L. 338)"
     },
@@ -941,7 +941,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 C 大调键盘奏鸣曲 K.461",
       "officialEn": "Scarlatti Keyboard Sonata in C Major, K. 461 (L. 8)",
-      "original": "Scarlatti Keyboard Sonata in C Major, K. 461 (L. 8)",
+      "original": "Sonata in do maggiore, K. 461 (L. 8)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 461 (L. 8)"
     },
@@ -958,7 +958,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 G 小调键盘奏鸣曲 K.476",
       "officialEn": "Scarlatti Keyboard Sonata in G Minor, K. 476 (L. 340)",
-      "original": "Scarlatti Keyboard Sonata in G Minor, K. 476 (L. 340)",
+      "original": "Sonata in sol minore, K. 476 (L. 340)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 476 (L. 340)"
     },
@@ -975,7 +975,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 D 大调键盘奏鸣曲 K.478",
       "officialEn": "Scarlatti Keyboard Sonata in D Major, K. 478 (L. 12)",
-      "original": "Scarlatti Keyboard Sonata in D Major, K. 478 (L. 12)",
+      "original": "Sonata in re maggiore, K. 478 (L. 12)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 478 (L. 12)"
     },
@@ -992,7 +992,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 D 大调键盘奏鸣曲 K.492",
       "officialEn": "Scarlatti Keyboard Sonata in D Major, K. 492 (L. 14)",
-      "original": "Scarlatti Keyboard Sonata in D Major, K. 492 (L. 14)",
+      "original": "Sonata in re maggiore, K. 492 (L. 14)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 492 (L. 14)"
     },
@@ -1009,7 +1009,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 B 小调键盘奏鸣曲 K.498",
       "officialEn": "Scarlatti Keyboard Sonata in B Minor, K. 498 (L. 350)",
-      "original": "Scarlatti Keyboard Sonata in B Minor, K. 498 (L. 350)",
+      "original": "Sonata in si minore, K. 498 (L. 350)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 498 (L. 350)"
     },
@@ -1026,7 +1026,7 @@ export const PD_ETUDE_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯卡拉蒂 D 大调键盘奏鸣曲 K.512",
       "officialEn": "Scarlatti Keyboard Sonata in D Major, K. 512 (L. 339)",
-      "original": "Scarlatti Keyboard Sonata in D Major, K. 512 (L. 339)",
+      "original": "Sonata in re maggiore, K. 512 (L. 339)",
       "originalLang": "意大利语",
       "catalogOpus": "K. 512 (L. 339)"
     },

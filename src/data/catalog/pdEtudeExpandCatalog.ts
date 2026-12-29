@@ -304,7 +304,7 @@ export const PD_ETUDE_EXPAND_CATALOG: SongCatalogEntry[] = [
   {
     id: "etude-pd-czerny-840-9",
     titleZh: "车尔尼旋律练习曲 Op.840 No.9",
-    titleEn: "Czerny Melodic Etude, Op. 840 No. 9",
+    titleEn: "Czerny Melodic Étude, Op. 840 No. 9",
     composer: "车尔尼 Carl Czerny",
     category: "etude",
     difficulty: 5,
@@ -324,7 +324,7 @@ export const PD_ETUDE_EXPAND_CATALOG: SongCatalogEntry[] = [
   {
     id: "etude-pd-czerny-840-10",
     titleZh: "车尔尼旋律练习曲 Op.840 No.10",
-    titleEn: "Czerny Melodic Etude, Op. 840 No. 10",
+    titleEn: "Czerny Melodic Étude, Op. 840 No. 10",
     composer: "车尔尼 Carl Czerny",
     category: "etude",
     difficulty: 7,

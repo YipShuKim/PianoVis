@@ -8,8 +8,8 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   "beg-rabbit": {
     techniqueFocus: ["Steady 4/4 rhythm reading", "Singable legato phrasing", "Balanced left-hand accompaniment"],
     eraOrStyle: "Classic Children's Song · Beginner Arrangement",
-    year: "20th c.",
-    originalLang: "Chinese",
+    year: "20th century",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Traditional children's song arrangement",
     detailedIntro: "Little Rabbit Be Good is a widely known Chinese nursery song about a little rabbit who will not open the door to a stranger while Mom is away.\n\nThe score runs 28 bars. The right hand opens on repeated C-E-G chords, and the left hand sways between C3 and G.",
     practiceTips: [
@@ -20,8 +20,8 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   "beg-donkey": {
     techniqueFocus: ["Light playful articulation", "Left-hand accompaniment balance", "Rhythmic steadiness"],
     eraOrStyle: "Classic Children's Song · Beginner Arrangement",
-    year: "20th c.",
-    originalLang: "Chinese",
+    year: "20th century",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Traditional children's song arrangement",
     detailedIntro: "Little Donkey is a lively, humorous Chinese children's song that begins with the line, I have a little donkey.\n\nThe score is in D♭ major, opens on a D♭4-F4-A♭4 chord, covers 63 bars from G♭2 to D♭6, and grows to ff late in the piece.",
     practiceTips: [
@@ -33,7 +33,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Smooth legato melody", "Gentle wrist motion", "Soft chordal support"],
     eraOrStyle: "Classic Children's Song · Film Melody",
     year: "1956",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Film song from Nurse's Diary",
     detailedIntro: "Little Swallow is a Chinese children's song about swallows returning in spring, taken from the film Nurse's Diary.\n\nThe score is in B♭ major. The right hand starts on single notes D4 and F4, then adds a D4-F4-B♭4 chord, over a rolling B♭2-F3-B♭3 bass across 65 bars.",
     practiceTips: [
@@ -44,8 +44,8 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   "beg-good-mom": {
     techniqueFocus: ["Expressive singing tone", "Slow-tempo beat control", "Two-hand balance"],
     eraOrStyle: "Classic Children's Song · Beginner Arrangement",
-    year: "20th c.",
-    originalLang: "Chinese",
+    year: "20th century",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Traditional children's song arrangement",
     detailedIntro: "My Dear Mom is a Chinese children's song in praise of mothers.\n\nThe score is in F major and runs 27 bars at a steady f. The right hand plays C4-F4-A4 chords four times before shifting to D4-G4-B♭4, over a left hand alternating F2 and C2.",
     practiceTips: [
@@ -57,7 +57,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Crisp rhythmic drive", "Repeated-note lightness", "Hands-together coordination"],
     eraOrStyle: "Classic Animation Theme · Beginner Arrangement",
     year: "1999",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Ending theme from Journey to the West (animated)",
     detailedIntro: "White Dragon Horse is a Chinese song named for the white horse that carries the monk Tang Sanzang in Journey to the West.\n\nThe score is in C♯ minor. The right hand strikes G♯3-C♯4-E4 chords four times with C♯2 below, and the left hand then shifts to G♯ octaves, across 51 bars.",
     practiceTips: [
@@ -68,8 +68,8 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   "beg-motherland": {
     techniqueFocus: ["Confident steady pulse", "Clear articulation", "Phrase endings and rests"],
     eraOrStyle: "Classic Children's Song · Beginner Arrangement",
-    year: "20th c.",
-    originalLang: "Chinese",
+    year: "20th century",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Classic children's chorus arrangement",
     detailedIntro: "We Love Our Motherland is a Chinese children's song in praise of the homeland.\n\nThe score is in B♭ major. The right hand circles around a repeated D4, sometimes dipping to B♭3, while the left hand alternates bass notes and octave dyads over 45 bars.",
     practiceTips: [
@@ -81,7 +81,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Energetic syncopation", "Minor-key familiarity", "Crisp staccato touch"],
     eraOrStyle: "Classic Animation Theme · Beginner Arrangement",
     year: "1986",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Theme from Calabash Brothers",
     detailedIntro: "Calabash Brothers is the theme song of the animated series of the same name, which began airing in 1986.\n\nThe score is in B minor. The right hand opens with five repeated D4+F♯4 dyads over left-hand octave leaps from B2 to B3, across 52 bars growing from mf to ff.",
     practiceTips: [
@@ -93,7 +93,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Upbeat melodic phrasing", "Light chordal accompaniment", "Consistent tempo"],
     eraOrStyle: "Classic Animation Theme · Beginner Arrangement",
     year: "1983",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Chinese TV theme for The Smurfs",
     detailedIntro: "The Smurfs Song is a Chinese song sharing its name with the cartoon series, and it begins with the words, beyond the mountain, beyond the sea.\n\nThe score is in C major. The right hand plays four C4+E4 dyads, then alternates B3+D4 with a single D4, over a left hand swinging between C3 and G across 42 bars.",
     practiceTips: [
@@ -104,7 +104,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   "beg-amazing-grace": {
     techniqueFocus: ["3/4 phrasing and breath", "Warm legato tone", "Key of G major familiarity"],
     eraOrStyle: "Traditional Hymn · Public-Domain Score",
-    year: "18th c.",
+    year: "18th century",
     originalLang: "English",
     catalogOpus: "Traditional hymn melody (New Britain)",
     detailedIntro: "Amazing Grace is a hymn with words by John Newton, most often sung to the tune called New Britain.\n\nThe score is a single right-hand line within D4 to D5, 15 bars long, rising from D4 to G4 and then to B4.",
@@ -116,8 +116,8 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   "beg-auld-lang-syne": {
     techniqueFocus: ["Lyrical legato phrasing", "G-major black-key comfort", "Steady pickup entries"],
     eraOrStyle: "Scottish Folk Song · Public-Domain Score",
-    year: "18th c.",
-    originalLang: "Scots / English",
+    year: "18th century",
+    originalLang: "English / Scots",
     catalogOpus: "Traditional Scottish folk tune",
     detailedIntro: "Auld Lang Syne is a Scottish folk song whose words the poet Robert Burns shaped in the late 18th century, and it is sung at New Year and at farewells.\n\nThe score runs 16 bars. The right hand starts on D4, and the left hand lays slow harmonies with dyads such as G2+D3 and B2+D3.",
     practiceTips: [
@@ -140,7 +140,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   "beg-row-your-boat": {
     techniqueFocus: ["Gentle 6/8 rocking pulse", "Simple melodic leaps", "Relaxed wrist flow"],
     eraOrStyle: "Traditional Nursery Rhyme · Public-Domain Score",
-    year: "19th c.",
+    year: "19th century",
     originalLang: "English",
     catalogOpus: "Traditional English round",
     detailedIntro: "Row, Row, Row Your Boat is a traditional English nursery rhyme, often sung as a round.\n\nIt is in 6/8, each bar falling into two beats of three notes. The score is a right-hand line from D4 to D5 over 9 bars.",
@@ -551,7 +551,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Crisp Classical finger clarity", "Even scales and arpeggios", "Clean slur-and-staccato contrast"],
     eraOrStyle: "Classical · Pedagogical Sonatina",
     year: "1797",
-    originalLang: "Italian / German",
+    originalLang: "German / Italian",
     catalogOpus: "Op. 36, No. 1, I",
     detailedIntro: "Clementi's Sonatina in C major is the first of the six sonatinas of Op. 36, published in 1797, and this is its opening movement.\n\nThe right hand states a small arpeggio-like motif on C5, E5, C5 and G4, while the left hand repeats C3 four times before stepping down through G2, G3, F3 and E3. The 76 bars follow a clear sonata form.",
     practiceTips: [
@@ -887,7 +887,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Fluent alternating hand patterns", "Airy clear articulation", "Playful Impressionist warmth"],
     eraOrStyle: "Impressionist · Character Suite Opening",
     year: "1908",
-    originalLang: "Latin / French",
+    originalLang: "French / Latin",
     catalogOpus: "L. 113, No. 1",
     detailedIntro: "Doctor Gradus ad Parnassum opens Debussy's Children's Corner (L. 113, 1908), named after Clementi's famous study book.\n\nThe right hand begins with a five-finger figure on G3, C4, D4 and E4 as if doing finger exercises, while the left hand moves up and down around C2, C3, C4, B3 and A3. It lasts 76 bars, from C1 to F6.",
     practiceTips: [
@@ -2819,7 +2819,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Two-hand voice balance", "Expressive pedal control", "Large-scale phrasing"],
     eraOrStyle: "Classical / Romantic Repertoire",
     year: "1809",
-    originalLang: "German / French",
+    originalLang: "French / German",
     catalogOpus: "Op. 81a, I",
     detailedIntro: "The first movement of Beethoven's Les Adieux Sonata, Op. 81a, is titled The Farewell, was written in 1809, and is dedicated to Archduke Rudolph.\n\nIn the slow introduction the right hand descends through chords on E♭4+G4, B♭3+F4 and G3+E♭4; the top line G–F–E♭ is the three-note farewell motif, followed by the fast section. The movement has 154 bars from F1 to C7.",
     practiceTips: [
@@ -2975,7 +2975,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Two-hand voice balance", "Expressive pedal control", "Large-scale phrasing"],
     eraOrStyle: "Classical / Romantic Repertoire",
     year: "1851",
-    originalLang: "German / French",
+    originalLang: "French / German",
     catalogOpus: "S. 139, No. 8",
     detailedIntro: "Wilde Jagd (Wild Chase) is the eighth of Liszt's Transcendental Études, S. 139, in C minor and 6/8, finalised in 1851.\n\nThe left hand descends in octaves C1+C2, G1+G2, F1+F2 and E♭1+E♭2, the right hand falls through six notes alongside it, and then the music bursts out on a C3+E♭3+G3+C4 chord. The 226 bars span C1 to B7.",
     practiceTips: [
@@ -2999,7 +2999,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Two-hand voice balance", "Expressive pedal control", "Large-scale phrasing"],
     eraOrStyle: "Classical / Romantic Repertoire",
     year: "1853",
-    originalLang: "Hungarian / French",
+    originalLang: "French / Hungarian",
     catalogOpus: "S. 244/15",
     detailedIntro: "Liszt's Rákóczi March, also Hungarian Rhapsody No. 15, S. 244/15, published in 1853, takes a traditional Hungarian march as its theme.\n\nBoth hands open together in octaves from F4+F5, rising chromatically through G♯4+G♯5, A4+A5 and A♯4+A♯5, while the left hand marches on E1, D♯2, E2 and E3. The 498 bars last about seven minutes, from A0 to G♯7.",
     practiceTips: [
@@ -3705,7 +3705,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   },
   "etude-burg-op100-3": {
     techniqueFocus: ["Pastoral legato singing", "Light two-hand balance", "Gentle phrase breathing"],
-    eraOrStyle: "Romantic Character Etude · Burgmuller Op. 100",
+    eraOrStyle: "Romantic Character Étude · Burgmüller Op. 100",
     year: "1851",
     originalLang: "French",
     catalogOpus: "Op. 100, No. 3",
@@ -3717,7 +3717,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   },
   "etude-burg-op100-4": {
     techniqueFocus: ["Buoyant dance rhythm", "Crisp staccato touch", "Even hand coordination"],
-    eraOrStyle: "Romantic Character Etude · Burgmuller Op. 100",
+    eraOrStyle: "Romantic Character Étude · Burgmüller Op. 100",
     year: "1851",
     originalLang: "French",
     catalogOpus: "Op. 100, No. 4",
@@ -3729,7 +3729,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   },
   "etude-burg-op100-5": {
     techniqueFocus: ["Pure singing melody", "Supple wrist release", "Poised phrase endings"],
-    eraOrStyle: "Romantic Character Etude · Burgmuller Op. 100",
+    eraOrStyle: "Romantic Character Étude · Burgmüller Op. 100",
     year: "1851",
     originalLang: "French",
     catalogOpus: "Op. 100, No. 5",
@@ -3741,7 +3741,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   },
   "etude-burg-op100-6": {
     techniqueFocus: ["Crisp finger agility", "Running scale evenness", "Steady forward pulse"],
-    eraOrStyle: "Romantic Character Etude · Burgmuller Op. 100",
+    eraOrStyle: "Romantic Character Étude · Burgmüller Op. 100",
     year: "1851",
     originalLang: "French",
     catalogOpus: "Op. 100, No. 6",
@@ -3753,7 +3753,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   },
   "etude-burg-op100-7": {
     techniqueFocus: ["Rippling arpeggio flow", "Light finger legato", "Subtle dynamic shading"],
-    eraOrStyle: "Romantic Character Etude · Burgmuller Op. 100",
+    eraOrStyle: "Romantic Character Étude · Burgmüller Op. 100",
     year: "1851",
     originalLang: "French",
     catalogOpus: "Op. 100, No. 7",
@@ -3765,7 +3765,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   },
   "etude-burg-op100-8": {
     techniqueFocus: ["Even thirty-second notes", "Supple melodic contour", "Graceful dynamic tapering"],
-    eraOrStyle: "Romantic Character Etude · Burgmuller Op. 100",
+    eraOrStyle: "Romantic Character Étude · Burgmüller Op. 100",
     year: "1851",
     originalLang: "French",
     catalogOpus: "Op. 100, No. 8",
@@ -3777,7 +3777,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   },
   "etude-burg-op100-10": {
     techniqueFocus: ["Expressive cantabile tone", "Delicate treble voicing", "Gentle pedal clarity"],
-    eraOrStyle: "Romantic Character Etude · Burgmuller Op. 100",
+    eraOrStyle: "Romantic Character Étude · Burgmüller Op. 100",
     year: "1851",
     originalLang: "French",
     catalogOpus: "Op. 100, No. 10",
@@ -3789,7 +3789,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   },
   "etude-burg-op100-17": {
     techniqueFocus: ["Snappy crisp articulation", "Quick light hand shift", "Witty dynamic contrast"],
-    eraOrStyle: "Romantic Character Etude · Burgmuller Op. 100",
+    eraOrStyle: "Romantic Character Étude · Burgmüller Op. 100",
     year: "1851",
     originalLang: "French",
     catalogOpus: "Op. 100, No. 17",
@@ -4067,7 +4067,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Single-position hand shape", "Steady beat counting", "Clear melodic touch"],
     eraOrStyle: "Beginner Repertoire · Grade 1 Favorite",
     year: "1983",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Counting Ducks is a children's song written by Hu Xiaohuan in 1983, and its first line is about a flock of ducks swimming under the bridge.\n\nThe score runs 13 bars. The right hand opens on C5, C5, G4, G4, E4, over a left hand cycling C3, G3, E3, G3.",
     practiceTips: [
@@ -4091,7 +4091,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Confident hand coordination", "Clean rhythmic phrasing", "Dynamic contour shaping"],
     eraOrStyle: "Elementary Repertoire · Grade 3 Classic",
     year: "20th century",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Finding Friends is a game song that Chinese kindergarten children often sing.\n\nThe score runs 21 bars. The right hand starts high on G5, repeating G5, G5, E5, while the left hand sits in the middle register near C4+E4, within G2 to C6.",
     practiceTips: [
@@ -4103,7 +4103,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Single-position hand shape", "Steady beat counting", "Clear melodic touch"],
     eraOrStyle: "Beginner Repertoire · Grade 1 Favorite",
     year: "1998",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Fireflies Flying is a song by Comfort Chan from 1998.\n\nThe score runs 32 bars. The right hand leaps by octaves among E5, E4, C5 and C4, over left-hand broken chords starting from C3, with 32 pedal markings.",
     practiceTips: [
@@ -4127,7 +4127,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Smooth melodic phrasing", "Balanced two-hand chords", "Gentle rhythmic flow"],
     eraOrStyle: "Beginner Repertoire · Grade 2 Favorite",
     year: "1915",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Farewell is a song with words by Li Shutong, set to a tune by the American composer John P. Ordway.\n\nThe score runs 24 bars. The right hand starts on G4 and E4 and rises to C5 and A4, over repeated left-hand C3, G3, E3, G3 and a range of G2 to E6.",
     practiceTips: [
@@ -4139,7 +4139,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Smooth melodic phrasing", "Balanced two-hand chords", "Gentle rhythmic flow"],
     eraOrStyle: "Beginner Repertoire · Grade 2 Favorite",
     year: "18th century",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Jasmine Flower is a folk song from Jiangsu, one of the most widely known Chinese folk songs.\n\nThe score runs 39 bars. The right-hand opening E5, G5, A5, C6 sits entirely in the pentatonic scale, over left-hand broken chords on C3, G3, C4 and a very wide range from C2 to C7.",
     practiceTips: [
@@ -4151,7 +4151,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Smooth melodic phrasing", "Balanced two-hand chords", "Gentle rhythmic flow"],
     eraOrStyle: "Beginner Repertoire · Grade 2 Favorite",
     year: "20th century",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Kangding Love Song is a Sichuan folk song known at home and abroad, most famous for its line about the galloping horse on the mountain.\n\nThe score is in C minor and slow, about 109 seconds. The right hand falls from G4 to E♭4, leaps up to B♭5 and dwells near C6, over left-hand broken chords below G4.",
     practiceTips: [
@@ -4163,7 +4163,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Confident hand coordination", "Clean rhythmic phrasing", "Dynamic contour shaping"],
     eraOrStyle: "Elementary Repertoire · Grade 3 Classic",
     year: "1934",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "The Newspaper Boy is a song composed by Nie Er in 1934 with words by An E, about a child selling papers on the street.\n\nThe score runs 16 bars. The right hand opens with six repeated G3+E4+G4 chords over a repeating left-hand C3.",
     practiceTips: [
@@ -4175,7 +4175,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Confident hand coordination", "Clean rhythmic phrasing", "Dynamic contour shaping"],
     eraOrStyle: "Elementary Repertoire · Grade 3 Classic",
     year: "1978",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "The Snail and the Orioles is a children's song written by Lin Jianchang in 1978.\n\nThe score runs 22 bars. The right hand opens on four repeated G4 notes, then moves through E4 and G4 down to C4 and up to A4, over a steady left-hand C3+E3+G3 chord.",
     practiceTips: [
@@ -4187,7 +4187,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Single-position hand shape", "Steady beat counting", "Clear melodic touch"],
     eraOrStyle: "Beginner Repertoire · Grade 1 Favorite",
     year: "1958",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Only Mom Is Good is a song by Liu Hongyuan from 1958, a widely sung children's song in praise of mothers.\n\nThe score is in A major and runs 16 bars. The right hand stays high, between A4 and D6, over left-hand broken chords on E3, A3 and C♯4.",
     practiceTips: [
@@ -4271,7 +4271,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Confident hand coordination", "Clean rhythmic phrasing", "Dynamic contour shaping"],
     eraOrStyle: "Elementary Repertoire · Grade 3 Classic",
     year: "1982",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Little Girl Picking Mushrooms is a children's song written by Gu Jianfen in 1982.\n\nThe score is in A minor and runs 34 bars. The right hand starts on A4, then alternates E4+E5 octaves with a single E5, over a left hand shuttling between A3 and C4.",
     practiceTips: [
@@ -4283,7 +4283,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Confident hand coordination", "Clean rhythmic phrasing", "Dynamic contour shaping"],
     eraOrStyle: "Elementary Repertoire · Grade 3 Classic",
     year: "20th century",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Wahaha is a children's song built on a Xinjiang folk tune, with a sharply defined rhythm.\n\nThe score is in A minor and runs 21 bars. The right hand climbs by step from G4 to D5, then meets a D4+F4+D5 chord, over a left hand moving between A3 and C4.",
     practiceTips: [
@@ -4295,7 +4295,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Confident hand coordination", "Clean rhythmic phrasing", "Dynamic contour shaping"],
     eraOrStyle: "Elementary Repertoire · Grade 3 Classic",
     year: "1983",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Where Is Spring is a spring children's song composed by Pan Zhensheng, in which children keep asking where spring is.\n\nThe score runs 35 bars. The right hand sways between E5 and D5 before settling on C5, over left-hand E3+G3+C4 chords, in a range from F2 to C6.",
     practiceTips: [
@@ -4307,7 +4307,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Smooth melodic phrasing", "Balanced two-hand chords", "Gentle rhythmic flow"],
     eraOrStyle: "Beginner Repertoire · Grade 2 Favorite",
     year: "20th century",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Pulling the Turnip is a children's song about everyone pulling a turnip together, with a rhythmic heave-ho chant.\n\nThe score runs 27 bars. The right hand stays within G3 to G4, while the left hand alternates C2 with E2+G2 in the very low register.",
     practiceTips: [
@@ -4319,7 +4319,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Smooth melodic phrasing", "Balanced two-hand chords", "Gentle rhythmic flow"],
     eraOrStyle: "Beginner Repertoire · Grade 2 Favorite",
     year: "1988",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Planting the Sun is a children's song composed by Xu Peidong in 1988, with words that imagine planting the sun in the ground.\n\nThe score is in G major and runs 29 bars. The right hand starts on G5, peaks on E6 and falls back to C6, over a left hand swaying through C4, E4+G4 and G3.",
     practiceTips: [
@@ -4331,7 +4331,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Single-position hand shape", "Steady beat counting", "Clear melodic touch"],
     eraOrStyle: "Beginner Repertoire · Grade 1 Favorite",
     year: "1989",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Lupin Flower is a song composed by Chen Yang for the 1989 film of the same name, with words about a child missing mother.\n\nThe score is in G major and runs 16 bars, about 49 seconds. The right hand starts on C5, A4, G4, over left-hand broken chords on A2, E3 and A3.",
     practiceTips: [
@@ -4343,7 +4343,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Smooth melodic phrasing", "Balanced two-hand chords", "Gentle rhythmic flow"],
     eraOrStyle: "Beginner Repertoire · Grade 2 Favorite",
     year: "1979",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Orchid Grass is a tune Chen Xiande wrote in 1979 for the poem Hope by Hu Shih, which begins, I came from the mountains with an orchid plant.\n\nThe score is in A minor and runs 40 bars. The right hand repeats E5 four times and then descends to D5 and C5, over left-hand broken chords on A2, E3 and A3.",
     practiceTips: [
@@ -4355,7 +4355,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Smooth melodic phrasing", "Balanced two-hand chords", "Gentle rhythmic flow"],
     eraOrStyle: "Beginner Repertoire · Grade 2 Favorite",
     year: "1980",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Little Conch Shell is a song Fu Lin wrote in 1980, in which the sound of a small conch shell by the sea brings gulls and waves.\n\nThe score runs 28 bars within A2 to A4. The right hand repeats groups of A3, E4, E4, and the left hand plays A2 followed by three C3+E3 dyads.",
     practiceTips: [
@@ -4367,7 +4367,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Smooth melodic phrasing", "Balanced two-hand chords", "Gentle rhythmic flow"],
     eraOrStyle: "Beginner Repertoire · Grade 2 Favorite",
     year: "1979",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Grandma's Penghu Bay is a campus folk song written by Ye Jiaxiu in 1979 and sung by Pan Anbang.\n\nThe score is in G major and runs 59 bars, about two and a half minutes. The right hand starts on D5 and G5, over wide left-hand broken chords rising from G2 to D4, in a range of C2 to G6.",
     practiceTips: [
@@ -4379,7 +4379,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Single-position hand shape", "Steady beat counting", "Clear melodic touch"],
     eraOrStyle: "Beginner Repertoire · Grade 1 Favorite",
     year: "1955",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Let Us Sway Twin Oars is a song Liu Chi composed for the 1955 film Flowers of the Motherland, with words by Qiao Yu.\n\nThe score is in A minor and runs 74 bars, about a minute and a half. The right hand starts on C4 and climbs to A4, while the left-hand bass keeps shifting among C3, A2, A3 and E2.",
     practiceTips: [
@@ -4391,7 +4391,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Single-position hand shape", "Steady beat counting", "Clear melodic touch"],
     eraOrStyle: "Beginner Repertoire · Grade 1 Favorite",
     year: "20th century",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Going to School is a children's song with music by Duan Fupei, opening on the words, the sun is shining and the flowers smile at me.\n\nThe score is only 5 bars, about 9 seconds. The right hand starts on C5, D5, E5 and climbs to G5, A5 and C6, over a left hand stepping up from G3 to B3.",
     practiceTips: [
@@ -4403,7 +4403,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Single-position hand shape", "Steady beat counting", "Clear melodic touch"],
     eraOrStyle: "Beginner Repertoire · Grade 1 Favorite",
     year: "1986",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Songs and Smiles is a song written by Gu Jianfen in 1986.\n\nThe score is in D minor and runs 24 bars. The right hand opens on four repeated F5 notes, then D5, E5, F5, over left-hand broken chords cycling D3, A3, F3, A3.",
     practiceTips: [
@@ -4451,7 +4451,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Confident hand coordination", "Clean rhythmic phrasing", "Dynamic contour shaping"],
     eraOrStyle: "Elementary Repertoire · Grade 3 Classic",
     year: "20th century",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Clay Doll is a children's song about a doll made of clay, and its best-known line repeats the words, clay doll, clay doll, a little clay doll.\n\nThe score is in A minor and runs 19 bars. The right hand moves through A4 and B4 and then a D4+F4+C5 chord, over left-hand chords on A3 and C4 that change almost every beat.",
     practiceTips: [
@@ -4463,7 +4463,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Smooth melodic phrasing", "Balanced two-hand chords", "Gentle rhythmic flow"],
     eraOrStyle: "Beginner Repertoire · Grade 2 Favorite",
     year: "20th century",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Drop the Handkerchief is a game song with music by Guan Heyan, about children in a circle quietly dropping a handkerchief behind a friend.\n\nThe score is in E minor and runs 16 bars, about 20 seconds. The right hand starts on G5 and E5 with an E4+G4+D5 chord mixed in, over a left hand looping C4, E4, E4.",
     practiceTips: [
@@ -4475,7 +4475,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Smooth melodic phrasing", "Balanced two-hand chords", "Gentle rhythmic flow"],
     eraOrStyle: "Beginner Repertoire · Grade 2 Favorite",
     year: "1963",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "One Penny is a children's song composed by Pan Zhensheng in 1963, about finding a penny on the road and handing it to a police officer.\n\nThe score is only 16 bars, about 15 seconds. The right hand leaps between G5 and G4 before C6, over a left hand cycling broken chords on C4, E4 and G4.",
     practiceTips: [
@@ -4487,7 +4487,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Confident hand coordination", "Clean rhythmic phrasing", "Dynamic contour shaping"],
     eraOrStyle: "Elementary Repertoire · Grade 3 Classic",
     year: "1952",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Labor Is Most Glorious is a song Huang Zhun composed for the 1952 animated film Little Cat Goes Fishing.\n\nThe score runs 18 bars. The main right-hand melody is G4, C5, C5, G4, A4, A4, G4, E4, over a left hand playing C3 followed by three E3+G3 dyads.",
     practiceTips: [
@@ -4547,7 +4547,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Single-position hand shape", "Steady beat counting", "Clear melodic touch"],
     eraOrStyle: "Beginner Repertoire · Grade 1 Favorite",
     year: "1984",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Little Grass is a gentle song composed by Wang Zujie in 1984.\n\nThe right hand keeps returning to A4, circles through C5 and B4, then leaps to E5. The left hand rocks between A and E with one C4 slipped in, over 16 bars.",
     practiceTips: [
@@ -4559,7 +4559,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Confident hand coordination", "Clean rhythmic phrasing", "Dynamic contour shaping"],
     eraOrStyle: "Elementary Repertoire · Grade 3 Classic",
     year: "20th century",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Little Frog is a short, lively Chinese children's song of just eight bars.\n\nThe right hand begins straight away with thirds, G♯4+B4 then three E4+G♯4, and repeats the pattern. The key is B major, so the fingers must settle on the black keys.",
     practiceTips: [
@@ -4571,7 +4571,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Smooth melodic phrasing", "Balanced two-hand chords", "Gentle rhythmic flow"],
     eraOrStyle: "Beginner Repertoire · Grade 2 Favorite",
     year: "1979",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Catching Loaches is a bouncy children's song composed by Hou Dejian in 1979.\n\nThis 12-bar version opens in the right hand's high register on A5 and G5, drops to E5 with an E4+E5 octave, and the left hand marks the rhythm with C4+E4 double notes.",
     practiceTips: [
@@ -4583,7 +4583,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Smooth melodic phrasing", "Balanced two-hand chords", "Gentle rhythmic flow"],
     eraOrStyle: "Beginner Repertoire · Grade 2 Favorite",
     year: "1979",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Walking on the Waves is a song by Tso Hung-Yuan from 1979, light on its feet even in D minor.\n\nThe right hand sets off from D4 and climbs through F4 and G4 to A4 and B♭4, while the left alternates between D3, F3+A3 and G3 across 20 bars.",
     practiceTips: [
@@ -4595,7 +4595,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Confident hand coordination", "Clean rhythmic phrasing", "Dynamic contour shaping"],
     eraOrStyle: "Elementary Repertoire · Grade 3 Classic",
     year: "1979",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Country Road is a mellow song composed by Ye Jiaxiu in 1979.\n\nThis version runs a long 105 bars, a little over two minutes. The right hand rises and falls between E4 and A3 while the left lands on A2 and then repeats C3+E3 double notes.",
     practiceTips: [
@@ -4607,7 +4607,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Smooth melodic phrasing", "Balanced two-hand chords", "Gentle rhythmic flow"],
     eraOrStyle: "Beginner Repertoire · Grade 2 Favorite",
     year: "1995",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Big Windmill is a bright song composed by Meng Weidong in 1995.\n\nThe right hand starts G4 A4 G4, then walks down through E4, D4 and C4. The left hand alternates low notes with chords across 18 bars.",
     practiceTips: [
@@ -4619,7 +4619,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Smooth melodic phrasing", "Balanced two-hand chords", "Gentle rhythmic flow"],
     eraOrStyle: "Beginner Repertoire · Grade 2 Favorite",
     year: "20th century",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Little Red Flower is a widely sung Chinese children's song, set here in B♭ major.\n\nThe right hand opens D5 C5 B♭4 and rises to G5. The left hand stays high, starting on F4 and moving between D4 and G4, nearly in the same range as the melody. It lasts 24 bars.",
     practiceTips: [
@@ -4631,7 +4631,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Confident hand coordination", "Clean rhythmic phrasing", "Dynamic contour shaping"],
     eraOrStyle: "Elementary Repertoire · Grade 3 Classic",
     year: "20th century",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Little Duck is a brisk traditional children's song, only 20 bars and under half a minute long.\n\nAfter its opening G5 the right hand soon adds G4+G5 octaves and E4+G4+E5 chords, while the left hand rocks between C4 and E4.",
     practiceTips: [
@@ -4643,7 +4643,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Confident hand coordination", "Clean rhythmic phrasing", "Dynamic contour shaping"],
     eraOrStyle: "Elementary Repertoire · Grade 3 Classic",
     year: "20th century",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Counting Frogs is a Sichuan children's rhyme that counts line after line, with a chanted playfulness.\n\nThe right hand opens in octaves, alternating G4+G5 and E4+E5, while the left rocks between C3 and E3. At 140 bars and about two and a half minutes, it is a long one.",
     practiceTips: [
@@ -4655,7 +4655,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Confident hand coordination", "Clean rhythmic phrasing", "Dynamic contour shaping"],
     eraOrStyle: "Elementary Repertoire · Grade 3 Classic",
     year: "1939",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Dance of Youth is a Xinjiang folk song collected by Wang Luobin, hot-blooded and full of dance rhythm.\n\nThe right hand begins on E5 and then reaches wide double notes such as E4+D5 and E4+C5, while the left hand swings through A3, C4 and E3 over 16 bars.",
     practiceTips: [
@@ -4667,7 +4667,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Smooth melodic phrasing", "Balanced two-hand chords", "Gentle rhythmic flow"],
     eraOrStyle: "Beginner Repertoire · Grade 2 Favorite",
     year: "1939",
-    originalLang: "Chinese",
+    originalLang: "Chinese (Mandarin)",
     catalogOpus: "Beginner Piano Arrangement",
     detailedIntro: "Half Moon Rising is a long-breathed song by Wang Luobin, dated 1939.\n\nThe right hand begins E5 F5 and, after a G4+G5 octave, keeps singing around G5. The left hand fans up from C3, then drops back to G2, over 23 bars.",
     practiceTips: [
@@ -4703,7 +4703,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
     techniqueFocus: ["Two-hand voice balance", "Expressive pedal control", "Large-scale phrasing"],
     eraOrStyle: "Classical / Romantic Repertoire",
     year: "1810",
-    originalLang: "German / French",
+    originalLang: "French / German",
     catalogOpus: "Op. 81a, III",
     detailedIntro: "Beethoven's Les Adieux Sonata of 1810 is dedicated to Archduke Rudolph, and this is its third movement, titled The Return.\n\nThe right hand strikes a four-note chord high on the keyboard, A-flat5, D6, F6, A-flat6, then rushes up from B-flat3 while the left hand works around B-flat2 and D3. The 6/8 momentum carries through 267 bars from F1 to F7.",
     practiceTips: [
@@ -5853,7 +5853,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   },
   "etude-burg-op100-11": {
     techniqueFocus: ["Nimble grace-note agility", "Light crisp articulation", "Playful rhythmic bounce"],
-    eraOrStyle: "Romantic Character Etude · Burgmuller Op. 100",
+    eraOrStyle: "Romantic Character Étude · Burgmüller Op. 100",
     year: "1851",
     originalLang: "French",
     catalogOpus: "Op. 100, No. 11",
@@ -5865,7 +5865,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   },
   "etude-burg-op100-12": {
     techniqueFocus: ["Poetic minor-key phrasing", "Urgent triplet continuity", "Expressive pedal control"],
-    eraOrStyle: "Romantic Character Etude · Burgmuller Op. 100",
+    eraOrStyle: "Romantic Character Étude · Burgmüller Op. 100",
     year: "1851",
     originalLang: "French",
     catalogOpus: "Op. 100, No. 12",
@@ -5877,7 +5877,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   },
   "etude-burg-op100-13": {
     techniqueFocus: ["Warm cantabile tone", "Even chordal balance", "Gentle phrase tapering"],
-    eraOrStyle: "Romantic Character Etude · Burgmuller Op. 100",
+    eraOrStyle: "Romantic Character Étude · Burgmüller Op. 100",
     year: "1851",
     originalLang: "French",
     catalogOpus: "Op. 100, No. 13",
@@ -5889,7 +5889,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   },
   "etude-burg-op100-16": {
     techniqueFocus: ["Expressive sighing slurs", "Soft G-minor voicing", "Supple dynamic shading"],
-    eraOrStyle: "Romantic Character Etude · Burgmuller Op. 100",
+    eraOrStyle: "Romantic Character Étude · Burgmüller Op. 100",
     year: "1851",
     originalLang: "French",
     catalogOpus: "Op. 100, No. 16",
@@ -5901,7 +5901,7 @@ export const SONG_META_EN_CLASSICAL: SongEnglishSourceMap = {
   },
   "etude-burg-op100-18": {
     techniqueFocus: ["Fluid rapid motion", "Clean rhythmic drive", "Controlled dynamic peaks"],
-    eraOrStyle: "Romantic Character Etude · Burgmuller Op. 100",
+    eraOrStyle: "Romantic Character Étude · Burgmüller Op. 100",
     year: "1851",
     originalLang: "French",
     catalogOpus: "Op. 100, No. 18",

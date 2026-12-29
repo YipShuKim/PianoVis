@@ -2175,7 +2175,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
       "officialZh": "Unravel",
       "officialEn": "Unravel",
       "original": "unravel",
-      "originalLang": "English"
+      "originalLang": "Japanese"
     },
     "year": "2014",
     "eraOrStyle": "燃系动漫摇滚小提琴 · Anime Rock Violin",
@@ -2445,7 +2445,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
       "officialZh": "Bad Apple!!",
       "officialEn": "Bad Apple!!",
       "original": "Bad Apple!!",
-      "originalLang": "English"
+      "originalLang": "Japanese"
     },
     "year": "2007",
     "eraOrStyle": "游戏同人交响炫技独奏 · Virtuoso Game Violin Arrangement",
@@ -4393,7 +4393,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "names": {
       "officialZh": "钟声颂歌",
       "officialEn": "Carol of the Bells",
-      "original": "Щедрик (Shchedryk)",
+      "original": "Щедрик",
       "originalLang": "Ukrainian"
     },
     "year": "1916",
@@ -4651,7 +4651,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "names": {
       "officialZh": "永远同在",
       "officialEn": "Always With Me",
-      "original": "いつも何度でも (Itsumo Nando Demo)",
+      "original": "いつも何度でも",
       "originalLang": "Japanese"
     },
     "year": "2001",
@@ -4705,7 +4705,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "names": {
       "officialZh": "风之甬道",
       "officialEn": "The Path of the Wind",
-      "original": "風のとおり道 (Kaze no Toori Michi)",
+      "original": "風のとおり道",
       "originalLang": "Japanese"
     },
     "year": "1988",
@@ -4781,7 +4781,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
     "names": {
       "officialZh": "幽灵公主",
       "officialEn": "Princess Mononoke",
-      "original": "もののけ姫 (Mononoke Hime)",
+      "original": "もののけ姫",
       "originalLang": "Japanese"
     },
     "year": "1997",
@@ -5379,7 +5379,7 @@ export const VIOLIN_MODERN_OST_POP_CATALOG: ViolinSongCatalogEntry[] = [
       "officialZh": "青花瓷",
       "officialEn": "Blue and White Porcelain",
       "original": "青花瓷",
-      "originalLang": "Chinese"
+      "originalLang": "Chinese (Mandarin)"
     },
     "year": "2007",
     "eraOrStyle": "华语中国风流行小提琴 · Mandopop Chinese-Style Violin",

@@ -2165,7 +2165,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "前奏曲第四号",
       "officialEn": "Prelude No. 4",
-      "original": "Prélude No. 4 in E Minor",
+      "original": "Prélude n° 4 en mi mineur",
       "originalLang": "French"
     },
     "year": "1940",
@@ -2218,7 +2218,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "前奏曲第五号",
       "officialEn": "Prelude No. 5",
-      "original": "Prélude No. 5 in D Major",
+      "original": "Prélude n° 5 en ré majeur",
       "originalLang": "French"
     },
     "year": "1940",
@@ -2948,8 +2948,8 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "我们的时光",
       "officialEn": "A Time for Us",
-      "original": "A Time for Us",
-      "originalLang": "English"
+      "original": "Ai giochi addio",
+      "originalLang": "Italian"
     },
     "year": "1968",
     "eraOrStyle": "意大利电影配乐 · Film Score",
@@ -3486,7 +3486,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "勇敢之歌",
       "officialEn": "Brave Song",
       "original": "Brave Song",
-      "originalLang": "English"
+      "originalLang": "Japanese"
     },
     "year": "2010",
     "eraOrStyle": "动漫原声指弹 · Anime Fingerstyle",
@@ -3539,7 +3539,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "最后的遗憾",
       "officialEn": "Last Regrets",
       "original": "Last Regrets",
-      "originalLang": "English"
+      "originalLang": "Japanese"
     },
     "year": "1999",
     "eraOrStyle": "游戏与动漫指弹 · Anime Fingerstyle",
@@ -3614,7 +3614,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "献给朋友的歌",
       "officialEn": "Song for Friends",
       "original": "Song for Friends",
-      "originalLang": "English"
+      "originalLang": "Japanese"
     },
     "year": "2007",
     "eraOrStyle": "游戏与动漫指弹 · Anime Fingerstyle",
@@ -3731,8 +3731,8 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "悲伤与哀愁",
       "officialEn": "Sadness and Sorrow",
-      "original": "悲しみをやさしさに / Sadness and Sorrow",
-      "originalLang": "English"
+      "original": "哀と悲",
+      "originalLang": "Japanese"
     },
     "year": "2002",
     "eraOrStyle": "动漫原声指弹 · Anime Fingerstyle",
@@ -3785,7 +3785,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "再多一次机会",
       "officialEn": "One more time, One more chance",
       "original": "One more time, One more chance",
-      "originalLang": "English"
+      "originalLang": "Japanese"
     },
     "year": "1997",
     "eraOrStyle": "电影与动漫指弹 · Anime Fingerstyle",
@@ -3838,7 +3838,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "夏天",
       "officialEn": "Summer",
       "original": "Summer",
-      "originalLang": "English"
+      "originalLang": "Instrumental"
     },
     "year": "1999",
     "eraOrStyle": "电影原声指弹 · Film Score",
@@ -3891,7 +3891,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "承诺",
       "officialEn": "Promise",
       "original": "Promise",
-      "originalLang": "English"
+      "originalLang": "Instrumental"
     },
     "year": "2001",
     "eraOrStyle": "经典游戏摇滚指弹 · Game OST",
@@ -5459,7 +5459,7 @@ export const GUITAR_MODERN_OST_POP_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "加州旅馆（1994 冰封地狱不插电版）",
       "officialEn": "Hotel California (1994 Hell Freezes Over Unplugged)",
-      "original": "Hotel California (Hell Freezes Over 1994)",
+      "original": "Hotel California",
       "originalLang": "English",
       "popular": [
         "Hotel California",

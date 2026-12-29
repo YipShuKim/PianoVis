@@ -61,7 +61,13 @@ export const DRUM_CLASSICAL_CATALOG: DrumSongCatalogEntry[] = [
       "《卡农（摇滚版）》建议先以 70% 速度（约 137 BPM）放慢核对 4/4 拍下左吊镲、底鼓、中音通鼓的起落，再逐步提速至 196 BPM。",
       "练习《卡农（摇滚版）》第 1 至第 8 小节时可重点打磨全鼓件炫技编配、196 BPM 疾速切分、华丽通鼓长过门，注意手腕自然回弹与肩部放松。",
       "在《卡农（摇滚版）》中调适“伴奏音量”并切至鼓手视角，可借 Johann Pachelbel / JerryC 原谱 5842 个伴奏音符提前预判华丽通鼓长过门。"
-    ]
+    ],
+    "names": {
+      "officialZh": "卡农（摇滚版）",
+      "officialEn": "Canon Rock (Pachelbel)",
+      "original": "Canon Rock",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-cls-croatian-rhapsody",
@@ -115,7 +121,13 @@ export const DRUM_CLASSICAL_CATALOG: DrumSongCatalogEntry[] = [
       "《克罗地亚狂想曲（摇滚版）》建议先以 70% 速度（约 133 BPM）放慢核对 4/4 拍下开镲、左吊镲、底鼓的起落，再逐步提速至 190 BPM。",
       "练习《克罗地亚狂想曲（摇滚版）》第 1 至第 8 小节时可重点打磨疾速脉冲踩镲、钢琴与鼓组强咬合、强劲重音推进，注意手腕自然回弹与肩部放松。",
       "在《克罗地亚狂想曲（摇滚版）》中调适“伴奏音量”并切至鼓手视角，可借 Tonči Huljić / Maksim 原谱 1395 个伴奏音符提前预判强劲重音推进。"
-    ]
+    ],
+    "names": {
+      "officialZh": "克罗地亚狂想曲（摇滚版）",
+      "officialEn": "Croatian Rhapsody (Rock Band)",
+      "original": "Croatian Rhapsody",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-cls-beethoven-virus",
@@ -172,7 +184,13 @@ export const DRUM_CLASSICAL_CATALOG: DrumSongCatalogEntry[] = [
       "《贝多芬病毒（悲怆改编）》建议先以 70% 速度（约 113 BPM）放慢核对 4/4 拍下闭镲、底鼓、右吊镲的起落，再逐步提速至 162 BPM。",
       "练习《贝多芬病毒（悲怆改编）》第 1 至第 8 小节时可重点打磨高密度十六分驱动、强烈反拍切分、清晰吊镲节点，注意手腕自然回弹与肩部放松。",
       "在《贝多芬病毒（悲怆改编）》中调适“伴奏音量”并切至鼓手视角，可借 Ludwig van Beethoven / BanYa 原谱 2432 个伴奏音符提前预判清晰吊镲节点。"
-    ]
+    ],
+    "names": {
+      "officialZh": "贝多芬病毒（悲怆改编）",
+      "officialEn": "Beethoven Virus",
+      "original": "Beethoven Virus",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-cls-radetzky",
@@ -226,7 +244,13 @@ export const DRUM_CLASSICAL_CATALOG: DrumSongCatalogEntry[] = [
       "《拉德茨基进行曲》建议先以 70% 速度（约 133 BPM）放慢核对 4/4 拍下军鼓、左吊镲、底鼓的起落，再逐步提速至 190 BPM。",
       "练习《拉德茨基进行曲》第 1 至第 8 小节时可重点打磨经典小军鼓行进、底鼓与掌声重拍、弹性强弱控制，注意手腕自然回弹与肩部放松。",
       "在《拉德茨基进行曲》中调适“伴奏音量”并切至鼓手视角，可借 Johann Strauss I 原谱 2873 个伴奏音符提前预判弹性强弱控制。"
-    ]
+    ],
+    "names": {
+      "officialZh": "拉德茨基进行曲",
+      "officialEn": "Radetzky March",
+      "original": "Radetzky-Marsch, Op. 228",
+      "originalLang": "German"
+    }
   },
   {
     "id": "drm-cls-overture-1812",
@@ -279,7 +303,13 @@ export const DRUM_CLASSICAL_CATALOG: DrumSongCatalogEntry[] = [
       "《1812 序曲》建议先以 70% 速度（约 42 BPM）放慢核对 4/4 拍下左吊镲、底鼓、军鼓的起落，再逐步提速至 60 BPM。",
       "练习《1812 序曲》第 1 至第 8 小节时可重点打磨宏大交响打击层次、极强极弱动态跨度、军鼓滚奏张力，注意手腕自然回弹与肩部放松。",
       "在《1812 序曲》中调适“伴奏音量”并切至鼓手视角，可借 Pyotr Ilyich Tchaikovsky 原谱 5803 个伴奏音符提前预判军鼓滚奏张力。"
-    ]
+    ],
+    "names": {
+      "officialZh": "1812 序曲",
+      "officialEn": "1812 Overture",
+      "original": "Торжественная увертюра «1812 год», Op. 49",
+      "originalLang": "Russian"
+    }
   },
   {
     "id": "drm-cls-bolero",
@@ -333,6 +363,12 @@ export const DRUM_CLASSICAL_CATALOG: DrumSongCatalogEntry[] = [
       "《波莱罗（Boléro）》建议先以 70% 速度（约 43 BPM）放慢核对 3/4 拍下军鼓、底鼓、右吊镲的起落，再逐步提速至 62 BPM。",
       "练习《波莱罗（Boléro）》第 1 至第 8 小节时可重点打磨3/4 拍三连音固定型、全曲超长平滑渐强、双臂对称滚奏耐力，注意手腕自然回弹与肩部放松。",
       "在《波莱罗（Boléro）》中调适“伴奏音量”并切至鼓手视角，可借 Maurice Ravel 原谱 12141 个伴奏音符提前预判双臂对称滚奏耐力。"
-    ]
+    ],
+    "names": {
+      "officialZh": "波莱罗（Boléro）",
+      "officialEn": "Boléro",
+      "original": "Boléro",
+      "originalLang": "French"
+    }
   }
 ];

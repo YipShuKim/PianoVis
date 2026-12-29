@@ -69,7 +69,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "演奏四音和弦时采用两弦加两弦的分段折弓，触弦点偏近指板一侧，避免生硬压弦。",
       "把三十二分音符装饰连线先还原为八分音符拍点骨架，确保每次和声转换落在节拍上。",
       "结合空弦 G 与 D 核对降 E、降 B 与升 F 的音高关系，稳定小调属和弦音准。"
-    ]
+    ],
+    "names": {
+      "officialZh": "g 小调第一无伴奏小提琴奏鸣曲 BWV 1001：第一乐章 柔板",
+      "officialEn": "Sonata No. 1 in G Minor, BWV 1001: I. Adagio",
+      "original": "Sonata I in g-Moll, BWV 1001: I. Adagio",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1001-2-fuga",
@@ -117,7 +123,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "先单独抽练每次赋格主题进入的声部线条，熟悉走向后再加入其余和弦音。",
       "和弦折弓时将弓速和重量留给主题所在的琴弦，非主题弦触响后及时松指。",
       "中段长串跨弦分解琶音保持右手腕柔顺转动，借空弦余音衔接换把。"
-    ]
+    ],
+    "names": {
+      "officialZh": "g 小调第一无伴奏小提琴奏鸣曲 BWV 1001：第二乐章 赋格",
+      "officialEn": "Sonata No. 1 in G Minor, BWV 1001: II. Fuga (Allegro)",
+      "original": "Sonata I in g-Moll, BWV 1001: II. Fuga (Allegro)",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1001-3-siciliana",
@@ -165,7 +177,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "把握 12/8 拍每小节四个附点四分音符的摇摆感，附点后的十六分音符轻巧带过。",
       "双音段落保持左手手指立直，不碰擦相邻琴弦，使上声部连贯、下声部轻盈托底。",
       "注意降 B 大调第一把位低 1 指（降 B、降 E）的位置，防止音高偏高。"
-    ]
+    ],
+    "names": {
+      "officialZh": "g 小调第一无伴奏小提琴奏鸣曲 BWV 1001：第三乐章 西西里舞曲",
+      "officialEn": "Sonata No. 1 in G Minor, BWV 1001: III. Siciliana",
+      "original": "Sonata I in g-Moll, BWV 1001: III. Siciliana",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1001-4-presto",
@@ -213,7 +231,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "用中弓偏上半弓的紧凑弓段练习，依靠小臂与手腕自然摆动驱动，避免弓幅过大拖慢速度。",
       "按原谱区分两音一连、三音一连与分弓的弓法差异，清晰体现跨拍重音位置。",
       "在重复乐句上做好强奏（f）与回声弱奏（p）的力度对比，分出段落层次。"
-    ]
+    ],
+    "names": {
+      "officialZh": "g 小调第一无伴奏小提琴奏鸣曲 BWV 1001：第四乐章 急板",
+      "officialEn": "Sonata No. 1 in G Minor, BWV 1001: IV. Presto",
+      "original": "Sonata I in g-Moll, BWV 1001: IV. Presto",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1002-1-allemanda",
@@ -261,7 +285,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "附点后的短促三十二分音符拉得利落紧凑，在附点音符尾端略微松弓呼吸。",
       "校准 b 小调中升 A 导音与主音 B 的紧凑小二度关系，第 1 至第 3 把位换把保持干净。",
       "多音和弦折弓后立即稳住弓速，让顶音自然接续后面的附点旋律。"
-    ]
+    ],
+    "names": {
+      "officialZh": "b 小调第一无伴奏小提琴组曲 BWV 1002：第一乐章 阿勒曼德舞曲",
+      "officialEn": "Partita No. 1 in B Minor, BWV 1002: I. Allemanda",
+      "original": "Partita I in h-Moll, BWV 1002: I. Allemanda",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1002-3-corrente",
@@ -309,7 +339,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "跨弦大跳音程中尽量保留低音手指，直到高音奏响后再松开，避免出现断音。",
       "在中弓偏弓根有弹性的区域拉轻巧分弓，提前调整右肘到目标琴弦平面。",
       "按每小节一大拍组织四小节或八小节乐句，保持舞曲平稳向前的律动。"
-    ]
+    ],
+    "names": {
+      "officialZh": "b 小调第一无伴奏小提琴组曲 BWV 1002：第三乐章 库朗特舞曲",
+      "officialEn": "Partita No. 1 in B Minor, BWV 1002: III. Corrente",
+      "original": "Partita I in h-Moll, BWV 1002: III. Corrente",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1002-5-sarabande",
@@ -357,7 +393,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "突出 3/4 拍第二拍的附点和弦重心，用稍宽的弓速打开共鸣，第三拍轻收引向下一小节。",
       "连续双音换指前先找出共同保留指或同弦导指，不要所有手指同时离开指板。",
       "折奏三音和弦时不要猛压中间弦，让弓毛平贴两弦自然过渡。"
-    ]
+    ],
+    "names": {
+      "officialZh": "b 小调第一无伴奏小提琴组曲 BWV 1002：第五乐章 萨拉班德舞曲",
+      "officialEn": "Partita No. 1 in B Minor, BWV 1002: V. Sarabande",
+      "original": "Partita I in h-Moll, BWV 1002: V. Sarabande",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1002-7-borea",
@@ -405,7 +447,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "按 2/2 拍每小节两大拍感受律动，弱起上弓轻盈起奏，把重量自然落到强拍和弦上。",
       "快速双音处提前同时按好两个手指再换弓，避免先后落指产生杂音。",
       "在反复段落中对比干脆的短分弓与连贯的次中声部连线，保持节拍稳定。"
-    ]
+    ],
+    "names": {
+      "officialZh": "b 小调第一无伴奏小提琴组曲 BWV 1002：第七乐章 勃列舞曲风格",
+      "officialEn": "Partita No. 1 in B Minor, BWV 1002: VII. Tempo di Borea",
+      "original": "Partita I in h-Moll, BWV 1002: VII. Tempo di Borea",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1003-1-grave",
@@ -453,7 +501,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "以八分音符为单位建立稳定的内心八拍，让细碎装饰走句在慢拍中从容展开。",
       "滚奏和弦时善用空弦 A、D、G 的自然泛音，右手过弦角度圆润，保持低音延续。",
       "高把位半音下行乐句采用适度克制的揉弦，保持巴洛克宣叙调的清晰发音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调第二无伴奏小提琴奏鸣曲 BWV 1003：第一乐章 庄板",
+      "officialEn": "Sonata No. 2 in A Minor, BWV 1003: I. Grave",
+      "original": "Sonata II in a-Moll, BWV 1003: I. Grave",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1003-2-fuga",
@@ -501,7 +555,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "不要死捏琴颈，每拉完一组三音或四音和弦就及时放松非保留指，防止左臂过早疲劳。",
       "赋格主题开头的两个跳跃八分音符拉得轻巧清晰，使其在和弦织体中易于辨认。",
       "慢练中后段高把位倒影主题对位段落，先固定双音纯五度与三度把位框架。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调第二无伴奏小提琴奏鸣曲 BWV 1003：第二乐章 赋格",
+      "officialEn": "Sonata No. 2 in A Minor, BWV 1003: II. Fuga",
+      "original": "Sonata II in a-Moll, BWV 1003: II. Fuga",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1003-3-andante",
@@ -549,7 +609,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "先单独练习高弦主旋律记住呼吸弧线，加入低弦伴奏时保持高弦弓毛不断触。",
       "右手腕做极小幅度的柔顺摆动，始终贴住旋律弦，仅以轻触带响低音伴奏音。",
       "负责高音旋律的左手手指稳稳留指直至下一旋律音接替，不随低音拍点提前抬起。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调第二无伴奏小提琴奏鸣曲 BWV 1003：第三乐章 行板",
+      "officialEn": "Sonata No. 2 in A Minor, BWV 1003: III. Andante",
+      "original": "Sonata II in a-Moll, BWV 1003: III. Andante",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1003-4-allegro",
@@ -597,7 +663,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "用节拍器锁住十六分音符底拍，严格拉开十六分与三十二分音符二比一的速度比例。",
       "拉回声弱句时除减小弓幅外，将触弦点向指板侧微移，做出清晰的音量与音色落差。",
       "大跨度分解七和弦段落提前固定左手把位框架，指尖弹性起落保持颗粒感。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调第二无伴奏小提琴奏鸣曲 BWV 1003：第四乐章 快板",
+      "officialEn": "Sonata No. 2 in A Minor, BWV 1003: IV. Allegro",
+      "original": "Sonata II in a-Moll, BWV 1003: IV. Allegro",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1004-1-allemanda",
@@ -645,7 +717,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "按两至四小节组织长呼吸线条，换弦与换弓边缘保持圆润，避免逐拍切碎重音。",
       "从十六分音符过渡到三连音或三十二分装饰音时，保持四分音符大拍稳定。",
       "借助 d 小调 D、A、G 空弦的自然共鸣，仔细校准降 B 与升 C 的音准。"
-    ]
+    ],
+    "names": {
+      "officialZh": "d 小调第二无伴奏小提琴组曲 BWV 1004：第一乐章 阿勒曼德舞曲",
+      "officialEn": "Partita No. 2 in D Minor, BWV 1004: I. Allemanda",
+      "original": "Partita II in d-Moll, BWV 1004: I. Allemanda",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1004-2-corrente",
@@ -693,7 +771,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "遇到三音连弓接单音分弓时，利用单音分弓加快弓速回收弓段，防止卡在弓尖。",
       "附点节奏拉得干脆清楚，与流畅的三连音跑动形成明确对比。",
       "在模进上行乐段中突出每小节第一拍的低音和声走向，带出推进感。"
-    ]
+    ],
+    "names": {
+      "officialZh": "d 小调第二无伴奏小提琴组曲 BWV 1004：第二乐章 库朗特舞曲",
+      "officialEn": "Partita No. 2 in D Minor, BWV 1004: II. Corrente",
+      "original": "Partita II in d-Moll, BWV 1004: II. Corrente",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1004-3-sarabanda",
@@ -741,7 +825,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇和弦折弓后让顶音饱满延续，自然向第二拍附点重心倾斜，不要短促切断。",
       "后半段繁密的十六分与三十二分音符走句拉得柔和连贯，减少机械按指声。",
       "结尾句从高音区回到主音 D 时，逐渐减小弓压与揉弦幅度，平稳收束。"
-    ]
+    ],
+    "names": {
+      "officialZh": "d 小调第二无伴奏小提琴组曲 BWV 1004：第三乐章 萨拉班德舞曲",
+      "officialEn": "Partita No. 2 in D Minor, BWV 1004: III. Sarabanda",
+      "original": "Partita II in d-Moll, BWV 1004: III. Sarabanda",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1004-4-giga",
@@ -789,7 +879,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "抓住 12/8 拍每小节四个附点四分音符大拍点，指尖轻巧起落保持高速颗粒感。",
       "上下行音阶换把时拇指随手掌同步滑动，不要按完最后一个音才仓促跳把。",
       "利用模进乐句做出巴洛克式阶梯渐强与回声渐弱，避免音量全程单一。"
-    ]
+    ],
+    "names": {
+      "officialZh": "d 小调第二无伴奏小提琴组曲 BWV 1004：第四乐章 吉格舞曲",
+      "officialEn": "Partita No. 2 in D Minor, BWV 1004: IV. Giga",
+      "original": "Partita II in d-Moll, BWV 1004: IV. Giga",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1004-5-chaconne",
@@ -837,7 +933,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "统筹三个大段落的基础速度比例，进入三十二分音符变奏时避免失控抢拍。",
       "密集三、四音和弦处突出萨拉班德第二拍的和声倾向，折弓圆润贴弦，避免硬砸。",
       "中段长篇跨弦分解琶音变奏中左手整组保留和弦指型，右手腕画椭圆弧线节省体力。"
-    ]
+    ],
+    "names": {
+      "officialZh": "d 小调恰空（第二无伴奏小提琴组曲 BWV 1004）",
+      "officialEn": "Chaconne in D Minor (Partita No. 2, BWV 1004: V. Ciaccona)",
+      "original": "Partita II in d-Moll, BWV 1004: V. Ciaccona",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1005-1-adagio",
@@ -885,7 +987,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "不要把连续附点拉成生硬断奏，折弓后托住余音，听清挂留音向解决音的过渡。",
       "关注密集七和弦与二度音程的纯律共鸣，左手手指高立，避免误碰邻弦。",
       "从开篇较弱的单音起奏，随声部逐层增厚规划平滑渐强。"
-    ]
+    ],
+    "names": {
+      "officialZh": "C 大调第三无伴奏小提琴奏鸣曲 BWV 1005：第一乐章 柔板",
+      "officialEn": "Sonata No. 3 in C Major, BWV 1005: I. Adagio",
+      "original": "Sonata III in C-Dur, BWV 1005: I. Adagio",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1005-2-fuga",
@@ -933,7 +1041,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "按 2/2 拍每小节两大拍组织步幅，不要数成拖沓的四拍子，维持流动感。",
       "圣咏主题无论落在 E 弦还是 G 弦都用饱满弓速突出，其余伴随声部轻点即止。",
       "分段慢练呈示部、跨弦间插段、倒影部与再现部，单音间插段注意放松左手拇指。"
-    ]
+    ],
+    "names": {
+      "officialZh": "C 大调第三无伴奏小提琴奏鸣曲 BWV 1005：第二乐章 赋格",
+      "officialEn": "Sonata No. 3 in C Major, BWV 1005: II. Fuga (Alla breve)",
+      "original": "Sonata III in C-Dur, BWV 1005: II. Fuga (Alla breve)",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1005-3-largo",
@@ -981,7 +1095,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "选用略靠近指板的松弛弓毛与平缓弓速，保持透明清晰的室内乐音色。",
       "按稳双音低音支点指，让高声部十六分音符装饰走句轻盈流畅地展开。",
       "结尾半终止和弦让余音自然衰减，为终乐章快板留出短暂停顿。"
-    ]
+    ],
+    "names": {
+      "officialZh": "C 大调第三无伴奏小提琴奏鸣曲 BWV 1005：第三乐章 广板",
+      "officialEn": "Sonata No. 3 in C Major, BWV 1005: III. Largo",
+      "original": "Sonata III in C-Dur, BWV 1005: III. Largo",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1005-4-allegro-assai",
@@ -1029,7 +1149,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "在弓子重心稍偏上的灵巧区间演奏，弓毛弹性贴弦，保持快速分弓颗粒清晰。",
       "提前规划连二、连三、连四音弓法的上下弓转换，理清强拍与跨拍重音。",
       "慢练校准高把位 C 大调半音（B—C、E—F），防止快跑时指距偏宽。"
-    ]
+    ],
+    "names": {
+      "officialZh": "C 大调第三无伴奏小提琴奏鸣曲 BWV 1005：第四乐章 甚快板",
+      "officialEn": "Sonata No. 3 in C Major, BWV 1005: IV. Allegro assai",
+      "original": "Sonata III in C-Dur, BWV 1005: IV. Allegro assai",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1006-1-preludio",
@@ -1077,7 +1203,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "演奏 E—A—D 三弦交替段落时固定大臂高度，仅靠手腕小幅画圆过弦，左手高指勿碰空弦 E。",
       "在重复模进小节做出明亮强奏（f）与轻柔回声（p）的阶梯对比，避免平铺直叙。",
       "全曲没有休止符，练习时沉肩放松左拇指，合理分配右臂体力。"
-    ]
+    ],
+    "names": {
+      "officialZh": "E 大调第三无伴奏小提琴组曲 BWV 1006：第一乐章 前奏曲",
+      "officialEn": "Partita No. 3 in E Major, BWV 1006: I. Preludio",
+      "original": "Partita III in E-Dur, BWV 1006: I. Preludio",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1006-2-loure",
@@ -1125,7 +1257,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "按 6/4 拍每小节两大拍（每三拍一组）感受脉搏，不要拆成六个生硬单拍。",
       "E 大调有四个升号（升 F、升 C、升 G、升 D），拉双音时注意升 D 与空弦 E 的紧凑小二度。",
       "在同弓连奏内用食指微施柔压再释放，做出宫廷舞曲克制柔和的呼吸感。"
-    ]
+    ],
+    "names": {
+      "officialZh": "E 大调第三无伴奏小提琴组曲 BWV 1006：第二乐章 卢尔舞曲",
+      "officialEn": "Partita No. 3 in E Major, BWV 1006: II. Loure",
+      "original": "Partita III in E-Dur, BWV 1006: II. Loure",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1006-3-gavotte",
@@ -1173,7 +1311,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "牢记加沃特从半小节（两拍）弱起：弱起音轻盈上扬，不要重砸起拍。",
       "每次主部再现时微调音量与音色，与转入升 c 小调、升 f 小调的插部形成对比。",
       "第四插部跨弦与双音密集，保持右肘在中间支点平面，用手腕灵活完成快速过弦。"
-    ]
+    ],
+    "names": {
+      "officialZh": "E 大调第三无伴奏小提琴组曲 BWV 1006：第三乐章 回旋曲式加沃特舞曲",
+      "officialEn": "Partita No. 3 in E Major, BWV 1006: III. Gavotte en Rondeau",
+      "original": "Partita III in E-Dur, BWV 1006: III. Gavotte en Rondeau",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1006-4-menuet",
@@ -1221,7 +1365,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "第一拍的三音和弦折奏干脆有弹性，不拖慢时值挤占第二、三拍的八分音符。",
       "以两小节或四小节为呼吸单位，第三拍上弓轻提，为下一小节重拍留出空间。",
       "注意高音区升 G 不要按偏高，使 E 大调主三和弦共鸣柔和圆润。"
-    ]
+    ],
+    "names": {
+      "officialZh": "E 大调第三无伴奏小提琴组曲 BWV 1006：第四乐章 第一小步舞曲",
+      "officialEn": "Partita No. 3 in E Major, BWV 1006: IV. Menuet I",
+      "original": "Partita III in E-Dur, BWV 1006: IV. Menuet I",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1006-6-bourree",
@@ -1269,7 +1419,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "弱起两个八分音符贴弦轻快推向小节重拍，保持二二拍向前跳跃的律动。",
       "四分音符之间留出轻微间隙，与连贯的八分音符跑动区分开来。",
       "反复演奏时第二遍可适当做弱音回声渐强，增强简短二部舞曲的层次。"
-    ]
+    ],
+    "names": {
+      "officialZh": "E 大调第三无伴奏小提琴组曲 BWV 1006：第六乐章 勃列舞曲",
+      "officialEn": "Partita No. 3 in E Major, BWV 1006: VI. Bourrée",
+      "original": "Partita III in E-Dur, BWV 1006: VI. Bourrée",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1006-7-gigue",
@@ -1317,7 +1473,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "采用轻盈的中弓短弓幅，按每小节两大拍组织律动，避免弓压过重显得笨重。",
       "下半段倒影主题进入时清晰点出起音，突出与上半段上行主题的镜像关系。",
       "留意跨弦折返音型中隐伏的低声部级进走向，保持和声线条清楚。"
-    ]
+    ],
+    "names": {
+      "officialZh": "E 大调第三无伴奏小提琴组曲 BWV 1006：第七乐章 吉格舞曲",
+      "officialEn": "Partita No. 3 in E Major, BWV 1006: VII. Gigue",
+      "original": "Partita III in E-Dur, BWV 1006: VII. Gigue",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-air-on-g-string",
@@ -1365,7 +1527,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇长音前两拍节省弓速稳住声音，随跨小节延留音和声变化再逐步微推音量与揉弦。",
       "在弓尖与弓根换弓瞬间用手指和手腕柔顺缓冲，尽量消除换弓折痕。",
       "十六分与三十二分经过音群从容嵌入慢四拍脉搏中，避免抢拍或仓促滑过。"
-    ]
+    ],
+    "names": {
+      "officialZh": "G 弦上的咏叹调（D 大调第三管弦乐组曲 BWV 1068）",
+      "officialEn": "Air on the G String (Orchestral Suite No. 3 in D Major, BWV 1068: II. Air)",
+      "original": "Ouvertüre Nr. 3 in D-Dur, BWV 1068: II. Air",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1041-1-allegro",
@@ -1413,7 +1581,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇八分音符主题用有分量的巴洛克宽分弓演奏，不要拉成过短的现代跳弓。",
       "独奏长音登场时转为圆润的歌唱音色，拉开与乐队齐奏段落的层次。",
       "跨弦模进十六分音符段落先固定左手把位指距，避免换把影响右手过弦节奏。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调第一小提琴协奏曲 BWV 1041：第一乐章 快板",
+      "officialEn": "Violin Concerto in A Minor, BWV 1041: I. Allegro moderato",
+      "original": "Violinkonzert a-Moll, BWV 1041: I. Allegro moderato",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1041-2-andante",
@@ -1461,7 +1635,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "内心默数低音部均匀的八分音符固定音型，使独奏装饰走句稳稳落在节拍里。",
       "长音以柔和弱音起弓再略微推暖，进入三十二分音符连线前留足剩余弓长。",
       "换把尽量顺着连弓气息保持干净，避免过多滑音影响巴洛克线条感。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调第一小提琴协奏曲 BWV 1041：第二乐章 行板",
+      "officialEn": "Violin Concerto in A Minor, BWV 1041: II. Andante",
+      "original": "Violinkonzert a-Moll, BWV 1041: II. Andante",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1041-3-allegro-assai",
@@ -1509,7 +1689,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "按 9/8 拍每小节三个附点四分音符大拍组织运弓重心，轻点每组第一音。",
       "练习跨弦琶音时保持右肩平稳，把过弦动作集中在手腕与前臂的小幅旋转上。",
       "高速十六分音符连线后的八分音符用短促弹性弓速及时收弓，留在中弓舒适区。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调第一小提琴协奏曲 BWV 1041：第三乐章 甚快板",
+      "officialEn": "Violin Concerto in A Minor, BWV 1041: III. Allegro assai",
+      "original": "Violinkonzert a-Moll, BWV 1041: III. Allegro assai",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1042-1-allegro",
@@ -1557,7 +1743,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "起首三个四分音符（E—升 G—B）在弓根至中弓做出饱满顿挫，定稳全曲速度。",
       "中段转入升 c 小调及双音段落时柔化触弦并拉宽弓幅，与首尾段拉开反差。",
       "校准四个升号中的升 D（导音）与升 G（大三音），借助空弦 E 核对音准。"
-    ]
+    ],
+    "names": {
+      "officialZh": "E 大调第二小提琴协奏曲 BWV 1042：第一乐章 快板",
+      "officialEn": "Violin Concerto in E Major, BWV 1042: I. Allegro",
+      "original": "Violinkonzert E-Dur, BWV 1042: I. Allegro",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1042-2-adagio",
@@ -1605,7 +1797,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "长音进入时极轻起弓，在持续拍中慢慢推暖音量与揉弦，再柔顺接进后续音符。",
       "升 c 小调较少自然空弦辅助，需按实琴弦并校准升 B 导音与升 C 的半音关系。",
       "保持克制的室内乐呼吸与音量上限，遵循“始终轻柔”的谱面指示。"
-    ]
+    ],
+    "names": {
+      "officialZh": "E 大调第二小提琴协奏曲 BWV 1042：第二乐章 柔板",
+      "officialEn": "Violin Concerto in E Major, BWV 1042: II. Adagio",
+      "original": "Violinkonzert E-Dur, BWV 1042: II. Adagio",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1042-3-allegro-assai",
@@ -1653,7 +1851,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "从开篇就设定能容纳第四插段三十二分音符的合理速度，避免开头起得过快。",
       "3/8 拍主部按每四小节一个呼吸组运弓，减小多余弓压保持轻巧弹性。",
       "后两段跨弦与高速音阶跑动中提前预判右肘角度，保持 E 弦声音清亮不发虚。"
-    ]
+    ],
+    "names": {
+      "officialZh": "E 大调第二小提琴协奏曲 BWV 1042：第三乐章 甚快板",
+      "officialEn": "Violin Concerto in E Major, BWV 1042: III. Allegro assai",
+      "original": "Violinkonzert E-Dur, BWV 1042: III. Allegro assai",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1043-1-vivace",
@@ -1701,7 +1905,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "切分副题登场时在跨小节连音中做出细微渐强，体现打破强拍的切分律动。",
       "当本声部拉长音或伴奏音型时主动收敛弓压，为另一独奏声部留出空间。",
       "快速十六分音符大跳音程注意保留左手支点指，确保 d 小调与 a 小调转调音准。"
-    ]
+    ],
+    "names": {
+      "officialZh": "d 小调双小提琴协奏曲 BWV 1043：第一乐章 活板",
+      "officialEn": "Concerto for Two Violins in D Minor, BWV 1043: I. Vivace",
+      "original": "Konzert für zwei Violinen d-Moll, BWV 1043: I. Vivace",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1043-2-largo",
@@ -1749,7 +1959,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "注意“ma non tanto（不太慢）”提示，按每小节四个附点四分音符大拍流动行进。",
       "跨拍连线长音进入下行十六分音符时保持弓速均匀，让每个经过音清晰饱满。",
       "揉弦保持连续、柔和且幅度克制，契合巴洛克室内乐清澈的音色。"
-    ]
+    ],
+    "names": {
+      "officialZh": "d 小调双小提琴协奏曲 BWV 1043：第二乐章 不太慢的广板",
+      "officialEn": "Concerto for Two Violins in D Minor, BWV 1043: II. Largo ma non tanto",
+      "original": "Konzert für zwei Violinen d-Moll, BWV 1043: II. Largo ma non tanto",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-bwv1043-3-allegro",
@@ -1797,7 +2013,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "连续三音和弦使用靠近弓根下半弓的紧凑折弓，靠大臂自然重量拉透低中弦。",
       "从十六分音符模进切入三连音连弓时稳住四分音符底拍，防止越拉越快。",
       "切分延留音处略微加快弓速做出清晰重音，突出终乐章的紧凑推进感。"
-    ]
+    ],
+    "names": {
+      "officialZh": "d 小调双小提琴协奏曲 BWV 1043：第三乐章 快板",
+      "officialEn": "Concerto for Two Violins in D Minor, BWV 1043: III. Allegro",
+      "original": "Konzert für zwei Violinen d-Moll, BWV 1043: III. Allegro",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-bach-gounod-ave-maria",
@@ -1845,7 +2067,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇长音不要拉得平直呆板，结合和声起伏给弓速自然的强弱呼吸。",
       "中后段五度、六度向上跳进时提前用导指柔和滑向高把位，减少突兀跳把。",
       "高音 A5 与 C6 处触弦点略靠近琴马并放宽弓速，使高音圆润明亮不发尖。"
-    ]
+    ],
+    "names": {
+      "officialZh": "圣母颂（巴赫/古诺）",
+      "officialEn": "Ave Maria (Bach / Gounod)",
+      "original": "Ave Maria (Méditation sur le premier prélude de J. S. Bach)",
+      "originalLang": "Latin"
+    }
   },
   {
     "id": "vcl-telemann-fantasia-1-allegro",
@@ -1893,7 +2121,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "折奏降 B 大调三音和弦时利落干脆，不要拖慢十六分音符主线的速度。",
       "赋格主题在 G、D 低弦再现时微加弓压倾斜，让听众分清高低声部问答。",
       "按完低 1 指（降 B、降 E）后保持其余手指手框架稳定，避免左手整体下移。"
-    ]
+    ],
+    "names": {
+      "officialZh": "降 B 大调第一无伴奏幻想曲 TWV 40:14：第二乐章 快板",
+      "officialEn": "Fantasia No. 1 in B-Flat Major, TWV 40:14: II. Allegro",
+      "original": "Fantasie Nr. 1 in B-Dur, TWV 40:14: II. Allegro",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-telemann-fantasia-2-allegro",
@@ -1941,7 +2175,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "按 3/8 拍一小节一拍的轻快步态运弓，使用中弓富有弹性的短擦弓。",
       "含空弦的双音段落按指必须立直，留出空弦振动空间，平衡双弦音量。",
       "在重复的回声乐句上设计明确的强弱对比，体现早期古典风格的轻盈趣味。"
-    ]
+    ],
+    "names": {
+      "officialZh": "G 大调第二无伴奏幻想曲 TWV 40:15：第二乐章 快板",
+      "officialEn": "Fantasia No. 2 in G Major, TWV 40:15: II. Allegro",
+      "original": "Fantasie Nr. 2 in G-Dur, TWV 40:15: II. Allegro",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-telemann-fantasia-3-presto",
@@ -1989,7 +2229,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "练习前先慢拉 f 和声小调音阶，重点巩固降 D 与还原 E 之间的增二度指距。",
       "四个降号较少自然空弦共鸣，右手需保持更稳定的弓毛贴弦力确保音质扎实。",
       "多声部双音切分处稳住底拍节奏，避免因临时升降号犹豫停顿。"
-    ]
+    ],
+    "names": {
+      "officialZh": "f 小调第三无伴奏幻想曲 TWV 40:16：第二乐章 急板",
+      "officialEn": "Fantasia No. 3 in F Minor, TWV 40:16: II. Presto",
+      "original": "Fantasie Nr. 3 in f-Moll, TWV 40:16: II. Presto",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-telemann-fantasia-4-vivace",
@@ -2037,7 +2283,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "区分全奏与独奏音色：和弦用宽厚下中弓，轻巧跑动切换到灵巧中弓。",
       "善用 D 大调空弦 D、A 的共鸣，奏完主和弦后让余音自然延长。",
       "跨弦十六分音符保持右肘平稳移动，避免急促换弦带出多余重音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "D 大调第四无伴奏幻想曲 TWV 40:17：第一乐章 活板",
+      "officialEn": "Fantasia No. 4 in D Major, TWV 40:17: I. Vivace",
+      "original": "Fantasie Nr. 4 in D-Dur, TWV 40:17: I. Vivace",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-telemann-fantasia-5-allegro",
@@ -2102,7 +2354,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "提前确立快板与急板之间稳定的速度比例，每次切换果断干脆、不拖沓。",
       "进入急板时立刻收小弓幅，用指腕带动短促擦弓，保持每个音颗粒清楚。",
       "借助 A、E 空弦共鸣校准三升号调性的升 C 与升 G 音准。"
-    ]
+    ],
+    "names": {
+      "officialZh": "A 大调第五无伴奏幻想曲 TWV 40:18：第一乐章 快板—急板",
+      "officialEn": "Fantasia No. 5 in A Major, TWV 40:18: I. Allegro – Presto",
+      "original": "Fantasie Nr. 5 in A-Dur, TWV 40:18: I. Allegro – Presto",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-telemann-fantasia-6-siciliana",
@@ -2150,7 +2408,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "西西里节奏中的十六分音符不要拉得太尖，顺着弓速柔和带入下一音。",
       "连续三度与六度双音时左手拇指放松勿夹颈，多留意上声部旋律连贯度。",
       "乐句半终止收尾处略收弓速渐弱，留出清楚的乐句气口。"
-    ]
+    ],
+    "names": {
+      "officialZh": "e 小调第六无伴奏幻想曲 TWV 40:19：第三乐章 西西里舞曲",
+      "officialEn": "Fantasia No. 6 in E Minor, TWV 40:19: III. Siciliana",
+      "original": "Fantasie Nr. 6 in e-Moll, TWV 40:19: III. Siciliana",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-telemann-fantasia-7-dolce",
@@ -2198,7 +2462,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "触弦点偏近指板侧，使用平缓温暖的弓速，呈现“Dolce”的柔和音色。",
       "仔细倾听降 E—G、降 B—D 等大三度双音融合度，防止高音手指偏高。",
       "一方长音一方流动时固定长音手指不晃动，让流动声部轻巧呼吸。"
-    ]
+    ],
+    "names": {
+      "officialZh": "降 E 大调第七无伴奏幻想曲 TWV 40:20：第一乐章 柔美地",
+      "officialEn": "Fantasia No. 7 in E-Flat Major, TWV 40:20: I. Dolce",
+      "original": "Fantasie Nr. 7 in Es-Dur, TWV 40:20: I. Dolce",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-telemann-fantasia-8-piacevolmente",
@@ -2246,7 +2516,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "运弓保持轻盈松弛不压重，发挥 E 大调自然明亮的泛音特点。",
       "同一小节交替出现十六分音符与三连音时稳住八分音符底拍，节奏切换从容。",
       "双音收尾处做克制的渐弱收弓，使句末显得轻巧干净。"
-    ]
+    ],
+    "names": {
+      "officialZh": "E 大调第八无伴奏幻想曲 TWV 40:21：第一乐章 愉悦优美地",
+      "officialEn": "Fantasia No. 8 in E Major, TWV 40:21: I. Piacevolmente",
+      "original": "Fantasie Nr. 8 in E-Dur, TWV 40:21: I. Piacevolmente",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-telemann-fantasia-9-vivace",
@@ -2294,7 +2570,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "赋格主题开头的大跳八分音符用短促结实的弓速咬清音头，与流利对题区分开。",
       "连续多音和弦前先在左手预摆整体和弦手型，避免逐指摸索拖慢速度。",
       "校对 b 小调中升 A 导音与升 F 属音的纯五度框架，保证小调和声清晰。"
-    ]
+    ],
+    "names": {
+      "officialZh": "b 小调第九无伴奏幻想曲 TWV 40:22：第二乐章 活板",
+      "officialEn": "Fantasia No. 9 in B Minor, TWV 40:22: II. Vivace",
+      "original": "Fantasie Nr. 9 in h-Moll, TWV 40:22: II. Vivace",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-telemann-fantasia-10-presto",
@@ -2342,7 +2624,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "折奏三、四音和弦后顺势弹起向前推进，不要拉得沉重粘滞，保持急板冲劲。",
       "快速十六分音符在中弓用小弓幅演奏，手腕放松，确保音头清晰均匀。",
       "成对重复小节明确做出强音与轻巧回声弱音的落差，增加层次感。"
-    ]
+    ],
+    "names": {
+      "officialZh": "D 大调第十无伴奏幻想曲 TWV 40:23：第一乐章 急板",
+      "officialEn": "Fantasia No. 10 in D Major, TWV 40:23: I. Presto",
+      "original": "Fantasie Nr. 10 in D-Dur, TWV 40:23: I. Presto",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-telemann-fantasia-11-un-poco-vivace",
@@ -2390,7 +2678,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "掌握“稍活板”的速度分寸，轻快从容不匆忙，给双音共鸣留出足够时间。",
       "留意 F 大调中空弦 E（导音）与低 1 指 F、降 B 之间的半音贴合度。",
       "跨弦分解和弦走句保持弓毛贴弦圆滑，让隐伏低音自然托起高音旋律。"
-    ]
+    ],
+    "names": {
+      "officialZh": "F 大调第十一无伴奏幻想曲 TWV 40:24：第一乐章 稍活板",
+      "officialEn": "Fantasia No. 11 in F Major, TWV 40:24: I. Un poco vivace",
+      "original": "Fantasie Nr. 11 in F-Dur, TWV 40:24: I. Un poco vivace",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-telemann-fantasia-12-moderato",
@@ -2438,7 +2732,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "捕捉类似波洛奈兹舞曲的第二拍或弱位重音，用柔韧弓速推力表现舞曲节奏。",
       "借 a 小调四根自然空弦泛音校准纯五度与小三度双音音准。",
       "单声部与双声部交替时保持音色连贯，让第二声部自然浮现而非突兀砸入。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调第十二无伴奏幻想曲 TWV 40:25：第一乐章 中板",
+      "officialEn": "Fantasia No. 12 in A Minor, TWV 40:25: I. Moderato",
+      "original": "Fantasie Nr. 12 in a-Moll, TWV 40:25: I. Moderato",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-pachelbel-canon",
@@ -2486,7 +2786,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "全曲核心是稳住统一底拍：开篇长音不要拉得太慢，为中段三十二分音符留出清晰空间。",
       "进入三十二分音符分解和弦与音阶段时收小弓幅至中弓区，左手轻快起落。",
       "后半段带十六分休止符的切分变奏须数准空拍，用轻巧提弓做好呼吸衔接。"
-    ]
+    ],
+    "names": {
+      "officialZh": "D 大调卡农（Canon in D）",
+      "officialEn": "Canon in D Major, P. 37",
+      "original": "Kanon und Gigue in D-Dur, P. 37",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-corelli-christmas-concerto-allegro",
@@ -2534,7 +2840,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "用结实且富有弹性的中弓分弓拉出清楚音头，避免弓毛浮在弦面发虚。",
       "配合五度循环模进做阶梯式渐强或渐弱，让连续走句具备明确方向感。",
       "校准 g 小调降 B、降 E 与导音升 F，借助空弦 G、D 增强低音共鸣。"
-    ]
+    ],
+    "names": {
+      "officialZh": "圣诞协奏曲（g 小调大协奏曲 Op. 6 No. 8 第二乐章）",
+      "officialEn": "Christmas Concerto (Concerto Grosso in G Minor, Op. 6 No. 8: II. Allegro)",
+      "original": "Concerto grosso in sol minore, Op. 6 n. 8: II. Allegro",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-corelli-gigue-polyphonic",
@@ -2639,7 +2951,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "面对密集的双音与三音和弦，右手不要死压两弦，以轻快柔顺的弓速擦响双弦。",
       "一声部拉持续长音而另一声部快速跑动时，长音指立稳，跑动指轻按并放松拇指。",
       "先分声部慢练核对降 B 大调平行三度与六度音准，框架稳固后再逐步提速。"
-    ]
+    ],
+    "names": {
+      "officialZh": "降 B 大调吉格舞曲",
+      "officialEn": "Giga in B-Flat Major",
+      "original": "Giga in si bemolle maggiore",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-handel-hwv361-2-allegro",
@@ -2687,7 +3005,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇主题的八分音符用饱满爽朗的宽分弓拉出，随后的十六分音符保持均匀。",
       "跨弦分解和弦模进段落保持右肘平稳移动，利用空弦 A 与 E 增加共鸣。",
       "乐句收束处的三音与双音和弦折奏干脆果断，保持清晰的和声终止。"
-    ]
+    ],
+    "names": {
+      "officialZh": "A 大调小提琴奏鸣曲 Op. 1 No. 3, HWV 361：第二乐章 快板",
+      "officialEn": "Violin Sonata in A Major, Op. 1 No. 3, HWV 361: II. Allegro",
+      "original": "Sonata in A Major, Op. 1 No. 3, HWV 361: II. Allegro",
+      "originalLang": "English"
+    }
   },
   {
     "id": "vcl-handel-hwv370-1-adagio",
@@ -2735,7 +3059,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "下弓沉稳饱满，换弓边缘柔顺连贯，保持长乐句不断气。",
       "附点后的短促十六分与三十二分装饰音自然顺拍带出，避免抢拍。",
       "留意 F 大调中降 B 与空弦 A、D 的音程关系，配以适度柔和的揉弦。"
-    ]
+    ],
+    "names": {
+      "officialZh": "F 大调小提琴奏鸣曲 Op. 1 No. 12, HWV 370：第一乐章 柔板",
+      "officialEn": "Violin Sonata in F Major, Op. 1 No. 12, HWV 370: I. Adagio",
+      "original": "Sonata in F Major, Op. 1 No. 12, HWV 370: I. Adagio",
+      "originalLang": "English"
+    }
   },
   {
     "id": "vcl-handel-sarabande-hwv437",
@@ -2783,7 +3113,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "每小节第二拍长音作为重心，用稳健弓速推开，第三拍留出清晰的呼吸停顿。",
       "前段在靠近指板处用克制弱音演奏，后段变奏逐步靠近琴码拉出浑厚强音。",
       "校准 d 小调降 B 与升 C 导音的音高倾向，借助空弦 D、A 丰富泛音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "d 小调萨拉班德舞曲 HWV 437",
+      "officialEn": "Sarabande in D Minor, HWV 437",
+      "original": "Suite in d-Moll, HWV 437: Sarabande",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-vivaldi-spring-1",
@@ -2831,7 +3167,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇主题第二遍重复时立刻退至指板侧弱奏，做出鲜明的强奏与回声对比。",
       "鸟鸣独奏插段位于 E 弦高把位，左手垂直轻快落指，右手用中上弓极小弓幅奏出清脆颗粒。",
       "低弦三十二分音符急句切入高把位琶音时保持手腕松活，果断切换大臂弦平面。"
-    ]
+    ],
+    "names": {
+      "officialZh": "四季·春（E 大调 Op. 8 No. 1 第一乐章 快板）",
+      "officialEn": "The Four Seasons: Spring, Op. 8 No. 1, RV 269: I. Allegro",
+      "original": "Le quattro stagioni: La primavera, Op. 8 n. 1, RV 269: I. Allegro",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-vivaldi-spring-2",
@@ -2879,7 +3221,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "用平缓放松的长弓轻贴弦面推进，维持“始终极弱”的安静音量。",
       "附点四分音符与跨小节延留长音保持连贯气息，避免逐小节停弓断句。",
       "校准升 c 小调升 B 导音与升 C 主音的半音距离，配合柔和窄幅揉弦。"
-    ]
+    ],
+    "names": {
+      "officialZh": "四季·春（E 大调 Op. 8 No. 1 第二乐章 广板）",
+      "officialEn": "The Four Seasons: Spring, Op. 8 No. 1, RV 269: II. Largo",
+      "original": "Le quattro stagioni: La primavera, Op. 8 n. 1, RV 269: II. Largo",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-vivaldi-spring-3",
@@ -2927,7 +3275,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "按 12/8 拍每小节四大拍的自然摇摆运弓，长短交替保持轻快弹性。",
       "演奏带持续空弦的双音时按指立直避开邻弦，维持双弦贴弓均匀。",
       "中段转入小调连弓乐句时立刻柔化触弦，重返 E 大调后再恢复明朗音色。"
-    ]
+    ],
+    "names": {
+      "officialZh": "四季·春（E 大调 Op. 8 No. 1 第三乐章 快板）",
+      "officialEn": "The Four Seasons: Spring, Op. 8 No. 1, RV 269: III. Allegro (Danza pastorale)",
+      "original": "Le quattro stagioni: La primavera, Op. 8 n. 1, RV 269: III. Allegro (Danza pastorale)",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-vivaldi-summer-1",
@@ -2987,7 +3341,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇断续乐句用极轻柔松弛的触弦，为随后的急板爆发留出充足动态余量。",
       "布谷鸟重复跨弦跳音时保持右腕弹性稳定，左手两指预先按好把位。",
       "北风三十二分音符段靠近琴码用紧凑小弓幅演奏，保证快跑清晰穿透。"
-    ]
+    ],
+    "names": {
+      "officialZh": "四季·夏（g 小调 Op. 8 No. 2 第一乐章 快板）",
+      "officialEn": "The Four Seasons: Summer, Op. 8 No. 2, RV 315: I. Allegro non molto",
+      "original": "Le quattro stagioni: L'estate, Op. 8 n. 2, RV 315: I. Allegro non molto",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-vivaldi-summer-2",
@@ -3035,7 +3395,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "独奏长音与附点下行旋律保持极弱而凝聚的音色，与乐队雷声形成反差。",
       "每次被打断前的尾音不要松懈，带着紧凑呼吸进入休止拍。",
       "校准 g 小调降 E 与升 F 之间的音准，突出阴郁的小调色彩。"
-    ]
+    ],
+    "names": {
+      "officialZh": "四季·夏（g 小调 Op. 8 No. 2 第二乐章 柔板—急板）",
+      "officialEn": "The Four Seasons: Summer, Op. 8 No. 2, RV 315: II. Adagio – Presto",
+      "original": "Le quattro stagioni: L'estate, Op. 8 n. 2, RV 315: II. Adagio – Presto",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-vivaldi-summer-3",
@@ -3083,7 +3449,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "同音十六分音符急奏时保持大臂松沉，力量集中于前臂与手腕的小幅摆动，贴近琴码拉出颗粒感。",
       "跨弦琶音段先用慢速双音固定左手框架，确保高速过弦时指位不乱。",
       "清晰点出每小节第一拍重音，借助节拍支点稳定速度防止抢拍。"
-    ]
+    ],
+    "names": {
+      "officialZh": "四季·夏（g 小调 Op. 8 No. 2 第三乐章 急板）",
+      "officialEn": "The Four Seasons: Summer, Op. 8 No. 2, RV 315: III. Presto",
+      "original": "Le quattro stagioni: L'estate, Op. 8 n. 2, RV 315: III. Presto",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-vivaldi-autumn-1",
@@ -3131,7 +3503,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇平行三度双音提前双指同时按实，用中下弓短促有弹性的分弓演奏。",
       "大跨度上下行音阶走句先慢练理清把位接力点，保持高速颗粒清晰。",
       "尾声切入 Adagio 慢句时立即卸去弓压，改用极轻的长连弓完成转折。"
-    ]
+    ],
+    "names": {
+      "officialZh": "四季·秋（F 大调 Op. 8 No. 3 第一乐章 快板）",
+      "officialEn": "The Four Seasons: Autumn, Op. 8 No. 3, RV 293: I. Allegro",
+      "original": "Le quattro stagioni: L'autunno, Op. 8 n. 3, RV 293: I. Allegro",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-vivaldi-autumn-3",
@@ -3179,7 +3557,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "连续附点双音借下半弓平衡点的弹性演奏，附点干脆、短音轻巧勾回。",
       "纯五度双音一指横按时保持触弦角度居中，确保两弦共鸣纯净。",
       "追逐段落用紧凑的中弓擦奏，与猎号主题拉开速度和音量反差。"
-    ]
+    ],
+    "names": {
+      "officialZh": "四季·秋（F 大调 Op. 8 No. 3 第三乐章 快板）",
+      "officialEn": "The Four Seasons: Autumn, Op. 8 No. 3, RV 293: III. Allegro",
+      "original": "Le quattro stagioni: L'autunno, Op. 8 n. 3, RV 293: III. Allegro",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-vivaldi-winter-1",
@@ -3227,7 +3611,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇连续八分音符双音可将触弦点靠近琴码，拉出冷峻锐利的音响与渐强感。",
       "三十二分音符独奏华彩先锁死四分音符底拍，左手预先摆稳小调分解和弦框架。",
       "尾段极弱高频同音震音移至中上弓，依靠手腕轻快微颤保持均匀。"
-    ]
+    ],
+    "names": {
+      "officialZh": "四季·冬（f 小调 Op. 8 No. 4 第一乐章 快板）",
+      "officialEn": "The Four Seasons: Winter, Op. 8 No. 4, RV 297: I. Allegro non molto",
+      "original": "Le quattro stagioni: L'inverno, Op. 8 n. 4, RV 297: I. Allegro non molto",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-vivaldi-winter-2",
@@ -3275,7 +3665,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "使用平缓悠长的弓速与柔和揉弦，展现降 E 大调温厚的音色，与首乐章形成反差。",
       "向上六度、八度大跳前放松右腕平滑换弦，让高音衔接柔和不突兀。",
       "结尾长音渐弱时稳住弓毛贴弦直至最后一个音自然收尽。"
-    ]
+    ],
+    "names": {
+      "officialZh": "四季·冬（f 小调 Op. 8 No. 4 第二乐章 广板）",
+      "officialEn": "The Four Seasons: Winter, Op. 8 No. 4, RV 297: II. Largo",
+      "original": "Le quattro stagioni: L'inverno, Op. 8 n. 4, RV 297: II. Largo",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-vivaldi-winter-3",
@@ -3323,7 +3719,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇长连弓十六分音符拉得轻巧谨慎，随后的下行音阶保持连贯顺滑。",
       "中段抒情插句立即放柔音色与弓压，与随后的强音疾奏拉开反差。",
       "终段 3/8 拍高速跑动紧盯每小节第一拍重音支点，指尖紧凑直达尾声。"
-    ]
+    ],
+    "names": {
+      "officialZh": "四季·冬（f 小调 Op. 8 No. 4 第三乐章 快板）",
+      "officialEn": "The Four Seasons: Winter, Op. 8 No. 4, RV 297: III. Allegro",
+      "original": "Le quattro stagioni: L'inverno, Op. 8 n. 4, RV 297: III. Allegro",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-vivaldi-op3-6-1-allegro",
@@ -3371,7 +3773,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇八分音符主题先让弓毛咬住琴弦再果断推拉，保持声音扎实不飘。",
       "独奏连续跨弦十六分音符处让左手保留指按稳框架，再由右腕圆润过弦。",
       "第 1 与第 3 把位往返换把时保持手腕平直，左拇指随食指同步滑动。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调小提琴协奏曲 Op. 3 No. 6：第一乐章 快板",
+      "officialEn": "Violin Concerto in A Minor, Op. 3 No. 6, RV 356 (L’estro armonico): I. Allegro",
+      "original": "L'estro armonico, Op. 3 n. 6, RV 356: I. Allegro",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-vivaldi-op3-6-3-presto",
@@ -3419,7 +3827,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "急板分弓幅度控制在两三寸内，留在中弓灵敏区，避免大弓幅导致脱节。",
       "跳过中间弦的大跨度交替段提前调整右肘高度，避免擦碰闲置弦。",
       "重复乐句做好强奏与弱回声对比，在弱奏处顺势放松右手肌肉。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调小提琴协奏曲 Op. 3 No. 6：第三乐章 急板",
+      "officialEn": "Violin Concerto in A Minor, Op. 3 No. 6, RV 356 (L’estro armonico): III. Presto",
+      "original": "L'estro armonico, Op. 3 n. 6, RV 356: III. Presto",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-vivaldi-op3-1-1-allegro",
@@ -3467,7 +3881,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "利用 D 大调与空弦 D、A 天然契合的共鸣，下弓果断清晰。",
       "十六分音符音阶走句抬落指均匀，留意升 F 与升 C 的音准倾向。",
       "独奏段落用轻巧的中上弓短擦奏，与厚实的全奏主题区分层次。"
-    ]
+    ],
+    "names": {
+      "officialZh": "D 大调协奏曲《和声的灵感》Op. 3 No. 1：第一乐章 快板",
+      "officialEn": "Concerto in D Major, Op. 3 No. 1, RV 549 (L’estro armonico): I. Allegro",
+      "original": "L'estro armonico, Op. 3 n. 1, RV 549: I. Allegro",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-vivaldi-op3-11-siciliano",
@@ -3515,7 +3935,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "按 12/8 拍四组三连拍柔和推进，附点后的十六分音符轻柔带入下一拍。",
       "遇减七度与六度向上大跳时提前放松左肩平稳换把，避免高音突兀。",
       "结尾渐弱收拢弓速，让 d 小调尾音自然减弱至静默。"
-    ]
+    ],
+    "names": {
+      "officialZh": "d 小调协奏曲《和声的灵感》Op. 3 No. 11：西西里舞曲",
+      "officialEn": "Concerto in D Minor, Op. 3 No. 11, RV 565 (L’estro armonico): Largo e spiccato (Siciliano)",
+      "original": "L'estro armonico, Op. 3 n. 11, RV 565: Largo e spiccato (Siciliano)",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-vivaldi-op6-1-1-allegro",
@@ -3563,7 +3989,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "依照原谱强弱标记在全奏强音（f）与回声弱句（p）间果断调整弓速与触弦深度。",
       "独奏分解七和弦段落固定左手把位框架，借空弦 G、D 校准音准。",
       "长串十六分音符维持中弓紧凑擦奏，保持节奏笔挺均匀。"
-    ]
+    ],
+    "names": {
+      "officialZh": "g 小调小提琴协奏曲 Op. 6 No. 1：第一乐章 快板",
+      "officialEn": "Violin Concerto in G Minor, Op. 6 No. 1, RV 324: I. Allegro",
+      "original": "Concerto per violino in sol minore, Op. 6 n. 1, RV 324: I. Allegro",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "vcl-elgar-salut-damour",
@@ -3611,7 +4043,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇升 G5 可选在 A 弦第 3 把位起奏，音色比 E 弦第一把位更为圆润柔和。",
       "每两小节一次的跨拍延留切分是主题特点，长音中间微渐强、解决音轻收。",
       "换把可带极克制的导引微滑音，切忌拖沓；尾声长音用慢弓平稳渐弱。"
-    ]
+    ],
+    "names": {
+      "officialZh": "爱的致意 Op. 12",
+      "officialEn": "Salut d’Amour (Love’s Greeting), Op. 12",
+      "original": "Salut d'Amour, Op. 12",
+      "originalLang": "French"
+    }
   },
   {
     "id": "vcl-massenet-meditation-thais",
@@ -3659,7 +4097,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇高音 A5 先用稳健慢弓立住纯净音色，再自然带入温暖连续的揉弦。",
       "向上大跳高把位 F♯6 时提前放松左拇指轻准落位，右手放宽弓速勿硬压。",
       "中段标记“更热情地”处移近琴码推足弓幅，再现部迅速转回轻柔透明的弱音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "泰伊思冥想曲",
+      "officialEn": "Méditation from Thaïs",
+      "original": "Méditation de Thaïs",
+      "originalLang": "French"
+    }
   },
   {
     "id": "vcl-mozart-k525-nachtmusik-1",
@@ -3707,7 +4151,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇四分与八分音符干脆挺拔，严格止音于休止符，不要粘连拖拍。",
       "连续八分音符经过句采用中弓平衡点附近的轻盈跳弓，避免死贴琴弦。",
       "副部主题演奏两音连弓时轻巧提弓收尾，保持清晰的古典分句。"
-    ]
+    ],
+    "names": {
+      "officialZh": "G 大调第十三号小夜曲 K. 525：第一乐章 快板",
+      "officialEn": "Serenade No. 13 in G Major, K. 525 (\"Eine kleine Nachtmusik\"): I. Allegro",
+      "original": "Eine kleine Nachtmusik, KV 525: I. Allegro",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-mozart-k216-concerto3-1",
@@ -3755,7 +4205,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "独奏开篇 G4—D5—G5 大跳主题用舒展无压迫感的弓速拉出，避免浓重滑音。",
       "古典“两音一连”的第二个音顺势轻收微短，体现清楚的句内呼吸。",
       "十六分音符音阶与分解和弦讲究手指起落均等，靠清晰发音而非重压。"
-    ]
+    ],
+    "names": {
+      "officialZh": "G 大调第三小提琴协奏曲 K. 216：第一乐章 快板",
+      "officialEn": "Violin Concerto No. 3 in G Major, K. 216 (\"Strassburg\"): I. Allegro",
+      "original": "Violinkonzert Nr. 3 G-Dur, KV 216: I. Allegro",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-mozart-k216-concerto3-3",
@@ -3803,7 +4259,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "3/8 拍回旋主部在中弓用弹性擦跳弓演奏，保持轻盈流畅的推进感。",
       "切入 g 小调行板与斯特拉斯堡民间插段时及时调整揉弦与运弓性格。",
       "结尾几小节遵守原谱轻柔弱收写法，干脆轻盈地收弓。"
-    ]
+    ],
+    "names": {
+      "officialZh": "G 大调第三小提琴协奏曲 K. 216：第三乐章 回旋曲（快板）",
+      "officialEn": "Violin Concerto No. 3 in G Major, K. 216 (\"Strassburg\"): III. Rondeau: Allegro",
+      "original": "Violinkonzert Nr. 3 G-Dur, KV 216: III. Rondeau: Allegro",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-mozart-sonata-k379-allegro",
@@ -3851,7 +4313,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "23 处 g 小调多音和弦用果断紧凑的下弓咬弦奏出，突出鲜明的戏剧棱角。",
       "强奏冲锋与突发弱奏半音叹息要在同一小节内迅速切换，避免过渡含糊。",
       "拉准 g 小调导音升 F 与降 E 的倾向关系，保持紧张紧凑的呼吸感。"
-    ]
+    ],
+    "names": {
+      "officialZh": "G 大调第二十七小提琴奏鸣曲 K. 379：快板",
+      "officialEn": "Violin Sonata No. 27 in G Major / G Minor, K. 379: Allegro",
+      "original": "Violinsonate G-Dur / g-Moll, KV 379: Allegro",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-beethoven-spring-sonata-op24-1",
@@ -3899,7 +4367,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇 A5 起弓前先默唱速度，柔和入弦，把前十小节连成一个完整的呼吸弧线。",
       "转为连续十六分音符伴奏时主动收轻音量，用中弓流畅连弓衬托钢琴主旋律。",
       "遇到弱拍突强（sf）八分音符用瞬间快速短弓点亮重音，不要死压琴弦。"
-    ]
+    ],
+    "names": {
+      "officialZh": "F 大调第五小提琴奏鸣曲「春」Op. 24：第一乐章 快板",
+      "officialEn": "Violin Sonata No. 5 in F Major, Op. 24 (\"Spring\"): I. Allegro",
+      "original": "Violinsonate Nr. 5 F-Dur, Op. 24 („Frühlingssonate“): I. Allegro",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-beethoven-sonata-op30-1-3-variations",
@@ -3947,7 +4421,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "呈示主题时用朴素平稳的长弓立住 2/2 拍脉搏，为后续变奏提供速度参照。",
       "三连音与十六分音符变奏保持左手手指均匀松活，借助 A、E 空弦校准音准。",
       "终段切入 6/8 拍快板后及时调整右腕弹性，拉出轻快的跳跃分弓。"
-    ]
+    ],
+    "names": {
+      "officialZh": "A 大调第六小提琴奏鸣曲 Op. 30 No. 1：第三乐章 主题与变奏",
+      "officialEn": "Violin Sonata No. 6 in A Major, Op. 30 No. 1: III. Allegretto con variazioni",
+      "original": "Violinsonate Nr. 6 A-Dur, Op. 30 Nr. 1: III. Allegretto con variazioni",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-beethoven-kreutzer-op47-1",
@@ -4002,7 +4482,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇无伴奏四弦和弦采用两弦接两弦圆润折开，让顶音饱满延续，切忌砍断。",
       "进入《急板》后紧抓突强休止留白，在弱奏过渡句及时放松右肩节省体力。",
       "第二主题出现时立即卸去攻击性，用平稳纯净的长弓形成清晰反差。"
-    ]
+    ],
+    "names": {
+      "officialZh": "A 大调第九小提琴奏鸣曲「克莱采尔」Op. 47：第一乐章 柔板—急板",
+      "officialEn": "Violin Sonata No. 9 in A Major, Op. 47 (\"Kreutzer\"): I. Adagio sostenuto – Presto",
+      "original": "Violinsonate Nr. 9 A-Dur, Op. 47 („Kreutzer-Sonate“): I. Adagio sostenuto – Presto",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-beethoven-kreutzer-op47-3",
@@ -4112,7 +4598,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "借弓子平衡点的自然弹性演奏四分加八分音符核心动机，避免拉成粘连连音。",
       "连续八分音符急跑按每小节两大拍组织呼吸，左手贴近指板减少多余抬指。",
       "尾声节拍转换与和弦冲刺处稳住内心拍点，确保速度不失控。"
-    ]
+    ],
+    "names": {
+      "officialZh": "A 大调第九小提琴奏鸣曲「克莱采尔」Op. 47：第三乐章 终曲（急板）",
+      "officialEn": "Violin Sonata No. 9 in A Major, Op. 47 (\"Kreutzer\"): III. Finale: Presto",
+      "original": "Violinsonate Nr. 9 A-Dur, Op. 47 („Kreutzer-Sonate“): III. Finale: Presto",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-beethoven-romance-op40",
@@ -4160,7 +4652,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇无伴奏双音保持两弦弓压均等、换弓平顺，借空弦 G、D 核对六度与三度纯度。",
       "双音主题后的十六分与三十二分音符单线条拉得轻巧通透，拉开织体层次。",
       "揉弦保持适度克制与端庄，避免过度宽幅晃动破坏古典线条。"
-    ]
+    ],
+    "names": {
+      "officialZh": "G 大调第一小提琴浪漫曲 Op. 40",
+      "officialEn": "Romance No. 1 in G Major for Violin and Orchestra, Op. 40",
+      "original": "Romanze Nr. 1 G-Dur, Op. 40",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-beethoven-romance-op50",
@@ -4208,7 +4706,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇中高把位主题换把动作平稳洁净，用慢而匀速的弓毛保持圆润音色。",
       "遇到三十二分音符与六连音装饰走句时以八分音符为单位稳住慢拍底盘。",
       "尾声上行到高音 F6 时左手拇指顺畅绕位，右手轻掠琴弦渐弱收束。"
-    ]
+    ],
+    "names": {
+      "officialZh": "F 大调第二小提琴浪漫曲 Op. 50",
+      "officialEn": "Romance No. 2 in F Major for Violin and Orchestra, Op. 50",
+      "original": "Romanze Nr. 2 F-Dur, Op. 50",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-beethoven-concerto-op61-1",
@@ -4256,7 +4760,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "独奏首句从低音攀升至 E 弦高把位时保持双肩下沉，慢练核准每一级换把音准。",
       "歌唱性的第二主题用宽广匀速的长弓与纯净克制的揉弦拉出清楚线条。",
       "围绕木管主旋律的十六分音符与三连音装饰织体控制轻柔音量，做好室内乐配合。"
-    ]
+    ],
+    "names": {
+      "officialZh": "D 大调小提琴协奏曲 Op. 61：第一乐章 不太快的快板",
+      "officialEn": "Violin Concerto in D Major, Op. 61: I. Allegro ma non troppo",
+      "original": "Violinkonzert D-Dur, Op. 61: I. Allegro ma non troppo",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-beethoven-concerto-op61-2",
@@ -4304,7 +4814,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "前半程环绕乐队主题的三十二分音符装饰靠近指板轻拉，音量克制不喧宾夺主。",
       "中段独奏新主题处弓毛稳贴琴弦，保持跨小节长线条的连贯气息。",
       "结尾强音连接句果断满弓起奏，明确引出终乐章回旋曲。"
-    ]
+    ],
+    "names": {
+      "officialZh": "D 大调小提琴协奏曲 Op. 61：第二乐章 小广板",
+      "officialEn": "Violin Concerto in D Major, Op. 61: II. Larghetto",
+      "original": "Violinkonzert D-Dur, Op. 61: II. Larghetto",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-beethoven-concerto-op61-3",
@@ -4352,7 +4868,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇 G 弦主题用略带弹性的指尖咬字，高两个八度重现时立即转为清亮音色。",
       "面对 116 处猎角式双音与和弦借手腕弹性反弹，保持响亮而不拖慢 6/8 拍律动。",
       "中段 g 小调插部与大管对话时放宽连弓，注意声部间的平衡配合。"
-    ]
+    ],
+    "names": {
+      "officialZh": "D 大调小提琴协奏曲 Op. 61：第三乐章 回旋曲（快板）",
+      "officialEn": "Violin Concerto in D Major, Op. 61: III. Rondo: Allegro",
+      "original": "Violinkonzert D-Dur, Op. 61: III. Rondo: Allegro",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-mendelssohn-concerto-op64-1",
@@ -4442,7 +4964,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇高音 B5 起奏前沉肩深呼吸，用宽匀弓速与饱满揉弦稳定高音音色。",
       "连续八度与三音和弦处以 1 指为导引锚点，随把位升高自然收窄八度指距。",
       "华彩段末的四弦跳弓琶音选在中上弓弹性区间，右臂顺滑画圆衔接再现主题。"
-    ]
+    ],
+    "names": {
+      "officialZh": "e 小调小提琴协奏曲 Op. 64：第一乐章 甚快的热情快板",
+      "officialEn": "Violin Concerto in E Minor, Op. 64: I. Allegro molto appassionato",
+      "original": "Violinkonzert e-Moll, Op. 64: I. Allegro molto appassionato",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-tchaikovsky-concerto-op35-1",
@@ -4490,7 +5018,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇引子与第一主题控制好从容速度，不要一登场就急躁抢拍。",
       "密集三、四音柱式和弦靠整条右臂自然重量贴近弓根擦透，避免僵腕蛮砸。",
       "长达五千余音需注意体力分配，在抒情副部与单音连接段及时放松左拇指。"
-    ]
+    ],
+    "names": {
+      "officialZh": "D 大调小提琴协奏曲 Op. 35：第一乐章 适度的快板",
+      "officialEn": "Violin Concerto in D Major, Op. 35: I. Allegro moderato",
+      "original": "Концерт для скрипки с оркестром ре мажор, Op. 35: I. Allegro moderato",
+      "originalLang": "Russian"
+    }
   },
   {
     "id": "vcl-tchaikovsky-concerto-op35-3",
@@ -4538,7 +5072,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "主部十六分音符舞曲采用中弓平衡点的弹性自然跳弓（Sautillé），手腕保持松活。",
       "中段 Meno mosso 副题将手臂重量沉入 G、D 弦，奏出宽厚饱满的低中音区。",
       "尾声加速段左手贴近指板减少多余抬指，靠每小节两拍支点稳住冲刺。"
-    ]
+    ],
+    "names": {
+      "officialZh": "D 大调小提琴协奏曲 Op. 35：第三乐章 终曲（极活泼的快板）",
+      "officialEn": "Violin Concerto in D Major, Op. 35: III. Finale: Allegro vivacissimo",
+      "original": "Концерт для скрипки с оркестром ре мажор, Op. 35: III. Finale: Allegro vivacissimo",
+      "originalLang": "Russian"
+    }
   },
   {
     "id": "vcl-tchaikovsky-swan-lake-solo",
@@ -4586,7 +5126,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇弱音起奏的大跳旋律用平稳长弓托起，换把滑音保持克制自然。",
       "旋律推至 E 弦高把位时适当加宽揉弦并将触弦点略移近琴码，避免声音发薄。",
       "后段舞步加快时迅速收轻弓幅，转为灵巧弹跳的中弓跳音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "天鹅湖（Op. 20 第二幕「白天鹅双人舞」）",
+      "officialEn": "Swan Lake, Op. 20: Act II \"White Swan\" Pas de Deux",
+      "original": "Лебединое озеро, Op. 20: II действие (Pas d'action)",
+      "originalLang": "Russian"
+    }
   },
   {
     "id": "vcl-brahms-hungarian-dance-5",
@@ -4634,7 +5180,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇扎根 G 弦与 D 弦，采用贴弦宽幅揉弦与清晰果断的附点重音。",
       "第二乐句弱奏八分音符立即收至中上弓轻点，与前句强音形成鲜明落差。",
       "中段 G 大调《活板》在快速跑动与慢拉长音之间干脆切换，保持节奏张力。"
-    ]
+    ],
+    "names": {
+      "officialZh": "g 小调第五号匈牙利舞曲 WoO 1 No. 5",
+      "officialEn": "Hungarian Dance No. 5 in G Minor, WoO 1 No. 5",
+      "original": "Ungarischer Tanz Nr. 5 in g-Moll, WoO 1",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-sarasate-introduccion-tarantela",
@@ -4689,7 +5241,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "《引子》段三、四音和弦用利落手腕快擦完成，避免粗暴压弦造成杂音。",
       "进入《塔兰泰拉》后将弓子锁定在中弓偏上的自然跳弓甜点位，手腕小幅高频摆动。",
       "长段高速跑动中左手尽量贴近指板，遇到重音双音时瞬间发力后立即放松。"
-    ]
+    ],
+    "names": {
+      "officialZh": "引子与塔兰泰拉舞曲 Op. 43",
+      "officialEn": "Introducción y Tarantela, Op. 43",
+      "original": "Introducción y Tarantela, Op. 43",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "vcl-kreisler-liebesleid",
@@ -4737,7 +5295,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇 E4—A4—E5 弱起大跳不要拉得太死板，第一拍可略作轻柔呼吸微顿。",
       "换把可带克制的轻滑过渡，接近目标音前减轻弓压避免黏腻。",
       "中段转入 A 大调后适当加快弓速使音色更明亮，与小调段落形成对比。"
-    ]
+    ],
+    "names": {
+      "officialZh": "爱的忧伤（Liebesleid）",
+      "officialEn": "Liebesleid (Love’s Sorrow)",
+      "original": "Liebesleid",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-saint-saens-the-swan",
@@ -4785,7 +5349,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "换弓前手指微做柔顺缓冲，尽量避免长音线条出现明显换弓痕迹。",
       "旋律跨越六度、八度上行时配合平稳均匀的渐强弓速，过渡自然。",
       "最后长达整小节以上的 G 大调尾音以极慢恒定弓速渐弱，保持弓毛稳定。"
-    ]
+    ],
+    "names": {
+      "officialZh": "天鹅（选自《动物狂欢节》）",
+      "officialEn": "The Swan (Le Cygne, from The Carnival of the Animals)",
+      "original": "Le Cygne (Le Carnaval des animaux)",
+      "originalLang": "French"
+    }
   },
   {
     "id": "vcl-saint-saens-romance-op36",
@@ -4833,7 +5403,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "以四至八小节为一完整呼吸乐句统筹弓速，不要每小节第一拍都加重音。",
       "在 D 弦与 A 弦第 3、4 把位多用指腹丰满触弦，营造圆润暖音色。",
       "中段和声转暗时略增揉弦密度，回归主部时恢复平稳澄澈。"
-    ]
+    ],
+    "names": {
+      "officialZh": "F 大调浪漫曲 Op. 36",
+      "officialEn": "Romance in F Major, Op. 36",
+      "original": "Romance en fa majeur, Op. 36",
+      "originalLang": "French"
+    }
   },
   {
     "id": "vcl-mozart-quartet14-k387-1-spring",
@@ -4881,7 +5457,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇四小节内的强弱阶梯与半音滑行装饰须靠灵巧敏捷的弓速微调体现。",
       "三连音与十六分音符交替段落严格区分三等分与四等分比例，避免混淆。",
       "在切分音与休止拍处保持室内乐呼吸感，带头清晰而不压过内声部。"
-    ]
+    ],
+    "names": {
+      "officialZh": "G 大调第十四弦乐四重奏「春」K. 387：第一乐章",
+      "officialEn": "String Quartet No. 14 in G Major, K. 387 (\"Spring\"): I. Allegro vivace assai",
+      "original": "Streichquartett Nr. 14 G-Dur, KV 387 („Frühlingsquartett“): I. Allegro vivace assai",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-mozart-quartet17-k458-1-hunt",
@@ -4929,7 +5511,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇 6/8 拍分解和弦主题用中下弓轻跳弓拉出，发音清亮有弹性。",
       "高速十六分音符抓紧每小节两大拍重心，留意第一把位低 1 指降 B、降 E。",
       "副部主题进入时及时柔化触弦边缘，与跳跃主部拉开对比。"
-    ]
+    ],
+    "names": {
+      "officialZh": "降 B 大调第十七弦乐四重奏「狩猎」K. 458：第一乐章",
+      "officialEn": "String Quartet No. 17 in B-Flat Major, K. 458 (\"The Hunt\"): I. Allegro vivace assai",
+      "original": "Streichquartett Nr. 17 B-Dur, KV 458 („Jagdquartett“): I. Allegro vivace assai",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-mozart-quartet19-k465-1-dissonance",
@@ -4984,7 +5572,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "引子第一小提琴高音降 A 在休止后轻柔切入，随半音下行做细腻明暗变化。",
       "进入第 23 小节 C 大调《快板》时立即转用清澈温暖的音色，唱亮开篇动机。",
       "快板高把位十六分音符严格贴紧 E—F、B—C 半音指距，保证音准干净。"
-    ]
+    ],
+    "names": {
+      "officialZh": "C 大调第十九弦乐四重奏「不协和音」K. 465：第一乐章",
+      "officialEn": "String Quartet No. 19 in C Major, K. 465 (\"Dissonance\"): I. Adagio – Allegro",
+      "original": "Streichquartett Nr. 19 C-Dur, KV 465 („Dissonanzenquartett“): I. Adagio – Allegro",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-haydn-op64-5-1-lark",
@@ -5032,7 +5626,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "第 9 小节高音 A5 起奏前先摆稳高把位左手，以轻快通透的弓速发出明亮声音。",
       "主题中的跨拍切分与三十二分装饰音拉得轻巧利落，不拖慢整体步态。",
       "中段连续三连音盘旋走句放松左手，采用均匀轻快的中弓连断弓。"
-    ]
+    ],
+    "names": {
+      "officialZh": "D 大调弦乐四重奏「云雀」Op. 64 No. 5：第一乐章",
+      "officialEn": "String Quartet in D Major, Op. 64 No. 5 (\"The Lark\"): I. Allegro moderato",
+      "original": "Streichquartett D-Dur, Op. 64 Nr. 5 („Lerchenquartett“): I. Allegro moderato",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-haydn-op76-2-1-fifths",
@@ -5080,7 +5680,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇四个二分音符（两个下行五度）用沉稳宽阔的弓速拉出坚实清晰的音头。",
       "留意五度动机在全曲各处重现的位置，周围的十六分音符走句保持清晰均匀。",
       "28 处突强和弦与双音折弓干脆利落，支撑紧凑的小调结构。"
-    ]
+    ],
+    "names": {
+      "officialZh": "d 小调弦乐四重奏「五度」Op. 76 No. 2：第一乐章",
+      "officialEn": "String Quartet in D Minor, Op. 76 No. 2 (\"Fifths\"): I. Allegro",
+      "original": "Streichquartett d-Moll, Op. 76 Nr. 2 („Quintenquartett“): I. Allegro",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-haydn-op76-3-2-emperor",
@@ -5140,7 +5746,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇二十小节主题标记 dolce，用朴素平稳的长弓与克制揉弦唱出清楚乐句。",
       "第一变奏主题移交第二小提琴时，把连续十六分音符音量收轻，不要盖过主旋律。",
       "第四变奏升入高八度演奏时在高把位保持轻盈透明的音色，切忌发紧。"
-    ]
+    ],
+    "names": {
+      "officialZh": "C 大调弦乐四重奏「皇帝」Op. 76 No. 3：第二乐章",
+      "officialEn": "String Quartet in C Major, Op. 76 No. 3 (\"Emperor\"): II. Poco adagio; cantabile",
+      "original": "Streichquartett C-Dur, Op. 76 Nr. 3 („Kaiserquartett“): II. Poco adagio; cantabile",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-haydn-op76-4-1-sunrise",
@@ -5188,7 +5800,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇攀升乐句从轻柔弱音起步，随音高逐步上移自然增加弓速，不要急躁渐强。",
       "进入快板全奏与连续十六分音符跑动后收紧指尖弹性，保持音头清晰。",
       "展开部与再现部回到慢速长线条时稳住呼吸，精准衔接快慢变化。"
-    ]
+    ],
+    "names": {
+      "officialZh": "降 B 大调弦乐四重奏「日出」Op. 76 No. 4：第一乐章",
+      "officialEn": "String Quartet in B-Flat Major, Op. 76 No. 4 (\"Sunrise\"): I. Allegro con spirito",
+      "original": "Streichquartett B-Dur, Op. 76 Nr. 4 („Sonnenaufgang“): I. Allegro con spirito",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-beethoven-op18-4-1",
@@ -5236,7 +5854,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇前十二小节在 G 弦及高把位逐步推高，保持贴弦稳健并随音高微增揉弦。",
       "面对 32 处多音和弦与弱位突强（sf），用下半弓干脆果断顿挫。",
       "转入关系大调降 E 大调副部时立刻放柔弓速，凸显明暗对比。"
-    ]
+    ],
+    "names": {
+      "officialZh": "c 小调第四弦乐四重奏 Op. 18 No. 4：第一乐章",
+      "officialEn": "String Quartet No. 4 in C Minor, Op. 18 No. 4: I. Allegro ma non tanto",
+      "original": "Streichquartett Nr. 4 c-Moll, Op. 18 Nr. 4: I. Allegro ma non tanto",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-beethoven-op59-3-4-razumovsky",
@@ -5284,7 +5908,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "第一小提琴接棒进入赋格主题时保持极轻紧凑的弱音跑动，弓幅压在中弓几厘米内。",
       "按 2/2 拍每小节两大拍组织长句，左手贴近指板快动，保证高把位半音清楚。",
       "尾声连续三、四音和弦与长音充分释放右臂重量，拉出饱满的结尾音量。"
-    ]
+    ],
+    "names": {
+      "officialZh": "C 大调第九弦乐四重奏「拉祖莫夫斯基」Op. 59 No. 3：第四乐章",
+      "officialEn": "String Quartet No. 9 in C Major, Op. 59 No. 3 (\"Razumovsky\"): IV. Allegro molto",
+      "original": "Streichquartett Nr. 9 C-Dur, Op. 59 Nr. 3 („Rasumowski“): IV. Allegro molto",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-schubert-d810-death-and-maiden-1",
@@ -5332,7 +5962,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇强音与短促三连音拉得果断清楚，随后骤降极弱（pp）时立刻收住音量与气息。",
       "三连音贯穿全章，务必均匀拉满三个音头，避免在急躁时变成附点节奏。",
       "F 大调副部主题放柔手腕连贯歌唱，尾声转入弱音收束时稳住弓毛直至终音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "d 小调第十四弦乐四重奏「死神与少女」D. 810：第一乐章",
+      "officialEn": "String Quartet No. 14 in D Minor, D. 810 (\"Death and the Maiden\"): I. Allegro",
+      "original": "Streichquartett Nr. 14 d-Moll, D. 810 („Der Tod und das Mädchen“): I. Allegro",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-borodin-quartet2-notturno",
@@ -5380,7 +6016,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇大提琴唱主旋律时，第一小提琴的切分伴奏保持平稳轻柔，用中弓轻托。",
       "接棒进入 E 弦高把位卡农重唱时打开弓幅与暖揉弦，注意高音圆润不尖锐。",
       "尾声高把位渐弱（ppp）时将触弦点移向指板侧，平稳收尽余音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "D 大调第二弦乐四重奏：第三乐章 夜曲",
+      "officialEn": "String Quartet No. 2 in D Major: III. Notturno (Andante)",
+      "original": "Струнный квартет № 2 ре мажор: III. Notturno (Andante)",
+      "originalLang": "Russian"
+    }
   },
   {
     "id": "vcl-tchaikovsky-quartet1-andante-cantabile",
@@ -5500,7 +6142,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "顺着民歌语感自然衔接 2/4 拍与 3/4 拍交替，不要因拍号变化生硬断气。",
       "在偏近指板的位置使用柔和弓毛与均匀揉弦，还原原谱加弱音器般的安静音色。",
       "第二主题的大提琴拨弦伴奏之上，把跨小节延留音连贯平稳地唱出来。"
-    ]
+    ],
+    "names": {
+      "officialZh": "D 大调第一弦乐四重奏 Op. 11：第二乐章 如歌的行板",
+      "officialEn": "String Quartet No. 1 in D Major, Op. 11: II. Andante cantabile",
+      "original": "Струнный квартет № 1 ре мажор, Op. 11: II. Andante cantabile",
+      "originalLang": "Russian"
+    }
   },
   {
     "id": "vcl-brahms-quartet1-op51-1-romanze",
@@ -5548,7 +6196,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "降 A 大调较少自然空弦，左手需按实指板，配合深沉均匀的慢弓保持饱满音色。",
       "开篇附点节奏包在连弓内柔和过渡，不要拉出过硬的棱角重音。",
       "中段断续三连音处立即减轻弓重，改用指腕轻触拉出室内乐私语感。"
-    ]
+    ],
+    "names": {
+      "officialZh": "c 小调第一弦乐四重奏 Op. 51 No. 1：第二乐章 浪漫曲",
+      "officialEn": "String Quartet No. 1 in C Minor, Op. 51 No. 1: II. Romanze (Poco adagio)",
+      "original": "Streichquartett Nr. 1 c-Moll, Op. 51 Nr. 1: II. Romanze (Poco adagio)",
+      "originalLang": "German"
+    }
   },
   {
     "id": "vcl-debussy-quartet-op10-1",
@@ -5603,7 +6257,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇主题突出降 A 落向主音 G 的弗里几亚色彩，三连音装饰果敢利落。",
       "强奏（ff）切入薄雾般弱双音（pp）时迅速在琴码与指板间移动触弦点。",
       "平行双音与全音阶走句跳出传统大小调手型习惯，靠耳朵监听和声融合度。"
-    ]
+    ],
+    "names": {
+      "officialZh": "g 小调弦乐四重奏 Op. 10：第一乐章",
+      "officialEn": "String Quartet in G Minor, Op. 10: I. Animé et très décidé",
+      "original": "Quatuor à cordes en sol mineur, Op. 10: I. Animé et très décidé",
+      "originalLang": "French"
+    }
   },
   {
     "id": "vcl-dvorak-american-quartet-op96-1",
@@ -5651,7 +6311,13 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "开篇十六分音符轻柔铺垫中提琴主题，接棒主旋律上冲时释放明亮饱满的整弓。",
       "A 大调五声音阶副部主题用平顺连弓与柔和揉弦唱出，避免速度过于散漫。",
       "95 处双音与三音和弦在切分重音处干脆擦响，保持节奏活力。"
-    ]
+    ],
+    "names": {
+      "officialZh": "F 大调第十二弦乐四重奏「美国」Op. 96：第一乐章",
+      "officialEn": "String Quartet No. 12 in F Major, Op. 96 (\"American\"): I. Allegro ma non troppo",
+      "original": "Smyčcový kvartet č. 12 F dur, Op. 96 („Americký“): I. Allegro ma non troppo",
+      "originalLang": "Czech"
+    }
   },
   {
     "id": "vmp-garrett-monti-csardas",
@@ -5926,7 +6592,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "officialZh": "梁祝小提琴协奏曲",
       "officialEn": "The Butterfly Lovers Violin Concerto",
       "original": "梁山伯与祝英台小提琴协奏曲",
-      "originalLang": "Chinese"
+      "originalLang": "Chinese (Instrumental)"
     },
     "year": "1959",
     "eraOrStyle": "中国现当代民族交响协奏曲 · Chinese Violin Concerto",
@@ -6090,7 +6756,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "names": {
       "officialZh": "升 c 小调第 20 号夜曲",
       "officialEn": "Nocturne No. 20 in C-sharp Minor",
-      "original": "Nocturne in C-sharp minor, Op. posth.",
+      "original": "Nocturne en ut dièse mineur, op. posth.",
       "originalLang": "French"
     },
     "year": "1830",
@@ -6200,7 +6866,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "names": {
       "officialZh": "第一无伴奏大提琴组曲前奏曲",
       "officialEn": "Cello Suite No. 1: I. Prelude",
-      "original": "Prélude from Suite No. 1, BWV 1007",
+      "original": "Suite Nr. 1 in G-Dur, BWV 1007: Prélude",
       "originalLang": "German"
     },
     "year": "1720",
@@ -6311,7 +6977,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "officialZh": "思乡曲",
       "officialEn": "Nostalgia (Sixiangqu)",
       "original": "思乡曲（《内蒙组曲》第二首）",
-      "originalLang": "Chinese"
+      "originalLang": "Chinese (Instrumental)"
     },
     "year": "1937",
     "eraOrStyle": "中国近现代小提琴独奏经典 · Chinese Modern Violin Classic",
@@ -6366,7 +7032,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "officialZh": "渔舟唱晚",
       "officialEn": "Fishermen’s Song at Dusk",
       "original": "渔舟唱晚",
-      "originalLang": "Chinese"
+      "originalLang": "Chinese (Instrumental)"
     },
     "year": "1936",
     "eraOrStyle": "中国传统古典名曲小提琴改编 · Chinese Classical Masterpiece",
@@ -6421,7 +7087,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "officialZh": "良宵",
       "officialEn": "Beautiful Evening (Liangxiao)",
       "original": "良宵（原名《除夜小唱》）",
-      "originalLang": "Chinese"
+      "originalLang": "Chinese (Instrumental)"
     },
     "year": "1928",
     "eraOrStyle": "中国近现代弓弦独奏名作 · Chinese Bowed-String Classic",
@@ -6475,8 +7141,8 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "names": {
       "officialZh": "望春风",
       "officialEn": "Longing for the Spring Breeze",
-      "original": "望春風 (Bāng Chhun-hong)",
-      "originalLang": "Chinese"
+      "original": "望春風",
+      "originalLang": "Chinese (Hokkien)"
     },
     "year": "1933",
     "eraOrStyle": "经典华语民谣小提琴独奏 · Taiwanese Folk Violin Classic",
@@ -6530,8 +7196,8 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
     "names": {
       "officialZh": "雨夜花",
       "officialEn": "Rainy Night Flower",
-      "original": "雨夜花 (Ú-iā-hue)",
-      "originalLang": "Chinese"
+      "original": "雨夜花",
+      "originalLang": "Chinese (Hokkien)"
     },
     "year": "1934",
     "eraOrStyle": "经典华语民谣小提琴独奏 · Taiwanese Folk Violin Classic",
@@ -6586,7 +7252,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "officialZh": "赛马",
       "officialEn": "Horse Racing (Saima)",
       "original": "赛马",
-      "originalLang": "Chinese"
+      "originalLang": "Chinese (Instrumental)"
     },
     "year": "1964",
     "eraOrStyle": "中国民族弓弦炫技经典 · Chinese Virtuoso String Showpiece",
@@ -6641,7 +7307,7 @@ export const VIOLIN_CLASSICAL_CATALOG: ViolinSongCatalogEntry[] = [
       "officialZh": "二泉映月",
       "officialEn": "Moon Reflected on the Second Spring",
       "original": "二泉映月",
-      "originalLang": "Chinese"
+      "originalLang": "Chinese (Instrumental)"
     },
     "year": "1950",
     "eraOrStyle": "中国传统民族弓弦巅峰 · Chinese Bowed-String Masterpiece",

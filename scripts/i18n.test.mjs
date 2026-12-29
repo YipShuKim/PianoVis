@@ -512,10 +512,10 @@ test('8. Shipped localized catalog JSON files cover 100% of IDs and pass script 
         assert.ok(typeof c.t === 'string' && c.t.trim().length > 0, `[${lang}/${inst}] empty t id=${id}`);
         assert.ok(typeof c.c === 'string' && c.c.trim().length > 0, `[${lang}/${inst}] empty c id=${id}`);
         assert.ok(typeof c.d === 'string' && c.d.trim().length > 0, `[${lang}/${inst}] empty d id=${id}`);
-        if (lang === 'zh-Hant') {
-          assert.ok(dets[id] && typeof dets[id] === 'object', `[zh-Hant/${inst}] missing details id=${id}`);
-        }
+        assert.ok(dets[id] && typeof dets[id] === 'object', `[${lang}/${inst}] missing details id=${id}`);
       }
+      assert.equal(Object.keys(cards).length, ids.length, `[${lang}/${inst}] card count must match catalog (${ids.length})`);
+      assert.equal(Object.keys(dets).length, ids.length, `[${lang}/${inst}] details count must match catalog (${ids.length})`);
 
       for (const [bundleLabel, data] of [['cards', cards], ['details', dets]]) {
         const raw = JSON.stringify(data);
@@ -557,8 +557,211 @@ test('8. Shipped localized catalog JSON files cover 100% of IDs and pass script 
           );
         }
       }
+      // Guard against raw internal song IDs leaking into localized prose strings
+      const RAW_INTERNAL_ID_RE = /\b(?:drm|gcl|gmp|gpop|gbg|get|vcl|vbg|vet|vmp)-[a-z0-9-]+\b/;
+      for (const [bundleLabel, data] of [['cards', cards], ['details', dets]]) {
+        for (const [entryId, entry] of Object.entries(data)) {
+          const proseStrings = collectStrings(entry);
+          for (const { path: fieldPath, value } of proseStrings) {
+            assert.equal(
+              RAW_INTERNAL_ID_RE.test(value),
+              false,
+              `[${lang}/${inst} ${bundleLabel}] raw internal ID leaked at ${entryId}.${fieldPath}: ${value}`,
+            );
+          }
+        }
+      }
     }
   }
+});
+
+test('9. No non-standard originalLang codes or leaks across localized catalogs and metadata', async () => {
+  const BANNED_LANG_VALUES = new Set([
+    'en',
+    'zh',
+    'ja',
+    'ko',
+    'fr',
+    'de',
+    'es',
+    'Mandarin',
+    'Mandarin Chinese',
+    'Chinese',
+    'European classical',
+    '北京語',
+    '北京官話',
+    '만다린어',
+    '중국어 만다린어',
+    '欧洲经典原题',
+    '歐洲經典原題',
+    '歐洲古典原題',
+    'ヨーロッパ・クラシック',
+    '유럽 클래식',
+    'Classique européen',
+    'Europäische Klassik',
+    'Clásica europea',
+    '中文',
+    '漢語',
+  ]);
+  const BANNED_LANG_RE = /北京語|北京官話|만다린어|(?:德|法|俄)語原題|欧洲经典原题|歐洲經典原題|歐洲古典原題|ヨーロッパ・クラシック|유럽 클래식|Classique européen|Europäische Klassik|Clásica europea|cantonais\s*:|kantonesisches|광동어:|原版|Original von/i;
+
+  for (const lang of ['zh-Hant', 'ja', 'ko', 'fr', 'de', 'es']) {
+    for (const inst of ['piano', 'violin', 'guitar', 'drums']) {
+      const detPath = `${ROOT}public/i18n/catalog/${lang}/${inst}-details.json`;
+      const dets = JSON.parse(fs.readFileSync(detPath, 'utf8'));
+      for (const [id, entry] of Object.entries(dets)) {
+        if (!entry || typeof entry.l !== 'string') continue;
+        const val = entry.l.trim();
+        assert.ok(val.length > 0, `[${lang}/${inst}] empty l on ${id}`);
+        assert.equal(BANNED_LANG_VALUES.has(val), false, `[${lang}/${inst}] non-standard l="${val}" on ${id}`);
+        assert.equal(BANNED_LANG_RE.test(val), false, `[${lang}/${inst}] leaky l="${val}" on ${id}`);
+        if (lang !== 'zh-Hant') {
+          assert.equal(
+            /^(?:French|German|Italian|Russian|Spanish|Japanese|Korean|Polish|Portuguese|Norwegian|Swedish|Ukrainian|Hindi)$/.test(val),
+            false,
+            `[${lang}/${inst}] English originalLang leak l="${val}" on ${id}`,
+          );
+        }
+      }
+    }
+  }
+
+  const metaMod = await bundleAndImport(`
+    export { SONG_CATALOG, resolveSongDetails } from './data/songCatalog';
+    export { SONG_META_EN } from './data/songMetaEn';
+    export { VIOLIN_CATALOG } from './data/violin/violinCatalog';
+    export { GUITAR_CATALOG } from './data/guitar/guitarCatalog';
+    export { DRUM_SONG_CATALOG } from './data/drums/drumCatalog';
+  `);
+
+  const bannedEnMetaLang = new Set(['en', 'zh', 'Mandarin', 'Mandarin Chinese', 'Chinese', 'European classical', 'Instrumental / English']);
+  for (const [id, meta] of Object.entries(metaMod.SONG_META_EN)) {
+    const val = meta.originalLang;
+    assert.ok(typeof val === 'string' && val.trim().length > 0, `[SONG_META_EN] missing originalLang on ${id}`);
+    assert.equal(bannedEnMetaLang.has(val), false, `[SONG_META_EN] non-standard originalLang="${val}" on ${id}`);
+  }
+  assert.equal(Object.keys(metaMod.SONG_META_EN).length, metaMod.SONG_CATALOG.length, 'SONG_META_EN must cover 100% of SONG_CATALOG');
+
+  for (const song of metaMod.SONG_CATALOG) {
+    const details = metaMod.resolveSongDetails(song);
+    const val = details.names?.originalLang;
+    assert.ok(typeof val === 'string' && val.trim().length > 0, `[songDetails] missing originalLang on ${song.id}`);
+    assert.equal(BANNED_LANG_VALUES.has(val), false, `[songDetails] non-standard originalLang="${val}" on ${song.id}`);
+    assert.equal(BANNED_LANG_RE.test(val), false, `[songDetails] leaky originalLang="${val}" on ${song.id}`);
+  }
+
+  for (const [inst, cat] of [
+    ['violin', metaMod.VIOLIN_CATALOG],
+    ['guitar', metaMod.GUITAR_CATALOG],
+    ['drums', metaMod.DRUM_SONG_CATALOG],
+  ]) {
+    for (const song of cat) {
+      const val = song.names?.originalLang;
+      assert.ok(typeof val === 'string' && val.trim().length > 0, `[${inst}] missing names.originalLang on ${song.id}`);
+      assert.equal(bannedEnMetaLang.has(val), false, `[${inst}] non-standard originalLang="${val}" on ${song.id}`);
+    }
+  }
+});
+
+test('10. Non-English catalog entries preserve authentic originalTitle and avoid literal titleEn regressions', async () => {
+  const catalogMod = await bundleAndImport(`
+    export { SONG_CATALOG, resolveSongDetails } from './data/songCatalog';
+    export { VIOLIN_CATALOG } from './data/violin/violinCatalog';
+    export { GUITAR_CATALOG } from './data/guitar/guitarCatalog';
+    export { DRUM_SONG_CATALOG } from './data/drums/drumCatalog';
+  `);
+
+  const pianoById = new Map(catalogMod.SONG_CATALOG.map((s) => [s.id, s]));
+  const pianoOriginalChecks = [
+    ['beg-little-boat', '반달'],
+    ['beg-three-bears', '곰 세 마리'],
+    ['beg-painter', 'Jestem malarzem'],
+    ['beg-red-riding-hood', 'Chapeuzinho Vermelho'],
+    ['beg-little-star', 'Ah ! vous dirai-je, maman'],
+    ['cls-chpn-op10-e01', 'Étude en ut majeur, Op. 10 n° 1'],
+    ['etude-pd-scarlatti-k52', 'Sonata in re minore, K. 52 (L. 267)'],
+    ['cls-ty-juni', 'Июнь. Баркарола (Времена года, соч. 37a)'],
+    ['cls-pd-rac-op33-5', 'Этюд-картина ре минор, соч. 33 № 5'],
+    ['cls-grieg-butterfly', 'Sommerfugl, Op. 43 Nr. 1'],
+    ['ost-game-tetris', 'Коробейники'],
+    ['ost-nausicaa', '風の谷のナウシカ'],
+    ['ost-cruel-angel', '残酷な天使のテーゼ'],
+    ['pop-famous-jay-bencaogangmu', '本草纲目'],
+  ];
+  for (const [id, expectedOrig] of pianoOriginalChecks) {
+    const song = pianoById.get(id);
+    assert.ok(song, `Missing piano song ${id}`);
+    const details = catalogMod.resolveSongDetails(song);
+    assert.equal(details.names?.original, expectedOrig, `[piano/${id}] originalTitle regressed`);
+  }
+
+  const bannedTitleEnSubstrings = ['Chinese Herbal Manual', 'Suddenly Myself'];
+  for (const [inst, list] of [
+    ['piano', catalogMod.SONG_CATALOG],
+    ['violin', catalogMod.VIOLIN_CATALOG],
+    ['guitar', catalogMod.GUITAR_CATALOG],
+    ['drums', catalogMod.DRUM_SONG_CATALOG],
+  ]) {
+    for (const song of list) {
+      for (const bad of bannedTitleEnSubstrings) {
+        assert.equal(
+          (song.titleEn || '').includes(bad),
+          false,
+          `[${inst}/${song.id}] literal mistranslation "${bad}" regressed in titleEn: ${song.titleEn}`,
+        );
+        assert.equal(
+          (song.description || '').includes(bad),
+          false,
+          `[${inst}/${song.id}] literal mistranslation "${bad}" regressed in description: ${song.description}`,
+        );
+      }
+    }
+  }
+  const bannedLocalizedTitlesByLang = {
+    fr: ['Black Key Étude', 'Winter Wind Étude', 'Ocean Étude', 'Raindrop Prélude', 'The Seasons', 'Bridal Chorus', 'The Happy Farmer', 'Child Falling Asleep', 'Pleading Child', 'Spring Song', 'Christmas Knot'],
+    de: ['Black Key Étude', 'Winter Wind Étude', 'Ocean Étude', 'Raindrop Präludium', 'The Seasons', 'Bridal Chorus', 'The Happy Farmer', 'Child Falling Asleep', 'Pleading Child', 'Spring Song', 'Christmas Knot'],
+    es: ['Black Key Étude', 'Winter Wind Étude', 'Ocean Étude', 'Raindrop Prelude', 'The Seasons', 'Bridal Chorus', 'The Happy Farmer', 'Child Falling Asleep', 'Pleading Child', 'Spring Song', 'Christmas Knot'],
+    ja: ['喜歓你'],
+  };
+  for (const lang of ['zh-Hant', 'ja', 'ko', 'fr', 'de', 'es']) {
+    for (const inst of ['piano', 'violin', 'guitar', 'drums']) {
+      const raw = fs.readFileSync(`${ROOT}public/i18n/catalog/${lang}/${inst}.json`, 'utf8');
+      for (const bad of bannedTitleEnSubstrings) {
+        assert.equal(raw.includes(bad), false, `[${lang}/${inst}] literal mistranslation "${bad}" leaked in localized catalog`);
+      }
+      const cards = JSON.parse(raw);
+      const bannedForLang = bannedLocalizedTitlesByLang[lang] || [];
+      for (const [id, entry] of Object.entries(cards)) {
+        const title = entry?.t || '';
+        for (const badTitle of bannedForLang) {
+          assert.equal(
+            title.includes(badTitle),
+            false,
+            `[${lang}/${inst}/${id}] banned title fragment "${badTitle}" regressed in t="${title}"`,
+          );
+        }
+      }
+    }
+  }
+
+  const guitarById = new Map(catalogMod.GUITAR_CATALOG.map((s) => [s.id, s]));
+  for (const [id, expectedOrig] of [
+    ['gmp-naruto-sadness-sorrow', '哀と悲'],
+    ['gpop-qi-yue-shang', '七月上'],
+    ['gpop-ceng-jing-de-ni', '曾经的你'],
+    ['gpop-hua-hai', '花海'],
+    ['gpop-scarborough-fair', 'Scarborough Fair'],
+    ['gpop-besame-mucho', 'Bésame Mucho'],
+  ]) {
+    const song = guitarById.get(id);
+    assert.ok(song, `Missing guitar song ${id}`);
+    assert.equal(song.names?.original, expectedOrig, `[guitar/${id}] originalTitle regressed`);
+  }
+
+  const violinById = new Map(catalogMod.VIOLIN_CATALOG.map((s) => [s.id, s]));
+  const chopinNocturne = violinById.get('vcl-chopin-nocturne-20-violin');
+  assert.ok(chopinNocturne, 'Missing violin song vcl-chopin-nocturne-20-violin');
+  assert.equal(chopinNocturne.names?.original, 'Nocturne en ut dièse mineur, op. posth.');
 });
 
 test('Topbar HUD badges (key, time, tempo) and GitHub button stay visible on tablet/compact landscape breakpoints', () => {

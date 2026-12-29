@@ -43,7 +43,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "老男孩",
       "officialEn": "Old Boys",
       "original": "老男孩",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Lao Nan Hai",
         "Chopstick Brothers"
@@ -100,7 +100,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "那些年",
       "officialEn": "Those Bygone Years",
       "original": "那些年",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Na Xie Nian",
         "You Are the Apple of My Eye",
@@ -158,7 +158,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "成都",
       "officialEn": "Chengdu",
       "original": "成都",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Cheng Du",
         "Zhao Lei"
@@ -215,7 +215,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "南方姑娘",
       "officialEn": "Southern Girl",
       "original": "南方姑娘",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Nan Fang Gu Niang",
         "Zhao Lei"
@@ -272,7 +272,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "那些花儿",
       "officialEn": "Those Flowers",
       "original": "那些花儿",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Na Xie Hua Er",
         "Pu Shu"
@@ -329,7 +329,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "白桦林",
       "officialEn": "Birch Forest",
       "original": "白桦林",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Bai Hua Lin",
         "Pu Shu"
@@ -386,7 +386,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "斑马，斑马",
       "officialEn": "Zebra, Zebra",
       "original": "斑马，斑马",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Ban Ma Ban Ma",
         "Song Dongye"
@@ -443,7 +443,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "董小姐",
       "officialEn": "Miss Dong",
       "original": "董小姐",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Dong Xiao Jie",
         "Song Dongye"
@@ -500,7 +500,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "南山南",
       "officialEn": "South of the South Mountain",
       "original": "南山南",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Nan Shan Nan",
         "Ma Di"
@@ -520,7 +520,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "slug": "kokyo-no-genfukei-guitar",
     "instrument": "guitar",
     "titleZh": "故乡的原风景",
-    "titleEn": "The Original Scenery of Hometown",
+    "titleEn": "Hometown Scenery (Kokyō no Genfūkei)",
     "composer": "宗次郎 Sojiro",
     "category": "ost",
     "difficulty": 3,
@@ -555,8 +555,8 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "popularityScore": 90,
     "names": {
       "officialZh": "故乡的原风景",
-      "officialEn": "The Original Scenery of Hometown",
-      "original": "故乡的原风景",
+      "officialEn": "Hometown Scenery (Kokyō no Genfūkei)",
+      "original": "故郷の原風景",
       "originalLang": "Japanese",
       "popular": [
         "Furusato no Genfukei",
@@ -614,7 +614,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "同桌的你",
       "officialEn": "You Who Sat Next to Me",
       "original": "同桌的你",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Tong Zhuo De Ni",
         "Lao Lang"
@@ -671,7 +671,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "一生有你",
       "officialEn": "A Lifetime with You",
       "original": "一生有你",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Yi Sheng You Ni",
         "Shuimunianhua"
@@ -728,7 +728,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "夜空中最亮的星",
       "officialEn": "The Brightest Star in the Night Sky",
       "original": "夜空中最亮的星",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Ye Kong Zui Liang De Xing",
         "Escape Plan"
@@ -785,7 +785,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "挪威的森林",
       "officialEn": "Norwegian Forest",
       "original": "挪威的森林",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Nuo Wei De Sen Lin",
         "Wu Bai"
@@ -805,7 +805,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "slug": "tu-ran-de-zi-wo-guitar",
     "instrument": "guitar",
     "titleZh": "突然的自我",
-    "titleEn": "Sudden Self",
+    "titleEn": "Suddenly, Myself",
     "composer": "伍佰 Wu Bai",
     "category": "pop",
     "difficulty": 5,
@@ -840,9 +840,9 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "popularityScore": 87,
     "names": {
       "officialZh": "突然的自我",
-      "officialEn": "Sudden Self",
+      "officialEn": "Suddenly, Myself",
       "original": "突然的自我",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Tu Ran De Zi Wo",
         "Wu Bai"
@@ -1184,7 +1184,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "后来",
       "officialEn": "Later",
       "original": "后来",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Hou Lai",
         "Rene Liu",
@@ -1242,7 +1242,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "情非得已",
       "officialEn": "Can't Help Falling for You",
       "original": "情非得已",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Qing Fei De Yi",
         "Harlem Yu",
@@ -1300,7 +1300,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "月亮代表我的心",
       "officialEn": "The Moon Represents My Heart",
       "original": "月亮代表我的心",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Yue Liang Dai Biao Wo De Xin",
         "Teresa Teng"
@@ -1357,7 +1357,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "童年",
       "officialEn": "Childhood",
       "original": "童年",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Tong Nian",
         "Lo Ta-yu"
@@ -1414,7 +1414,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "外面的世界",
       "officialEn": "The World Outside",
       "original": "外面的世界",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Wai Mian De Shi Jie",
         "Chyi Chin"
@@ -1471,7 +1471,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "晴天",
       "officialEn": "Sunny Day",
       "original": "晴天",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Qing Tian",
         "Jay Chou"
@@ -1528,7 +1528,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "七里香",
       "officialEn": "Common Jasmine Orange",
       "original": "七里香",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Qi Li Xiang",
         "Jay Chou"
@@ -1585,7 +1585,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "青花瓷",
       "officialEn": "Blue and White Porcelain",
       "original": "青花瓷",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Qing Hua Ci",
         "Jay Chou"
@@ -1642,7 +1642,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "稻香",
       "officialEn": "Rice Field",
       "original": "稻香",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Dao Xiang",
         "Jay Chou"
@@ -1699,7 +1699,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "告白气球",
       "officialEn": "Love Confession",
       "original": "告白气球",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Gao Bai Qi Qiu",
         "Jay Chou"
@@ -1756,7 +1756,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "彩虹",
       "officialEn": "Rainbow",
       "original": "彩虹",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Cai Hong",
         "Jay Chou"
@@ -1870,7 +1870,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "简单爱",
       "officialEn": "Simple Love",
       "original": "简单爱",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Jian Dan Ai",
         "Jay Chou"
@@ -1927,7 +1927,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "蒲公英的约定",
       "officialEn": "Dandelion's Promise",
       "original": "蒲公英的约定",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Pu Gong Ying De Yue Ding",
         "Jay Chou"
@@ -1984,7 +1984,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "烟花易冷",
       "officialEn": "Fireworks Cool Easily",
       "original": "烟花易冷",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Yan Hua Yi Leng",
         "Jay Chou"
@@ -2041,7 +2041,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "突然好想你",
       "officialEn": "Suddenly Missing You So Bad",
       "original": "突然好想你",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Tu Ran Hao Xiang Ni",
         "Mayday"
@@ -2098,7 +2098,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "知足",
       "officialEn": "Contentment",
       "original": "知足",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Zhi Zu",
         "Mayday"
@@ -2155,7 +2155,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "好久不见",
       "officialEn": "Long Time No See",
       "original": "好久不见",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Hao Jiu Bu Jian",
         "Eason Chan"
@@ -2212,7 +2212,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "爱情转移（富士山下）",
       "officialEn": "Love Transfer",
       "original": "爱情转移（富士山下）",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Ai Qing Zhuan Yi",
         "Fu Shi Shan Xia",
@@ -2270,7 +2270,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "小幸运",
       "officialEn": "A Little Happiness",
       "original": "小幸运",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Xiao Xing Yun",
         "Hebe Tien",
@@ -2328,7 +2328,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "起风了",
       "officialEn": "The Wind Rises",
       "original": "起风了",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Qi Feng Le",
         "Yakimochi"
@@ -2385,7 +2385,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "遇见",
       "officialEn": "Encounter",
       "original": "遇见",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Yu Jian",
         "Stefanie Sun"
@@ -2442,7 +2442,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "红豆",
       "officialEn": "Red Bean",
       "original": "红豆",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Hong Dou",
         "Faye Wong"
@@ -2499,7 +2499,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "匆匆那年",
       "officialEn": "Fleet of Time",
       "original": "匆匆那年",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Cong Cong Na Nian",
         "Faye Wong"
@@ -2556,7 +2556,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "演员",
       "officialEn": "Actor",
       "original": "演员",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Yan Yuan",
         "Joker Xue"
@@ -2613,7 +2613,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "追光者",
       "officialEn": "Chasing Light",
       "original": "追光者",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Zhui Guang Zhe",
         "Yoyo Sham"
@@ -2670,7 +2670,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "体面",
       "officialEn": "Decent",
       "original": "体面",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Ti Mian",
         "Kelly Yu"
@@ -2727,7 +2727,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "消愁",
       "officialEn": "Drowning Sorrows",
       "original": "消愁",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Xiao Chou",
         "Mao Buyi"
@@ -2784,7 +2784,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "江南",
       "officialEn": "River South",
       "original": "江南",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Jiang Nan",
         "JJ Lin"
@@ -2841,7 +2841,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "泡沫",
       "officialEn": "Bubble",
       "original": "泡沫",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Pao Mo",
         "G.E.M."
@@ -2898,7 +2898,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "贝加尔湖畔",
       "officialEn": "Lake Baikal",
       "original": "贝加尔湖畔",
-      "originalLang": "Mandarin",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "Bei Jia Er Hu Pan",
         "Li Jian"
@@ -2954,7 +2954,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "斯卡布罗集市",
       "officialEn": "Scarborough Fair",
-      "original": "斯卡布罗集市",
+      "original": "Scarborough Fair",
       "originalLang": "English",
       "popular": [
         "Simon and Garfunkel"
@@ -3022,7 +3022,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "滑坡",
       "officialEn": "Landslide",
-      "original": "滑坡",
+      "original": "Landslide",
       "originalLang": "English",
       "popular": [
         "Fleetwood Mac",
@@ -3079,7 +3079,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "我们是冠军",
       "officialEn": "We Are the Champions",
-      "original": "我们是冠军",
+      "original": "We Are the Champions",
       "originalLang": "English",
       "popular": [
         "Queen",
@@ -3136,7 +3136,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "名为爱的疯狂小事",
       "officialEn": "Crazy Little Thing Called Love",
-      "original": "名为爱的疯狂小事",
+      "original": "Crazy Little Thing Called Love",
       "originalLang": "English",
       "popular": [
         "Queen",
@@ -3193,7 +3193,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "继续追梦",
       "officialEn": "Dream On",
-      "original": "继续追梦",
+      "original": "Dream On",
       "originalLang": "English",
       "popular": [
         "Aerosmith",
@@ -3250,7 +3250,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "疯狂世界",
       "officialEn": "Mad World",
-      "original": "疯狂世界",
+      "original": "Mad World",
       "originalLang": "English",
       "popular": [
         "Tears for Fears",
@@ -3329,7 +3329,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "安吉",
       "officialEn": "Angie",
-      "original": "安吉",
+      "original": "Angie",
       "originalLang": "English",
       "popular": [
         "The Rolling Stones",
@@ -3386,7 +3386,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "一次又一次",
       "officialEn": "Time After Time",
-      "original": "一次又一次",
+      "original": "Time After Time",
       "originalLang": "English",
       "popular": [
         "Cyndi Lauper",
@@ -3443,7 +3443,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "此情可待",
       "officialEn": "Right Here Waiting",
-      "original": "此情可待",
+      "original": "Right Here Waiting",
       "originalLang": "English",
       "popular": [
         "Richard Marx",
@@ -3522,7 +3522,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "玫瑰之吻",
       "officialEn": "Kiss from a Rose",
-      "original": "玫瑰之吻",
+      "original": "Kiss from a Rose",
       "originalLang": "English",
       "popular": [
         "Seal",
@@ -3579,7 +3579,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "安妮之歌",
       "officialEn": "Annie's Song",
-      "original": "安妮之歌",
+      "original": "Annie's Song",
       "originalLang": "English",
       "popular": [
         "John Denver"
@@ -3635,7 +3635,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "我的路",
       "officialEn": "My Way",
-      "original": "我的路",
+      "original": "My Way",
       "originalLang": "English",
       "popular": [
         "Frank Sinatra"
@@ -3691,7 +3691,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "深吻我",
       "officialEn": "Bésame Mucho",
-      "original": "深吻我",
+      "original": "Bésame Mucho",
       "originalLang": "Spanish",
       "popular": [
         "Besame Mucho",
@@ -3748,7 +3748,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "我相信我能飞",
       "officialEn": "I Believe I Can Fly",
-      "original": "我相信我能飞",
+      "original": "I Believe I Can Fly",
       "originalLang": "English",
       "popular": [
         "Ulli Boegershausen"
@@ -3804,7 +3804,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "永不回头",
       "officialEn": "Never Going Back Again",
-      "original": "永不回头",
+      "original": "Never Going Back Again",
       "originalLang": "English",
       "popular": [
         "Fleetwood Mac",
@@ -3861,7 +3861,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "随它吧（冰雪奇缘·武士桑版）",
       "officialEn": "Let It Go (Frozen)",
-      "original": "随它吧（冰雪奇缘·武士桑版）",
+      "original": "Let It Go",
       "originalLang": "English",
       "popular": [
         "Frozen",
@@ -3919,7 +3919,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "Secret Base（未闻花名）",
       "officialEn": "Secret Base ~Kimi ga Kureta Mono~",
-      "original": "Secret Base（未闻花名）",
+      "original": "secret base 〜君がくれたもの〜",
       "originalLang": "Japanese",
       "popular": [
         "Anohana",
@@ -3941,7 +3941,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "slug": "sekai-ga-owaru-made-guitar",
     "instrument": "guitar",
     "titleZh": "直到世界的尽头（灌篮高手）",
-    "titleEn": "Until the End of the World (Slam Dunk)",
+    "titleEn": "Until the World Ends (Slam Dunk)",
     "composer": "WANDS（织田哲郎）",
     "category": "ost",
     "difficulty": 5,
@@ -3976,8 +3976,8 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "popularityScore": 92,
     "names": {
       "officialZh": "直到世界的尽头（灌篮高手）",
-      "officialEn": "Until the End of the World (Slam Dunk)",
-      "original": "直到世界的尽头（灌篮高手）",
+      "officialEn": "Until the World Ends (Slam Dunk)",
+      "original": "世界が終るまでは…",
       "originalLang": "Japanese",
       "popular": [
         "Slam Dunk",
@@ -4035,7 +4035,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "Eyes on Me（最终幻想 VIII）",
       "officialEn": "Eyes on Me (Final Fantasy VIII)",
-      "original": "Eyes on Me（最终幻想 VIII）",
+      "original": "Eyes on Me",
       "originalLang": "English",
       "popular": [
         "Final Fantasy VIII",
@@ -4105,7 +4105,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "向日葵的约定（哆啦A梦）",
       "officialEn": "Himawari no Yakusoku",
-      "original": "向日葵的约定（哆啦A梦）",
+      "original": "ひまわりの約束",
       "originalLang": "Japanese",
       "popular": [
         "Doraemon",
@@ -4163,8 +4163,8 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "慢慢来（Despacito 原版）",
       "officialEn": "Despacito (Original)",
-      "original": "Despacito (Original)",
-      "originalLang": "English",
+      "original": "Despacito",
+      "originalLang": "Spanish",
       "popular": [
         "Despacito",
         "Luis Fonsi",
@@ -4222,8 +4222,8 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "慢慢来（Despacito · Justin Bieber 版）",
       "officialEn": "Despacito (Remix feat. Justin Bieber)",
-      "original": "Despacito (Remix feat. Justin Bieber)",
-      "originalLang": "English",
+      "original": "Despacito (Remix)",
+      "originalLang": "Spanish / English",
       "popular": [
         "Despacito Remix",
         "Justin Bieber",
@@ -4397,7 +4397,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "再见（See You Again 指弹版）",
       "officialEn": "See You Again (Fingerstyle)",
-      "original": "See You Again (Fingerstyle)",
+      "original": "See You Again",
       "originalLang": "English",
       "popular": [
         "See You Again Fingerstyle"
@@ -4685,7 +4685,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "治愈你（Fix You）",
       "officialEn": "Fix You",
       "original": "Fix You",
-      "originalLang": "Mandarin",
+      "originalLang": "English",
       "popular": [
         "Fix You",
         "Coldplay",
@@ -4915,7 +4915,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "消逝（Faded · 潇潇指弹版）",
       "officialEn": "Faded (Fingerstyle)",
-      "original": "Faded (Fingerstyle)",
+      "original": "Faded",
       "originalLang": "English",
       "popular": [
         "Faded 潇潇",
@@ -5376,7 +5376,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "officialZh": "Lemon（非自然死亡主题曲）",
       "officialEn": "Lemon",
       "original": "Lemon",
-      "originalLang": "English",
+      "originalLang": "Japanese",
       "popular": [
         "Lemon",
         "米津玄师",
@@ -5433,8 +5433,8 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "Unravel（东京食尸鬼 · Steven Law 指弹）",
       "officialEn": "Unravel",
-      "original": "Unravel",
-      "originalLang": "English",
+      "original": "unravel",
+      "originalLang": "Japanese",
       "popular": [
         "Unravel",
         "东京食尸鬼",
@@ -5491,8 +5491,8 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "千本樱（Senbonzakura · 武士桑指弹）",
       "officialEn": "Senbonzakura",
-      "original": "Senbonzakura",
-      "originalLang": "English",
+      "original": "千本桜",
+      "originalLang": "Japanese",
       "popular": [
         "千本樱",
         "Senbonzakura",
@@ -5549,8 +5549,8 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "致十年后的我（Letter Song）",
       "officialEn": "Letter Song",
-      "original": "Letter Song",
-      "originalLang": "English",
+      "original": "letter song",
+      "originalLang": "Japanese",
       "popular": [
         "Letter Song",
         "致十年后的我"
@@ -5570,7 +5570,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "slug": "ceng-jing-de-ni-guitar",
     "instrument": "guitar",
     "titleZh": "曾经的你",
-    "titleEn": "The Former You",
+    "titleEn": "Once You",
     "composer": "许巍 Xu Wei",
     "category": "pop",
     "difficulty": 8,
@@ -5605,9 +5605,9 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "popularityScore": 93,
     "names": {
       "officialZh": "曾经的你",
-      "officialEn": "The Former You",
-      "original": "The Former You",
-      "originalLang": "Mandarin",
+      "officialEn": "Once You",
+      "original": "曾经的你",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "曾经的你",
         "许巍"
@@ -5663,8 +5663,8 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "蓝莲花",
       "officialEn": "Blue Lotus",
-      "original": "Blue Lotus",
-      "originalLang": "Mandarin",
+      "original": "蓝莲花",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "蓝莲花",
         "许巍"
@@ -5720,8 +5720,8 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "安和桥",
       "officialEn": "Anhe Bridge",
-      "original": "Anhe Bridge",
-      "originalLang": "Mandarin",
+      "original": "安和桥",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "安和桥",
         "宋冬野"
@@ -5741,7 +5741,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "slug": "hua-hai-guitar",
     "instrument": "guitar",
     "titleZh": "花海",
-    "titleEn": "Ocean of Flowers",
+    "titleEn": "Floral Sea",
     "composer": "周杰伦 Jay Chou",
     "category": "pop",
     "difficulty": 5,
@@ -5776,9 +5776,9 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "popularityScore": 92,
     "names": {
       "officialZh": "花海",
-      "officialEn": "Ocean of Flowers",
-      "original": "Ocean of Flowers",
-      "originalLang": "Mandarin",
+      "officialEn": "Floral Sea",
+      "original": "花海",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "花海",
         "周杰伦"
@@ -5834,8 +5834,8 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "names": {
       "officialZh": "一路向北",
       "officialEn": "All the Way North",
-      "original": "All the Way North",
-      "originalLang": "Mandarin",
+      "original": "一路向北",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "一路向北",
         "周杰伦",
@@ -5856,7 +5856,7 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "slug": "qi-yue-shang-guitar",
     "instrument": "guitar",
     "titleZh": "七月上",
-    "titleEn": "On July",
+    "titleEn": "Early July",
     "composer": "Jam（阿敬）",
     "category": "pop",
     "difficulty": 5,
@@ -5891,9 +5891,9 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
     "popularityScore": 89,
     "names": {
       "officialZh": "七月上",
-      "officialEn": "On July",
-      "original": "On July",
-      "originalLang": "Mandarin",
+      "officialEn": "Early July",
+      "original": "七月上",
+      "originalLang": "Chinese (Mandarin)",
       "popular": [
         "七月上",
         "Jam"
@@ -5907,5 +5907,5 @@ export const GUITAR_POP_EXTRA_CATALOG: GuitarSongCatalogEntry[] = [
       "扫拨衔接单音旋律时注意保持音量连贯统一。",
       "适合作为日常练习节奏感与和弦切换流畅度的曲目。"
     ]
-  },
+  }
 ];

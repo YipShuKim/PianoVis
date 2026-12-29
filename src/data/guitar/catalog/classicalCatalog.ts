@@ -57,7 +57,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "右手按 p-a-m-i 顺序弹奏三连音，略微加强 a 指力度以突出第一弦旋律，保持 m、i 指音色平稳。",
       "左手从第七把位大横按移向第五、第二把位时，先放松指压，保留食指轻贴琴弦作导向以减少断音与杂音。",
       "中段转入 E 大调时可略微调整右手触弦位置，用前后两段的音色差异区分调性转换。"
-    ]
+    ],
+    "names": {
+      "officialZh": "爱的罗曼史（Romance Anónimo）",
+      "officialEn": "Romance Anónimo (Spanish Romance)",
+      "original": "Romance Anónimo",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-tarrega-alhambra",
@@ -104,7 +110,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "慢练轮指时让每拍四个音时值均匀，重点检查 a 指是否偏晚或偏弱，再用节拍器逐步提速。",
       "单独弹出拇指 p 的低音线条并核对指法，确认换把瞬间低音能够保持不断。",
       "转入 A 大调后适当减轻右手触弦力度，并注意控制手腕放松，避免长时间轮指引发紧张。"
-    ]
+    ],
+    "names": {
+      "officialZh": "阿尔罕布拉宫的回忆",
+      "officialEn": "Recuerdos de la Alhambra",
+      "original": "Recuerdos de la Alhambra",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-tarrega-lagrima",
@@ -151,7 +163,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "第二小节起尽量保持低音持续到下一个和声变化，按弦手指立起以免碰哑相邻空弦。",
       "旋律停在高音 B 与升 G 时可加入幅度克制的左手揉弦，帮助延长余音。",
       "进入 e 小调中段时适当放低力度至 p 或 mp，回到 E 大调后再恢复清晰明亮的触弦。"
-    ]
+    ],
+    "names": {
+      "officialZh": "泪（前奏曲）",
+      "officialEn": "Lágrima (Prelude)",
+      "original": "Lágrima",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-tarrega-adelita",
@@ -198,7 +216,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "弹奏 A 段高把位下行滑音时减轻左手指压但不要离弦，减少手指刮弦声。",
       "玛祖卡舞曲的重音常略微偏向第二拍，练习时不要套用普通圆舞曲的强弱弱模式。",
       "B 段连续出现大横按与双音三度转换，提前安排导向指并保持拇指低音音量均衡。"
-    ]
+    ],
+    "names": {
+      "officialZh": "阿德莉塔（玛祖卡）",
+      "officialEn": "Adelita (Mazurka)",
+      "original": "Adelita",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-tarrega-capricho-arabe",
@@ -245,7 +269,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "引子的快速音阶乐句可先慢后快处理，落回低音和弦前略作停顿以分清乐句边界。",
       "主旋律频繁出现升 C 与降 B 的交替，左手移把时保持指型紧凑，右手可用适度靠弦突出旋律。",
       "本版已将原曲低音 D2 抬升至 D3，演奏低音 D 时可略增指肉触弦比例以保持扎实听感。"
-    ]
+    ],
+    "names": {
+      "officialZh": "阿拉伯风格随想曲",
+      "officialEn": "Capricho Árabe",
+      "original": "Capricho Árabe",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-tarrega-gran-vals",
@@ -292,7 +322,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "第二、三拍的伴奏和弦尽量轻短干脆，不要拖长粘滞，让第一拍低音推动三拍子律动。",
       "遇到高把位长距离跳进时，视线提前落向目标品格，带动前臂整体平移。",
       "将小调插部单独放慢练习声部衔接，不要为了追求整体速度而忽略乐句清晰度。"
-    ]
+    ],
+    "names": {
+      "officialZh": "大圆舞曲",
+      "officialEn": "Gran Vals",
+      "original": "Gran Vals",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-tarrega-maria",
@@ -339,7 +375,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "注意每段弱起小节的节拍位置，避免重拍提前或拖后，让强弱关系清晰。",
       "左手锤音与勾音时指尖垂直起落，避免横拉琴弦导致音准偏移。",
       "对比 a 小调与 A 大调两段音色，重复时可稍微变换右手靠近琴桥或指板的位置。"
-    ]
+    ],
+    "names": {
+      "officialZh": "玛丽亚（加沃特舞曲）",
+      "officialEn": "María (Gavota)",
+      "original": "María (Gavota)",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-tarrega-danza-mora",
@@ -386,7 +428,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "低音持续重复段落注意保持右手拇指关节自然回弹，避免手腕发紧导致速度失控。",
       "强拍和弦拨响后适度微松左手制音，让切分节奏干净利落。",
       "虽然部分超低音已折合高八度，演奏时仍须保持低音根音的节拍推动。"
-    ]
+    ],
+    "names": {
+      "officialZh": "摩尔人舞曲",
+      "officialEn": "Danza Mora",
+      "original": "Danza Mora",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-tarrega-endecha",
@@ -433,7 +481,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "速度宜稳而不宜快，先听清每两小节的和声走向与延留音解决。",
       "弹奏三音、四音柱式和弦时确保高音旋律略高于内声部和低音，减少不必要的大幅琶音。",
       "原曲降 D 调弦的低音 D2 已折合到 D3，拨弦时适当使用指肉增加低音厚度。"
-    ]
+    ],
+    "names": {
+      "officialZh": "哀歌（前奏曲）",
+      "officialEn": "Endecha (Prelude)",
+      "original": "Endecha",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-tarrega-alborada",
@@ -480,7 +534,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "右手适当靠近琴桥拨弦以获得更明亮的音色，同时保持手掌稳定以免碰弦出杂音。",
       "跳跃音程处提前释放前一个音的指压，让短音干净分离。",
       "控制好低音支撑和弦的音量，不要掩盖高音旋律的清晰颗粒。"
-    ]
+    ],
+    "names": {
+      "officialZh": "晨歌（八音盒）",
+      "officialEn": "Alborada (La Cajita de Música)",
+      "original": "Alborada (La Cajita de Música)",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-tarrega-claro-de-luna",
@@ -527,7 +587,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "用不同力度层次区分低音长音、内声部三连音与高音旋律，避免三层混在一起。",
       "以每四小节为单位规划强弱起伏，只在关键和声转折点适度推高音量。",
       "大横按转换时保持肩臂放松，检查第一弦旋律是否被食指边缘闷住。"
-    ]
+    ],
+    "names": {
+      "officialZh": "月光",
+      "officialEn": "Claro de Luna",
+      "original": "Claro de Luna",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-albeniz-asturias",
@@ -574,7 +640,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "开篇交替段落保持高音 B 空弦轻巧均匀，用右手拇指稳定突出低音主旋律。",
       "中段强力柱式和弦与装饰轮指先练稳基本拍点，避免自由呼吸后丢拍。",
       "慢速分别练习右手 p-m-i 交替节奏，逐步提速时保持前臂下沉与手腕灵活。"
-    ]
+    ],
+    "names": {
+      "officialZh": "阿斯图里亚斯（传奇）",
+      "officialEn": "Asturias (Leyenda)",
+      "original": "Asturias (Leyenda)",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-albeniz-granada",
@@ -621,7 +693,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "主部旋律在低音弦上，右手拇指可略偏指板方向，用指肉与指甲结合弹奏浑厚音色。",
       "内声部十六分音符保持轻盈均匀，音量低于低音旋律线条。",
       "小调中段适当突出切分重音并加快内声部推动，与前后 E 大调段落形成对比。"
-    ]
+    ],
+    "names": {
+      "officialZh": "格拉纳达（小夜曲）",
+      "officialEn": "Granada (Serenata)",
+      "original": "Granada (Serenata)",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-albeniz-sevilla",
@@ -668,7 +746,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "外段舞曲的装饰倚音须干脆利落紧贴主音，不要拖慢整小节的律动。",
       "练习跨把位和弦跳跃时借助共同指或空弦过渡，逐步提高落位准确率。",
       "中段 Copla 放慢呼吸并加入克制揉弦，突出快慢两段之间的反差。"
-    ]
+    ],
+    "names": {
+      "officialZh": "塞维利亚（塞维利亚娜）",
+      "officialEn": "Sevilla (Sevillanas)",
+      "original": "Sevilla (Sevillanas)",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-albeniz-cadiz",
@@ -715,7 +799,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "把握伴奏型里的切分轻重感，避免将其弹得过于平直呆板。",
       "高音旋律尽量使用靠弦或适度指尖支撑，保持民谣式句法清晰浮现。",
       "进入小调中段时略微收敛力度与速度，再现 G 大调时恢复明朗。"
-    ]
+    ],
+    "names": {
+      "officialZh": "加的斯（小夜曲）",
+      "officialEn": "Cádiz (Canción)",
+      "original": "Cádiz (Canción)",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-albeniz-cordoba",
@@ -762,7 +852,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "引子中的大跨度和弦需要均匀饱满地齐奏或微滚奏，让低音与高音自然延续。",
       "进入中段舞曲时收紧右手触弦点，用更短促清晰的音色与开篇区别。",
       "提前梳理五声部和弦转换时的指法重心转移，及时放松不必要的手指按压。"
-    ]
+    ],
+    "names": {
+      "officialZh": "科尔多瓦",
+      "officialEn": "Córdoba",
+      "original": "Córdoba",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-albeniz-cataluna",
@@ -809,7 +905,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "以每小节两大拍的复合脉冲感受节奏，避免逐个八分音符重压。",
       "面对密集多音和弦时先分块记住左手各把位指型，再以小节为单位衔接提速。",
       "适当利用右手休止断音增强欢快律动，确保高速下旋律线条干净。"
-    ]
+    ],
+    "names": {
+      "officialZh": "加泰罗尼亚（库兰特舞曲）",
+      "officialEn": "Cataluña (Corranda)",
+      "original": "Cataluña (Corranda)",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-albeniz-torre-bermeja",
@@ -863,7 +965,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "开篇快速琶音保持手腕放松转动，让每小节第一拍低音带起后续八分音符。",
       "中段抒情段落立即放柔音色并强调长音连奏，避免沿用外段的紧张感。",
       "原曲降 D 调弦的 D2 已折合为 D3，演奏时适当加强指腹力度维持 d 小调低音根基。"
-    ]
+    ],
+    "names": {
+      "officialZh": "红塔（小夜曲）",
+      "officialEn": "Torre Bermeja (Serenata)",
+      "original": "Torre Bermeja (Serenata)",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-albeniz-rumores",
@@ -927,7 +1035,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "主题中的十六分音符装饰回旋须干净轻巧，确保旋律重音落稳在正拍。",
       "突然切入的柱式和弦前提前调整左手大横按角度，减少打品或闷音。",
       "尾声渐弱时可将右手逐渐移向指板上方轻弹，实现平缓收尾。"
-    ]
+    ],
+    "names": {
+      "officialZh": "卡莱塔的涛声（马拉盖尼亚）",
+      "officialEn": "Rumores de la Caleta (Malagueña)",
+      "original": "Rumores de la Caleta (Malagueña)",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-albeniz-tango",
@@ -974,7 +1088,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "准确弹奏前附点八分、十六分与两八分的切分节奏型，保持拍点稳定。",
       "高音双音与装饰倚音用指尖轻柔衔接，右手不要过重拨弦。",
       "乐句结尾适当放慢并减轻音量，自然承接下一句的起拍。"
-    ]
+    ],
+    "names": {
+      "officialZh": "探戈，Op. 165 No. 2",
+      "officialEn": "Tango, Op. 165 No. 2",
+      "original": "Tango, Op. 165 No. 2",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-bach-bwv996-bourree",
@@ -1021,7 +1141,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "先将高音与低音声部彻底分开练熟，合奏时用耳朵同时追踪两条声部的走向与休止。",
       "按每小节两大拍推进，轻快处理弱起四分音符，不要弹成拖沓的四拍子。",
       "转换长音前注意左手手指保留，避免低音提前中断。"
-    ]
+    ],
+    "names": {
+      "officialZh": "e 小调琉特琴组曲 BWV 996：布列舞曲",
+      "officialEn": "Lute Suite in E Minor, BWV 996: Bourrée",
+      "original": "Suite e-Moll, BWV 996: Bourrée",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv999-prelude",
@@ -1068,7 +1194,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "固定右手分解指法循环，利用轻微的强拍低音支点梳理每小节的和声变化。",
       "中后段遇到跨品格扩张指型时，提前将左手拇指下移至琴颈中线以扩大伸展空间。",
       "随和声走向安排渐强与渐弱，避免全曲力度从头到尾过于平均。"
-    ]
+    ],
+    "names": {
+      "officialZh": "d 小调前奏曲 BWV 999",
+      "officialEn": "Prelude in D Minor, BWV 999",
+      "original": "Präludium in c-Moll, BWV 999",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv996-prelude",
@@ -1122,7 +1254,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "前半段即兴音群不要死板套拍，应清楚呈现和声支点、跑句与落点之间的关系。",
       "进入 Presto 后立刻锁定稳定脉冲，将右手 i、m 交替拨弦练得均匀利落。",
       "每当赋格主题在新声部出现时略微加强该声部起音，便于听清复调层次。"
-    ]
+    ],
+    "names": {
+      "officialZh": "e 小调琉特琴组曲 BWV 996：前奏曲",
+      "officialEn": "Lute Suite in E Minor, BWV 996: Prelude",
+      "original": "Suite e-Moll, BWV 996: Prélude",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv996-allemande",
@@ -1169,7 +1307,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "标出十六分音符中隐含的低音支点与高音转折，练习时用力度差凸显双声部。",
       "弱起起句切勿急促抢拍，保持平稳均匀的 4/4 拍步伐。",
       "合理安排左手圆滑音与换把位置，尽量减少不必要的高把位跳跃噪响。"
-    ]
+    ],
+    "names": {
+      "officialZh": "e 小调琉特琴组曲 BWV 996：阿勒曼德",
+      "officialEn": "Lute Suite in E Minor, BWV 996: Allemande",
+      "original": "Suite e-Moll, BWV 996: Allemande",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv996-courante",
@@ -1228,7 +1372,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "留意乐段终止前的半拍置换（Hemiola），将原本两小节 3/4 拍临时感受为三个两拍。",
       "右手高低音交错繁忙时保持指尖贴弦预备，减少多余空摆以利提速。",
       "逐段慢练并明确分句断点，确保快速度下每个音符吐字清晰。"
-    ]
+    ],
+    "names": {
+      "officialZh": "e 小调琉特琴组曲 BWV 996：库朗特",
+      "officialEn": "Lute Suite in E Minor, BWV 996: Courante",
+      "original": "Suite e-Moll, BWV 996: Courante",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv996-sarabande",
@@ -1275,7 +1425,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "注意每小节第二拍的自然倾斜与延留，避免将三拍子弹得过于平均扁平。",
       "厚重和弦转换时可采用轻缓滚奏以改善和弦融合度与共鸣。",
       "在乐段反复处可克制加入少量颤音或前倚音作为装饰。"
-    ]
+    ],
+    "names": {
+      "officialZh": "e 小调琉特琴组曲 BWV 996：萨拉班德",
+      "officialEn": "Lute Suite in E Minor, BWV 996: Sarabande",
+      "original": "Suite e-Moll, BWV 996: Sarabande",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv996-gigue",
@@ -1322,7 +1478,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "先分别唱熟前半段主题与后半段倒影主题，演奏时用略微鲜明的音色标出每次进入。",
       "切分音与三连音交界处保持干净利落，不要含糊滑过。",
       "跨弦拨奏时稳住右手手掌重心，由指根发力以保证快速段的稳定性。"
-    ]
+    ],
+    "names": {
+      "officialZh": "e 小调琉特琴组曲 BWV 996：吉格",
+      "officialEn": "Lute Suite in E Minor, BWV 996: Gigue",
+      "original": "Suite e-Moll, BWV 996: Gigue",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv995-prelude",
@@ -1369,7 +1531,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "法国序曲慢段保持果断锐利的附点节奏，让短音轻捷推向下一拍主音。",
       "进入快板段后合理分配右手 i、m 与 p 交替，避免中段肌肉僵硬。",
       "通过低音休止与句尾落点把长篇赋格拆分为数个小乐段推进。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调琉特琴组曲 BWV 995：前奏曲",
+      "officialEn": "Lute Suite in A Minor, BWV 995: Prelude",
+      "original": "Suite g-Moll, BWV 995: Prélude",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv995-gavotte1",
@@ -1458,7 +1626,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "弱起半小节需带出稳定从容的拍感，避免第一拍过重或过快。",
       "跨弦低音与高音大跳处保持右手手掌稳定不漂移，保证音色统一。",
       "乐段反复时可稍微改变右手靠近琴桥或指板的位置制造音色对比。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调琉特琴组曲 BWV 995：加沃特舞曲 I",
+      "officialEn": "Lute Suite in A Minor, BWV 995: Gavotte I",
+      "original": "Suite g-Moll, BWV 995: Gavotte I",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv995-sarabande",
@@ -1505,7 +1679,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "尊重每个长音后的休止符，不要急躁提前进入下一小节，让余韵自然散开。",
       "使用圆润的指肉触弦拨出单旋律，尽量减少尖锐的指甲刮擦声。",
       "提前规划整乐章中最强的一处位置，让其余乐句保持克制平稳。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调琉特琴组曲 BWV 995：萨拉班德",
+      "officialEn": "Lute Suite in A Minor, BWV 995: Sarabande",
+      "original": "Suite g-Moll, BWV 995: Sarabande",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv997-prelude",
@@ -1552,7 +1732,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "先听清低音半音阶步进骨架，让上声部装饰线条自然依托在和声基础之上。",
       "高把位换把时预先松开无关指力，减少杂音并维持延音。",
       "在长乐句中细致安排小幅强弱起伏，分清每句起点与落点。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调琉特琴帕蒂塔 BWV 997：前奏曲",
+      "officialEn": "Lute Partita in A Minor, BWV 997: Prelude",
+      "original": "Partita c-Moll, BWV 997: Prélude",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv997-fuga",
@@ -1599,7 +1785,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "先标出全曲每次主题进入的位置与声部，练习时略微突出该声部以训练多声部听觉。",
       "紧凑的三声部段落按两小节为一个模块慢练，核对每个手指的保留时值。",
       "保持右手手腕放松灵活，避免在大篇幅密集和弦中提前疲劳。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调琉特琴帕蒂塔 BWV 997：赋格",
+      "officialEn": "Lute Partita in A Minor, BWV 997: Fuga",
+      "original": "Partita c-Moll, BWV 997: Fuga",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv997-sarabande",
@@ -1646,7 +1838,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "适当突出第二拍延留，让两音叹息动机呈现出清晰的重—轻衰减。",
       "在复杂减七和弦上逐弦检查发音是否完整，避免内声部半音被意外按哑。",
       "保持沉稳的节奏骨架，主要通过音色和力度变化而非频繁变速来塑造层次。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调琉特琴帕蒂塔 BWV 997：萨拉班德",
+      "officialEn": "Lute Partita in A Minor, BWV 997: Sarabande",
+      "original": "Partita c-Moll, BWV 997: Sarabande",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv997-gigue",
@@ -1693,7 +1891,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "先以平稳慢速确保每组跨弦分解和音阶跑句的节奏颗粒均匀无磕绊。",
       "突出乐句首音与转调支点，让快速的声部线理保持清晰。",
       "控制右手指甲角度与触弦深度，获得明亮且不刺耳的音色。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调琉特琴帕蒂塔 BWV 997：吉格",
+      "officialEn": "Lute Partita in A Minor, BWV 997: Gigue",
+      "original": "Partita c-Moll, BWV 997: Gigue",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv998-prelude",
@@ -1752,7 +1956,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "按每小节四大拍的自然起伏推进，不要逐个八分音符硬砸。",
       "合理利用 D、G、A 等自然空弦保持共鸣，同时注意及时消去冲突的余音。",
       "本版已将原曲超低音 D2 折合至 D3，拇指拨弦时保持声音扎实稳定。"
-    ]
+    ],
+    "names": {
+      "officialZh": "D 大调前奏曲 BWV 998",
+      "officialEn": "Prelude in D Major, BWV 998",
+      "original": "Präludium, Fuge und Allegro Es-Dur, BWV 998: Prélude",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv998-fuga",
@@ -1816,7 +2026,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "将三声部各自单独弹唱数遍，确保在密集和弦段落中每个声部的进出清晰可辨。",
       "中段 b 小调与升 f 小调转折处放慢指法切换，确保和声色彩过渡顺滑。",
       "保持稳定节拍，避免因赶拍而压缩主题句尾的呼吸。"
-    ]
+    ],
+    "names": {
+      "officialZh": "D 大调赋格，BWV 998",
+      "officialEn": "Fugue in D Major, BWV 998",
+      "original": "Präludium, Fuge und Allegro Es-Dur, BWV 998: Fuga",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv998-allegro",
@@ -1863,7 +2079,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "将快速十六分音符分解为简洁的左手把位块，避免无谓的反复换把。",
       "右手注意保持指尖贴弦发力，确保快速度下高低音音量依然均匀。",
       "突出低音拍点上的关键和声跳进，让高速乐章有清晰的结构支点。"
-    ]
+    ],
+    "names": {
+      "officialZh": "D 大调快板，BWV 998",
+      "officialEn": "Allegro in D Major, BWV 998",
+      "original": "Präludium, Fuge und Allegro Es-Dur, BWV 998: Allegro",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv1000-fuga",
@@ -1910,7 +2132,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "将同音重复的赋格主题弹出方向感与轻微渐强，避免弹得机械僵硬。",
       "面对高密度四音柱式和弦时提前放松肩部与左手虎口，通过准确的指尖角度维持通透。",
       "将全曲拆分为主题呈示、发展插部与结尾高潮三部分巩固，避免后半段疲劳走音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "g 小调琉特琴赋格，BWV 1000",
+      "officialEn": "Lute Fugue in G Minor, BWV 1000",
+      "original": "Fuge g-Moll, BWV 1000",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv1006a-prelude",
@@ -1957,7 +2185,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "善用高音 E 与 B 空弦的自然共鸣，同时注意控制右手力度避免空弦显得过于刺耳。",
       "跨弦交替段落先慢速固定右手 p-i-m 组合，使每个音符的强弱颗粒保持均匀。",
       "关注每段模进结束处的和声解决点，用轻微呼吸停顿区分乐段。"
-    ]
+    ],
+    "names": {
+      "officialZh": "E 大调琉特琴组曲 BWV 1006a：前奏曲",
+      "officialEn": "Lute Suite in E Major, BWV 1006a: Prelude",
+      "original": "Suite E-Dur, BWV 1006a: Prélude",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv1006a-gavotte",
@@ -2004,7 +2238,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "为每次回归的回旋主题设计小幅度的力度或触弦位置变化，避免多次重复显得单调。",
       "保持清脆有弹性的二拍子步伐，注意弱起半小节不要抢拍。",
       "大横按与双音三度转换提前预备共同指，保持舞曲线条不断。"
-    ]
+    ],
+    "names": {
+      "officialZh": "E 大调琉特琴组曲 BWV 1006a：回旋加沃特舞曲",
+      "officialEn": "Lute Suite in E Major, BWV 1006a: Gavotte en Rondeau",
+      "original": "Suite E-Dur, BWV 1006a: Gavotte en Rondeau",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-bach-bwv1004-chaconne",
@@ -2093,7 +2333,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "始终在心中把握每四小节一次的低音下降和声支柱，避免迷失在局部炫技音型中。",
       "中段 D 大调可适当放轻触弦改用明净音色，为后段 d 小调回归留出动态空间。",
       "全曲长达十余分钟，务必分段规划体力，在高密度分解变奏中时刻保持肩臂放松。"
-    ]
+    ],
+    "names": {
+      "officialZh": "d 小调恰空（BWV 1004）",
+      "officialEn": "Chaconne in D Minor, BWV 1004",
+      "original": "Partita II in d-Moll, BWV 1004: Ciaccona",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-barrios-catedral-allegro",
@@ -2140,7 +2386,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "先以中慢速练稳右手分解指法与重音位置，确保拇指低音旋律在高密度琶音中清晰可闻。",
       "面对高把位大跨度换把，借助空弦过渡瞬间迅速松指移动。",
       "按和声段落安排渐强与渐弱，避免从头到尾维持同一力度造成听觉疲劳。"
-    ]
+    ],
+    "names": {
+      "officialZh": "大教堂：第三乐章 庄严的快板",
+      "officialEn": "La Catedral: III. Allegro solemne",
+      "original": "La Catedral: III. Allegro solemne",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-barrios-catedral-prelude",
@@ -2187,7 +2439,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "按弦手指尽量立起，让低音根音与内声部和声充分延续重叠。",
       "遇到跨度较宽的高把位和弦时预先微移左手肘部向外展开，避免死拉手腕。",
       "控制好句尾小幅渐慢与力度减弱，平稳衔接到第二乐章《宗教行板》。"
-    ]
+    ],
+    "names": {
+      "officialZh": "大教堂：第一乐章 乡愁前奏曲",
+      "officialEn": "La Catedral: I. Preludio saudade",
+      "original": "La Catedral: I. Preludio saudade",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-barrios-catedral-andante",
@@ -2234,7 +2492,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "弹奏密集和弦时让高音旋律指力量略大于低音，确保主旋律在厚实织体中清晰突出。",
       "连续大横按和弦需提前规划换指，在乐句呼吸处短暂放松左手恢复耐力。",
       "尾声渐弱处适当拉长余音停顿，与终乐章《庄严的快板》形成静动对比。"
-    ]
+    ],
+    "names": {
+      "officialZh": "大教堂：第二乐章 宗教行板",
+      "officialEn": "La Catedral: II. Andante religioso",
+      "original": "La Catedral: II. Andante religioso",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-barrios-ultimo-tremolo",
@@ -2281,7 +2545,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "不要追求机械速度，优先确保轮指轻柔圆润、四个音的时值与音量均匀连贯。",
       "练稳低音拇指柔和结实的敲击式动机，让高音轮指与低音呼应清楚。",
       "在高潮段落稳健推高力度后再逐渐收回至 pp，用自然的余音结束。"
-    ]
+    ],
+    "names": {
+      "officialZh": "最后的轮指（El Último Trémolo）",
+      "officialEn": "El Último Trémolo (Una Limosna por el Amor de Dios)",
+      "original": "Una limosna por el amor de Dios (El Último Trémolo)",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-barrios-julia-florida",
@@ -2328,7 +2598,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "按每小节两大拍感受船歌起伏，保持低音与内声部轻柔连贯。",
       "高把位滑音与揉弦保持克制适度，让七、九和弦的自然音色清楚泛开。",
       "原曲超低音 D2 已折合为 D3，演奏时用柔和指腹支撑根音共鸣。"
-    ]
+    ],
+    "names": {
+      "officialZh": "朱莉娅·弗洛里达（船歌）",
+      "officialEn": "Julia Florida (Barcarola)",
+      "original": "Julia Florida (Barcarola)",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-barrios-sueno-floresta",
@@ -2402,7 +2678,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "高把位按弦时可将左手拇指适度移到琴颈侧缘支撑，指尖立起避免碰哑相邻震音弦。",
       "高音轮指移到高品格后，右手可略微靠近琴桥，保证高音发音清晰不发闷。",
       "将引子、主轮指段落与尾声分开巩固，合理分配左手耐力。"
-    ]
+    ],
+    "names": {
+      "officialZh": "森林之梦",
+      "officialEn": "Sueño en la Floresta",
+      "original": "Sueño en la Floresta",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-barrios-vals-op8-no3",
@@ -2449,7 +2731,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "不要机械死板地数拍，可让圆舞曲带有微微向第二拍靠拢的弹性。",
       "跨把位快速琶音跑句先慢练确认右手换弦顺序顺畅不卡顿。",
       "区分小调主题的内敛与大调副部的开阔，用不同力度和音色表达对比。"
-    ]
+    ],
+    "names": {
+      "officialZh": "圆舞曲，Op. 8 No. 3",
+      "officialEn": "Vals, Op. 8 No. 3",
+      "original": "Vals, Op. 8 n.º 3",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-barrios-vals-op8-no4",
@@ -2496,7 +2784,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "第一拍低音轻快弹起，第二、三拍伴奏尽量轻盈短促，以免拖慢整体速度。",
       "练习高把位连续跳跃滑音时保持肩臂自然配合，视线提前锁定目标品格。",
       "快速上行音阶华彩前略留气口停顿，增强乐句衔接的清晰度。"
-    ]
+    ],
+    "names": {
+      "officialZh": "圆舞曲，Op. 8 No. 4",
+      "officialEn": "Vals, Op. 8 No. 4",
+      "original": "Vals, Op. 8 n.º 4",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-barrios-choro-saudade",
@@ -2543,7 +2837,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "肖罗律动切忌弹得过于方正，注意体会十六分切分与游走低音之间的松弛弹性。",
       "拆解复杂多音和弦时留意指型间的共同保留音，以降低左手换把负担。",
       "转入大调插部时适度放松并调整右手触弦位置，突出前后两段的明暗对比。"
-    ]
+    ],
+    "names": {
+      "officialZh": "乡愁肖罗舞曲",
+      "officialEn": "Chôro da Saudade",
+      "original": "Chôro da Saudade",
+      "originalLang": "Portuguese"
+    }
   },
   {
     "id": "gcl-barrios-madrigal-gavota",
@@ -2590,7 +2890,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "起句弱拍要轻盈提起，落向强拍和弦时保持手腕弹性，不要生硬砸弦。",
       "逐一核对密集和弦转换中的低音延续，确保声部之间衔接平顺。",
       "中段转为大调后可适度靠向音孔拨弦，营造更温厚的歌唱音色。"
-    ]
+    ],
+    "names": {
+      "officialZh": "牧歌—加沃特",
+      "officialEn": "Madrigal-Gavota",
+      "original": "Madrigal-Gavota",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-sor-op22-allegro",
@@ -2637,7 +2943,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "用不同触弦位置区分第一主题的清晰颗粒（略靠琴桥）与第二主题的柔和连奏（略靠指板）。",
       "展开部转调频繁，建议按和声区块分段练习以确保指法有序。",
       "避免过多使用浪漫派自由拖拍，保持古典主义端庄明快的脉冲。"
-    ]
+    ],
+    "names": {
+      "officialZh": "C 大调大奏鸣曲，Op. 22：第一乐章 快板",
+      "officialEn": "Grande Sonate in C Major, Op. 22: I. Allegro",
+      "original": "Grande Sonate en ut majeur, Op. 22: I. Allegro",
+      "originalLang": "French"
+    }
   },
   {
     "id": "gcl-sor-op22-adagio",
@@ -2684,7 +2996,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "把每处倚音与装饰音弹得自然连贯，避免仓促生硬地挤进拍内。",
       "尽量保持内声部十六分音符轻柔退后，不打断主旋律长音的连贯性。",
       "慢速度下注意稳住拍点，主要用细腻的强弱梯度表达乐句起伏。"
-    ]
+    ],
+    "names": {
+      "officialZh": "C 大调大奏鸣曲，Op. 22：第二乐章 柔板",
+      "officialEn": "Grande Sonate in C Major, Op. 22: II. Adagio",
+      "original": "Grande Sonate en ut majeur, Op. 22: II. Adagio",
+      "originalLang": "French"
+    }
   },
   {
     "id": "gcl-sor-op22-menuetto",
@@ -2731,7 +3049,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "把握住三拍子小步舞曲第一拍的重心与轻盈抬起，避免弹得过快失去舞步感。",
       "在 Trio 段落适度放柔音色并强调内声部的流畅起伏。",
       "准确处理反复记号与终止和弦，使乐章收束干净。"
-    ]
+    ],
+    "names": {
+      "officialZh": "C 大调大奏鸣曲，Op. 22：第三乐章 小步舞曲",
+      "officialEn": "Grande Sonate in C Major, Op. 22: III. Menuetto",
+      "original": "Grande Sonate en ut majeur, Op. 22: III. Menuetto",
+      "originalLang": "French"
+    }
   },
   {
     "id": "gcl-sor-sonata-op15-no3",
@@ -2778,7 +3102,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "划分好乐句呼吸口，在句尾柔和减力收束，使段落结构清楚。",
       "右手阿尔贝蒂式分解伴奏不要喧宾夺主，始终突出高音主题曲线。",
       "高频出现的分解跑句反复慢练，确保各指触弦力度统一均衡。"
-    ]
+    ],
+    "names": {
+      "officialZh": "C 大调奏鸣曲，Op. 15 No. 3",
+      "officialEn": "Sonata in C Major, Op. 15 No. 3",
+      "original": "Sonate en ut majeur, Op. 15 n° 3",
+      "originalLang": "French"
+    }
   },
   {
     "id": "gcl-sor-folies",
@@ -2825,7 +3155,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "开篇主题稳健演奏，体现弗利亚舞曲第二拍略带重心的特征。",
       "不同变奏之间保持内在基本脉冲连贯，避免某一段突然过快。",
       "突出每组变奏新增的节奏特征，让各段性格区分清楚。"
-    ]
+    ],
+    "names": {
+      "officialZh": "西班牙弗利亚变奏曲，Op. 15a",
+      "officialEn": "Folies d’Espagne Variations, Op. 15a",
+      "original": "Variations sur les Folies d'Espagne, Op. 15a",
+      "originalLang": "French"
+    }
   },
   {
     "id": "gcl-sor-fantaisie-op30",
@@ -2879,7 +3215,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "引子段按乐句张力呼吸推进，用清楚的长和弦停顿为后续主题作铺垫。",
       "密集多音和弦段落合理安排手部放松节点，避免右手持续紧张。",
       "分段打磨各变奏技术难点，再连贯通练检验整体速度与耐力分配。"
-    ]
+    ],
+    "names": {
+      "officialZh": "第七幻想曲，Op. 30",
+      "officialEn": "Fantaisie No. 7, Op. 30",
+      "original": "Fantaisie n° 7, Op. 30",
+      "originalLang": "French"
+    }
   },
   {
     "id": "gcl-sor-elegiac-op59",
@@ -2926,7 +3268,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "仔细控制葬礼进行曲中附点音符的沉着弹性，避免弹得过于仓促尖锐。",
       "保持低音和弦共鸣浑厚，同时让高音旋律线柔和突出。",
       "尾声渐弱的和弦留足衰减时间，不要急于中断余音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "哀歌幻想曲，Op. 59",
+      "officialEn": "Fantaisie Élégiaque, Op. 59",
+      "original": "Fantaisie élégiaque, Op. 59",
+      "originalLang": "French"
+    }
   },
   {
     "id": "gcl-sor-marlborough-op28",
@@ -2973,7 +3321,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "保持 6/8 拍轻快鲜活的两拍摇摆感，突出民谣主题简朴清晰的句法。",
       "在高把位快速变奏中提前放松拇指与肘部，确保换把轻巧精准。",
       "原曲少数低音 D2 已折合至 D3，演奏时注意保持低音支点的节拍弹性。"
-    ]
+    ],
+    "names": {
+      "officialZh": "马尔伯勒主题变奏曲，Op. 28",
+      "officialEn": "Introduction & Variations on a Theme from Marlborough, Op. 28",
+      "original": "Introduction et Variations sur un thème de Marlborough, Op. 28",
+      "originalLang": "French"
+    }
   },
   {
     "id": "gcl-giuliani-handel-var",
@@ -3020,7 +3374,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "主题呈示保持端庄匀称的歌唱感，为后面技术密集的变奏留出对比空间。",
       "面对快速音阶跑句，用右手 i、m 均匀交替配合左手紧凑按指，防止抢拍黏连。",
       "收尾变奏不要盲目求快，确保每一个终止和弦清晰明亮。"
-    ]
+    ],
+    "names": {
+      "officialZh": "亨德尔主题变奏曲，Op. 107",
+      "officialEn": "Variations on a Theme of Handel, Op. 107",
+      "original": "Variazioni sopra un tema di Händel, Op. 107",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "gcl-giuliani-rossiniana-1",
@@ -3067,7 +3427,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "参考歌剧咏叹调的呼吸方式构思每个高音旋律乐句，注意句首与句尾的力度收放。",
       "保持左手在快慢伴奏型间灵活轻盈，避免多余压弦造成生硬音色。",
       "控制好伴奏低音的弹性跳动，维持明快剧场风格。"
-    ]
+    ],
+    "names": {
+      "officialZh": "第一罗西尼幻想曲，Op. 119：第一主题",
+      "officialEn": "Rossiniana No. 1, Op. 119: Theme I",
+      "original": "Rossiniana n. 1, Op. 119",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "gcl-giuliani-rossiniana-5",
@@ -3146,7 +3512,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "把长篇乐章拆分成各个独立主题段落精练，明确每段之间的性格与速度转折。",
       "弹奏“罗西尼式渐强”时逐层累积音量，到强奏和弦处保持音色圆润不炸裂。",
       "合理安排手臂放松节点，确保长达数分钟的高密度演奏保持稳定。"
-    ]
+    ],
+    "names": {
+      "officialZh": "第五罗西尼幻想曲，Op. 123",
+      "officialEn": "Rossiniana No. 5, Op. 123",
+      "original": "Rossiniana n. 5, Op. 123",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "gcl-giuliani-rondo-op5",
@@ -3193,7 +3565,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "右手略微移近琴桥拨弦，突出清脆明亮的钟琴音色特征。",
       "控制好每小节两大拍点的轻重起伏，保持全曲轻快而不急躁。",
       "密集双音回旋主题转换时保持指型紧密有序，减少杂音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "“钟琴”回旋曲，Op. 5",
+      "officialEn": "Rondo “Carillon”, Op. 5",
+      "original": "Rondò „Carillon“, Op. 5",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "gcl-giuliani-rondo-op8-1",
@@ -3240,7 +3618,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "牢牢把握轻快爽朗的 2/4 拍律动，句尾和弦轻柔收束并留出呼吸。",
       "分解琶音段落保持右手各指力度均匀，避免低音拇指抢过旋律。",
       "在插部回到主部主题时适当变换强弱对比，避免重复显得平淡。"
-    ]
+    ],
+    "names": {
+      "officialZh": "三首回旋曲，Op. 8 No. 1",
+      "officialEn": "Three Rondos, Op. 8 No. 1",
+      "original": "Tre rondò, Op. 8 n. 1",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "gcl-giuliani-op111-allegretto",
@@ -3287,7 +3671,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "感受每小节一拍的整体轻盈摆动，避免逐个八分音符过重敲击。",
       "装饰性连奏练得干净敏捷，不要拖慢 3/8 拍的行进速度。",
       "乐段反复时适当改变触弦位置，展现细腻的音色对比。"
-    ]
+    ],
+    "names": {
+      "officialZh": "阿波罗时光，Op. 111：小快板",
+      "officialEn": "Le Ore d’Apollo, Op. 111: Allegretto",
+      "original": "Le ore d'Apollo, Op. 111: Allegretto",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "gcl-giuliani-giulianiate-allegria",
@@ -3334,7 +3724,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "清晰区分谱面上的短促断音与柔和连奏，用触弦质感突出乐曲性格。",
       "注意低音声部的节奏支撑与句尾自然推进，让小品结构饱满。",
       "保持左手手指靠近指板和琴弦，提高快速跳进时的发音纯净度。"
-    ]
+    ],
+    "names": {
+      "officialZh": "朱利亚尼特性小品集，Op. 148：欢愉",
+      "officialEn": "Le Giulianate, Op. 148: Allegria",
+      "original": "Le Giulianate, Op. 148: Allegria",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "gcl-sanz-espanoleta",
@@ -3381,7 +3777,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "减少现代浪漫派的大幅度揉弦，以平稳直音配合克制微颤表现巴洛克质感。",
       "保持柔和清晰的 3/4 拍舞步律动，每小节第一拍轻稳托起旋律。",
       "充分利用空弦自然延音，让简洁的双声部听起来连贯饱满。"
-    ]
+    ],
+    "names": {
+      "officialZh": "西班牙舞曲（埃斯帕尼奥莱塔）",
+      "officialEn": "Españoleta",
+      "original": "Españoleta",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-sanz-pavanas",
@@ -3428,7 +3830,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "保持稳健克制的行进速度，不要将庄重的宫廷舞曲弹得仓促。",
       "长时值终止和弦可偶尔用轻柔的拇指扫拨处理，呼应巴洛克吉他音色习惯。",
       "注意维持内声部经过音均匀清晰，突出声部交替。"
-    ]
+    ],
+    "names": {
+      "officialZh": "帕凡舞曲",
+      "officialEn": "Pavanas",
+      "original": "Pavanas",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-sanz-folias",
@@ -3475,7 +3883,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "记住弗利亚舞曲第二拍略微强调的特征，使和声呼吸更有弹性。",
       "扫拨或分解过渡时保持手腕松弛，避免生硬摩擦出刺耳噪响。",
       "各段变化之间保持均匀稳定的节拍骨架，突出织体逐步丰富的过程。"
-    ]
+    ],
+    "names": {
+      "officialZh": "弗利亚舞曲",
+      "officialEn": "Folías",
+      "original": "Folías",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-milan-pavana-1",
@@ -3522,7 +3936,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "尽量减少过度浪漫的滑音与浓烈揉弦，追求明亮干净的早期拨弦质感。",
       "划分清楚上下声部的起止呼吸，体会文艺复兴复调平等舒展的韵律。",
       "速度保持平稳庄重，突出简洁和弦转换的清晰度。"
-    ]
+    ],
+    "names": {
+      "officialZh": "第一帕凡舞曲",
+      "officialEn": "Pavana No. 1",
+      "original": "Pavana I (El Maestro)",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-milan-pavana-2",
@@ -3569,7 +3989,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "留意经过音连奏与终止和弦的平滑过渡，避免声部突然中断。",
       "中音区旋律可用柔和的指肉与指甲结合触弦，保持温厚共鸣。",
       "逐小节梳理低音行走方向，使舞曲推进自然连贯。"
-    ]
+    ],
+    "names": {
+      "officialZh": "第二帕凡舞曲",
+      "officialEn": "Pavana No. 2",
+      "original": "Pavana II (El Maestro)",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-narvaez-vacas",
@@ -3616,7 +4042,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "先单独弹出简化的罗曼尼斯卡和声骨架，确保在复杂变奏中不迷失方向。",
       "快速经过音阶保持轻盈干净的 i、m 交替，不要重压破坏流动感。",
       "适度保留低音根音支撑，衬托上方细腻的经过音线条。"
-    ]
+    ],
+    "names": {
+      "officialZh": "“看护奶牛”变奏曲",
+      "officialEn": "Diferencias sobre “Guárdame las vacas”",
+      "original": "Diferencias sobre «Guárdame las vacas»",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-narvaez-emperador",
@@ -3663,7 +4095,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "将每一声部都当作歌唱线条来练习，尤其注意中声部持续音的平滑衔接。",
       "在每个乐句的换气处留出轻柔呼吸空间，避免从头到尾一气到底。",
       "使用圆润柔和的触弦音色，减少生硬棱角，贴近文艺复兴合唱的融合感。"
-    ]
+    ],
+    "names": {
+      "officialZh": "皇帝之歌（Canción del Emperador）",
+      "officialEn": "Canción del Emperador",
+      "original": "Canción del Emperador",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-mudarra-fantasia-x",
@@ -3710,7 +4148,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "后半段的半音不协和音程不要刻意回避或弱化，应清晰干净地弹出来。",
       "模仿竖琴的快速分解与音阶跑句须保持轻盈清澈，减少指甲杂音。",
       "控制好自由段落的起落张力，体现幻想曲的即兴特征。"
-    ]
+    ],
+    "names": {
+      "officialZh": "第十幻想曲（模仿卢多维科）",
+      "officialEn": "Fantasía X que contrahaze la harpa en la manera de Ludovico",
+      "original": "Fantasía X que contrahaze la harpa en la manera de Ludovico",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-dowland-melancholy-galliard",
@@ -3757,7 +4201,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "留意乐句中的跨拍切分重音，保留加利亚德舞曲特有的摇曳律动。",
       "控制好低音持续根音的音量，不要压住高音旋律的细腻线条。",
       "在反复段落中适当改变明暗触弦点并微调装饰音，增加层次。"
-    ]
+    ],
+    "names": {
+      "officialZh": "忧郁加利亚德",
+      "officialEn": "Melancholy Galliard",
+      "original": "Melancholy Galliard",
+      "originalLang": "English"
+    }
   },
   {
     "id": "gcl-dowland-frog-galliard",
@@ -3826,7 +4276,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "保持轻盈有弹性的三拍子律动，装饰性快速音型要弹得颗颗清晰。",
       "确保高音歌唱旋律始终清晰突出，避免伴奏和弦抢走注意力。",
       "用明亮积极的触弦角度呈现 A 大调爽朗的气质。"
-    ]
+    ],
+    "names": {
+      "officialZh": "青蛙加利亚德",
+      "officialEn": "The Frog Galliard",
+      "original": "The Frog Galliard",
+      "originalLang": "English"
+    }
   },
   {
     "id": "gcl-dowland-fantasia",
@@ -3895,7 +4351,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "准确标出半音阶主题每次在各声部出现的节点，用清晰音色层次展现复调结构。",
       "中后段节奏逐级加密时保持稳健拍点，避免慌乱抢拍导致织体混乱。",
       "逐段梳理左手高把位交错指型，确保关键持续音不断开。"
-    ]
+    ],
+    "names": {
+      "officialZh": "e 小调幻想曲（Poulton 7）",
+      "officialEn": "Fantasia in E Minor (Poulton 7)",
+      "original": "Fantasia (Poulton 7)",
+      "originalLang": "English"
+    }
   },
   {
     "id": "gcl-dowland-semper",
@@ -3942,7 +4404,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "放慢速度听清每一处不协和延留音的碰撞与解决，不要匆匆滑过。",
       "适当收敛厚重内声部的音量，让高音主旋律保持清晰连贯。",
       "各段反复时可采用微弱力度的回声处理，增强对比。"
-    ]
+    ],
+    "names": {
+      "officialZh": "永远的道兰，永远的忧伤",
+      "officialEn": "Semper Dowland, Semper Dolens",
+      "original": "Semper Dowland, Semper Dolens",
+      "originalLang": "Latin"
+    }
   },
   {
     "id": "gcl-weiss-tombeau",
@@ -3989,7 +4457,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "不必死守机械节拍，让每组宣叙调式乐句保有自然的叹息与弹性。",
       "尽量保持低音根音共鸣直到和声彻底转换，托起上方哀伤旋律。",
       "在戏剧性停顿与减七和弦高点前稳住呼吸，保持情绪克制而不浮夸。"
-    ]
+    ],
+    "names": {
+      "officialZh": "悼念洛吉伯爵墓铭曲",
+      "officialEn": "Tombeau sur la mort de M. Comte de Logy",
+      "original": "Tombeau sur la mort de M. Comte de Logy",
+      "originalLang": "French"
+    }
   },
   {
     "id": "gcl-weiss-fantasie",
@@ -4043,7 +4517,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "把即兴引子与后续规整段落作出清楚的节奏松紧对比。",
       "琶音段落保持右手手腕放松灵活，避免切碎连贯的和声进行。",
       "注意梳理高音旋律线与低音行走线之间的交错呼吸。"
-    ]
+    ],
+    "names": {
+      "officialZh": "d 小调幻想曲",
+      "officialEn": "Fantasie in D Minor",
+      "original": "Fantasie in d-Moll",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-visee-passacaille",
@@ -4090,7 +4570,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "突出每小节第一拍低音的平稳推进，并让装饰性经过音保持优雅弹性。",
       "部分长和弦可轻柔滚奏，呼应十七世纪五弦巴洛克吉他的音色特点。",
       "中段织体加密时保持稳健拍速，结尾沉稳放缓收束。"
-    ]
+    ],
+    "names": {
+      "officialZh": "帕萨卡利亚",
+      "officialEn": "Passacaille",
+      "original": "Passacaille",
+      "originalLang": "French"
+    }
   },
   {
     "id": "gcl-mertz-elegie",
@@ -4137,7 +4623,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "开篇广板注重每句旋律的连贯呼吸，尽量减少换把造成的声音中断。",
       "面对突然增强的分解琶音高潮，以稳定重心与饱满低音推进而不要盲目抢速。",
       "高潮消退的过渡段逐步收拢音量与速度，凸显前后对比。"
-    ]
+    ],
+    "names": {
+      "officialZh": "挽歌（Elegie）",
+      "officialEn": "Elegie",
+      "original": "Elegie",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-mertz-tarantelle",
@@ -4184,7 +4676,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "从慢速节拍器逐步提速建立急板耐力，保持右手指根轻松且不要耸肩。",
       "快速跑句中抓住每小节第一拍重音作为坐标，防止高速下失去拍感。",
       "利用抒情中段迅速放松手部肌肉，为尾声冲刺保留体力。"
-    ]
+    ],
+    "names": {
+      "officialZh": "塔兰泰拉舞曲，Op. 13 No. 6",
+      "officialEn": "Tarantelle, Op. 13 No. 6",
+      "original": "Tarantelle, Op. 13 Nr. 6",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-mertz-malvina",
@@ -4231,7 +4729,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "确保内声部伴奏轻盈柔和，音量不要盖过高音歌唱旋律线条。",
       "长连音句尾可加入克制温和的揉弦，维持自然衰减。",
       "提前规划全曲高潮与渐弱收束点，保持乐句推进清晰流畅。"
-    ]
+    ],
+    "names": {
+      "officialZh": "致马尔维娜，Op. 13 No. 1",
+      "officialEn": "An Malvina, Op. 13 No. 1",
+      "original": "An Malvina, Op. 13 Nr. 1",
+      "originalLang": "German"
+    }
   },
   {
     "id": "gcl-coste-andante-polonaise",
@@ -4310,7 +4814,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "清楚区分行板的柔和连贯与波兰舞曲干脆挺拔的附点切分重音。",
       "波兰舞曲快速分解音型段保持指法紧凑，防止高速换把失准。",
       "利用大跨度终止和弦的饱满共鸣做好段落收束。"
-    ]
+    ],
+    "names": {
+      "officialZh": "行板与波兰舞曲，Op. 44",
+      "officialEn": "Andante et Polonaise, Op. 44",
+      "original": "Andante et Polonaise, Op. 44",
+      "originalLang": "French"
+    }
   },
   {
     "id": "gcl-coste-depart",
@@ -4374,7 +4884,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "在号角式主题处略微靠近琴桥拨弦，突出明亮硬朗的音色特征。",
       "奔跑节奏段稳住拇指低音弹性，确保推进稳健而不慌乱。",
       "进入柔和插部时迅速将右手移向指板，拉开前后两段的音色反差。"
-    ]
+    ],
+    "names": {
+      "officialZh": "启程，Op. 31",
+      "officialEn": "Le Départ, Op. 31",
+      "original": "Le Départ, Op. 31",
+      "originalLang": "French"
+    }
   },
   {
     "id": "gcl-carulli-fughetta",
@@ -4421,7 +4937,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "标出每次赋格主题进入的位置，用略微鲜明的触弦力度让对位结构清楚可辨。",
       "不要无意识提前松开长音手指，尽量维持各声部应有的时值长度。",
       "以平和稳健的中速练习，优先追求声部清晰而非匆忙赶拍。"
-    ]
+    ],
+    "names": {
+      "officialZh": "C 大调小赋格",
+      "officialEn": "Fughetta in C Major",
+      "original": "Fughetta in do maggiore",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "gcl-carulli-sonate-op21-rondo",
@@ -4468,7 +4990,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "把握主题轻快跳跃的节奏，确保句尾终止和弦收束干脆。",
       "利用 A 大调丰富的空弦共鸣保持音色饱满，同时注意适时消音避免混浊。",
       "主题反复回归时适度调整强弱层次，避免听感重复。"
-    ]
+    ],
+    "names": {
+      "officialZh": "第一奏鸣曲，Op. 21：回旋曲",
+      "officialEn": "Sonata No. 1, Op. 21: Rondeau",
+      "original": "Sonate n° 1, Op. 21: Rondeau",
+      "originalLang": "French"
+    }
   },
   {
     "id": "gcl-carcassi-sonatina2-rondo",
@@ -4515,7 +5043,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "按每小节两大拍的流畅脉冲感受 6/8 拍，避免生硬切碎旋律。",
       "检查连续双音三度的指法连贯性，确保两个音同时发声且音量均衡。",
       "小曲收尾处可微微放宽呼吸后再利落收住末音和弦。"
-    ]
+    ],
+    "names": {
+      "officialZh": "第二小奏鸣曲，Op. 1：回旋曲",
+      "officialEn": "Sonatina No. 2, Op. 1: Rondo",
+      "original": "Sonatine n° 2, Op. 1: Rondo",
+      "originalLang": "French"
+    }
   },
   {
     "id": "gcl-carcassi-sonatina3-rondo",
@@ -4562,7 +5096,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "确保十六分音符快速音群节奏均匀、颗粒清晰，右手尽量保持轻巧贴弦。",
       "突出每段新主题出现时的调性与强弱对比。",
       "避免在强拍过度砸弦，保持回旋曲明亮利落的古典弹性。"
-    ]
+    ],
+    "names": {
+      "officialZh": "第三小奏鸣曲，Op. 1：回旋曲",
+      "officialEn": "Sonatina No. 3, Op. 1: Rondo",
+      "original": "Sonatine n° 3, Op. 1: Rondo",
+      "originalLang": "French"
+    }
   },
   {
     "id": "gcl-paganini-grand-sonata",
@@ -4646,7 +5186,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "长篇作品需分乐段梳理结构，明确呈示、炫技展开与尾声的节奏推进。",
       "遇到大跨度跑句与快速圆滑音，先以慢速固定清晰指法再逐步提速。",
       "突出歌唱主题的揉弦与强弱对比，避免淹没在密集织体中。"
-    ]
+    ],
+    "names": {
+      "officialZh": "A 大调大奏鸣曲",
+      "officialEn": "Grand Sonata in A Major",
+      "original": "Grande Sonata in la maggiore",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "gcl-paganini-caprice-5",
@@ -4693,7 +5239,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "从极慢速配合节拍器练稳每个十六分音符的等距发声，不要靠惯性含混带过。",
       "把长串跑句拆成清晰的和声琶音骨架记忆，提高指板定位准确率。",
       "高速推进中时刻保持右肩与手腕松弛下沉，防止中途肌肉僵硬。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调第 5 号随想曲 Op. 1 No. 5",
+      "officialEn": "Caprice No. 5 in A Minor, Op. 1 No. 5",
+      "original": "Capriccio n. 5 in la minore, Op. 1",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "gcl-paganini-caprice-24",
@@ -4740,7 +5292,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "先练稳简短主题的节奏弹性，让后续每一组变奏性格区分清楚。",
       "逐一攻克八度、跨弦跳跃与快速圆滑音变奏难点，统一各变奏间的内在脉搏。",
       "高潮变奏处适度渐强推进，避免从头到尾维持同一力度。"
-    ]
+    ],
+    "names": {
+      "officialZh": "a 小调第 24 号随想曲 Op. 1 No. 24",
+      "officialEn": "Caprice No. 24 in A Minor, Op. 1 No. 24",
+      "original": "Capriccio n. 24 in la minore, Op. 1",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "gcl-granados-danza-esp5",
@@ -4787,7 +5345,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "外段的切分低音要弹得柔韧有弹性，节奏点清晰而不呆板。",
       "中段转为 E 大调旋律后适当放宽呼吸，加入克制揉弦。",
       "利用右手靠近琴桥与靠近指板的音色对比，拉开外段与中段的色彩差距。"
-    ]
+    ],
+    "names": {
+      "officialZh": "第五西班牙舞曲“安达卢西亚”",
+      "officialEn": "Spanish Dance No. 5 (Andaluza)",
+      "original": "Danzas españolas, Op. 37 n.º 5: Andaluza",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-granados-maja-goya",
@@ -4834,7 +5398,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "切分伴奏处保持松弛优雅，长音歌唱句尾可适当给予轻柔停顿与渐慢。",
       "多音和弦中注意清晰突出高音主旋律，防止内声部盖住线条。",
       "对比明亮的 A 大调主体与小调色彩乐段，做好音色调度。"
-    ]
+    ],
+    "names": {
+      "officialZh": "戈雅的玛哈",
+      "officialEn": "La Maja de Goya",
+      "original": "La Maja de Goya (Tonadillas)",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-granados-orientale",
@@ -4893,7 +5463,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "避免过重的拨弦力度，主要在 p 与 mp 之间安排细腻的色彩层次。",
       "保持低音持续节奏的柔和弹性，让上方旋律线顺畅悬浮。",
       "重复乐句中微调右手触弦位置，用明暗变化避免单调。"
-    ]
+    ],
+    "names": {
+      "officialZh": "第二西班牙舞曲“东方”",
+      "officialEn": "Spanish Dance No. 2 (Oriental)",
+      "original": "Danzas españolas, Op. 37 n.º 2: Oriental",
+      "originalLang": "Spanish"
+    }
   },
   {
     "id": "gcl-scarlatti-k77",
@@ -4940,14 +5516,20 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "保持干脆利落的巴洛克颗粒感，避免用过于黏稠的连奏模糊声部线条。",
       "留意 3/8 拍轻盈向前的小步舞步弹性，清晰区分每次声部呼应。",
       "高把位装饰音处保持左指放松贴弦，确保发音干净明亮。"
-    ]
+    ],
+    "names": {
+      "officialZh": "d 小调奏鸣曲 K. 77：小步舞曲",
+      "officialEn": "Sonata in D Minor, K. 77: Minuetto",
+      "original": "Sonata in re minore, K. 77: Minuetto",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "gcl-scarlatti-k11",
     "slug": "scarlatti-sonata-k11-guitar",
     "instrument": "guitar",
     "titleZh": "e 小调奏鸣曲 K. 11（L. 352）",
-    "titleEn": "Sonata in E Minor, K. 11 (L. 352)",
+    "titleEn": "Sonata in E Minor, K. 11 (L. 352, orig. C minor)",
     "composer": "多梅尼科·斯卡拉蒂 Domenico Scarlatti",
     "category": "classical",
     "difficulty": 7,
@@ -5009,7 +5591,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "针对高频出现的切分节奏与模进快速跑句，先慢练确保双手精准同步。",
       "右手略偏琴桥拨弦以呼应羽管键琴清澈明快的瞬态音色。",
       "把握两段体各自的调性转折，让第二段开篇呈现新鲜对比。"
-    ]
+    ],
+    "names": {
+      "officialZh": "e 小调奏鸣曲 K. 11（L. 352）",
+      "officialEn": "Sonata in E Minor, K. 11 (L. 352, orig. C minor)",
+      "original": "Sonata in do minore, K. 11 (L. 352)",
+      "originalLang": "Italian"
+    }
   },
   {
     "id": "gcl-chopin-prelude-op28-4",
@@ -5056,7 +5644,13 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "确保每一次半音下行和声转换都圆润无断隙，提前规划共同指以减少换把杂音。",
       "高音旋律虽音符稀疏但很重要，用温厚柔软的触弦使其充分延续。",
       "伴奏和弦不要过重加力，仅在高潮前的几小节平稳积聚情绪后再收回。"
-    ]
+    ],
+    "names": {
+      "officialZh": "e 小调前奏曲 Op. 28 No. 4",
+      "officialEn": "Prelude in E Minor, Op. 28 No. 4",
+      "original": "Prélude en mi mineur, Op. 28 n° 4",
+      "originalLang": "French"
+    }
   },
   {
     "id": "gcl-chopin-waltz-op69-2",
@@ -5103,6 +5697,12 @@ export const GUITAR_CLASSICAL_CATALOG: GuitarSongCatalogEntry[] = [
       "控制好第二、三拍伴奏和弦轻柔收束，不要过重拖慢圆舞曲的轻盈推进。",
       "主要乐句可融入小幅弹性速度（Rubato），但低音根音仍需保持基本秩序。",
       "转为明亮大调插部时适当舒展音色，拉开与 b 小调主题的明暗对比。"
-    ]
+    ],
+    "names": {
+      "officialZh": "b 小调圆舞曲 Op. 69 No. 2",
+      "officialEn": "Waltz in B Minor, Op. 69 No. 2",
+      "original": "Valse en si mineur, Op. 69 n° 2",
+      "originalLang": "French"
+    }
   }
 ];

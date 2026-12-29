@@ -156,7 +156,7 @@ export const POP_EXTRA_CATALOG: SongCatalogEntry[] = [
   {
     id: "bu-zui-bu-hui",
     titleZh: "不醉不会",
-    titleEn: "You Don't Get Drunk",
+    titleEn: "Learning From Drunk",
     composer: "田馥甄 Hebe Tien",
     category: 'pop',
     difficulty: 10,
@@ -182,7 +182,7 @@ export const POP_EXTRA_CATALOG: SongCatalogEntry[] = [
   {
     id: "chou-ba-guai",
     titleZh: "丑八怪",
-    titleEn: "Ugly Monster",
+    titleEn: "Ugly",
     composer: "薛之谦 Joker Xue",
     category: 'pop',
     difficulty: 7,
@@ -1480,7 +1480,7 @@ export const POP_EXTRA_CATALOG: SongCatalogEntry[] = [
   {
     id: "huan-ting",
     titleZh: "幻听",
-    titleEn: "Auditory Hallucination",
+    titleEn: "Phantom Voice",
     composer: "许嵩 Xu Song",
     category: 'pop',
     difficulty: 6,
@@ -2504,7 +2504,7 @@ export const POP_EXTRA_CATALOG: SongCatalogEntry[] = [
   {
     id: "ning-meng-cao-de-wei-dao",
     titleZh: "柠檬草的味道",
-    titleEn: "The Smell of Lemon Grass",
+    titleEn: "The Scent of Lemongrass",
     composer: "蔡依林 Jolin Tsai",
     category: 'pop',
     difficulty: 8,
@@ -3090,7 +3090,7 @@ export const POP_EXTRA_CATALOG: SongCatalogEntry[] = [
   {
     id: "xiao-wang-shu",
     titleZh: "笑忘书",
-    titleEn: "Book of Forgetting Laughter",
+    titleEn: "Book of Laughter and Forgetting",
     composer: "李荣浩 Li Ronghao",
     category: 'pop',
     difficulty: 9,
@@ -3678,7 +3678,7 @@ export const POP_EXTRA_CATALOG: SongCatalogEntry[] = [
   {
     id: "mo-gui-zhong-de-tian-shi",
     titleZh: "魔鬼中的天使",
-    titleEn: "Angel in the Devil",
+    titleEn: "Angel Devil",
     composer: "田馥甄 Hebe Tien",
     category: 'pop',
     difficulty: 7,
@@ -4182,7 +4182,7 @@ export const POP_EXTRA_CATALOG: SongCatalogEntry[] = [
   {
     id: "pop-eason-christmas",
     titleZh: "圣诞结",
-    titleEn: "Christmas Knot",
+    titleEn: "Lonely Christmas (Christmas Knot)",
     composer: "陈奕迅 Eason Chan",
     category: 'pop',
     difficulty: 4,
@@ -4860,7 +4860,7 @@ export const POP_EXTRA_CATALOG: SongCatalogEntry[] = [
   {
     id: "pop-famous-jj-zuichibi",
     titleZh: "醉赤壁",
-    titleEn: "Zui Chi Bi",
+    titleEn: "Tales of the Red Cliff",
     composer: "林俊杰 JJ Lin",
     category: 'pop',
     difficulty: 5,
@@ -5087,7 +5087,7 @@ export const POP_EXTRA_CATALOG: SongCatalogEntry[] = [
   {
     id: "pop-famous-leslie-dang-ai",
     titleZh: "当爱已成往事",
-    titleEn: "Farewell My Concubine",
+    titleEn: "Bygone Love (Farewell My Concubine)",
     composer: "李宗盛 Jonathan Lee",
     category: 'pop',
     difficulty: 5,
@@ -6464,7 +6464,7 @@ export const POP_EXTRA_CATALOG: SongCatalogEntry[] = [
   {
     id: "pop-famous-chenli-qimiao",
     titleZh: "奇妙能力歌",
-    titleEn: "Song of Wonderful Abilities",
+    titleEn: "Wonderful Ability",
     composer: "陈粒 Chen Li",
     category: 'pop',
     difficulty: 4,

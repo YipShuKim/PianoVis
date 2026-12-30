@@ -7,7 +7,7 @@ export const EXPAND_2026_W3_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "渴望（海上钢琴师）",
       "officialEn": "The Crave (The Legend of 1900)",
       "original": "The Crave (The Legend of 1900)",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1938",
     "eraOrStyle": "电影《海上钢琴师》插曲",
@@ -23,7 +23,7 @@ export const EXPAND_2026_W3_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "永恒的乐章（海上钢琴师）",
       "officialEn": "Enduring Movement (The Legend of 1900)",
       "original": "Enduring Movement (The Legend of 1900)",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1998",
     "eraOrStyle": "电影《海上钢琴师》原声",
@@ -39,7 +39,7 @@ export const EXPAND_2026_W3_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "莫扎特再世（海上钢琴师）",
       "officialEn": "A Mozart Reincarnated (The Legend of 1900)",
       "original": "A Mozart Reincarnated (The Legend of 1900)",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1998",
     "eraOrStyle": "电影《海上钢琴师》原声",
@@ -629,8 +629,8 @@ export const EXPAND_2026_W3_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     "names": {
       "popular": [],
       "officialZh": "写在风中的信",
-      "officialEn": "Letter That Writing in the Wind",
-      "original": "Letter That Writing in the Wind",
+      "officialEn": "Letter Written in the Wind",
+      "original": "Letter Written in the Wind",
       "originalLang": "纯音乐"
     },
     "year": "2011",
@@ -1238,8 +1238,8 @@ export const EXPAND_2026_W3_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "斯拉夫女人的告别",
       "officialEn": "Farewell of Slavianka",
-      "original": "Farewell of Slavianka",
-      "originalLang": "纯音乐"
+      "original": "Прощание славянки",
+      "originalLang": "俄语"
     },
     "year": "1912",
     "eraOrStyle": "古典进行曲 · 20 世纪初",
@@ -1318,7 +1318,7 @@ export const EXPAND_2026_W3_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "钢铁洪流进行曲",
       "officialEn": "Steel Torrent March",
-      "original": "Steel Torrent March",
+      "original": "钢铁洪流进行曲",
       "originalLang": "纯音乐"
     },
     "year": "2019",
@@ -1334,7 +1334,7 @@ export const EXPAND_2026_W3_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "东风浩荡进行曲",
       "officialEn": "Dongfeng March",
-      "original": "Dongfeng March",
+      "original": "东风浩荡进行曲",
       "originalLang": "纯音乐"
     },
     "year": "2019",
@@ -1350,7 +1350,7 @@ export const EXPAND_2026_W3_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "康康舞曲（燃演奏版）",
       "officialEn": "Can-Can (Energetic Arrangement)",
-      "original": "Can-Can (Energetic Arrangement)",
+      "original": "Orphée aux Enfers: Galop infernal",
       "originalLang": "纯音乐"
     },
     "year": "2015",
@@ -1637,7 +1637,7 @@ export const EXPAND_2026_W3_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     "names": {
       "popular": [],
       "officialZh": "画",
-      "officialEn": "Live Piano Session (Painting)",
+      "officialEn": "Painting",
       "original": "画",
       "originalLang": "汉语"
     },
@@ -1781,7 +1781,7 @@ export const EXPAND_2026_W3_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     "names": {
       "popular": [],
       "officialZh": "伤心的人别听慢歌",
-      "officialEn": "Don't Wanna",
+      "officialEn": "Don'ts Don'ts",
       "original": "伤心的人别听慢歌",
       "originalLang": "汉语"
     },
@@ -2071,7 +2071,7 @@ export const EXPAND_2026_W3_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "月球上的人",
       "officialEn": "Man on the Moon",
       "original": "月球上的人",
-      "originalLang": "汉语"
+      "originalLang": "粤语"
     },
     "year": "2007",
     "eraOrStyle": "华语流行 · 2007 年",

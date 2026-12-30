@@ -132,6 +132,28 @@ export interface UiTextBundle {
     importMidiError: (fileName: string, reason: string) => string;
     violinPolyTooltip: (chordCount: number, maxPoly: number) => string;
     guitarChordTooltip: (chordCount: number, maxPoly: number) => string;
+    iosApp: {
+      regionAria: string;
+      badge: string;
+      title: string;
+      subtitle: string;
+      downloadAppCta: string;
+      downloadDbCta: string;
+      guideToggleOpen: string;
+      guideToggleClose: string;
+      dismissAria: string;
+      guideTitle: string;
+      dbUrlLabel: string;
+      copyUrl: string;
+      copiedUrl: string;
+      step1Title: string;
+      step1Desc: string;
+      step2Title: string;
+      step2Desc: string;
+      step3Title: string;
+      step3Desc: string;
+      altTip: string;
+    };
   };
   visualizer: {
     backToLibrary: string;

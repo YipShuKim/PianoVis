@@ -37,19 +37,23 @@ enum CatalogOrdering {
     }
 
     static func buildSearchHaystack(for entry: SongCatalogEntry) -> String {
-        [
-            entry.titleZh,
-            entry.titleEn,
-            entry.slug ?? "",
-            entry.composer,
-            entry.composerEn ?? "",
-            entry.artistZh ?? "",
-            entry.names?.original ?? "",
-            entry.names?.catalogOpus ?? "",
-            (entry.names?.popular ?? []).joined(separator: " "),
-            entry.keySignature.labelZh,
-            entry.keySignature.labelEn,
-        ].joined(separator: " ").lowercased()
+        var tokens = [entry.id, entry.titleZh, entry.titleEn, entry.slug ?? "", entry.composer,
+                      entry.composerEn ?? "", entry.artistZh ?? "", entry.names?.original ?? "",
+                      entry.names?.catalogOpus ?? "", entry.names?.officialZh ?? "", entry.names?.officialEn ?? "",
+                      entry.eraOrStyle ?? "", entry.eraOrStyleEn ?? "",
+                      entry.keySignature.labelZh, entry.keySignature.labelEn]
+        tokens.append(contentsOf: entry.names?.popular ?? [])
+        for record in (entry.localizations ?? [:]).values {
+            tokens += [record.title, record.composer, record.catalogOpus, record.eraOrStyle]
+            tokens.append(contentsOf: record.aliases)
+        }
+        tokens += AppLanguage.allCases.map { entry.keySignature.displayLabel(language: $0) }
+        return normalizedSearchText(tokens.joined(separator: " "))
+    }
+
+    static func normalizedSearchText(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en"))
+            .lowercased()
     }
 
     static func canonicalComposerKey(for name: String) -> String {
@@ -94,51 +98,57 @@ enum CatalogOrdering {
         let nameZh: String
         let nameEn: String
         let songIDs: Set<String>
+        let names: [String: String]
         var count: Int { songIDs.count }
     }
 
-    static func composerName(in songs: [SongCatalogEntry], isEnglish: Bool) -> String? {
+    static func composerName(in songs: [SongCatalogEntry], language: AppLanguage) -> String? {
         let example = songs.first {
+            !($0.localizations?[language.rawValue]?.composer ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        } ?? songs.first {
             !$0.composer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
                 !($0.composerEn ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         } ?? songs.first
         guard let example else { return nil }
-        let primary = example.displayComposer(isEnglish: isEnglish).trimmingCharacters(in: .whitespacesAndNewlines)
-        if !primary.isEmpty { return primary }
-        return example.displayComposer(isEnglish: !isEnglish).trimmingCharacters(in: .whitespacesAndNewlines)
+        return example.displayComposer(language: language).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    static func composerFacets(for entries: [SongCatalogEntry], isEnglish: Bool,
+    static func composerFacets(for entries: [SongCatalogEntry], language: AppLanguage,
                                homeCategory: SongCategory? = nil) -> [ComposerFacet] {
         let pieces = homeCategory.map { category in entries.filter { $0.category == category } } ?? entries
         let aliases = composerAliases(in: pieces)
         let groups = Dictionary(grouping: pieces) { entry in
-            let key = homeCategory == .pop ? canonicalComposerKey(for: entry.displayArtist(isEnglish: false))
+            let key = homeCategory == .pop ? canonicalComposerKey(for: entry.displayArtist(language: .simplifiedChinese))
                                            : canonicalComposerKey(for: entry)
             return aliases[key] ?? key
         }
         var facets: [(facet: ComposerFacet, popularity: Int)] = []
         for (key, songs) in groups where !key.isEmpty {
             let artist = homeCategory == nil ? nil : songs.first?.artistZh?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let zh = artist.flatMap { $0.isEmpty ? nil : $0 } ?? composerName(in: songs, isEnglish: false) ?? key
+            let zh = artist.flatMap { $0.isEmpty ? nil : $0 } ?? composerName(in: songs, language: .simplifiedChinese) ?? key
             let solo = homeCategory == .pop ? songs.first { $0.composer == zh && $0.composerEn?.isEmpty == false } : nil
-            let en = solo?.composerEn ?? composerName(in: songs, isEnglish: true) ?? zh
-            let facet = ComposerFacet(key: key, displayName: isEnglish ? en : zh,
-                                      nameZh: zh, nameEn: en, songIDs: Set(songs.map(\.id)))
+            let en = solo?.composerEn ?? composerName(in: songs, language: .english) ?? zh
+            let names = Dictionary(uniqueKeysWithValues: AppLanguage.allCases.map { lang in
+                let name = lang == .simplifiedChinese ? zh : (lang == .english ? en : composerName(in: solo.map { [$0] } ?? songs, language: lang) ?? en)
+                return (lang.rawValue, name)
+            })
+            let facet = ComposerFacet(key: key, displayName: names[language.rawValue] ?? en,
+                                      nameZh: zh, nameEn: en, songIDs: Set(songs.map(\.id)), names: names)
             let popularity = songs.map { $0.popularityScore ?? 50 }.max() ?? 0
             facets.append((facet, popularity))
         }
         return facets.sorted {
             if $0.facet.count != $1.facet.count { return $0.facet.count > $1.facet.count }
             if $0.popularity != $1.popularity { return $0.popularity > $1.popularity }
-            return $0.facet.key < $1.facet.key
+            return $0.facet.displayName.compare($1.facet.displayName, options: [.caseInsensitive, .diacriticInsensitive, .numeric],
+                                                locale: language.locale) == .orderedAscending
         }.map(\.facet)
     }
 
     static func filterFavorites(
         entries: [SongCatalogEntry], composerKey: String?, searchQuery: String,
         sortBy: HomeSortBy, playCounts: [String: Int], playSeconds: [String: Double] = [:],
-        lastPlayedAt: [String: TimeInterval] = [:], isEnglish: Bool
+        lastPlayedAt: [String: TimeInterval] = [:], language: AppLanguage
     ) -> [SongCatalogEntry] {
         var matches = entries
         if let composerKey {
@@ -153,17 +163,17 @@ enum CatalogOrdering {
         return filterAndSortEntries(
             entries: matches, category: nil, difficulty: nil, keyFilter: .all,
             searchQuery: searchQuery, sortBy: sortBy, playCounts: playCounts,
-            playSeconds: playSeconds, lastPlayedAt: lastPlayedAt, isEnglish: isEnglish
+            playSeconds: playSeconds, lastPlayedAt: lastPlayedAt, language: language
         ).entries
     }
 
     private static func compareTitles(
         _ lhs: SongCatalogEntry,
         _ rhs: SongCatalogEntry,
-        isEnglish: Bool
+        language: AppLanguage
     ) -> ComparisonResult {
-        lhs.displayTitle(isEnglish: isEnglish)
-            .localizedCaseInsensitiveCompare(rhs.displayTitle(isEnglish: isEnglish))
+        lhs.displayTitle(language: language)
+            .compare(rhs.displayTitle(language: language), options: [.caseInsensitive, .diacriticInsensitive, .numeric], locale: language.locale)
     }
 
     static func sortEntries(
@@ -172,11 +182,11 @@ enum CatalogOrdering {
         playCounts: [String: Int],
         playSeconds: [String: Double] = [:],
         lastPlayedAt: [String: TimeInterval] = [:],
-        isEnglish: Bool
+        language: AppLanguage
     ) -> [SongCatalogEntry] {
         if sortBy == .title {
             return list.sorted { lhs, rhs in
-                let cmp = compareTitles(lhs, rhs, isEnglish: isEnglish)
+                let cmp = compareTitles(lhs, rhs, language: language)
                 if cmp != .orderedSame { return cmp == .orderedAscending }
                 return (lhs.popularityScore ?? 50) > (rhs.popularityScore ?? 50)
             }
@@ -200,36 +210,36 @@ enum CatalogOrdering {
                 let lastR = lastPlayedAt[rhs.id] ?? 0
                 if lastL != lastR { return lastL > lastR }
                 if lhs.difficulty != rhs.difficulty { return lhs.difficulty < rhs.difficulty }
-                return compareTitles(lhs, rhs, isEnglish: isEnglish) == .orderedAscending
+                return compareTitles(lhs, rhs, language: language) == .orderedAscending
 
             case .difficultyAsc:
                 if lhs.difficulty != rhs.difficulty { return lhs.difficulty < rhs.difficulty }
                 if popDiff != 0 { return popDiff < 0 }
-                return compareTitles(lhs, rhs, isEnglish: isEnglish) == .orderedAscending
+                return compareTitles(lhs, rhs, language: language) == .orderedAscending
 
             case .difficultyDesc:
                 if lhs.difficulty != rhs.difficulty { return lhs.difficulty > rhs.difficulty }
                 if popDiff != 0 { return popDiff < 0 }
-                return compareTitles(lhs, rhs, isEnglish: isEnglish) == .orderedAscending
+                return compareTitles(lhs, rhs, language: language) == .orderedAscending
 
             case .durationAsc:
                 if lhs.displayDurationSec != rhs.displayDurationSec {
                     return lhs.displayDurationSec < rhs.displayDurationSec
                 }
                 if popDiff != 0 { return popDiff < 0 }
-                return compareTitles(lhs, rhs, isEnglish: isEnglish) == .orderedAscending
+                return compareTitles(lhs, rhs, language: language) == .orderedAscending
 
             case .durationDesc:
                 if lhs.displayDurationSec != rhs.displayDurationSec {
                     return lhs.displayDurationSec > rhs.displayDurationSec
                 }
                 if popDiff != 0 { return popDiff < 0 }
-                return compareTitles(lhs, rhs, isEnglish: isEnglish) == .orderedAscending
+                return compareTitles(lhs, rhs, language: language) == .orderedAscending
 
             case .bpmDesc:
                 if lhs.bpm != rhs.bpm { return lhs.bpm > rhs.bpm }
                 if popDiff != 0 { return popDiff < 0 }
-                return compareTitles(lhs, rhs, isEnglish: isEnglish) == .orderedAscending
+                return compareTitles(lhs, rhs, language: language) == .orderedAscending
 
             case .title:
                 return false
@@ -247,13 +257,12 @@ enum CatalogOrdering {
         playCounts: [String: Int],
         playSeconds: [String: Double] = [:],
         lastPlayedAt: [String: TimeInterval] = [:],
-        isEnglish: Bool,
+        language: AppLanguage,
         searchHaystacks: [String: String]? = nil,
         artistSongIDs: Set<String>? = nil
     ) -> (entries: [SongCatalogEntry], isCrossCategoryFallback: Bool) {
-        let queryTerms = searchQuery
+        let queryTerms = normalizedSearchText(searchQuery)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
             .split(whereSeparator: { $0.isWhitespace })
             .map(String.init)
         let hasQuery = !queryTerms.isEmpty
@@ -305,7 +314,7 @@ enum CatalogOrdering {
             playCounts: playCounts,
             playSeconds: playSeconds,
             lastPlayedAt: lastPlayedAt,
-            isEnglish: isEnglish
+            language: language
         )
         return (sorted, isFallback)
     }
@@ -313,7 +322,7 @@ enum CatalogOrdering {
     static func groupSections(
         _ sortedItems: [SongCatalogEntry],
         groupBy: HomeGroupBy,
-        isEnglish: Bool
+        language: AppLanguage
     ) -> [HomeSectionGroup] {
         guard !sortedItems.isEmpty else { return [] }
 
@@ -337,8 +346,8 @@ enum CatalogOrdering {
                 guard let entries = map[category], !entries.isEmpty else { return nil }
                 return HomeSectionGroup(
                     id: "cat-\(category.rawValue)",
-                    title: categoryTitle(category, isEnglish: isEnglish),
-                    subtitle: categorySubtitle(category, isEnglish: isEnglish),
+                    title: categoryTitle(category, language: language),
+                    subtitle: categorySubtitle(category, language: language),
                     entries: entries
                 )
             }
@@ -352,110 +361,47 @@ enum CatalogOrdering {
                 guard let entries = map[grade], !entries.isEmpty else { return nil }
                 return HomeSectionGroup(
                     id: "diff-\(grade)",
-                    title: isEnglish ? "Grade \(grade)" : "\(grade) 级",
-                    subtitle: difficultySubtitle(grade, isEnglish: isEnglish),
+                    title: language.text("ui.home.gradeLabel", ["grade": String(grade)]),
+                    subtitle: difficultySubtitle(grade, language: language),
                     entries: entries
                 )
             }
 
         case .key:
-            let buckets: [(key: String, match: (Int) -> Bool, title: String, subtitle: String)] = [
-                (
-                    key: "natural",
-                    match: { $0 == 0 },
-                    title: isEnglish ? "Natural (C Major / A Minor)" : "无升降号 (C 大调 / a 小调)",
-                    subtitle: isEnglish ? "White-key home tonality for easy reading" : "纯白键主调，容易上手读谱"
-                ),
-                (
-                    key: "sharp",
-                    match: { $0 > 0 },
-                    title: isEnglish ? "Sharp Keys (♯)" : "升号调 (♯)",
-                    subtitle: isEnglish ? "Bright sharp tonalities" : "明亮清澈的升号调"
-                ),
-                (
-                    key: "flat",
-                    match: { $0 < 0 },
-                    title: isEnglish ? "Flat Keys (♭)" : "降号调 (♭)",
-                    subtitle: isEnglish ? "Warm flat tonalities" : "柔和抒情的降号调"
-                ),
+            let buckets: [(key: String, match: (Int) -> Bool)] = [
+                ("natural", { $0 == 0 }), ("sharp", { $0 > 0 }), ("flat", { $0 < 0 })
             ]
             return buckets.compactMap { bucket in
                 let matched = sortedItems.filter { bucket.match($0.keySignature.sharps) }
                 guard !matched.isEmpty else { return nil }
                 return HomeSectionGroup(
                     id: "key-\(bucket.key)",
-                    title: bucket.title,
-                    subtitle: bucket.subtitle,
+                    title: language.text("catalog.keyGroup.\(bucket.key).title"),
+                    subtitle: language.text("catalog.keyGroup.\(bucket.key).subtitle"),
                     entries: matched
                 )
             }
 
         case .artist:
-            var map: [String: [SongCatalogEntry]] = [:]
-            for item in sortedItems {
-                let name = item.displayComposer(isEnglish: isEnglish)
-                map[name, default: []].append(item)
-            }
-            return map.keys
-                .sorted { lhs, rhs in
-                    let lItems = map[lhs] ?? []
-                    let rItems = map[rhs] ?? []
-                    if lItems.count != rItems.count { return lItems.count > rItems.count }
-                    let lMaxPop = lItems.map { $0.popularityScore ?? 50 }.max() ?? 0
-                    let rMaxPop = rItems.map { $0.popularityScore ?? 50 }.max() ?? 0
-                    if lMaxPop != rMaxPop { return lMaxPop > rMaxPop }
-                    return lhs.localizedCaseInsensitiveCompare(rhs) == .orderedAscending
-                }
-                .map { name in
-                    HomeSectionGroup(
-                        id: "artist-\(name)",
-                        title: name,
-                        subtitle: nil,
-                        entries: map[name] ?? []
-                    )
-                }
-        }
-    }
-
-    static func categoryTitle(_ category: SongCategory, isEnglish: Bool) -> String {
-        switch category {
-        case .beginner: return isEnglish ? "Beginner" : "启蒙音乐"
-        case .etude: return isEnglish ? "Etudes" : "练习曲"
-        case .classical: return isEnglish ? "Classical" : "古典音乐"
-        case .modern: return isEnglish ? "Modern Piano" : "现代钢琴"
-        case .ost: return isEnglish ? "Soundtracks" : "影视原声"
-        case .pop: return isEnglish ? "Pop" : "流行音乐"
-        }
-    }
-
-    static func categorySubtitle(_ category: SongCategory, isEnglish: Bool) -> String {
-        switch category {
-        case .beginner: return isEnglish ? "Simple melodies for learning keys and basic coordination" : "旋律简单好听，适合入门认键与双手配合"
-        case .etude: return isEnglish ? "Beyer, Czerny, Burgmüller, Hanon & Clementi exercises" : "拜厄、车尔尼、布格缪勒、哈农与克莱门蒂经典练习"
-        case .classical: return isEnglish ? "Baroque, Classical, Romantic & Impressionist repertoire" : "巴洛克、古典、浪漫与印象派经典钢琴曲"
-        case .modern: return isEnglish ? "Contemporary solo piano, new age & instrumental favorites" : "当代独奏钢琴、新世纪与轻音乐精选"
-        case .ost: return isEnglish ? "Film, TV, anime & game soundtracks" : "电影、电视剧、动漫与游戏配乐"
-        case .pop: return isEnglish ? "Curated Mandarin & international pop piano songs" : "精选华语与国际流行钢琴改编"
-        }
-    }
-
-    static func difficultySubtitle(_ grade: Int, isEnglish: Bool) -> String {
-        if isEnglish {
-            switch grade {
-            case 1...2: return "Starter · Hand position & simple rhythm"
-            case 3...5: return "Early Intermediate · Coordination & phrasing"
-            case 6...8: return "Upper Intermediate · Expressive repertoire"
-            default: return "Concert Level · Virtuoso technique"
-            }
-        } else {
-            switch grade {
-            case 1...2: return "启蒙阶段 · 基础手型与节奏"
-            case 3...5: return "初中级 · 双手配合与分句"
-            case 6...8: return "中高级 · 表现力与完整曲式"
-            default: return "演奏级 · 高难度音乐会技巧"
+            return composerFacets(for: sortedItems, language: language).map { facet in
+                HomeSectionGroup(id: "artist-\(facet.key)", title: facet.displayName, subtitle: nil,
+                                 entries: sortedItems.filter { facet.songIDs.contains($0.id) })
             }
         }
     }
+
+    static func categoryTitle(_ category: SongCategory, language: AppLanguage) -> String {
+        language.text("catalog.categoryTitle.\(category.rawValue)")
+    }
+
+    static func categorySubtitle(_ category: SongCategory, language: AppLanguage) -> String {
+        language.text("catalog.categorySubtitle.\(category.rawValue)")
+    }
+
+    static func difficultySubtitle(_ grade: Int, language: AppLanguage) -> String {
+        language.text("catalog.gradeDescription.\(max(1, min(10, grade)))")
+    }
+
 }
 
 final class PlaybackProgressTracker {

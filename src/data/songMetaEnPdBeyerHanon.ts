@@ -3,7 +3,7 @@ import type { SongEnglishSourceMap } from './songMetaEnTypes';
 export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   "etude-beyer-101-1": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Single-hand key touch and counting"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 1",
@@ -12,7 +12,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-2": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Single-hand key touch and counting"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 2",
@@ -21,7 +21,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-3": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Single-hand key touch and counting"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 3",
@@ -30,7 +30,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-4": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Single-hand key touch and counting"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 4",
@@ -39,7 +39,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-5": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Single-hand key touch and counting"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 5",
@@ -48,7 +48,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-6": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Single-hand key touch and counting"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 6",
@@ -57,7 +57,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-7": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Single-hand key touch and counting"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 7",
@@ -66,7 +66,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-32": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 32",
@@ -75,7 +75,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-33": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 33",
@@ -84,7 +84,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-34": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 34",
@@ -93,7 +93,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-35": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 35",
@@ -102,7 +102,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-36": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 36",
@@ -111,7 +111,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-37": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 37",
@@ -120,7 +120,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-38": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 38",
@@ -129,7 +129,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-39": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 39",
@@ -138,7 +138,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-40": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 40",
@@ -147,7 +147,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-41": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 41",
@@ -156,7 +156,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-46": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 46",
@@ -165,7 +165,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-83": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 83",
@@ -174,7 +174,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-84": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 84",
@@ -183,7 +183,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-87": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 87",
@@ -192,7 +192,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-89": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 89",
@@ -201,7 +201,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-93": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 93",
@@ -210,7 +210,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-94": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 94",
@@ -219,7 +219,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-97": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 97",
@@ -228,7 +228,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-99": {
     techniqueFocus: ["F Major (1\u266d) hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 99",
@@ -237,7 +237,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-103": {
     techniqueFocus: ["G Major (1\u266f) hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 103",
@@ -246,7 +246,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-beyer-101-105": {
     techniqueFocus: ["C Major hand position", "Steady rhythm and relaxed wrist", "Balanced two-hand coordination"],
-    eraOrStyle: "19th-Century Piano Method - Beyer",
+    eraOrStyle: "19th-Century Piano Method · Beyer",
     year: "1851",
     originalLang: "German",
     catalogOpus: "Op. 101, No. 105",
@@ -255,7 +255,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-hanon-39": {
     techniqueFocus: ["Major and Minor Scales (12 Major Keys)", "Even finger weight", "Relaxed wrist and steady tempo"],
-    eraOrStyle: "19th-Century Piano Technique - Hanon",
+    eraOrStyle: "19th-Century Piano Technique · Hanon",
     year: "1873",
     originalLang: "French",
     catalogOpus: "No. 39",
@@ -264,7 +264,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-hanon-40": {
     techniqueFocus: ["Chromatic Scales", "Even finger weight", "Relaxed wrist and steady tempo"],
-    eraOrStyle: "19th-Century Piano Technique - Hanon",
+    eraOrStyle: "19th-Century Piano Technique · Hanon",
     year: "1873",
     originalLang: "French",
     catalogOpus: "No. 40",
@@ -273,7 +273,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-hanon-41": {
     techniqueFocus: ["Arpeggios on the Triads (12 Major Keys)", "Even finger weight", "Relaxed wrist and steady tempo"],
-    eraOrStyle: "19th-Century Piano Technique - Hanon",
+    eraOrStyle: "19th-Century Piano Technique · Hanon",
     year: "1873",
     originalLang: "French",
     catalogOpus: "No. 41",
@@ -282,7 +282,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-hanon-42": {
     techniqueFocus: ["Arpeggios on the Diminished Seventh", "Even finger weight", "Relaxed wrist and steady tempo"],
-    eraOrStyle: "19th-Century Piano Technique - Hanon",
+    eraOrStyle: "19th-Century Piano Technique · Hanon",
     year: "1873",
     originalLang: "French",
     catalogOpus: "No. 42",
@@ -291,7 +291,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-hanon-43": {
     techniqueFocus: ["Arpeggios on the Dominant Seventh", "Even finger weight", "Relaxed wrist and steady tempo"],
-    eraOrStyle: "19th-Century Piano Technique - Hanon",
+    eraOrStyle: "19th-Century Piano Technique · Hanon",
     year: "1873",
     originalLang: "French",
     catalogOpus: "No. 43",
@@ -300,7 +300,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-hanon-44": {
     techniqueFocus: ["Repeated Notes in Groups of Three", "Even finger weight", "Relaxed wrist and steady tempo"],
-    eraOrStyle: "19th-Century Piano Technique - Hanon",
+    eraOrStyle: "19th-Century Piano Technique · Hanon",
     year: "1873",
     originalLang: "French",
     catalogOpus: "No. 44",
@@ -309,7 +309,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-hanon-45": {
     techniqueFocus: ["Repeated Notes in Pairs", "Even finger weight", "Relaxed wrist and steady tempo"],
-    eraOrStyle: "19th-Century Piano Technique - Hanon",
+    eraOrStyle: "19th-Century Piano Technique · Hanon",
     year: "1873",
     originalLang: "French",
     catalogOpus: "No. 45",
@@ -318,7 +318,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-hanon-46": {
     techniqueFocus: ["The Trill (Opening 6 Bars)", "Even finger weight", "Relaxed wrist and steady tempo"],
-    eraOrStyle: "19th-Century Piano Technique - Hanon",
+    eraOrStyle: "19th-Century Piano Technique · Hanon",
     year: "1873",
     originalLang: "French",
     catalogOpus: "No. 46",
@@ -327,7 +327,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-hanon-47": {
     techniqueFocus: ["Repeated Notes in Groups of Four", "Even finger weight", "Relaxed wrist and steady tempo"],
-    eraOrStyle: "19th-Century Piano Technique - Hanon",
+    eraOrStyle: "19th-Century Piano Technique · Hanon",
     year: "1873",
     originalLang: "French",
     catalogOpus: "No. 47",
@@ -336,7 +336,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-hanon-50": {
     techniqueFocus: ["Scales in Legato Thirds", "Even finger weight", "Relaxed wrist and steady tempo"],
-    eraOrStyle: "19th-Century Piano Technique - Hanon",
+    eraOrStyle: "19th-Century Piano Technique · Hanon",
     year: "1873",
     originalLang: "French",
     catalogOpus: "No. 50",
@@ -345,7 +345,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-hanon-51": {
     techniqueFocus: ["Preparatory Exercise for Octaves", "Even finger weight", "Relaxed wrist and steady tempo"],
-    eraOrStyle: "19th-Century Piano Technique - Hanon",
+    eraOrStyle: "19th-Century Piano Technique · Hanon",
     year: "1873",
     originalLang: "French",
     catalogOpus: "No. 51",
@@ -354,7 +354,7 @@ export const SONG_META_EN_PD_BEYER_HANON: SongEnglishSourceMap = {
   },
   "etude-hanon-53": {
     techniqueFocus: ["Scales in Octaves (C Major & A Minor)", "Even finger weight", "Relaxed wrist and steady tempo"],
-    eraOrStyle: "19th-Century Piano Technique - Hanon",
+    eraOrStyle: "19th-Century Piano Technique · Hanon",
     year: "1873",
     originalLang: "French",
     catalogOpus: "No. 53",

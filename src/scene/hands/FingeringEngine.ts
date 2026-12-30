@@ -772,6 +772,65 @@ export function planTransfers(poses: HandPose[], sign: number, song: PlanSongLik
   }
 }
 
+/** Release a settled grip only when one continuous pedal can carry every written tail. */
+function relaxPedalledHolds(poses: HandPose[], song: PlanSongLike): void {
+  if (!song.pedalEvents?.length) return;
+  const beatsPerSec = safeBpm(song.bpm) / 60;
+  for (let i = 0; i < poses.length; i++) {
+    const pose = poses[i], next = poses[i + 1];
+    const notes = pose.notes;
+    // A held voice in the next grip still anchors that hand. Never release and
+    // resurrect it, or cut a roll before all its notes have arrived.
+    if (!notes.some(n => Math.abs(n.startBeat - pose.beat) < BEAT_EPS) ||
+        next?.notes.some(n => findContactIdx(notes, n.id) >= 0)) continue;
+    const lastAttack = Math.max(...notes.map(n => n.startBeat));
+    const writtenEnd = Math.max(...notes.map(n => n.startBeat + n.durationBeats));
+    const firstRelease = Math.min(...notes.map(n => n.release));
+    const span = notes[notes.length - 1].midi - notes[0].midi;
+    const leap = next ? Math.abs(next.x - pose.x) * INV_WHITE_KEY_PITCH : 0;
+    const wide = span >= 9;
+    const moving = leap >= 4;
+    // Nearby single-note legato keeps its tactile connection, even at slow tempi.
+    if (next && notes.length === 1 && next.notes.length === 1 && !moving &&
+        (notes[0].midi > 53 || Math.abs(next.notes[0].midi - notes[0].midi) <= 4) &&
+        (next.beat - writtenEnd) / beatsPerSec < 0.65) continue;
+    const availableEnd = Math.min(firstRelease, next?.beat ?? Infinity);
+    if ((availableEnd - lastAttack) / beatsPerSec < (moving ? 0.7 : wide ? 0.85 : 1.2)) continue;
+    const velocity = Math.max(...notes.map(n => clampNumber(n.velocity, 0, 1)));
+    // Seconds preserve an audible-looking, weighted landing across tempo changes.
+    // Wide strained grips (9th/10th/octave+ chords) release tension promptly once
+    // the sustain pedal catches them, while narrow lyrical holds stay calm.
+    const dwellSec = moving
+      ? clampNumber(0.32 + 0.14 * velocity + 0.12 / beatsPerSec, 0.38, 0.6)
+      : wide
+        ? clampNumber(0.36 + 0.14 * velocity + 0.10 / beatsPerSec, 0.44, 0.58)
+        : clampNumber(0.66 + 0.16 * velocity + 0.16 / beatsPerSec, 0.78, 0.96);
+    const naturalRelease = Math.max(pose.beat, lastAttack + dwellSec * beatsPerSec);
+    // Standard per-measure pedal changes lift 0.04–0.16 beats right before the next chord
+    // to clear old harmony cleanly; accept that barline breath when the next chord arrives
+    // at writtenEnd, while strictly rejecting mid-note lifts (A1) and uncovered final tails.
+    const barlineClearance = Math.min(0.16, 0.12 * beatsPerSec);
+    const tailThreshold =
+      next !== undefined && next.beat <= writtenEnd + BEAT_EPS
+        ? writtenEnd - barlineClearance
+        : writtenEnd;
+    const pedal = song.pedalEvents.find(p => {
+      if (p.endBeat < tailThreshold - BEAT_EPS) return false;
+      const candidate = Math.max(naturalRelease, p.startBeat + 0.04 * beatsPerSec);
+      return candidate <= availableEnd - 0.18 * beatsPerSec &&
+        candidate <= p.endBeat - 0.06 * beatsPerSec;
+    });
+    if (!pedal) continue;
+    const release = Math.max(naturalRelease, pedal.startBeat + 0.04 * beatsPerSec);
+    const freeSec = next ? (next.beat - release) / beatsPerSec : Infinity;
+    const minFreeSec = moving ? clampNumber(0.24 + leap * 0.025, 0.34, 0.6) : (wide ? 0.56 : 0.65);
+    if (freeSec < minFreeSec) continue;
+    for (const n of notes) n.release = Math.min(n.release, release);
+    pose.pedalRelaxed = true;
+    if (next && moving) pose.travel = Math.max(pose.travel, (pose.clearBy ?? next.beat) - release);
+  }
+}
+
 function computePoseBlackShiftScalar(notes: readonly Contact[], fingers: readonly FingerNumber[]): number {
   let anyBlack = false;
   let thumbBlack = false;
@@ -2717,6 +2776,8 @@ export class FingeringEngine {
         evalWindows = nextWindows;
       }
     }
+    relaxPedalledHolds(leftPoses, song);
+    relaxPedalledHolds(rightPoses, song);
     return { leftPoses, rightPoses, displaySong: finalizeDisplaySongNotes(song, leftPoses, rightPoses) };
   }
 }

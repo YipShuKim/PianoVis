@@ -65,7 +65,7 @@ final class VisualRegressionAuditTests: XCTestCase {
         window.overrideUserInterfaceStyle = style
         let controller = UIHostingController(rootView: SheetMusicView(
             song: song, engine: engine, settings: VisualizerSettings(mode: .sheet),
-            isEnglish: false, onSeekBeat: { engine.seek(toBeat: $0) }
+            language: .simplifiedChinese, onSeekBeat: { engine.seek(toBeat: $0) }
         ))
         controller.overrideUserInterfaceStyle = style
         if #available(iOS 16.4, *) { controller.safeAreaRegions = [] }
@@ -111,7 +111,7 @@ final class VisualRegressionAuditTests: XCTestCase {
             if previous != nil {
                 engine.seek(toBeat: beat)
                 controller.rootView = SheetMusicView(song: song, engine: engine, settings: VisualizerSettings(mode: .sheet),
-                                                     isEnglish: false, onSeekBeat: { engine.seek(toBeat: $0) })
+                                                     language: .simplifiedChinese, onSeekBeat: { engine.seek(toBeat: $0) })
                 root.setNeedsLayout()
                 root.layoutIfNeeded()
                 RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))

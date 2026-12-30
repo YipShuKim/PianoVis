@@ -874,7 +874,7 @@ export const CATALOG_EXPAND_2026_W2: SongCatalogEntry[] = [
   {
     id: "mod-maksim-budapest-cafe",
     titleZh: "布达佩斯咖啡馆",
-    titleEn: "Budapest Cafe",
+    titleEn: "Budapest Café",
     composer: "马克西姆 Maksim Mrvica",
     category: 'modern',
     difficulty: 7,
@@ -2585,7 +2585,7 @@ export const CATALOG_EXPAND_2026_W2: SongCatalogEntry[] = [
   {
     id: "pop-famous-jay-bencaogangmu",
     titleZh: "本草纲目",
-    titleEn: "Chinese Herbal Manual",
+    titleEn: "Ben Cao Gang Mu (A Herbalist's Manual)",
     composer: "周杰伦 Jay Chou",
     category: 'pop',
     difficulty: 5,
@@ -2606,7 +2606,7 @@ export const CATALOG_EXPAND_2026_W2: SongCatalogEntry[] = [
     pickupBeats: 0,
     totalBeats: 216.0,
     noteCount: 912,
-    description: "《本草纲目》（Chinese Herbal Manual）是 周杰伦 Jay Chou 于 2006 年推出的华语流行歌曲。",
+    description: "《本草纲目》（Ben Cao Gang Mu）是 周杰伦 Jay Chou 于 2006 年推出的华语流行歌曲。",
     techniqueFocus: ["流行切分律动掌握", "右手主旋律突出", "副歌和弦与低音衔接"],
     accentColor: "#c084fc",
     scoreUrl: '/scores/pop-famous-jay-bencaogangmu.json'
@@ -3484,7 +3484,7 @@ export const CATALOG_EXPAND_2026_W2: SongCatalogEntry[] = [
   {
     id: "pop-famous-xue-weibeideqingchun",
     titleZh: "违背的青春",
-    titleEn: "Disobedient Youth",
+    titleEn: "Forsaken Youth",
     composer: "薛之谦",
     category: 'pop',
     difficulty: 5,

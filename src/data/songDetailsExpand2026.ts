@@ -4,6 +4,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-maksim-hanas-eyes": {
     names: {
       original: "Hana's Eyes",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2003",
@@ -17,6 +18,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-maksim-cubana": {
     names: {
       original: "Cubana",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2003",
@@ -30,6 +32,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-maksim-chinese-rhapsody": {
     names: {
       original: "Chinese Rhapsody",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2018",
@@ -43,6 +46,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-sg-passacaglia": {
     names: {
       original: "Passacaglia (Secret Garden)",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1995",
@@ -56,6 +60,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-yiruma-when-the-love-falls": {
     names: {
       original: "When the Love Falls",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2001",
@@ -69,6 +74,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-yiruma-indigo": {
     names: {
       original: "Indigo",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2012",
@@ -82,6 +88,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-yiruma-spring-time": {
     names: {
       original: "Spring Time",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2003",
@@ -95,6 +102,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-yiruma-do-you": {
     names: {
       original: "Do You?",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2003",
@@ -108,6 +116,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-yiruma-love-hurts": {
     names: {
       original: "Love Hurts",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2005",
@@ -121,6 +130,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-yiruma-reminiscent": {
     names: {
       original: "Reminiscent",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2011",
@@ -134,6 +144,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-bandari-snowdreams": {
     names: {
       original: "Snowdreams",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1998",
@@ -147,6 +158,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-bandari-childhood-memory": {
     names: {
       original: "Childhood Memory",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1998",
@@ -160,6 +172,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-bandari-moonglow": {
     names: {
       original: "Moonglow",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2002",
@@ -173,6 +186,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-bandari-morning": {
     names: {
       original: "Morning (Bandari)",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2000",
@@ -186,6 +200,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-bandari-spring-water": {
     names: {
       original: "Spring-Water",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1999",
@@ -199,6 +214,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-bandari-neptune": {
     names: {
       original: "Neptune",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1999",
@@ -212,6 +228,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-okawari-midnight-train": {
     names: {
       original: "Midnight Train",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2018",
@@ -225,6 +242,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-okawari-engage-ring": {
     names: {
       original: "Engage Ring",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2011",
@@ -238,6 +256,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-yanni-nightingale": {
     names: {
       original: "Nightingale",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1997",
@@ -251,6 +270,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-kern-through-the-arbor": {
     names: {
       original: "Through the Arbor",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1996",
@@ -264,6 +284,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-kern-sundial-dreams": {
     names: {
       original: "Sundial Dreams",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1996",
@@ -277,6 +298,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-kern-enchanted-garden": {
     names: {
       original: "The Enchanted Garden",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1996",
@@ -290,6 +312,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-crain-song-for-sienna": {
     names: {
       original: "Song for Sienna",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2006",
@@ -303,6 +326,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-winston-longing-love": {
     names: {
       original: "Longing / Love",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1980",
@@ -316,6 +340,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-pianoboy-truth": {
     names: {
       original: "The Truth That You Leave",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2009",
@@ -329,6 +354,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-pianoboy-alone-on-the-way": {
     names: {
       original: "Alone On The Way",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2009",
@@ -342,6 +368,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-pianoboy-annabelle": {
     names: {
       original: "Annabelle",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2009",
@@ -355,6 +382,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-pianoboy-day-105": {
     names: {
       original: "第105天",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2009",
@@ -368,6 +396,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-pianoboy-quiet-afternoon": {
     names: {
       original: "安静的午后",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2009",
@@ -381,6 +410,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-ryoko-refrain": {
     names: {
       original: "Refrain",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2010",
@@ -394,6 +424,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-arnalds-near-light": {
     names: {
       original: "Near Light",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2011",
@@ -407,6 +438,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-richter-the-twins": {
     names: {
       original: "The Twins",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2004",
@@ -420,6 +452,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-pianoguys-waterfall": {
     names: {
       original: "Waterfall",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2007",
@@ -433,6 +466,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-kitaro-silk-road": {
     names: {
       original: "Silk Road",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1980",
@@ -445,7 +479,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-zimmer-day-one": {
     names: {
-      original: "Day One (Interstellar)",
+      original: "Day One",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2014",
@@ -458,7 +493,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-zimmer-chevaliers": {
     names: {
-      original: "Chevaliers de Sangreal (The Da Vinci Code)",
+      original: "Chevaliers de Sangreal",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2006",
@@ -471,7 +507,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-zimmer-tennessee": {
     names: {
-      original: "Tennessee (Pearl Harbor)",
+      original: "Tennessee",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2001",
@@ -484,7 +521,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-zimmer-oogway-ascends": {
     names: {
-      original: "Oogway Ascends (Kung Fu Panda)",
+      original: "Oogway Ascends",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2008",
@@ -497,7 +535,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-zimmer-man-of-steel": {
     names: {
-      original: "Man of Steel Theme",
+      original: "What Are You Going to Do When You Are Not Saving the World?",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2013",
@@ -511,6 +550,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "ost-oscar-beauty-and-the-beast": {
     names: {
       original: "Beauty and the Beast",
+      originalLang: "英语",
       popular: []
     },
     year: "1991",
@@ -523,7 +563,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-oscar-a-whole-new-world": {
     names: {
-      original: "A Whole New World (Aladdin)",
+      original: "A Whole New World",
+      originalLang: "英语",
       popular: []
     },
     year: "1992",
@@ -536,7 +577,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-oscar-braveheart": {
     names: {
-      original: "Braveheart Theme",
+      original: "Braveheart (Main Title)",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1995",
@@ -549,7 +591,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-oscar-life-is-beautiful": {
     names: {
-      original: "La Vita è Bella",
+      original: "La vita è bella",
+      originalLang: "意大利语",
       popular: []
     },
     year: "1997",
@@ -563,6 +606,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "ost-oscar-shakespeare-in-love": {
     names: {
       original: "The Beginning of the Partnership",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1998",
@@ -575,7 +619,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-oscar-into-the-west": {
     names: {
-      original: "Into the West (The Return of the King)",
+      original: "Into the West",
+      originalLang: "英语",
       popular: []
     },
     year: "2003",
@@ -588,7 +633,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-film-les-choristes": {
     names: {
-      original: "Vois sur ton chemin (Les Choristes)",
+      original: "Vois sur ton chemin",
+      originalLang: "法语",
       popular: []
     },
     year: "2004",
@@ -601,7 +647,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-oscar-falling-slowly": {
     names: {
-      original: "Falling Slowly (Once)",
+      original: "Falling Slowly",
+      originalLang: "英语",
       popular: []
     },
     year: "2007",
@@ -614,7 +661,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-oscar-jai-ho": {
     names: {
-      original: "Jai Ho (Slumdog Millionaire)",
+      original: "Jai Ho",
+      originalLang: "印地语 / 英语",
       popular: []
     },
     year: "2008",
@@ -628,6 +676,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "ost-oscar-writings-on-the-wall": {
     names: {
       original: "Writing's on the Wall",
+      originalLang: "英语",
       popular: []
     },
     year: "2015",
@@ -640,7 +689,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-oscar-black-panther": {
     names: {
-      original: "All the Stars (Black Panther)",
+      original: "All the Stars",
+      originalLang: "英语",
       popular: []
     },
     year: "2018",
@@ -654,6 +704,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "ost-oscar-no-time-to-die": {
     names: {
       original: "No Time to Die",
+      originalLang: "英语",
       popular: []
     },
     year: "2020",
@@ -666,7 +717,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-oscar-oppenheimer-music": {
     names: {
-      original: "Can You Hear the Music (Oppenheimer)",
+      original: "Can You Hear the Music",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2023",
@@ -679,7 +731,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-film-glasgow-love-theme": {
     names: {
-      original: "Glasgow Love Theme (Love Actually)",
+      original: "Glasgow Love Theme",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2003",
@@ -692,7 +745,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-film-into-the-unknown": {
     names: {
-      original: "Into the Unknown (Frozen II)",
+      original: "Into the Unknown",
+      originalLang: "英语",
       popular: []
     },
     year: "2019",
@@ -705,7 +759,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-oscar-soul-chinese": {
     names: {
-      original: "最向往的地方（心灵奇旅）",
+      original: "最向往的地方",
+      originalLang: "汉语",
       popular: []
     },
     year: "2020",
@@ -719,6 +774,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-zhoushen-guangliang": {
     names: {
       original: "光亮",
+      originalLang: "汉语",
       popular: []
     },
     year: "2021",
@@ -732,6 +788,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-zhoushen-yuanqi": {
     names: {
       original: "缘起",
+      originalLang: "汉语",
       popular: []
     },
     year: "2019",
@@ -745,6 +802,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-zhoushen-jing": {
     names: {
       original: "化身孤岛的鲸",
+      originalLang: "汉语",
       popular: []
     },
     year: "2020",
@@ -758,6 +816,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-zhoushen-ruomeng": {
     names: {
       original: "若梦",
+      originalLang: "汉语",
       popular: []
     },
     year: "2021",
@@ -771,6 +830,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-zhoushen-meixiang": {
     names: {
       original: "梅香如故",
+      originalLang: "汉语",
       popular: []
     },
     year: "2018",
@@ -784,6 +844,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-zhoushen-lanse": {
     names: {
       original: "蓝色降落伞",
+      originalLang: "汉语",
       popular: []
     },
     year: "2017",
@@ -797,6 +858,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-mao-pingfan": {
     names: {
       original: "平凡的一天",
+      originalLang: "汉语",
       popular: []
     },
     year: "2018",
@@ -810,6 +872,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-mao-guxiangyou": {
     names: {
       original: "故乡游",
+      originalLang: "汉语",
       popular: []
     },
     year: "2018",
@@ -823,6 +886,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-gem-juhao": {
     names: {
       original: "句号",
+      originalLang: "汉语",
       popular: []
     },
     year: "2019",
@@ -836,6 +900,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-gem-xihuanni": {
     names: {
       original: "喜欢你（邓紫棋版）",
+      originalLang: "粤语",
       popular: []
     },
     year: "2014",
@@ -849,6 +914,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-gem-ainy": {
     names: {
       original: "A.I.N.Y.（爱你）",
+      originalLang: "汉语",
       popular: []
     },
     year: "2009",
@@ -862,6 +928,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-gem-wodemimi": {
     names: {
       original: "我的秘密",
+      originalLang: "汉语",
       popular: []
     },
     year: "2010",
@@ -875,6 +942,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-gem-shuigongzhu": {
     names: {
       original: "睡公主",
+      originalLang: "粤语",
       popular: []
     },
     year: "2008",
@@ -888,6 +956,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-gem-motian": {
     names: {
       original: "摩天动物园",
+      originalLang: "汉语",
       popular: []
     },
     year: "2019",
@@ -901,6 +970,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-leehom-luoyeguigen": {
     names: {
       original: "落叶归根",
+      originalLang: "汉语",
       popular: []
     },
     year: "2007",
@@ -914,6 +984,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-leehom-xintiao": {
     names: {
       original: "心跳",
+      originalLang: "汉语",
       popular: []
     },
     year: "2008",
@@ -927,6 +998,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-leehom-huatiancuo": {
     names: {
       original: "花田错",
+      originalLang: "汉语",
       popular: []
     },
     year: "2005",
@@ -940,6 +1012,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-zhangjie-tianxia": {
     names: {
       original: "天下",
+      originalLang: "汉语",
       popular: []
     },
     year: "2008",
@@ -953,6 +1026,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-zhangjie-tabudong": {
     names: {
       original: "他不懂",
+      originalLang: "汉语",
       popular: []
     },
     year: "2013",
@@ -966,6 +1040,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-zhangjie-yangwang": {
     names: {
       original: "仰望星空",
+      originalLang: "汉语",
       popular: []
     },
     year: "2008",
@@ -979,6 +1054,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-mayday-houlai": {
     names: {
       original: "后来的我们",
+      originalLang: "汉语",
       popular: []
     },
     year: "2016",
@@ -992,6 +1068,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-mayday-ganbei": {
     names: {
       original: "干杯",
+      originalLang: "汉语",
       popular: []
     },
     year: "2011",
@@ -1005,6 +1082,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-mayday-meiguishaonian": {
     names: {
       original: "玫瑰少年",
+      originalLang: "汉语",
       popular: []
     },
     year: "2019",
@@ -1018,6 +1096,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-lironghao-laojie": {
     names: {
       original: "老街",
+      originalLang: "汉语",
       popular: []
     },
     year: "2013",
@@ -1031,6 +1110,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-lironghao-maque": {
     names: {
       original: "麻雀",
+      originalLang: "汉语",
       popular: []
     },
     year: "2019",
@@ -1044,6 +1124,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-lironghao-babamama": {
     names: {
       original: "爸爸妈妈",
+      originalLang: "汉语",
       popular: []
     },
     year: "2016",
@@ -1057,6 +1138,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-lironghao-buda": {
     names: {
       original: "不搭",
+      originalLang: "汉语",
       popular: []
     },
     year: "2014",
@@ -1070,6 +1152,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-xusong-qianbaidu": {
     names: {
       original: "千百度",
+      originalLang: "汉语",
       popular: []
     },
     year: "2011",
@@ -1083,6 +1166,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-xusong-chengfu": {
     names: {
       original: "城府",
+      originalLang: "汉语",
       popular: []
     },
     year: "2009",
@@ -1096,6 +1180,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-xusong-yasugongshang": {
     names: {
       original: "雅俗共赏",
+      originalLang: "汉语",
       popular: []
     },
     year: "2016",
@@ -1109,6 +1194,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-xue-tianwai": {
     names: {
       original: "天外来物",
+      originalLang: "汉语",
       popular: []
     },
     year: "2020",
@@ -1122,6 +1208,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-xue-aimei": {
     names: {
       original: "暧昧",
+      originalLang: "汉语",
       popular: []
     },
     year: "2017",
@@ -1135,6 +1222,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-xue-dongwushijie": {
     names: {
       original: "动物世界",
+      originalLang: "汉语",
       popular: []
     },
     year: "2017",
@@ -1148,6 +1236,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-xue-wohaoxiang": {
     names: {
       original: "我好像在哪见过你",
+      originalLang: "汉语",
       popular: []
     },
     year: "2016",
@@ -1161,6 +1250,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-jay-yedediqizhang": {
     names: {
       original: "夜的第七章",
+      originalLang: "汉语",
       popular: []
     },
     year: "2006",
@@ -1174,6 +1264,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-jay-fanfangxiang": {
     names: {
       original: "反方向的钟",
+      originalLang: "汉语",
       popular: []
     },
     year: "2000",
@@ -1187,6 +1278,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-jay-huidaoguoqu": {
     names: {
       original: "回到过去",
+      originalLang: "汉语",
       popular: []
     },
     year: "2002",
@@ -1200,6 +1292,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-jay-shouxie": {
     names: {
       original: "手写的从前",
+      originalLang: "汉语",
       popular: []
     },
     year: "2014",
@@ -1213,6 +1306,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-jj-jianggushi": {
     names: {
       original: "将故事写成我们",
+      originalLang: "汉语",
       popular: []
     },
     year: "2019",
@@ -1226,6 +1320,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-jj-weidademiaoxiao": {
     names: {
       original: "伟大的渺小",
+      originalLang: "汉语",
       popular: []
     },
     year: "2017",
@@ -1239,6 +1334,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-jj-yinnierzai": {
     names: {
       original: "因你而在",
+      originalLang: "汉语",
       popular: []
     },
     year: "2013",
@@ -1252,6 +1348,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-famous-jj-xinqiang": {
     names: {
       original: "心墙",
+      originalLang: "汉语",
       popular: []
     },
     year: "2009",
@@ -1265,6 +1362,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-eason-siji": {
     names: {
       original: "四季",
+      originalLang: "粤语",
       popular: []
     },
     year: "2016",
@@ -1278,6 +1376,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-eason-pifeng": {
     names: {
       original: "披风",
+      originalLang: "汉语",
       popular: []
     },
     year: "2017",
@@ -1291,6 +1390,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-eason-baby-song": {
     names: {
       original: "Baby Song",
+      originalLang: "汉语",
       popular: []
     },
     year: "2011",
@@ -1304,6 +1404,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "pop-eason-putao": {
     names: {
       original: "葡萄成熟时",
+      originalLang: "粤语",
       popular: []
     },
     year: "2005",
@@ -1316,7 +1417,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "cls-elgar-pomp": {
     names: {
-      original: "Pomp and Circumstance March",
+      original: "Pomp and Circumstance March No. 1, Op. 39",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1901",
@@ -1329,7 +1431,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "cls-bizet-toreador": {
     names: {
-      original: "Toreador Song (Carmen)",
+      original: "Carmen: Votre toast, je peux vous le rendre (Chanson du toréador)",
+      originalLang: "法语",
       popular: []
     },
     year: "1875",
@@ -1342,7 +1445,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "cls-teike-old-comrades": {
     names: {
-      original: "Old Comrades March",
+      original: "Alte Kameraden",
+      originalLang: "德语",
       popular: []
     },
     year: "1889",
@@ -1355,7 +1459,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "cls-jfwagner-double-eagle": {
     names: {
-      original: "Under the Double Eagle",
+      original: "Unter dem Doppeladler, Op. 159",
+      originalLang: "德语",
       popular: []
     },
     year: "1893",
@@ -1369,6 +1474,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "cls-british-grenadiers": {
     names: {
       original: "The British Grenadiers",
+      originalLang: "英语",
       popular: []
     },
     year: "",
@@ -1381,7 +1487,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "cls-marquina-espana-cani": {
     names: {
-      original: "España Cañí",
+      original: "España cañí",
+      originalLang: "西班牙语",
       popular: []
     },
     year: "1923",
@@ -1394,7 +1501,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "cls-offenbach-can-can": {
     names: {
-      original: "Can-Can (Orpheus in the Underworld)",
+      original: "Orphée aux Enfers: Galop infernal",
+      originalLang: "法语",
       popular: []
     },
     year: "1858",
@@ -1407,7 +1515,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "cls-rossini-william-tell": {
     names: {
-      original: "William Tell Overture",
+      original: "Guillaume Tell: Ouverture",
+      originalLang: "法语",
       popular: []
     },
     year: "1829",
@@ -1420,7 +1529,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "cls-gra-esp2": {
     names: {
-      original: "Spanish Dance No. 2 (Oriental)",
+      original: "Danzas españolas, Op. 37 n° 2: Oriental",
+      originalLang: "西班牙语",
       popular: []
     },
     year: "1890",
@@ -1434,6 +1544,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-gershwin-rhapsody-in-blue": {
     names: {
       original: "Rhapsody in Blue",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1924",
@@ -1446,7 +1557,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "mod-rach-paganini-var18": {
     names: {
-      original: "Rhapsody on a Theme of Paganini, Var. 18",
+      original: "Рапсодия на тему Паганини, соч. 43: Вариация XVIII",
+      originalLang: "俄语",
       popular: []
     },
     year: "1934",
@@ -1459,7 +1571,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-red-alert-soviet-march": {
     names: {
-      original: "Soviet March (Red Alert 3)",
+      original: "Soviet March",
+      originalLang: "俄语",
       popular: []
     },
     year: "2008",
@@ -1473,6 +1586,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-piazzolla-libertango": {
     names: {
       original: "Libertango",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1974",
@@ -1486,6 +1600,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-ravel-bolero": {
     names: {
       original: "Boléro",
+      originalLang: "法语",
       popular: []
     },
     year: "1928",
@@ -1499,6 +1614,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-beethoven-virus": {
     names: {
       original: "Beethoven Virus",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2001",
@@ -1512,6 +1628,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "ost-tsfh-heart-of-courage": {
     names: {
       original: "Heart of Courage",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2006",
@@ -1525,6 +1642,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-forest-rhapsody": {
     names: {
       original: "森林狂想曲",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1999",
@@ -1538,6 +1656,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-bond-victory": {
     names: {
       original: "Victory (Bond)",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2000",
@@ -1551,6 +1670,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-yiruma-love-me": {
     names: {
       original: "Love Me",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2001",
@@ -1563,7 +1683,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-star-wars-imperial-march": {
     names: {
-      original: "The Imperial March (Star Wars)",
+      original: "The Imperial March",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1980",
@@ -1576,7 +1697,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-oscar-titanic-portrait": {
     names: {
-      original: "The Portrait (Titanic)",
+      original: "The Portrait",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "1997",
@@ -1589,7 +1711,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-zimmer-interstellar-first-step": {
     names: {
-      original: "First Step (Interstellar)",
+      original: "First Step",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2014",
@@ -1602,7 +1725,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "ost-zimmer-inception-time": {
     names: {
-      original: "Time (Inception)",
+      original: "Time",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2010",
@@ -1616,6 +1740,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-yanni-with-an-orchid": {
     names: {
       original: "With an Orchid",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2000",
@@ -1628,7 +1753,8 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   },
   "cls-alb-se4": {
     names: {
-      original: "Cádiz (Suite española, Op. 47 No. 4)",
+      original: "Suite española, Op. 47 n° 4: Cádiz (Canción)",
+      originalLang: "西班牙语",
       popular: []
     },
     year: "1886",
@@ -1642,6 +1768,7 @@ export const EXPAND_2026_SONG_DETAILS: Record<string, SongDetailedMeta> = {
   "mod-maksim-new-world": {
     names: {
       original: "New World Concerto",
+      originalLang: "纯音乐",
       popular: []
     },
     year: "2005",

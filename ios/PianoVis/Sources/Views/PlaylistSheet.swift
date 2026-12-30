@@ -9,7 +9,7 @@ struct PlaylistSheet: View {
     @State private var searchQuery: String = ""
     @State private var detent: PresentationDetent = .medium
 
-    private var isEnglish: Bool { appVM.isEnglish }
+    private var language: AppLanguage { appVM.language }
     private var state: PlaylistState { appVM.playlistState }
 
     private struct IndexedTrack: Identifiable {
@@ -20,16 +20,11 @@ struct PlaylistSheet: View {
 
     private var filteredTracks: [IndexedTrack] {
         let all = state.orderedEntries.enumerated().map { IndexedTrack(originalIndex: $0.offset, entry: $0.element) }
-        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let trimmed = CatalogOrdering.normalizedSearchText(searchQuery.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !trimmed.isEmpty else { return all }
         let tokens = trimmed.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         return all.filter { item in
-            let haystack = [
-                item.entry.titleZh,
-                item.entry.titleEn,
-                item.entry.composer,
-                item.entry.composerEn ?? "",
-            ].joined(separator: " ").lowercased()
+            let haystack = CatalogOrdering.buildSearchHaystack(for: item.entry)
             return tokens.allSatisfy { haystack.contains($0) }
         }
     }
@@ -54,7 +49,7 @@ struct PlaylistSheet: View {
                 }
             }
             .onReceive(appVM.willSelectSong) { search.endEditing() }
-            .navigationTitle(isEnglish ? "Playlist" : "播放列表")
+            .navigationTitle(language.text("ui.controlBar.playlistToggle"))
             .navigationBarTitleDisplayMode(.inline)
             .background(TransparentNavigationBacking(barTintColor: UIColor(theme.gold)))
             .applyClearNavigationContainer()
@@ -62,7 +57,7 @@ struct PlaylistSheet: View {
             .applyNativeVerticalToolbarBehavior()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    DuoNativeToolbarIconButton(systemImage: "xmark", accessibilityLabel: isEnglish ? "Close" : "关闭") {
+                    DuoNativeToolbarIconButton(systemImage: "xmark", accessibilityLabel: language.text("ui.common.dismiss")) {
                         search.endEditing()
                         dismiss()
                     }
@@ -88,7 +83,7 @@ struct PlaylistSheet: View {
                 Image(systemName: "line.3.horizontal.decrease.circle")
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundColor(theme.gold)
-                Text((isEnglish ? "Source: " : "列表来源：") + state.source.formattedLabel(isEnglish: isEnglish))
+                Text((language.text("ui.playlist.sourcePrefix")) + state.source.formattedLabel(language: language))
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundColor(theme.textSecondary)
                     .lineLimit(1)
@@ -118,7 +113,7 @@ struct PlaylistSheet: View {
                             HStack(spacing: 4) {
                                 Image(systemName: mode.systemImage)
                                     .font(.system(size: 11, weight: .semibold))
-                                Text(mode.label(isEnglish: isEnglish))
+                                Text(mode.label(language: language))
                                     .font(.system(size: 11.5, weight: selected ? .bold : .medium))
                                     .lineLimit(1)
                             }
@@ -169,7 +164,7 @@ struct PlaylistSheet: View {
                             )
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(isEnglish ? "Reshuffle" : "重新洗牌")
+                    .accessibilityLabel(language.text("ui.playlist.reshuffle"))
                 }
             }
 
@@ -185,7 +180,7 @@ struct PlaylistSheet: View {
                     SongSearchField(
                         input: search,
                         query: $searchQuery,
-                        placeholder: isEnglish ? "Filter this playlist…" : "在当前列表中搜索曲名或作曲家…",
+                        placeholder: language.text("ui.playlist.searchPlaceholder"),
                         fontSize: 12.5
                     )
 
@@ -198,7 +193,7 @@ struct PlaylistSheet: View {
                                 .foregroundColor(theme.textMuted)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(isEnglish ? "Clear filter" : "清空搜索")
+                        .accessibilityLabel(language.text("ui.playlist.clearSearch"))
                     }
                 }
                 .padding(.horizontal, 10)
@@ -223,7 +218,7 @@ struct PlaylistSheet: View {
                     HStack(spacing: 4) {
                         Image(systemName: "scope")
                             .font(.system(size: 11.5, weight: .semibold))
-                        Text(isEnglish ? "Locate" : "定位当前")
+                        Text(language.text("ui.playlist.locateCurrent"))
                             .font(.system(size: 11.5, weight: .semibold))
                     }
                     .foregroundColor(theme.goldBright)
@@ -244,9 +239,7 @@ struct PlaylistSheet: View {
 
             if !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text(
-                    isEnglish
-                        ? "\(matchedCount) / \(state.totalCount) matched"
-                        : "匹配 \(matchedCount) / \(state.totalCount) 首"
+                    language.text("ui.playlist.filteredCount", ["shown": String(matchedCount), "total": String(state.totalCount)])
                 )
                 .font(.system(size: 11, weight: .medium))
                 .foregroundColor(theme.textMuted)
@@ -271,21 +264,19 @@ struct PlaylistSheet: View {
                     .background(Circle().fill(theme.goldSoft))
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(isEnglish ? "Single loop active (replays current track)" : "单曲循环中（播完重播当前曲目）")
+                    Text(language.text("ui.playlist.singleLoopBannerTitle"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(theme.textPrimary)
                         .lineLimit(1)
                     if let manualNext, state.canStep {
                         Text(
-                            isEnglish
-                                ? "Manual next: \(manualNext.displayTitle(isEnglish: true))"
-                                : "手动切下一首：\(manualNext.displayTitle(isEnglish: false))"
+                            language.text("native.manualNext", ["p0": String(manualNext.displayTitle(language: language))])
                         )
                         .font(.system(size: 11))
                         .foregroundColor(theme.textMuted)
                         .lineLimit(1)
                     } else {
-                        Text(isEnglish ? "Only one track in this queue" : "当前列表仅此一首")
+                        Text(language.text("ui.playlist.singleTrackLoopDesc"))
                             .font(.system(size: 11))
                             .foregroundColor(theme.textMuted)
                     }
@@ -297,7 +288,7 @@ struct PlaylistSheet: View {
                         appVM.playlistNext(manual: true)
                         dismiss()
                     } label: {
-                        Text(isEnglish ? "Next" : "跳至此曲")
+                        Text(language.text("ui.playlist.nextBadge"))
                             .font(.system(size: 11, weight: .bold))
                             .foregroundColor(theme.goldBright)
                             .padding(.horizontal, 9)
@@ -324,15 +315,15 @@ struct PlaylistSheet: View {
 
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text(isEnglish ? "Up Next" : "下一首")
+                            Text(language.text("ui.playlist.upNextLabel"))
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundColor(theme.goldBright)
-                            Text(next.displayTitle(isEnglish: isEnglish))
+                            Text(next.displayTitle(language: language))
                                 .font(.system(size: 12.5, weight: .semibold))
                                 .foregroundColor(theme.textPrimary)
                                 .lineLimit(1)
                         }
-                        Text("\(next.displayComposer(isEnglish: isEnglish)) · \(formatDuration(next.displayDurationSec))")
+                        Text("\(next.displayComposer(language: language)) · \(formatDuration(next.displayDurationSec))")
                             .font(.system(size: 11))
                             .foregroundColor(theme.textMuted)
                             .lineLimit(1)
@@ -351,7 +342,7 @@ struct PlaylistSheet: View {
                 Image(systemName: "repeat.1")
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundColor(theme.textMuted)
-                Text(isEnglish ? "Only one track in this queue — replays when finished" : "当前列表仅一首曲目，播完后自动重播")
+                Text(language.text("ui.playlist.singleTrackLoopDesc"))
                     .font(.system(size: 11.5))
                     .foregroundColor(theme.textSecondary)
                 Spacer()
@@ -368,9 +359,9 @@ struct PlaylistSheet: View {
 
         return Group {
             if state.totalCount == 0 {
-                emptyState(isEnglish ? "Playlist is empty" : "播放列表为空")
+                emptyState(language.text("ui.playlist.emptyList"))
             } else if items.isEmpty {
-                emptyState(isEnglish ? "No tracks match your filter" : "列表中未找到匹配的曲目")
+                emptyState(language.text("ui.playlist.emptyMatch"))
             } else {
                 ScrollView {
                     LazyVStack(spacing: 4) {
@@ -392,8 +383,8 @@ struct PlaylistSheet: View {
     private func trackRow(item: IndexedTrack, isCurrent: Bool, isNext: Bool) -> some View {
         let isLocal = ImportedSongStore.isImportedSongId(item.entry.id)
         let badgeLabel = isLocal
-            ? (isEnglish ? "Local" : "本地")
-            : item.entry.category.shortLabel(isEnglish: isEnglish)
+            ? (language.text("ui.playlist.importedTag"))
+            : item.entry.category.shortLabel(language: language)
 
         return Button {
             HapticsManager.light()
@@ -416,12 +407,12 @@ struct PlaylistSheet: View {
 
                 VStack(alignment: .leading, spacing: 2.5) {
                     HStack(spacing: 6) {
-                        Text(item.entry.displayTitle(isEnglish: isEnglish))
+                        Text(item.entry.displayTitle(language: language))
                             .font(.system(size: 13.5, weight: isCurrent ? .bold : .medium))
                             .foregroundColor(isCurrent ? theme.goldBright : theme.textPrimary)
                             .lineLimit(1)
                         if isNext {
-                            Text(isEnglish ? "Next" : "下一首")
+                            Text(language.text("ui.playlist.nextBadge"))
                                 .font(.system(size: 9.5, weight: .bold))
                                 .foregroundColor(theme.goldBright)
                                 .padding(.horizontal, 5.5)
@@ -431,7 +422,7 @@ struct PlaylistSheet: View {
                     }
 
                     HStack(spacing: 5) {
-                        Text(item.entry.displayComposer(isEnglish: isEnglish))
+                        Text(item.entry.displayComposer(language: language))
                             .font(.system(size: 11))
                             .foregroundColor(theme.textMuted)
                             .lineLimit(1)

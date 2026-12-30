@@ -114,7 +114,7 @@ async function loadSceneModules() {
           export { TranslucentHands3D } from './scene/TranslucentHands3D';
           export { HandRenderer3D } from './scene/hands/HandRenderer3D';
           export { PHALANX_CAPSULE_R } from './scene/hands/handConstants';
-          export { getCachedKeySpec } from './scene/PianoKeyboard3D';
+          export { PianoKeyboard3D, getCachedKeySpec } from './scene/PianoKeyboard3D';
           export {
             BLACK_KEY_CENTER_Z,
             BLACK_KEY_HEIGHT,
@@ -1218,4 +1218,116 @@ test('L1 Shader Colorspace Guard: every custom ShaderMaterial outputting to the 
     allowlistHits.size <= LEGACY_BASELINE_ALLOWLIST.size,
     'Unexpected allowlist state',
   );
+});
+
+test('PianoKeyboard3D uploads full key and label buffers when exiting partial dynamic mode', () => {
+  const prevDoc = globalThis.document;
+  const noop = () => {};
+  const noopCanvasCtx = new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        if (prop === 'measureText') return () => ({ width: 10 });
+        if (prop === 'createLinearGradient' || prop === 'createRadialGradient') {
+          return () => ({ addColorStop: noop });
+        }
+        return noop;
+      },
+    },
+  );
+  globalThis.document = {
+    createElement: () => ({
+      width: 64,
+      height: 64,
+      getContext: () => noopCanvasCtx,
+    }),
+  };
+
+  const kb = new sceneMod.PianoKeyboard3D(1);
+  try {
+    const settings = {
+      showHands: true,
+      showDynamics: true,
+      handMode: 'both',
+      noteBadgeMode: 'none',
+      solfegeSystem: 'fixed',
+      keyLabelMode: 'note',
+      showPedal: true,
+      playbackSpeed: 1.0,
+    };
+    const chord = [
+      { id: 'c1', midi: 53, hand: 'left', startBeat: 0, durationBeats: 4, velocity: 0.8 },
+      { id: 'c2', midi: 60, hand: 'left', startBeat: 0, durationBeats: 4, velocity: 0.8 },
+      { id: 'c3', midi: 64, hand: 'left', startBeat: 0, durationBeats: 4, velocity: 0.8 },
+      { id: 'c4', midi: 65, hand: 'left', startBeat: 0, durationBeats: 4, velocity: 0.8 },
+      { id: 'c5', midi: 79, hand: 'right', startBeat: 0, durationBeats: 4, velocity: 0.8 },
+    ];
+    const left = chord.slice(0, 4);
+    const right = chord.slice(4);
+
+    // Prime resting keys, capture/restore static layer, and enter partial dynamic mode.
+    kb.update(1 / 60, [], [], false, settings, { left: [], right: [] });
+    const labelRest = Float32Array.from(kb.labelPosAttr.array);
+    kb.prepareStaticCapture();
+    kb.restoreAfterStaticCapture();
+    kb.setPartialDynamicMode(true);
+
+    // Press the chord while full instanced meshes are hidden inside partial mode.
+    for (let i = 0; i < 20; i++) {
+      kb.update(1 / 60, chord, [], true, settings, { left, right });
+    }
+    assert.ok(kb.getKeyDipOffset(53) > 0.05, 'F3 should remain depressed');
+    assert.ok(kb.getKeyDipOffset(79) > 0.05, 'G5 should remain depressed');
+
+    const attrs = [
+      kb.whiteKeyInstanced.instanceMatrix,
+      kb.whiteKeyInstanced.instanceColor,
+      kb.whiteEmissiveAttr,
+      kb.blackKeyInstanced.instanceMatrix,
+      kb.blackKeyInstanced.instanceColor,
+      kb.blackEmissiveAttr,
+      kb.labelPosAttr,
+    ];
+    const versionsBefore = attrs.map((a) => a.version);
+
+    // Trigger label-mode toggle off/on to ensure label positions are resynced on exit too.
+    kb.setLabelMode('none');
+    kb.update(1 / 60, chord, [], true, { ...settings, keyLabelMode: 'none' }, { left, right });
+    kb.setLabelMode('note');
+
+    // Simulate orbit gesture exiting partial dynamic mode.
+    kb.setPartialDynamicMode(false);
+    for (let i = 0; i < attrs.length; i++) {
+      assert.equal(
+        attrs[i].updateRanges.length,
+        0,
+        `attribute #${i} must request a full upload on partial-mode exit`,
+      );
+      assert.ok(
+        attrs[i].version > versionsBefore[i],
+        `attribute #${i} version must increment on partial-mode exit`,
+      );
+    }
+
+    // A follow-up update() on the next frame (before Three.js renders) must NOT
+    // shrink updateRanges back down to a single-key sub-range.
+    const singleKeyNote = [{ id: 's1', midi: 79, hand: 'right', startBeat: 0, durationBeats: 4, velocity: 0.85 }];
+    kb.update(1 / 60, [...left, ...singleKeyNote], [], true, settings, { left, right: singleKeyNote });
+    for (let i = 0; i < attrs.length; i++) {
+      assert.equal(
+        attrs[i].updateRanges.length,
+        0,
+        `attribute #${i} must preserve full upload across first post-exit update`,
+      );
+    }
+    const labelAfter = kb.labelPosAttr.array;
+    let labelDiffs = 0;
+    for (let i = 0; i < labelAfter.length; i++) {
+      if (Math.abs(labelAfter[i] - labelRest[i]) > 1e-4) labelDiffs++;
+    }
+    assert.ok(labelDiffs > 0, 'labelPosAttr must reflect depressed key positions after exit');
+  } finally {
+    kb.dispose();
+    globalThis.document = prevDoc;
+  }
 });

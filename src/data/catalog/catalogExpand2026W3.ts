@@ -1135,7 +1135,7 @@ export const CATALOG_EXPAND_2026_W3: SongCatalogEntry[] = [
   {
     id: "mod-july-wind-letter",
     titleZh: "写在风中的信",
-    titleEn: "Letter That Writing in the Wind",
+    titleEn: "Letter Written in the Wind",
     composer: "July",
     category: 'modern',
     difficulty: 5,
@@ -1309,7 +1309,7 @@ export const CATALOG_EXPAND_2026_W3: SongCatalogEntry[] = [
   {
     id: "mod-linhai-pipa",
     titleZh: "琵琶语",
-    titleEn: "Pipa Language",
+    titleEn: "Pipa Yu (The Sound of Pipa)",
     composer: "林海 Lin Hai",
     category: 'modern',
     difficulty: 4,
@@ -2962,7 +2962,7 @@ export const CATALOG_EXPAND_2026_W3: SongCatalogEntry[] = [
   {
     id: "pop-ext-gem-hua",
     titleZh: "画",
-    titleEn: "Live Piano Session (Painting)",
+    titleEn: "Painting",
     composer: "邓紫棋",
     category: 'pop',
     difficulty: 4,
@@ -3223,7 +3223,7 @@ export const CATALOG_EXPAND_2026_W3: SongCatalogEntry[] = [
   {
     id: "pop-ext-mayday-shangxin-bieting",
     titleZh: "伤心的人别听慢歌",
-    titleEn: "Don't Wanna",
+    titleEn: "Don'ts Don'ts",
     composer: "五月天",
     category: 'pop',
     difficulty: 7,

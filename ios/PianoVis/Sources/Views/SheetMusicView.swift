@@ -7,7 +7,7 @@ struct SheetMusicView: View {
     let song: SongDefinition
     let engine: PlaybackEngine
     let settings: VisualizerSettings
-    let isEnglish: Bool
+    let language: AppLanguage
     let onSeekBeat: (Double) -> Void
 
     private let cachedLayout: CachedScoreLayout
@@ -16,13 +16,13 @@ struct SheetMusicView: View {
         song: SongDefinition,
         engine: PlaybackEngine,
         settings: VisualizerSettings,
-        isEnglish: Bool,
+        language: AppLanguage,
         onSeekBeat: @escaping (Double) -> Void
     ) {
         self.song = song
         self.engine = engine
         self.settings = settings
-        self.isEnglish = isEnglish
+        self.language = language
         self.onSeekBeat = onSeekBeat
         self.cachedLayout = CachedScoreLayout.layout(for: song, mode: settings.handMode)
     }
@@ -39,7 +39,7 @@ struct SheetMusicView: View {
             cachedLayout: cachedLayout,
             engine: engine,
             settings: settings,
-            isEnglish: isEnglish,
+            language: language,
             onSeekBeat: onSeekBeat
         )
         .background(Color(hex: 0xFAF7F0))
@@ -51,11 +51,11 @@ struct SheetMusicView: View {
             HStack(spacing: 4) {
                 if settings.noteBadgeMode == .finger && shifted {
                     Circle().strokeBorder(Color(hex: 0x0D9488), lineWidth: 1.4).frame(width: 8, height: 8)
-                    Text(isEnglish ? "Shift" : "移位")
+                    Text(language.text("ui.common.handShift"))
                 }
                 if (left && cachedLayout.crossedHands.contains(.left)) || (right && cachedLayout.crossedHands.contains(.right)) {
                     Circle().fill(Color(hex: 0x9333EA)).frame(width: 6, height: 6)
-                    Text(isEnglish ? "Cross" : "跨手")
+                    Text(language.text("ui.sheet.crossoverTag"))
                 }
             }
             .font(.system(size: 9, weight: .medium))
@@ -664,7 +664,7 @@ private struct TileRenderConfig: Sendable {
     let metrics: StaffMetrics
     let renderScale: CGFloat
     let handMode: HandPracticeMode
-    let isEnglish: Bool
+    let language: AppLanguage
     let badgeMode: NoteBadgeMode
     let solfegeSystem: SolfegeSystem
     let showPedal: Bool
@@ -876,7 +876,7 @@ private enum SheetTileRenderer {
             cg.setStrokeColor(SheetPalette.cgColor(0x9333EA, alpha: 0.58))
             cg.setLineWidth(0.95)
             BitmapPathRenderer.draw { cg.drawPath(using: .fillStroke) }
-            drawText(config.isEnglish ? "Cross" : "跨手", font: UIFont.systemFont(ofSize: 7.5, weight: .bold),
+            drawText(config.language.text("ui.sheet.crossoverTag"), font: UIFont.systemFont(ofSize: 7.5, weight: .bold),
                      color: SheetPalette.cgColor(0x7E22CE), at: CGPoint(x: x, y: cy), anchor: .center, in: cg)
         }
     }
@@ -1660,7 +1660,7 @@ struct SheetTileRasterizationFixture: Sendable {
         config = TileRenderConfig(
             songId: song.id, keySignature: song.meta.keySignature, layout: layout,
             metrics: StaffMetrics(size: size, paged: false, layout: layout), renderScale: scale,
-            handMode: .both, isEnglish: true, badgeMode: badgeMode, solfegeSystem: .fixed,
+            handMode: .both, language: .english, badgeMode: badgeMode, solfegeSystem: .fixed,
             showPedal: true, showDynamics: true, cacheKeyPrefix: "raster-test"
         )
     }
@@ -1753,7 +1753,7 @@ private final class SheetMusicHostView: UIView {
     private var cachedLayout: CachedScoreLayout? = nil
     private var engine: PlaybackEngine? = nil
     private var settings: VisualizerSettings = .defaultSettings
-    private var isEnglish: Bool = false
+    private var language: AppLanguage = .simplifiedChinese
     private var onSeekBeat: ((Double) -> Void)? = nil
 
     private var currentMetrics: StaffMetrics? = nil
@@ -1905,7 +1905,7 @@ private final class SheetMusicHostView: UIView {
 
         seekHintLabel.font = UIFont.systemFont(ofSize: 9.5, weight: .medium)
         seekHintLabel.textColor = SheetPalette.uiColor(0x5A5D68)
-        seekHintLabel.text = "拖动或点击跳转"
+        seekHintLabel.text = language.text("native.seekHint")
 
         seekHintPill.addSubview(seekHintIcon)
         seekHintPill.addSubview(seekHintLabel)
@@ -1936,7 +1936,7 @@ private final class SheetMusicHostView: UIView {
         cachedLayout: CachedScoreLayout,
         engine: PlaybackEngine,
         settings: VisualizerSettings,
-        isEnglish: Bool,
+        language: AppLanguage,
         onSeekBeat: @escaping (Double) -> Void
     ) {
         let songChanged = self.song?.id != song.id
@@ -1946,18 +1946,18 @@ private final class SheetMusicHostView: UIView {
             || self.settings.solfegeSystem != settings.solfegeSystem
             || self.settings.showPedal != settings.showPedal
             || self.settings.showDynamics != settings.showDynamics
-        let languageChanged = self.isEnglish != isEnglish
+        let languageChanged = self.language != language
 
         self.song = song
         self.cachedLayout = cachedLayout
         self.engine = engine
         self.settings = settings
-        self.isEnglish = isEnglish
+        self.language = language
         self.onSeekBeat = onSeekBeat
 
         if backgroundLayer.contents == nil { refreshPaperIfNeeded() }
         if languageChanged {
-            seekHintLabel.text = isEnglish ? "Drag or tap to seek" : "拖动或点击跳转"
+            seekHintLabel.text = language.text("native.seekHint")
             layoutSeekHintPill()
         }
 
@@ -2187,7 +2187,7 @@ private final class SheetMusicHostView: UIView {
         let heightBucket = Int(round(size.height * 2.0))
         let beatScaleBucket = Int(round(metrics.beatScale * 10.0))
         let scaleBucket = Int(round(scale * 10.0))
-        let prefix = "\(song.id)|h\(heightBucket)|b\(beatScaleBucket)|s\(scaleBucket)|hm\(settings.handMode.rawValue)|bm\(settings.noteBadgeMode.rawValue)|ss\(settings.solfegeSystem.rawValue)|p\(settings.showPedal ? 1 : 0)|d\(settings.showDynamics ? 1 : 0)|en\(isEnglish ? 1 : 0)"
+        let prefix = "\(song.id)|h\(heightBucket)|b\(beatScaleBucket)|s\(scaleBucket)|hm\(settings.handMode.rawValue)|bm\(settings.noteBadgeMode.rawValue)|ss\(settings.solfegeSystem.rawValue)|p\(settings.showPedal ? 1 : 0)|d\(settings.showDynamics ? 1 : 0)|lang\(language.rawValue)"
 
         tileConfig = TileRenderConfig(
             songId: song.id,
@@ -2196,7 +2196,7 @@ private final class SheetMusicHostView: UIView {
             metrics: metrics,
             renderScale: scale,
             handMode: settings.handMode,
-            isEnglish: isEnglish,
+            language: language,
             badgeMode: settings.noteBadgeMode,
             solfegeSystem: settings.solfegeSystem,
             showPedal: settings.showPedal,
@@ -2623,7 +2623,7 @@ private struct SheetMusicRepresentable: UIViewRepresentable {
     let cachedLayout: CachedScoreLayout
     let engine: PlaybackEngine
     let settings: VisualizerSettings
-    let isEnglish: Bool
+    let language: AppLanguage
     let onSeekBeat: (Double) -> Void
 
     func makeUIView(context: Context) -> SheetMusicHostView {
@@ -2633,7 +2633,7 @@ private struct SheetMusicRepresentable: UIViewRepresentable {
             cachedLayout: cachedLayout,
             engine: engine,
             settings: settings,
-            isEnglish: isEnglish,
+            language: language,
             onSeekBeat: onSeekBeat
         )
         return view
@@ -2645,7 +2645,7 @@ private struct SheetMusicRepresentable: UIViewRepresentable {
             cachedLayout: cachedLayout,
             engine: engine,
             settings: settings,
-            isEnglish: isEnglish,
+            language: language,
             onSeekBeat: onSeekBeat
         )
     }

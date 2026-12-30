@@ -25,7 +25,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "The Legend of 1900 OST",
     "year": "1998",
-    "originalLang": "English",
+    "originalLang": "Instrumental",
     "catalogOpus": "",
     "detailedIntro": "Ennio Morricone's virtuosic solo piece from The Legend of 1900, driven by rapid broken figures and urgent momentum.\n\nThis solo piano version runs 1:20 in C Minor (3♭) at ~168 BPM (4/4), totaling 1,668 notes (LH 575, RH 1,093), 56 bars, 102 pedal events, and a C1–E♭7 range.",
     "practiceTips": [
@@ -41,7 +41,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "The Legend of 1900 OST",
     "year": "1998",
-    "originalLang": "English",
+    "originalLang": "Instrumental",
     "catalogOpus": "",
     "detailedIntro": "Composed by Ennio Morricone for The Legend of 1900, evoking Mozartian clarity through bright C-major harmony and poised classical phrasing.\n\nNotated in 3/4 and C Major around 74 BPM (2:11), the score covers 54 bars, 360 notes (LH 87, RH 273), E2 to A6, and 50 pedal markings.",
     "practiceTips": [
@@ -1369,7 +1369,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2018)",
     "year": "2018",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "This solo piano setting of Mao Buyi's A Fragrant Lifetime preserves the vocal cadence and lyrical warmth of the hit single.\n\nThis solo piano version runs 4:02 in C Major at ~96 BPM (3/4), totaling 1,544 notes (LH 827, RH 717), 129 bars, 126 pedal events, and a A0–E6 range.",
     "practiceTips": [
@@ -1385,7 +1385,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2018)",
     "year": "2018",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Known from Mao Buyi's catalog, From Nothing to Everything balances crisp rhythmic accompaniment with expressive singing phrasing.\n\nNotated in 4/4 and C Major around 64 BPM (5:00), the score covers 80 bars, 970 notes (LH 489, RH 481), D1 to G6, and 135 pedal markings.",
     "practiceTips": [
@@ -1401,7 +1401,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2018)",
     "year": "2018",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Adapted from Mao Buyi's Mandarin pop track, Stop Fooling Around builds steadily toward an evocative, memorable chorus.\n\nSet in C Major (4/4, ~114 BPM, 2:02), it spans 58 measures and 713 notes (LH 373, RH 340) across E1–C6 with 110 pedal changes.",
     "practiceTips": [
@@ -1417,7 +1417,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2019)",
     "year": "2019",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Originally performed by Mao Buyi, Words of Care translates naturally to solo piano with clear verse-to-chorus arcs.\n\nThis solo piano version runs 2:32 in G Major (1♯) at ~85 BPM (4/4), totaling 688 notes (LH 406, RH 282), 54 bars, 108 pedal events, and a C2–G6 range.",
     "practiceTips": [
@@ -1433,7 +1433,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2022)",
     "year": "2022",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "This solo piano setting of Mao Buyi's As You Wish preserves the vocal cadence and lyrical warmth of the hit single.\n\nNotated in 4/4 and A Minor around 56 BPM (3:09), the score covers 44 bars, 806 notes (LH 347, RH 459), C2 to A6, and 54 pedal markings.",
     "practiceTips": [
@@ -1449,7 +1449,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2023)",
     "year": "2023",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Known from Mao Buyi's catalog, The Clown balances crisp rhythmic accompaniment with expressive singing phrasing.\n\nSet in G Major (1♯) (4/4, ~66 BPM, 3:24), it spans 56 measures and 810 notes (LH 302, RH 508) across C2–C6 with 97 pedal changes.",
     "practiceTips": [
@@ -1465,7 +1465,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2022)",
     "year": "2022",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Adapted from Zhou Shen's Mandarin pop track, Flowers Bloom and Forget Worries builds steadily toward an evocative, memorable chorus.\n\nThis solo piano version runs 3:42 in C Major at ~66 BPM (4/4), totaling 1,109 notes (LH 408, RH 701), 61 bars, 116 pedal events, and a G2–C7 range.",
     "practiceTips": [
@@ -1481,7 +1481,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2019)",
     "year": "2019",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Originally performed by Zhou Shen, Crossing the Deserted City translates naturally to solo piano with clear verse-to-chorus arcs.\n\nNotated in 4/4 and E Minor (1♯) around 96 BPM (3:18), the score covers 79 bars, 1,073 notes (LH 683, RH 390), E1 to E6, and 129 pedal markings.",
     "practiceTips": [
@@ -1497,7 +1497,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2020)",
     "year": "2020",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "This solo piano setting of Zhou Shen's Please Believe in a Dream preserves the vocal cadence and lyrical warmth of the hit single.\n\nSet in A Minor (4/4, ~73 BPM, 4:20), it spans 79 measures and 2,675 notes (LH 1,298, RH 1,377) across A0–C7 with 150 pedal changes.",
     "practiceTips": [
@@ -1513,7 +1513,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2018)",
     "year": "2018",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Known from Zhou Shen's catalog, Too Late to Be Brave balances crisp rhythmic accompaniment with expressive singing phrasing.\n\nThis solo piano version runs 2:44 in C Major at ~95 BPM (4/4), totaling 733 notes (LH 225, RH 508), 65 bars, 97 pedal events, and a E2–A6 range.",
     "practiceTips": [
@@ -1529,7 +1529,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2020)",
     "year": "2020",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Adapted from Zhou Shen's Mandarin pop track, Snowflakes Falling builds steadily toward an evocative, memorable chorus.\n\nNotated in 4/4 and C Major around 68 BPM (5:00), the score covers 85 bars, 1,663 notes (LH 697, RH 966), C1 to A6, and 149 pedal markings.",
     "practiceTips": [
@@ -1545,7 +1545,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2021)",
     "year": "2021",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Originally performed by Zhou Shen, Asking the Flower translates naturally to solo piano with clear verse-to-chorus arcs.\n\nSet in A Minor (4/4, ~92 BPM, 2:42), it spans 62 measures and 742 notes (LH 352, RH 390) across E1–A♭6 with 103 pedal changes.",
     "practiceTips": [
@@ -1561,7 +1561,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2007)",
     "year": "2007",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "This solo piano setting of Wang Leehom's A Song Inside My Heart preserves the vocal cadence and lyrical warmth of the hit single.\n\nThis solo piano version runs 1:22 in C Major at ~96 BPM (4/4), totaling 361 notes (LH 196, RH 165), 33 bars, 53 pedal events, and a G2–C6 range.",
     "practiceTips": [
@@ -1577,7 +1577,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2003)",
     "year": "2003",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Known from Wang Leehom's catalog, Can You Feel My World balances crisp rhythmic accompaniment with expressive singing phrasing.\n\nNotated in 4/4 and A Minor around 128 BPM (4:45), the score covers 152 bars, 1,579 notes (LH 999, RH 580), F1 to C5, and 249 pedal markings.",
     "practiceTips": [
@@ -1593,7 +1593,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2016)",
     "year": "2016",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Adapted from Wang Leehom's Mandarin pop track, Bridge of Fate builds steadily toward an evocative, memorable chorus.\n\nSet in C Major (4/4, ~88 BPM, 3:30), it spans 77 measures and 715 notes (LH 352, RH 363) across C2–C5 with 111 pedal changes.",
     "practiceTips": [
@@ -1609,7 +1609,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2005)",
     "year": "2005",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Originally performed by Wang Leehom, Saturday Late Night translates naturally to solo piano with clear verse-to-chorus arcs.\n\nThis solo piano version runs 2:02 in C Major at ~96 BPM (4/4), totaling 647 notes (LH 277, RH 370), 49 bars, 72 pedal events, and a G1–E5 range.",
     "practiceTips": [
@@ -1625,7 +1625,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2018)",
     "year": "2018",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "This solo piano setting of G.E.M.'s Tik Tok (Countdown) preserves the vocal cadence and lyrical warmth of the hit single.\n\nNotated in 4/4 and E Minor (1♯) around 82 BPM (3:42), the score covers 76 bars, 934 notes (LH 633, RH 301), A0 to B4, and 146 pedal markings.",
     "practiceTips": [
@@ -1641,7 +1641,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2016)",
     "year": "2016",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Known from G.E.M.'s catalog, Live Piano Session (Painting) balances crisp rhythmic accompaniment with expressive singing phrasing.\n\nSet in C Major (4/4, ~51 BPM, 2:49), it spans 36 measures and 700 notes (LH 270, RH 430) across G1–C5 with 69 pedal changes.",
     "practiceTips": [
@@ -1657,7 +1657,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2017)",
     "year": "2017",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Adapted from G.E.M.'s Mandarin pop track, Promise of Peach Blossoms builds steadily toward an evocative, memorable chorus.\n\nThis solo piano version runs 3:19 in A Minor at ~70 BPM (4/4), totaling 644 notes (LH 312, RH 332), 58 bars, 107 pedal events, and a D2–E6 range.",
     "practiceTips": [
@@ -1673,7 +1673,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2020)",
     "year": "2020",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Originally performed by G.E.M., Loneliness translates naturally to solo piano with clear verse-to-chorus arcs.\n\nNotated in 4/4 and A Minor around 80 BPM (4:03), the score covers 81 bars, 1,235 notes (LH 498, RH 737), D1 to G5, and 145 pedal markings.",
     "practiceTips": [
@@ -1689,7 +1689,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2017)",
     "year": "2017",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "This solo piano setting of G.E.M.'s Flame of the Heart preserves the vocal cadence and lyrical warmth of the hit single.\n\nSet in C Major (2/4, ~108 BPM, 2:10), it spans 117 measures and 697 notes (LH 542, RH 155) across D1–A4 with 108 pedal changes.",
     "practiceTips": [
@@ -1705,7 +1705,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2022)",
     "year": "2022",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Known from G.E.M.'s catalog, Not the First to Leave balances crisp rhythmic accompaniment with expressive singing phrasing.\n\nThis solo piano version runs 3:04 in A Minor at ~100 BPM (3/4), totaling 861 notes (LH 493, RH 368), 102 bars, 101 pedal events, and a D2–F6 range.",
     "practiceTips": [
@@ -1721,7 +1721,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2016)",
     "year": "2016",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Adapted from Mayday's Mandarin pop track, What If We Had Never Met builds steadily toward an evocative, memorable chorus.\n\nNotated in 4/4 and C Major around 92 BPM (1:31), the score covers 35 bars, 568 notes (LH 297, RH 271), A0 to F5, and 66 pedal markings.",
     "practiceTips": [
@@ -1737,7 +1737,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (1999)",
     "year": "1999",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Originally performed by Mayday, Embrace translates naturally to solo piano with clear verse-to-chorus arcs.\n\nSet in C Major (4/4, ~67 BPM, 1:44), it spans 29 measures and 363 notes (LH 156, RH 207) across D2–G5 with 56 pedal changes.",
     "practiceTips": [
@@ -1753,7 +1753,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2008)",
     "year": "2008",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "This solo piano setting of Mayday's Poetry of the Day After preserves the vocal cadence and lyrical warmth of the hit single.\n\nThis solo piano version runs 2:06 in C Major at ~65 BPM (4/4), totaling 450 notes (LH 209, RH 241), 34 bars, 64 pedal events, and a C2–F6 range.",
     "practiceTips": [
@@ -1769,7 +1769,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2016)",
     "year": "2016",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Known from Mayday's catalog, Song About You balances crisp rhythmic accompaniment with expressive singing phrasing.\n\nNotated in 4/4 and C Major around 67 BPM (3:17), the score covers 55 bars, 1,070 notes (LH 537, RH 533), D2 to G7, and 102 pedal markings.",
     "practiceTips": [
@@ -1785,7 +1785,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2013)",
     "year": "2013",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Adapted from Mayday's Mandarin pop track, Don't Wanna builds steadily toward an evocative, memorable chorus.\n\nSet in A Minor (4/4, ~138 BPM, 3:29), it spans 120 measures and 1,663 notes (LH 747, RH 916) across A1–A5 with 138 pedal changes.",
     "practiceTips": [
@@ -1801,7 +1801,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2014)",
     "year": "2014",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Originally performed by Mayday, General's Order translates naturally to solo piano with clear verse-to-chorus arcs.\n\nThis solo piano version runs 3:40 in A Minor at ~98 BPM (4/4), totaling 1,757 notes (LH 1,000, RH 757), 90 bars, 157 pedal events, and a C1–D6 range.",
     "practiceTips": [
@@ -1817,7 +1817,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2021)",
     "year": "2021",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "This solo piano setting of Li Ronghao's No Regrets preserves the vocal cadence and lyrical warmth of the hit single.\n\nNotated in 4/4 and C Major around 66 BPM (5:13), the score covers 86 bars, 1,178 notes (LH 581, RH 597), C2 to G6, and 159 pedal markings.",
     "practiceTips": [
@@ -1833,7 +1833,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2017)",
     "year": "2017",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Known from Li Ronghao's catalog, Just Like That balances crisp rhythmic accompaniment with expressive singing phrasing.\n\nSet in C Major (4/4, ~65 BPM, 5:32), it spans 90 measures and 765 notes (LH 585, RH 180) across C1–F4 with 167 pedal changes.",
     "practiceTips": [
@@ -1849,7 +1849,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2016)",
     "year": "2016",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Adapted from Li Ronghao's Mandarin pop track, Unsaid builds steadily toward an evocative, memorable chorus.\n\nThis solo piano version runs 4:00 in C Major at ~60 BPM (4/4), totaling 760 notes (LH 445, RH 315), 60 bars, 104 pedal events, and a C2–E♭5 range.",
     "practiceTips": [
@@ -1865,7 +1865,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2018)",
     "year": "2018",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Originally performed by Li Ronghao, Poor or Rich translates naturally to solo piano with clear verse-to-chorus arcs.\n\nNotated in 6/8 and C Major around 68 BPM (4:14), the score covers 96 bars, 933 notes (LH 463, RH 470), D2 to G6, and 94 pedal markings.",
     "practiceTips": [
@@ -1881,7 +1881,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2017)",
     "year": "2017",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "This solo piano setting of Li Ronghao's Sister Qun preserves the vocal cadence and lyrical warmth of the hit single.\n\nSet in A Minor (4/4, ~85 BPM, 3:15), it spans 69 measures and 693 notes (LH 333, RH 360) across D2–B4 with 79 pedal changes.",
     "practiceTips": [
@@ -1897,7 +1897,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2018)",
     "year": "2018",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Known from Jason Zhang & Diamond Zhang's catalog, Just Be Ordinary balances crisp rhythmic accompaniment with expressive singing phrasing.\n\nThis solo piano version runs 3:54 in A Minor at ~87 BPM (6/8), totaling 934 notes (LH 561, RH 373), 113 bars, 112 pedal events, and a C2–F5 range.",
     "practiceTips": [
@@ -1913,7 +1913,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2015)",
     "year": "2015",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Adapted from Jason Zhang & Karen Mok's Mandarin pop track, In a Single Thought builds steadily toward an evocative, memorable chorus.\n\nNotated in 4/4 and E♭ Major (3♭) around 84 BPM (4:40), the score covers 98 bars, 1,093 notes (LH 473, RH 620), F1 to E♭6, and 169 pedal markings.",
     "practiceTips": [
@@ -1929,7 +1929,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2018)",
     "year": "2018",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Originally performed by Jason Zhang, Like a Song translates naturally to solo piano with clear verse-to-chorus arcs.\n\nSet in C Major (4/4, ~80 BPM, 4:39), it spans 93 measures and 1,236 notes (LH 703, RH 533) across D2–A6 with 160 pedal changes.",
     "practiceTips": [
@@ -1945,7 +1945,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2015)",
     "year": "2015",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "This solo piano setting of Jason Zhang's My Sunshine preserves the vocal cadence and lyrical warmth of the hit single.\n\nThis solo piano version runs 4:16 in A♭ Major (4♭) at ~92 BPM (4/4), totaling 1,066 notes (LH 403, RH 663), 98 bars, 153 pedal events, and a E♭1–E♭7 range.",
     "practiceTips": [
@@ -1961,7 +1961,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2007)",
     "year": "2007",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Known from Jason Zhang's catalog, Battlefield of Youth balances crisp rhythmic accompaniment with expressive singing phrasing.\n\nNotated in 4/4 and E Minor (1♯) around 78 BPM (3:35), the score covers 70 bars, 989 notes (LH 532, RH 457), D2 to E6, and 136 pedal markings.",
     "practiceTips": [
@@ -1977,7 +1977,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2020)",
     "year": "2020",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Adapted from Jay Chou's Mandarin pop track, Mojito builds steadily toward an evocative, memorable chorus.\n\nSet in A Minor (4/4, ~115 BPM, 2:57), it spans 85 measures and 889 notes (LH 365, RH 524) across C2–C6 with 151 pedal changes.",
     "practiceTips": [
@@ -1993,7 +1993,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2001)",
     "year": "2001",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Originally performed by Jay Chou, Shanghai 1943 translates naturally to solo piano with clear verse-to-chorus arcs.\n\nThis solo piano version runs 4:21 in C Major at ~80 BPM (12/8), totaling 1,322 notes (LH 665, RH 657), 58 bars, 105 pedal events, and a C2–G5 range.",
     "practiceTips": [
@@ -2009,7 +2009,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2003)",
     "year": "2003",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "This solo piano setting of Jay Chou's Class 3-2 preserves the vocal cadence and lyrical warmth of the hit single.\n\nNotated in 4/4 and C Minor (3♭) around 80 BPM (2:03), the score covers 41 bars, 476 notes (LH 231, RH 245), A♭1 to E♭6, and 71 pedal markings.",
     "practiceTips": [
@@ -2025,7 +2025,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2019)",
     "year": "2019",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Known from JJ Lin's catalog, The Right Time balances crisp rhythmic accompaniment with expressive singing phrasing.\n\nSet in G Major (1♯) (4/4, ~85 BPM, 3:49), it spans 81 measures and 1,529 notes (LH 877, RH 652) across C1–G6 with 109 pedal changes.",
     "practiceTips": [
@@ -2041,7 +2041,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2006)",
     "year": "2006",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Adapted from JJ Lin's Mandarin pop track, Turns Out builds steadily toward an evocative, memorable chorus.\n\nThis solo piano version runs 2:30 in C Major at ~75 BPM (4/4), totaling 882 notes (LH 314, RH 568), 47 bars, 94 pedal events, and a D2–C6 range.",
     "practiceTips": [
@@ -2057,7 +2057,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2020)",
     "year": "2020",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Originally performed by JJ Lin, Passing Mark translates naturally to solo piano with clear verse-to-chorus arcs.\n\nNotated in 4/4 and C Major around 55 BPM (4:00), the score covers 55 bars, 853 notes (LH 373, RH 480), A1 to B5, and 104 pedal markings.",
     "practiceTips": [
@@ -2071,9 +2071,9 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
       "Verse-chorus build",
       "Clean harmonic pedal"
     ],
-    "eraOrStyle": "Mandopop (2007)",
+    "eraOrStyle": "Cantopop (2007)",
     "year": "2007",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Cantonese",
     "catalogOpus": "",
     "detailedIntro": "This solo piano setting of Eason Chan's Man on the Moon preserves the vocal cadence and lyrical warmth of the hit single.\n\nSet in C Major (4/4, ~76 BPM, 3:25), it spans 65 measures and 871 notes (LH 437, RH 434) across C2–D6 with 69 pedal changes.",
     "practiceTips": [
@@ -2105,7 +2105,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2019)",
     "year": "2019",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Adapted from Eason Chan's Mandarin pop track, The One Who Believes in You builds steadily toward an evocative, memorable chorus.\n\nNotated in 4/4 and C Major around 68 BPM (4:07), the score covers 70 bars, 910 notes (LH 499, RH 411), D2 to F5, and 138 pedal markings.",
     "practiceTips": [
@@ -2121,7 +2121,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2016)",
     "year": "2016",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Originally performed by Joker Xue, Beginner translates naturally to solo piano with clear verse-to-chorus arcs.\n\nSet in C Major (4/4, ~120 BPM, 4:10), it spans 125 measures and 1,284 notes (LH 597, RH 687) across C2–A5 with 115 pedal changes.",
     "practiceTips": [
@@ -2137,7 +2137,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2018)",
     "year": "2018",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "This solo piano setting of Joker Xue's Mute preserves the vocal cadence and lyrical warmth of the hit single.\n\nThis solo piano version runs 2:05 in C Major at ~67 BPM (4/4), totaling 430 notes (LH 153, RH 277), 35 bars, 52 pedal events, and a G1–A6 range.",
     "practiceTips": [
@@ -2153,7 +2153,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2016)",
     "year": "2016",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Known from Joker Xue & Huang Ling's catalog, Long Days Ahead balances crisp rhythmic accompaniment with expressive singing phrasing.\n\nNotated in 4/4 and C Major around 75 BPM (4:22), the score covers 82 bars, 479 notes (LH 198, RH 281), D2 to A5, and 110 pedal markings.",
     "practiceTips": [
@@ -2169,7 +2169,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2015)",
     "year": "2015",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Adapted from Joker Xue's Mandarin pop track, Half builds steadily toward an evocative, memorable chorus.\n\nSet in C Major (4/4, ~60 BPM, 2:32), it spans 38 measures and 466 notes (LH 208, RH 258) across C2–B5 with 60 pedal changes.",
     "practiceTips": [
@@ -2185,7 +2185,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2018)",
     "year": "2018",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Originally performed by Xu Song, Arriving as Promised translates naturally to solo piano with clear verse-to-chorus arcs.\n\nThis solo piano version runs 3:18 in C Major at ~96 BPM (4/4), totaling 1,080 notes (LH 596, RH 484), 79 bars, 150 pedal events, and a A1–E5 range.",
     "practiceTips": [
@@ -2201,7 +2201,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2016)",
     "year": "2016",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "This solo piano setting of Xu Song's Jianghu preserves the vocal cadence and lyrical warmth of the hit single.\n\nNotated in 4/4 and A Minor around 75 BPM (3:34), the score covers 67 bars, 736 notes (LH 358, RH 378), G1 to C6, and 110 pedal markings.",
     "practiceTips": [
@@ -2217,7 +2217,7 @@ export const SONG_META_EN_EXPAND_2026_W3: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop (2008)",
     "year": "2008",
-    "originalLang": "Mandarin Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "",
     "detailedIntro": "Known from Xu Song's catalog, If You Become the Wind balances crisp rhythmic accompaniment with expressive singing phrasing.\n\nSet in C Major (4/4, ~86 BPM, 1:35), it spans 34 measures and 365 notes (LH 142, RH 223) across F2–A5 with 61 pedal changes.",
     "practiceTips": [

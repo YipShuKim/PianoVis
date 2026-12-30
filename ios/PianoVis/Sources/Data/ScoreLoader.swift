@@ -1141,7 +1141,7 @@ enum HandReach {
     }
 
     /// 八度内可用一指弹新音，其余手指保留真正的长音，连奏时的短暂重叠不算。
-    private static func canKeepHeldOctave(_ notes: [NoteEvent]) -> Bool {
+    private static func canKeepHeldOctave(_ notes: [NoteEvent], pedalCovers: ((NoteEvent) -> Bool)? = nil) -> Bool {
         guard notes.count <= 3 else { return false }
         var earliest = Double.infinity, latest = -Double.infinity
         for n in notes {
@@ -1149,24 +1149,28 @@ enum HandReach {
             latest = max(latest, n.startBeat)
         }
         var attacks = 0
+        var needsFinger = false
         for n in notes {
             if n.startBeat >= latest - handAnchorWindowBeats {
                 attacks += 1
             } else if n.startBeat > earliest + handAnchorWindowBeats || n.durationBeats < 0.8
                         || n.endBeat < latest + 0.15 - beatEps {
                 return false
+            } else if !(pedalCovers?(n) ?? false) {
+                needsFinger = true
             }
         }
-        return attacks == 1
+        return attacks == 1 && needsFinger
     }
 
-    static func handNeedsRelief(_ sorted: [NoteEvent], allowHeldOctave: Bool = true) -> Bool {
+    static func handNeedsRelief(_ sorted: [NoteEvent], allowHeldOctave: Bool = true,
+                                pedalCovers: ((NoteEvent) -> Bool)? = nil) -> Bool {
         let len = sorted.count
         if len <= 1 { return false }
         let span = sorted[len - 1].midi - sorted[0].midi
         if len > maxHandPolyphony || span > maxHandSpanSemitones { return true }
         if span <= maxCrossBeatSpanSemitones { return false }
-        if allowHeldOctave && span <= 12 && canKeepHeldOctave(sorted) { return false }
+        if allowHeldOctave && span <= 12 && canKeepHeldOctave(sorted, pedalCovers: pedalCovers) { return false }
 
         let cutoff = computeUnifiedAnchorCutoff(sorted)
         var anchorMin = Int.max
@@ -1326,13 +1330,14 @@ enum HandReach {
     private static func resolveSingleHandWholeChords(
         src: [NoteEvent],
         out: inout [NoteEvent],
-        allowHeldOctave: Bool
+        allowHeldOctave: Bool,
+        pedalCovers: ((NoteEvent) -> Bool)? = nil
     ) {
         out.removeAll(keepingCapacity: true)
         let len = src.count
         if len == 0 { return }
 
-        if !handNeedsRelief(src, allowHeldOctave: allowHeldOctave) {
+        if !handNeedsRelief(src, allowHeldOctave: allowHeldOctave, pedalCovers: pedalCovers) {
             out.append(contentsOf: src)
             return
         }
@@ -1473,7 +1478,8 @@ enum HandReach {
         activeNotes: [NoteEvent],
         outLeft: inout [NoteEvent],
         outRight: inout [NoteEvent],
-        pedalActive: Bool = false
+        pedalActive: Bool = false,
+        pedalCovers: ((NoteEvent) -> Bool)? = nil
     ) {
         outLeft.removeAll(keepingCapacity: true)
         outRight.removeAll(keepingCapacity: true)
@@ -1492,8 +1498,9 @@ enum HandReach {
         tryRescueEdgeNotes(src: &rightRaw, dst: &leftRaw, isSrcRight: true)
         tryRescueEdgeNotes(src: &leftRaw, dst: &rightRaw, isSrcRight: false)
 
-        let allowHeldOctave = !pedalActive && (leftRaw.last?.midi ?? Int.min) < (rightRaw.first?.midi ?? Int.max)
-        resolveSingleHandWholeChords(src: leftRaw, out: &outLeft, allowHeldOctave: allowHeldOctave)
-        resolveSingleHandWholeChords(src: rightRaw, out: &outRight, allowHeldOctave: allowHeldOctave)
+        let allowHeldOctave = (pedalCovers != nil || !pedalActive)
+            && (leftRaw.last?.midi ?? Int.min) < (rightRaw.first?.midi ?? Int.max)
+        resolveSingleHandWholeChords(src: leftRaw, out: &outLeft, allowHeldOctave: allowHeldOctave, pedalCovers: pedalCovers)
+        resolveSingleHandWholeChords(src: rightRaw, out: &outRight, allowHeldOctave: allowHeldOctave, pedalCovers: pedalCovers)
     }
 }

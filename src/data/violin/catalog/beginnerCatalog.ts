@@ -269,7 +269,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
     "names": {
       "officialZh": "告诉罗迪阿姨",
       "officialEn": "Go Tell Aunt Rhody",
-      "original": "Air from Le Devin du village",
+      "original": "Pantomime (Le Devin du village)",
       "originalLang": "French"
     },
     "year": "1752",
@@ -2108,7 +2108,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
       "officialZh": "茉莉花",
       "officialEn": "Mo Li Hua (Jasmine Flower)",
       "original": "鲜花调 / 好一朵美丽的茉莉花",
-      "originalLang": "Chinese"
+      "originalLang": "Chinese (Mandarin)"
     },
     "year": "18th Century (Qianlong Era)",
     "eraOrStyle": "江南五声小调国风经典 · Chinese Pentatonic Folk Classic",
@@ -2214,7 +2214,7 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
       "officialZh": "送别",
       "officialEn": "Farewell (Dreaming of Home and Mother)",
       "original": "Dreaming of Home and Mother / 送别",
-      "originalLang": "English / Chinese"
+      "originalLang": "English / Chinese (Mandarin)"
     },
     "year": "1851 / 1915",
     "eraOrStyle": "学堂乐歌经典抒情慢板 · Lyrical Farewell Song",
@@ -2806,8 +2806,8 @@ export const VIOLIN_BEGINNER_CATALOG: ViolinSongCatalogEntry[] = [
     "names": {
       "officialZh": "奥卡罗兰协奏曲",
       "officialEn": "O'Carolan's Concerto (Mrs. Power)",
-      "original": "O'Carolan's Concerto (O'Neill's #633)",
-      "originalLang": "English / Irish"
+      "original": "O'Carolan's Concerto (Mrs. Power)",
+      "originalLang": "Irish"
     },
     "year": "ca. 1715 / 1903",
     "eraOrStyle": "爱尔兰巴洛克吟游竖琴/提琴杰作 · Celtic-Baroque Crossover Masterpiece",

@@ -1440,7 +1440,12 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
     if (
       pathname === '/sw.js' ||
       pathname === MANIFEST_PATH ||
-      pathname.startsWith('/api/')
+      pathname === '/data.pianodb' ||
+      pathname.startsWith('/library/') ||
+      pathname.startsWith('/api/') ||
+      pathname === '/privacy-policy.html' ||
+      pathname === '/support.html' ||
+      /\.(?:pianodb|sqlite|db)$/i.test(pathname)
     ) {
       return;
     }

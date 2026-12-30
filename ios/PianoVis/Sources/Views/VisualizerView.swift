@@ -47,7 +47,7 @@ struct VisualizerView: View {
     @State private var cameraAdjusted = false
     @State private var didTeardown = false
 
-    private var isEnglish: Bool { appVM.isEnglish }
+    private var language: AppLanguage { appVM.language }
     private var settings: VisualizerSettings { appVM.settings }
 
     var body: some View {
@@ -225,7 +225,7 @@ struct VisualizerView: View {
                             snapshot: engine.snapshot,
                             settings: settings,
                             metrics: fullStageMetrics,
-                            isEnglish: isEnglish,
+                            language: language,
                             manualPedal: manualPedal,
                             onManualPedalChange: { pressed in
                                 manualPedal = pressed
@@ -336,7 +336,7 @@ struct VisualizerView: View {
         ) {
             SongInfoSheet(
                 song: song,
-                isEnglish: isEnglish,
+                language: language,
                 appVM: appVM,
                 initialShowComposerSongs: openSongInfoToComposer
             )
@@ -351,7 +351,7 @@ struct VisualizerView: View {
         ) {
             SongInfoSheet(
                 song: song,
-                isEnglish: isEnglish,
+                language: language,
                 appVM: appVM,
                 initialShowComposerSongs: openSongInfoToComposer
             )
@@ -382,7 +382,13 @@ struct VisualizerView: View {
     @ToolbarContentBuilder
     private var duoToolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            DuoNativeToolbarIconButton(systemImage: "book.closed", accessibilityLabel: isEnglish ? "Song Info" : "曲目详情") {
+            LanguageMenu(appVM: appVM, size: 30)
+                .accessibilityIdentifier("duoRail.language")
+        }
+        .applyVerticalPreferredAxis()
+
+        ToolbarItem(placement: .topBarTrailing) {
+            DuoNativeToolbarIconButton(systemImage: "book.closed", accessibilityLabel: language.text("ui.songInfoDrawer.title")) {
                 presentSongInfo(useFullScreen: true)
             }
             .accessibilityIdentifier("duoRail.songInfo")
@@ -394,8 +400,8 @@ struct VisualizerView: View {
             DuoNativeToolbarIconButton(
                 systemImage: favored ? "heart.fill" : "heart",
                 accessibilityLabel: favored
-                    ? (isEnglish ? "Remove Favorite" : "取消收藏")
-                    : (isEnglish ? "Favorite" : "收藏"),
+                    ? (language.text("ui.home.removeFavorite"))
+                    : (language.text("ui.home.addFavorite")),
                 activeColor: favored ? theme.rose : nil,
                 action: toggleCurrentSongFavorite
             )
@@ -406,7 +412,7 @@ struct VisualizerView: View {
         ToolbarItem(placement: .topBarTrailing) {
             DuoNativeToolbarIconButton(
                 systemImage: "backward.end.fill",
-                accessibilityLabel: isEnglish ? "Previous track" : "上一首",
+                accessibilityLabel: language.text("ui.controlBar.prevTrack"),
                 isDisabled: !appVM.playlistState.canStep
             ) {
                 appVM.playlistPrev()
@@ -419,8 +425,8 @@ struct VisualizerView: View {
             DuoNativeToolbarIconButton(
                 systemImage: engine.snapshot.isPlaying ? "pause.fill" : "play.fill",
                 accessibilityLabel: engine.snapshot.isPlaying
-                    ? (isEnglish ? "Pause" : "暂停")
-                    : (isEnglish ? "Play" : "播放")
+                    ? (language.text("ui.controlBar.pause"))
+                    : (language.text("ui.controlBar.play"))
             ) {
                 appVM.togglePlay()
             }
@@ -431,7 +437,7 @@ struct VisualizerView: View {
         ToolbarItem(placement: .topBarTrailing) {
             DuoNativeToolbarIconButton(
                 systemImage: "forward.end.fill",
-                accessibilityLabel: isEnglish ? "Next track" : "下一首",
+                accessibilityLabel: language.text("ui.controlBar.nextTrack"),
                 isDisabled: !appVM.playlistState.canStep
             ) {
                 appVM.playlistNext(manual: true)
@@ -470,7 +476,7 @@ struct VisualizerView: View {
                 song: song,
                 engine: engine,
                 settings: settings,
-                isEnglish: isEnglish
+                language: language
             ) { beat in
                 appVM.seekCurrentTrack(toBeat: beat)
             }
@@ -552,7 +558,7 @@ struct VisualizerView: View {
                     settingsButton(size: row1IconSize)
                 }
 
-                // Row 2: Scrollable music theory badges + pinned Debug FPS, ZH/EN, Theme
+                // Row 2: Scrollable music theory badges + pinned Debug FPS, language menu, theme
                 HStack(spacing: 6) {
                     hudBadgesScrollStrip(metrics: metrics, compact: true)
                         .frame(maxWidth: .infinity)
@@ -649,7 +655,7 @@ struct VisualizerView: View {
                     Image(systemName: "chevron.left")
                         .font(.system(size: backChevronSize, weight: .bold))
                     if metrics.showBackButtonLabel {
-                        Text(isEnglish ? "Library" : "返回曲库")
+                        Text(language.text("ui.visualizer.backToLibrary"))
                             .font(.system(size: 13, weight: .semibold))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
@@ -674,7 +680,7 @@ struct VisualizerView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isEnglish ? "Back to Library" : "返回曲库")
+            .accessibilityLabel(language.text("ui.visualizer.backToLibrary"))
 
             // Title + Composer (hugs natural width up to titleMaxWidth on single-row HUDs)
             Group {
@@ -699,7 +705,7 @@ struct VisualizerView: View {
                         Image(systemName: "book.closed")
                             .font(.system(size: iconSize >= 34 ? 14 : 12, weight: .semibold))
                         if metrics.showInfoButtonLabel {
-                            Text(isEnglish ? "Notes" : "曲目详情")
+                            Text(language.text("ui.visualizer.songInfo"))
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
@@ -718,7 +724,7 @@ struct VisualizerView: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isEnglish ? "Song Info" : "曲目详情")
+                .accessibilityLabel(language.text("ui.songInfoDrawer.title"))
             }
 
             if includeModeToggle {
@@ -729,7 +735,7 @@ struct VisualizerView: View {
 
     private func hudTitleStack(metrics: AdaptiveLayoutMetrics, useFullScreen: Bool) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(song.meta.displayTitle(isEnglish: isEnglish))
+            Text(song.meta.displayTitle(language: language))
                 .accessibilityIdentifier("playingTrack.\(song.id)")
                 .font(.system(size: metrics.isCompactHeight ? 13 : (metrics.isTightSingleRowHud ? 13.5 : 14.5), weight: .bold))
                 .foregroundColor(theme.textPrimary)
@@ -739,7 +745,7 @@ struct VisualizerView: View {
             Button {
                 presentSongInfo(toComposer: true, useFullScreen: useFullScreen)
             } label: {
-                Text(song.meta.displayComposer(isEnglish: isEnglish))
+                Text(song.meta.displayComposer(language: language))
                     .font(.system(size: metrics.isCompactHeight ? 10 : 10.5, weight: .medium))
                     .foregroundColor(theme.textMuted)
                     .lineLimit(1)
@@ -747,7 +753,7 @@ struct VisualizerView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel((isEnglish ? "Composer: " : "作曲家：") + song.meta.displayComposer(isEnglish: isEnglish))
+            .accessibilityLabel((language.text("native.composerPrefix")) + song.meta.displayComposer(language: language))
             .accessibilityIdentifier("playingComposer")
         }
     }
@@ -760,12 +766,12 @@ struct VisualizerView: View {
             pickupBeats: song.pickupBeats,
             timeSignatureChanges: song.timeSignatureChanges
         )
-        let keyLabel = isEnglish ? song.meta.keySignature.labelEn : song.meta.keySignature.labelZh
+        let keyLabel = MusicTheory.keySignatureLabel(song.meta.keySignature, language: language)
         let tsLabel = "\(measureInfo.timeSignature.numerator)/\(measureInfo.timeSignature.denominator)"
         let bpmValue = Int(snapshot.effectiveBpm.rounded())
         let showTempoMarking = metrics.isWide
         let tempoMarking = showTempoMarking
-            ? MusicTheory.tempoMarkingLabel(song.meta.tempoMarking, isEnglish: isEnglish)
+            ? MusicTheory.tempoMarkingLabel(song.meta.tempoMarking, language: language)
             : ""
         let tightSingleRow = metrics.isTightSingleRowHud && !compact
         let hidePrefixes = compact || tightSingleRow
@@ -779,7 +785,7 @@ struct VisualizerView: View {
                 hudBadge(height: badgeHeight, horizontalPadding: badgeHorizontalPad) {
                     HStack(spacing: 3) {
                         if !hidePrefixes {
-                            Text(isEnglish ? "Key" : "调号")
+                            Text(language.text("ui.home.keyLabel"))
                                 .foregroundColor(theme.textMuted)
                         }
                         Text(keyLabel)
@@ -793,7 +799,7 @@ struct VisualizerView: View {
                 hudBadge(height: badgeHeight, horizontalPadding: badgeHorizontalPad) {
                     HStack(spacing: 3) {
                         if !hidePrefixes {
-                            Text(isEnglish ? "Time" : "拍号")
+                            Text(language.text("ui.visualizer.timeShort"))
                                 .foregroundColor(theme.textMuted)
                         }
                         Text(tsLabel)
@@ -828,7 +834,7 @@ struct VisualizerView: View {
                     beatsPerMeasure: measureInfo.beatsPerMeasure,
                     showPedal: settings.showPedal,
                     manualPedal: manualPedal,
-                    isEnglish: isEnglish,
+                    language: language,
                     hidePrefixes: hidePrefixes,
                     badgeHeight: badgeHeight,
                     fontSize: fontSize,
@@ -926,14 +932,14 @@ struct VisualizerView: View {
             modeTabButton(
                 mode: .waterfall,
                 icon: "square.stack.3d.up.fill",
-                label: isEnglish ? "3D" : "瀑布流",
+                label: language.text("ui.visualizer.modeWaterfall"),
                 compact: compact,
                 tall: tall
             )
             modeTabButton(
                 mode: .sheet,
                 icon: "music.note.list",
-                label: isEnglish ? "Sheet" : "乐谱",
+                label: language.text("ui.visualizer.modeSheet"),
                 compact: compact,
                 tall: tall
             )
@@ -1115,28 +1121,7 @@ struct VisualizerView: View {
     #endif
 
     private func langToggleButton(size: CGFloat) -> some View {
-        let radius: CGFloat = size >= 34 ? 9 : 8
-        return Button {
-            appVM.toggleLanguage()
-        } label: {
-            Text(isEnglish ? "中" : "EN")
-                .font(.system(size: size >= 34 ? 12.5 : 11, weight: .bold))
-                .foregroundColor(theme.textSecondary)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-                .padding(.horizontal, 3)
-                .frame(minWidth: size, minHeight: size)
-                .background(
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .fill(theme.surfaceHover.opacity(0.75))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(theme.borderHairline, lineWidth: 0.8)
-                )
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(isEnglish ? "Switch to Chinese" : "切换为英文")
+        LanguageMenu(appVM: appVM, size: size)
     }
 
     private func themeToggleButton(size: CGFloat) -> some View {
@@ -1158,7 +1143,7 @@ struct VisualizerView: View {
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isEnglish ? "Toggle Theme" : "切换深浅主题")
+        .accessibilityLabel(language.text("native.toggleTheme"))
         .accessibilityIdentifier("player.toggleTheme")
     }
 
@@ -1183,7 +1168,7 @@ struct VisualizerView: View {
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isEnglish ? "Toggle Screen Orientation" : "切换横竖屏")
+        .accessibilityLabel(language.text("native.toggleOrientation"))
     }
 
     private func settingsButton(size: CGFloat) -> some View {
@@ -1206,7 +1191,7 @@ struct VisualizerView: View {
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isEnglish ? "Settings" : "设置")
+        .accessibilityLabel(language.text("ui.visualizer.settings"))
     }
 
     // MARK: - Stage Overlay Stacks (Matching Web VisualizerPage.tsx)
@@ -1266,11 +1251,11 @@ struct VisualizerView: View {
         if showWaterfallHUD {
             VStack(alignment: .leading, spacing: compact ? 5 : 6) {
                 HStack(spacing: compact ? 8 : 11) {
-                    legendItem(color: theme.leftHand, label: isEnglish ? "LH" : "左手", compact: compact)
-                    legendItem(color: theme.rightHand, label: isEnglish ? "RH" : "右手", compact: compact)
+                    legendItem(color: theme.leftHand, label: language.text("ui.common.leftHand"), compact: compact)
+                    legendItem(color: theme.rightHand, label: language.text("ui.common.rightHand"), compact: compact)
                     if settings.noteBadgeMode == .finger && hasHandShifts {
                         legendItem(color: Color(hex: theme.isDark ? 0x2DD4BF : 0x0F766E),
-                                   label: isEnglish ? "Shift" : "移位", compact: compact, ring: true)
+                                   label: language.text("ui.common.handShift"), compact: compact, ring: true)
                     }
                 }
 
@@ -1317,7 +1302,7 @@ struct VisualizerView: View {
             let clamped = CGFloat(min(1.0, max(0.0, maxVel)))
 
             HStack(spacing: 6) {
-                Text(isEnglish ? "Velocity" : "触键力度")
+                Text(language.text("ui.visualizer.velocityLabel"))
                     .font(.system(size: compact ? 9.5 : 10.5, weight: .medium))
                     .foregroundColor(theme.textMuted)
                     .lineLimit(1)
@@ -1351,7 +1336,7 @@ struct VisualizerView: View {
             HStack(spacing: 5) {
                 Image(systemName: "arrow.counterclockwise")
                     .font(.system(size: 11, weight: .bold))
-                Text(isEnglish ? "Reset View" : "恢复视角")
+                Text(language.text("ui.common.resetView"))
                     .font(.system(size: 11, weight: .semibold))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
@@ -1370,7 +1355,7 @@ struct VisualizerView: View {
             .shadow(color: Color.black.opacity(theme.isDark ? 0.36 : 0.10), radius: 8, y: 3)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isEnglish ? "Reset Camera View" : "恢复视角")
+        .accessibilityLabel(language.text("ui.common.resetView"))
     }
 
     private func solfegeRibbonView(compact: Bool) -> some View {
@@ -1380,7 +1365,7 @@ struct VisualizerView: View {
             leadMelodyNotes: engine.leadMelodyNotes,
             solfegeSystem: settings.solfegeSystem,
             isPlaying: engine.snapshot.isPlaying,
-            isEnglish: isEnglish,
+            language: language,
             compact: compact,
             onChangeSolfegeSystem: { system in
                 appVM.updateSettings { $0.solfegeSystem = system }
@@ -1575,7 +1560,7 @@ private struct HudLiveMetricsBadgesView: View {
     let beatsPerMeasure: Double
     let showPedal: Bool
     let manualPedal: Bool
-    let isEnglish: Bool
+    let language: AppLanguage
     let hidePrefixes: Bool
     let badgeHeight: CGFloat
     let fontSize: CGFloat
@@ -1587,15 +1572,15 @@ private struct HudLiveMetricsBadgesView: View {
         let beatDen = max(1, Int(ceil(beatsPerMeasure)))
         let measureText: String
         if isPickup {
-            measureText = isEnglish ? "Pickup \(beatNum)/\(beatDen)" : "弱起 \(beatNum)/\(beatDen)"
+            measureText = language.text("native.pickupBeat", ["p0": String(beatNum), "p1": String(beatDen)])
         } else if hidePrefixes {
-            measureText = isEnglish ? "M\(hudState.currentMeasure)·\(beatNum)/\(beatDen)" : "\(hudState.currentMeasure)小节·\(beatNum)/\(beatDen)"
+            measureText = language.text("native.compactMeasureBeat", ["p0": String(hudState.currentMeasure), "p1": String(beatNum), "p2": String(beatDen)])
         } else {
-            measureText = isEnglish ? "Bar \(hudState.currentMeasure) · \(beatNum)/\(beatDen)" : "第 \(hudState.currentMeasure) 小节 · 拍 \(beatNum)/\(beatDen)"
+            measureText = language.text("native.measureBeat", ["p0": String(hudState.currentMeasure), "p1": String(beatNum), "p2": String(beatDen)])
         }
-        let dynamicText = (isEnglish || hidePrefixes)
+        let dynamicText = hidePrefixes
             ? hudState.currentDynamic.rawValue
-            : MusicTheory.dynamicLabel(hudState.currentDynamic, isEnglish: false)
+            : MusicTheory.dynamicLabel(hudState.currentDynamic, language: language)
         let pedalOn = hudState.pedalActive || manualPedal
         let dynStyle = style(for: hudState.currentDynamic)
 
@@ -1624,7 +1609,7 @@ private struct HudLiveMetricsBadgesView: View {
                     HStack(spacing: 3) {
                         Image(systemName: "waveform.path.ecg")
                             .font(.system(size: fontSize - 1, weight: .semibold))
-                        Text(isEnglish ? "Ped" : "延音")
+                        Text(language.text("ui.pedalWidget.sustainTop"))
                             .font(.system(size: fontSize - 0.5, weight: pedalOn ? .bold : .medium))
                     }
                     .foregroundColor(pedalOn ? theme.goldBright : theme.textMuted)
@@ -1718,7 +1703,7 @@ private struct VisualizerTopHUDView: View {
     let onPresentSongInfo: (Bool, Bool) -> Void
     let onOpenSettings: () -> Void
 
-    private var isEnglish: Bool { appVM.isEnglish }
+    private var language: AppLanguage { appVM.language }
     private var settings: VisualizerSettings { appVM.settings }
 
     var body: some View {
@@ -1842,7 +1827,7 @@ private struct VisualizerTopHUDView: View {
                     Image(systemName: "chevron.left")
                         .font(.system(size: backChevronSize, weight: .bold))
                     if metrics.showBackButtonLabel {
-                        Text(isEnglish ? "Library" : "返回曲库")
+                        Text(language.text("ui.visualizer.backToLibrary"))
                             .font(.system(size: 13, weight: .semibold))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
@@ -1858,7 +1843,7 @@ private struct VisualizerTopHUDView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isEnglish ? "Back to Library" : "返回曲库")
+            .accessibilityLabel(language.text("ui.visualizer.backToLibrary"))
 
             Group {
                 if metrics.isHudSingleRow {
@@ -1881,7 +1866,7 @@ private struct VisualizerTopHUDView: View {
                         Image(systemName: "book.closed")
                             .font(.system(size: iconSize >= 34 ? 14 : 12, weight: .semibold))
                         if metrics.showInfoButtonLabel {
-                            Text(isEnglish ? "Notes" : "曲目详情")
+                            Text(language.text("ui.visualizer.songInfo"))
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
@@ -1894,7 +1879,7 @@ private struct VisualizerTopHUDView: View {
                     .overlay(RoundedRectangle(cornerRadius: infoCornerRadius, style: .continuous).strokeBorder(showSongInfo ? theme.borderGold : theme.borderHairline, lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isEnglish ? "Song Info" : "曲目详情")
+                .accessibilityLabel(language.text("ui.songInfoDrawer.title"))
             }
 
             if includeModeToggle {
@@ -1905,7 +1890,7 @@ private struct VisualizerTopHUDView: View {
 
     private var titleStack: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(song.meta.displayTitle(isEnglish: isEnglish))
+            Text(song.meta.displayTitle(language: language))
                 .accessibilityIdentifier("playingTrack.\(song.id)")
                 .font(.system(size: metrics.isCompactHeight ? 13 : (metrics.isTightSingleRowHud ? 13.5 : 14.5), weight: .bold))
                 .foregroundColor(theme.textPrimary)
@@ -1915,7 +1900,7 @@ private struct VisualizerTopHUDView: View {
             Button {
                 onPresentSongInfo(true, usesNativeToolbar)
             } label: {
-                Text(song.meta.displayComposer(isEnglish: isEnglish))
+                Text(song.meta.displayComposer(language: language))
                     .font(.system(size: metrics.isCompactHeight ? 10 : 10.5, weight: .medium))
                     .foregroundColor(theme.textMuted)
                     .lineLimit(1)
@@ -1923,7 +1908,7 @@ private struct VisualizerTopHUDView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel((isEnglish ? "Composer: " : "作曲家：") + song.meta.displayComposer(isEnglish: isEnglish))
+            .accessibilityLabel((language.text("native.composerPrefix")) + song.meta.displayComposer(language: language))
             .accessibilityIdentifier("playingComposer")
         }
     }
@@ -1936,11 +1921,11 @@ private struct VisualizerTopHUDView: View {
             pickupBeats: song.pickupBeats,
             timeSignatureChanges: song.timeSignatureChanges
         )
-        let keyLabel = isEnglish ? song.meta.keySignature.labelEn : song.meta.keySignature.labelZh
+        let keyLabel = MusicTheory.keySignatureLabel(song.meta.keySignature, language: language)
         let tsLabel = "\(measureInfo.timeSignature.numerator)/\(measureInfo.timeSignature.denominator)"
         let bpmValue = Int(snapshot.effectiveBpm.rounded())
         let tempoMarking = metrics.isWide
-            ? MusicTheory.tempoMarkingLabel(song.meta.tempoMarking, isEnglish: isEnglish)
+            ? MusicTheory.tempoMarkingLabel(song.meta.tempoMarking, language: language)
             : ""
         let tightSingleRow = metrics.isTightSingleRowHud && !compact
         let hidePrefixes = compact || tightSingleRow
@@ -1953,7 +1938,7 @@ private struct VisualizerTopHUDView: View {
                 hudBadge(height: badgeHeight, horizontalPadding: badgeHorizontalPad) {
                     HStack(spacing: 3) {
                         if !hidePrefixes {
-                            Text(isEnglish ? "Key" : "调号").foregroundColor(theme.textMuted)
+                            Text(language.text("ui.home.keyLabel")).foregroundColor(theme.textMuted)
                         }
                         Text(keyLabel).fontWeight(.semibold).foregroundColor(theme.textPrimary)
                     }
@@ -1962,7 +1947,7 @@ private struct VisualizerTopHUDView: View {
                 hudBadge(height: badgeHeight, horizontalPadding: badgeHorizontalPad) {
                     HStack(spacing: 3) {
                         if !hidePrefixes {
-                            Text(isEnglish ? "Time" : "拍号").foregroundColor(theme.textMuted)
+                            Text(language.text("ui.visualizer.timeShort")).foregroundColor(theme.textMuted)
                         }
                         Text(tsLabel).font(PianoFont.mono(fontSize, weight: .semibold)).foregroundColor(theme.textPrimary)
                     }
@@ -1983,7 +1968,7 @@ private struct VisualizerTopHUDView: View {
                     beatsPerMeasure: measureInfo.beatsPerMeasure,
                     showPedal: settings.showPedal,
                     manualPedal: manualPedal,
-                    isEnglish: isEnglish,
+                    language: language,
                     hidePrefixes: hidePrefixes,
                     badgeHeight: badgeHeight,
                     fontSize: fontSize,
@@ -2039,8 +2024,8 @@ private struct VisualizerTopHUDView: View {
 
     private func modeToggle(compact: Bool, tall: Bool) -> some View {
         HStack(spacing: 2) {
-            modeTabButton(mode: .waterfall, icon: "square.stack.3d.up.fill", label: isEnglish ? "3D" : "瀑布流", compact: compact, tall: tall)
-            modeTabButton(mode: .sheet, icon: "music.note.list", label: isEnglish ? "Sheet" : "乐谱", compact: compact, tall: tall)
+            modeTabButton(mode: .waterfall, icon: "square.stack.3d.up.fill", label: language.text("ui.visualizer.modeWaterfall"), compact: compact, tall: tall)
+            modeTabButton(mode: .sheet, icon: "music.note.list", label: language.text("ui.visualizer.modeSheet"), compact: compact, tall: tall)
         }
         .padding(2.5)
         .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(theme.isDark ? Color.black.opacity(0.42) : Color.black.opacity(0.06)))
@@ -2086,20 +2071,7 @@ private struct VisualizerTopHUDView: View {
     #endif
 
     private func langToggleButton(size: CGFloat) -> some View {
-        let radius: CGFloat = size >= 34 ? 9 : 8
-        return Button { appVM.toggleLanguage() } label: {
-            Text(isEnglish ? "中" : "EN")
-                .font(.system(size: size >= 34 ? 12.5 : 11, weight: .bold))
-                .foregroundColor(theme.textSecondary)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-                .padding(.horizontal, 3)
-                .frame(minWidth: size, minHeight: size)
-                .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(theme.surfaceHover.opacity(0.75)))
-                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(theme.borderHairline, lineWidth: 0.8))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(isEnglish ? "Switch to Chinese" : "切换为英文")
+        LanguageMenu(appVM: appVM, size: size)
     }
 
     private func themeToggleButton(size: CGFloat) -> some View {
@@ -2113,7 +2085,7 @@ private struct VisualizerTopHUDView: View {
                 .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(theme.borderHairline, lineWidth: 0.8))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isEnglish ? "Toggle Theme" : "切换深浅主题")
+        .accessibilityLabel(language.text("native.toggleTheme"))
         .accessibilityIdentifier("player.toggleTheme")
     }
 
@@ -2132,7 +2104,7 @@ private struct VisualizerTopHUDView: View {
                 .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(isLandscape ? theme.borderGold : theme.borderHairline, lineWidth: 0.8))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isEnglish ? "Toggle Screen Orientation" : "切换横竖屏")
+        .accessibilityLabel(language.text("native.toggleOrientation"))
     }
 
     private func settingsButton(size: CGFloat) -> some View {
@@ -2149,7 +2121,7 @@ private struct VisualizerTopHUDView: View {
                 .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(showSettings ? theme.borderGold : theme.borderHairline, lineWidth: 0.8))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isEnglish ? "Settings" : "设置")
+        .accessibilityLabel(language.text("ui.visualizer.settings"))
     }
 }
 
@@ -2166,7 +2138,7 @@ private struct VisualizerStageOverlaysView: View {
     let cameraAdjusted: Bool
     let onResetCamera: () -> Void
 
-    private var isEnglish: Bool { appVM.isEnglish }
+    private var language: AppLanguage { appVM.language }
     private var settings: VisualizerSettings { appVM.settings }
 
     var body: some View {
@@ -2225,11 +2197,11 @@ private struct VisualizerStageOverlaysView: View {
         if showWaterfallHUD {
             VStack(alignment: .leading, spacing: compact ? 5 : 6) {
                 HStack(spacing: compact ? 8 : 11) {
-                    legendItem(color: theme.leftHand, label: isEnglish ? "LH" : "左手", compact: compact)
-                    legendItem(color: theme.rightHand, label: isEnglish ? "RH" : "右手", compact: compact)
+                    legendItem(color: theme.leftHand, label: language.text("ui.common.leftHand"), compact: compact)
+                    legendItem(color: theme.rightHand, label: language.text("ui.common.rightHand"), compact: compact)
                     if settings.noteBadgeMode == .finger && hasHandShifts {
                         legendItem(color: Color(hex: theme.isDark ? 0x2DD4BF : 0x0F766E),
-                                   label: isEnglish ? "Shift" : "移位", compact: compact, ring: true)
+                                   label: language.text("ui.common.handShift"), compact: compact, ring: true)
                     }
                 }
 
@@ -2263,7 +2235,7 @@ private struct VisualizerStageOverlaysView: View {
             let clamped = CGFloat(min(1.0, max(0.0, maxVel)))
 
             HStack(spacing: 6) {
-                Text(isEnglish ? "Velocity" : "触键力度")
+                Text(language.text("ui.visualizer.velocityLabel"))
                     .font(.system(size: compact ? 9.5 : 10.5, weight: .medium))
                     .foregroundColor(theme.textMuted)
                     .lineLimit(1)
@@ -2289,7 +2261,7 @@ private struct VisualizerStageOverlaysView: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "arrow.counterclockwise").font(.system(size: 11, weight: .bold))
-                Text(isEnglish ? "Reset View" : "恢复视角").font(.system(size: 11, weight: .semibold)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                Text(language.text("ui.common.resetView")).font(.system(size: 11, weight: .semibold)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
             }
             .foregroundColor(theme.isDark ? Color(hex: 0xF3DFA2) : Color(hex: 0x8C6615))
             .padding(.horizontal, 10)
@@ -2299,7 +2271,7 @@ private struct VisualizerStageOverlaysView: View {
             .shadow(color: Color.black.opacity(theme.isDark ? 0.36 : 0.10), radius: 8, y: 3)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isEnglish ? "Reset Camera View" : "恢复视角")
+        .accessibilityLabel(language.text("ui.common.resetView"))
     }
 
     private func solfegeRibbonView(compact: Bool) -> some View {
@@ -2309,7 +2281,7 @@ private struct VisualizerStageOverlaysView: View {
             leadMelodyNotes: engine.leadMelodyNotes,
             solfegeSystem: settings.solfegeSystem,
             isPlaying: engine.snapshot.isPlaying,
-            isEnglish: isEnglish,
+            language: language,
             compact: compact,
             onChangeSolfegeSystem: { system in
                 appVM.updateSettings { $0.solfegeSystem = system }

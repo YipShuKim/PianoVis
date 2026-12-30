@@ -52,7 +52,13 @@ export const DRUM_BEGINNER_CATALOG: DrumSongCatalogEntry[] = [
       "《零基础四分音符摇滚律动》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 90 BPM。",
       "练习《零基础四分音符摇滚律动》第 1 至第 8 小节时可重点打磨基础四拍稳定感、踩镲与底鼓对齐、二四拍军鼓落点，注意手腕自然回弹与肩部放松。",
       "打开《零基础四分音符摇滚律动》鼓谱模式与棒法标注，连续循环 12 小节（0:32），逐遍核对踩镲与底鼓对齐。"
-    ]
+    ],
+    "names": {
+      "officialZh": "零基础四分音符摇滚律动",
+      "officialEn": "Quarter-Note Rock Feel",
+      "original": "Quarter-Note Rock Feel",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-beg-sf-rock-8th",
@@ -105,7 +111,13 @@ export const DRUM_BEGINNER_CATALOG: DrumSongCatalogEntry[] = [
       "《经典八分音符摇滚律动》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 90 BPM。",
       "练习《经典八分音符摇滚律动》第 1 至第 8 小节时可重点打磨均匀八分踩镲、手脚同时对齐、基础流行摇滚框架，注意手腕自然回弹与肩部放松。",
       "打开《经典八分音符摇滚律动》鼓谱模式与棒法标注，连续循环 12 小节（0:32），逐遍核对手脚同时对齐。"
-    ]
+    ],
+    "names": {
+      "officialZh": "经典八分音符摇滚律动",
+      "officialEn": "Eighth-Note Rock Feel",
+      "original": "Eighth-Note Rock Feel",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-beg-sf-rock-16th",
@@ -158,7 +170,13 @@ export const DRUM_BEGINNER_CATALOG: DrumSongCatalogEntry[] = [
       "《初识十六分音符踩镲律动》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 90 BPM。",
       "练习《初识十六分音符踩镲律动》第 1 至第 8 小节时可重点打磨细腻十六分踩镲、右手轻重节奏感、稳健底鼓反拍，注意手腕自然回弹与肩部放松。",
       "打开《初识十六分音符踩镲律动》鼓谱模式与棒法标注，连续循环 13 小节（0:35），逐遍核对右手轻重节奏感。"
-    ]
+    ],
+    "names": {
+      "officialZh": "初识十六分音符踩镲律动",
+      "officialEn": "Sixteenth-Note Rock Feel",
+      "original": "Sixteenth-Note Rock Feel",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-beg-sf-rock-4",
@@ -211,7 +229,13 @@ export const DRUM_BEGINNER_CATALOG: DrumSongCatalogEntry[] = [
       "《基础摇滚节奏变化练习 4》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 90 BPM。",
       "练习《基础摇滚节奏变化练习 4》第 1 至第 8 小节时可重点打磨底鼓位置变换、双手稳态支撑、呼吸感练习，注意手腕自然回弹与肩部放松。",
       "打开《基础摇滚节奏变化练习 4》鼓谱模式与棒法标注，连续循环 12 小节（0:32），逐遍核对双手稳态支撑。"
-    ]
+    ],
+    "names": {
+      "officialZh": "基础摇滚节奏变化练习 4",
+      "officialEn": "Easy Rock Groove #4",
+      "original": "Easy Rock Groove #4",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-beg-sf-offbeat",
@@ -264,7 +288,13 @@ export const DRUM_BEGINNER_CATALOG: DrumSongCatalogEntry[] = [
       "《反拍律动入门练习》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下底鼓、闭镲、军鼓的起落，再逐步提速至 90 BPM。",
       "练习《反拍律动入门练习》第 1 至第 8 小节时可重点打磨感知弱拍切入、反拍踩镲稳定性、建立摇摆听觉，注意手腕自然回弹与肩部放松。",
       "打开《反拍律动入门练习》鼓谱模式与棒法标注，连续循环 12 小节（0:32），逐遍核对反拍踩镲稳定性。"
-    ]
+    ],
+    "names": {
+      "officialZh": "反拍律动入门练习",
+      "officialEn": "Off-Beat Feel Study",
+      "original": "Off-Beat Feel Study",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-beg-sf-waltz",
@@ -317,7 +347,13 @@ export const DRUM_BEGINNER_CATALOG: DrumSongCatalogEntry[] = [
       "《三拍子圆舞曲基础律动》建议先以 70% 速度（约 63 BPM）放慢核对 3/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 90 BPM。",
       "练习《三拍子圆舞曲基础律动》第 1 至第 8 小节时可重点打磨3/4 拍强弱弱规律、圆润三拍律动、左手轻击控制，注意手腕自然回弹与肩部放松。",
       "打开《三拍子圆舞曲基础律动》鼓谱模式与棒法标注，连续循环 24 小节（0:48），逐遍核对圆润三拍律动。"
-    ]
+    ],
+    "names": {
+      "officialZh": "三拍子圆舞曲基础律动",
+      "officialEn": "Easy 3/4 Standard Groove",
+      "original": "Easy 3/4 Standard Groove",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-beg-sf-waltz-triplet",
@@ -370,7 +406,13 @@ export const DRUM_BEGINNER_CATALOG: DrumSongCatalogEntry[] = [
       "《三拍子三连音基础律动》建议先以 70% 速度（约 63 BPM）放慢核对 3/4 拍下闭镲、底鼓、鼓边的起落，再逐步提速至 90 BPM。",
       "练习《三拍子三连音基础律动》第 1 至第 8 小节时可重点打磨三连音细分数拍、轻重律动起伏、手脚同步协调，注意手腕自然回弹与肩部放松。",
       "打开《三拍子三连音基础律动》鼓谱模式与棒法标注，连续循环 25 小节（0:50），逐遍核对轻重律动起伏。"
-    ]
+    ],
+    "names": {
+      "officialZh": "三拍子三连音基础律动",
+      "officialEn": "Easy 3/4 Triplet Feel",
+      "original": "Easy 3/4 Triplet Feel",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-beg-sf-mozambique",
@@ -425,6 +467,12 @@ export const DRUM_BEGINNER_CATALOG: DrumSongCatalogEntry[] = [
       "《入门莫桑比克通鼓律动》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 90 BPM。",
       "练习《入门莫桑比克通鼓律动》第 1 至第 8 小节时可重点打磨通鼓高低色彩搭配、拉丁切分初体验、双手移鼓顺滑度，注意手腕自然回弹与肩部放松。",
       "打开《入门莫桑比克通鼓律动》鼓谱模式与棒法标注，连续循环 12 小节（0:32），逐遍核对拉丁切分初体验。"
-    ]
+    ],
+    "names": {
+      "officialZh": "入门莫桑比克通鼓律动",
+      "officialEn": "Easy Mozambique Groove",
+      "original": "Easy Mozambique Groove",
+      "originalLang": "Instrumental"
+    }
   }
 ];

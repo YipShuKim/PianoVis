@@ -58,7 +58,13 @@ export const DRUM_OST_CATALOG: DrumSongCatalogEntry[] = [
       "《直到世界的尽头》建议先以 70% 速度（约 73 BPM）放慢核对 4/4 拍下右吊镲、军鼓、底鼓的起落，再逐步提速至 104 BPM。",
       "练习《直到世界的尽头》第 1 至第 8 小节时可重点打磨经典日系硬摇滚、强力过门推进、副歌吊镲推进，注意手腕自然回弹与肩部放松。",
       "在《直到世界的尽头》中调适“伴奏音量”并切至鼓手视角，可借 WANDS 原谱 3403 个伴奏音符提前预判副歌吊镲推进。"
-    ]
+    ],
+    "names": {
+      "officialZh": "直到世界的尽头",
+      "officialEn": "Until the World Ends (Slam Dunk)",
+      "original": "世界が終るまでは…",
+      "originalLang": "Japanese"
+    }
   },
   {
     "id": "drm-ost-cruel-angel",
@@ -119,7 +125,13 @@ export const DRUM_OST_CATALOG: DrumSongCatalogEntry[] = [
       "《残酷天使的行动纲领》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下落地通鼓、中音通鼓、高音通鼓的起落，再逐步提速至 90 BPM。",
       "练习《残酷天使的行动纲领》第 1 至第 8 小节时可重点打磨高燃动漫金属编配、急促底鼓军鼓咬合、频繁过门衔接，注意手腕自然回弹与肩部放松。",
       "在《残酷天使的行动纲领》中调适“伴奏音量”并切至鼓手视角，可借 佐藤英敏 原谱 1169 个伴奏音符提前预判频繁过门衔接。"
-    ]
+    ],
+    "names": {
+      "officialZh": "残酷天使的行动纲领",
+      "officialEn": "A Cruel Angel's Thesis (EVA)",
+      "original": "残酷な天使のテーゼ",
+      "originalLang": "Japanese"
+    }
   },
   {
     "id": "drm-ost-blue-bird",
@@ -180,7 +192,13 @@ export const DRUM_OST_CATALOG: DrumSongCatalogEntry[] = [
       "《青鸟（Blue Bird）》建议先以 70% 速度（约 112 BPM）放慢核对 4/4 拍下军鼓、左吊镲、底鼓的起落，再逐步提速至 160 BPM。",
       "练习《青鸟（Blue Bird）》第 1 至第 8 小节时可重点打磨疾速十六分踩镲、通鼓行进加花、明亮开放副歌，注意手腕自然回弹与肩部放松。",
       "在《青鸟（Blue Bird）》中调适“伴奏音量”并切至鼓手视角，可借 生物股长 原谱 3700 个伴奏音符提前预判明亮开放副歌。"
-    ]
+    ],
+    "names": {
+      "officialZh": "青鸟（Blue Bird）",
+      "officialEn": "Blue Bird (Naruto Shippuden)",
+      "original": "ブルーバード",
+      "originalLang": "Japanese"
+    }
   },
   {
     "id": "drm-ost-gurenge",
@@ -240,7 +258,13 @@ export const DRUM_OST_CATALOG: DrumSongCatalogEntry[] = [
       "《红莲华》建议先以 70% 速度（约 95 BPM）放慢核对 4/4 拍下左吊镲、底鼓、军鼓的起落，再逐步提速至 135 BPM。",
       "练习《红莲华》第 1 至第 8 小节时可重点打磨高爆发摇滚编配、双踩感密集底鼓、丰富吊镲切音，注意手腕自然回弹与肩部放松。",
       "在《红莲华》中调适“伴奏音量”并切至鼓手视角，可借 LiSA 原谱 2903 个伴奏音符提前预判丰富吊镲切音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "红莲华",
+      "officialEn": "Gurenge (Demon Slayer)",
+      "original": "紅蓮華",
+      "originalLang": "Japanese"
+    }
   },
   {
     "id": "drm-ost-star-wars",
@@ -300,7 +324,13 @@ export const DRUM_OST_CATALOG: DrumSongCatalogEntry[] = [
       "《星球大战主题曲》建议先以 70% 速度（约 88 BPM）放慢核对 4/4 拍下底鼓、踩镲踏板、开镲的起落，再逐步提速至 125 BPM。",
       "练习《星球大战主题曲》第 1 至第 8 小节时可重点打磨军鼓进行曲滚奏、宽广铜管齐奏重拍、三连音英雄号角，注意手腕自然回弹与肩部放松。",
       "在《星球大战主题曲》中调适“伴奏音量”并切至鼓手视角，可借 John Williams 原谱 2326 个伴奏音符提前预判三连音英雄号角。"
-    ]
+    ],
+    "names": {
+      "officialZh": "星球大战主题曲",
+      "officialEn": "Star Wars Main Theme",
+      "original": "Star Wars (Main Title)",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-ost-pirates",
@@ -357,7 +387,13 @@ export const DRUM_OST_CATALOG: DrumSongCatalogEntry[] = [
       "《加勒比海盗：He's a Pirate》建议先以 70% 速度（约 140 BPM）放慢核对 4/4 拍下开镲、底鼓、军鼓的起落，再逐步提速至 200 BPM。",
       "练习《加勒比海盗：He's a Pirate》第 1 至第 8 小节时可重点打磨奔放疾驰进行感、高速底鼓连击、戏剧重击收束，注意手腕自然回弹与肩部放松。",
       "在《加勒比海盗：He's a Pirate》中调适“伴奏音量”并切至鼓手视角，可借 Klaus Badelt / Hans Zimmer 原谱 957 个伴奏音符提前预判戏剧重击收束。"
-    ]
+    ],
+    "names": {
+      "officialZh": "加勒比海盗：He's a Pirate",
+      "officialEn": "He's a Pirate",
+      "original": "He's a Pirate",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-ost-jojo-awaken",
@@ -418,7 +454,13 @@ export const DRUM_OST_CATALOG: DrumSongCatalogEntry[] = [
       "《Awaken（柱之男主题）》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下军鼓、鼓边、底鼓的起落，再逐步提速至 90 BPM。",
       "练习《Awaken（柱之男主题）》第 1 至第 8 小节时可重点打磨全鼓件密集对话、复杂电子切分、极限速度耐力，注意手腕自然回弹与肩部放松。",
       "在《Awaken（柱之男主题）》中调适“伴奏音量”并切至鼓手视角，可借 岩崎琢 原谱 3533 个伴奏音符提前预判极限速度耐力。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Awaken（柱之男主题）",
+      "officialEn": "Awaken (JoJo's Bizarre Adventure)",
+      "original": "Awaken",
+      "originalLang": "Japanese"
+    }
   },
   {
     "id": "drm-ost-hk-hallownest",
@@ -475,7 +517,13 @@ export const DRUM_OST_CATALOG: DrumSongCatalogEntry[] = [
       "《Enter Hallownest》建议先以 70% 速度（约 119 BPM）放慢核对 4/4 拍下闭镲、高音通鼓、底鼓的起落，再逐步提速至 170 BPM。",
       "练习《Enter Hallownest》第 1 至第 8 小节时可重点打磨高速紧凑律动、精准通鼓色彩、管弦层次托底，注意手腕自然回弹与肩部放松。",
       "在《Enter Hallownest》中调适“伴奏音量”并切至鼓手视角，可借 Christopher Larkin 原谱 2282 个伴奏音符提前预判管弦层次托底。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Enter Hallownest",
+      "officialEn": "Enter Hallownest (Hollow Knight)",
+      "original": "Enter Hallownest",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-ost-hk-nightmare",
@@ -532,7 +580,13 @@ export const DRUM_OST_CATALOG: DrumSongCatalogEntry[] = [
       "《Nightmare King》建议先以 70% 速度（约 137 BPM）放慢核对 3/4 拍下开镲、底鼓、军鼓的起落，再逐步提速至 195 BPM。",
       "练习《Nightmare King》第 1 至第 8 小节时可重点打磨高速 3/4 拍律动、密集重音军鼓、极高张力推进，注意手腕自然回弹与肩部放松。",
       "在《Nightmare King》中调适“伴奏音量”并切至鼓手视角，可借 Christopher Larkin 原谱 6702 个伴奏音符提前预判极高张力推进。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Nightmare King",
+      "officialEn": "Nightmare King (Hollow Knight)",
+      "original": "Nightmare King",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-ost-ut-hopes",
@@ -588,7 +642,13 @@ export const DRUM_OST_CATALOG: DrumSongCatalogEntry[] = [
       "《Hopes and Dreams》建议先以 70% 速度（约 119 BPM）放慢核对 4/4 拍下中音通鼓、军鼓、底鼓的起落，再逐步提速至 170 BPM。",
       "练习《Hopes and Dreams》第 1 至第 8 小节时可重点打磨明快高速摇滚拍、高频闭镲切换、燃点齐奏卡拍，注意手腕自然回弹与肩部放松。",
       "在《Hopes and Dreams》中调适“伴奏音量”并切至鼓手视角，可借 Toby Fox 原谱 1451 个伴奏音符提前预判燃点齐奏卡拍。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Hopes and Dreams",
+      "officialEn": "Hopes and Dreams (Undertale)",
+      "original": "Hopes and Dreams",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-ost-soviet-march",
@@ -643,6 +703,12 @@ export const DRUM_OST_CATALOG: DrumSongCatalogEntry[] = [
       "《Soviet March》建议先以 70% 速度（约 95 BPM）放慢核对 4/4 拍下开镲、军鼓、鼓边的起落，再逐步提速至 135 BPM。",
       "练习《Soviet March》第 1 至第 8 小节时可重点打磨铿锵进行曲军鼓、重拍吊镲气势、齐整行进律动，注意手腕自然回弹与肩部放松。",
       "在《Soviet March》中调适“伴奏音量”并切至鼓手视角，可借 James Hannigan 原谱 2626 个伴奏音符提前预判齐整行进律动。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Soviet March",
+      "officialEn": "Soviet March",
+      "original": "Soviet March",
+      "originalLang": "English / Russian"
+    }
   }
 ];

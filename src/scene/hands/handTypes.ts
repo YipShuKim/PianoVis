@@ -40,6 +40,8 @@ export interface HandPose {
   blackShift: number;
   travel: number;
   clearBy?: number;
+  /** The entire grip has deliberately handed its written tails to the pedal. */
+  pedalRelaxed?: boolean;
 }
 
 export type PoseSegment = HandPose;

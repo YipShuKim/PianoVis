@@ -4,12 +4,12 @@ import UIKit
 struct SongInfoSheet: View {
     @EnvironmentObject private var inheritedModel: AppViewModel
     let song: SongDefinition
-    let isEnglish: Bool
+    let language: AppLanguage
     var appVM: AppViewModel? = nil
     var initialShowComposerSongs = false
 
     var body: some View {
-        SongInfoContent(song: song, isEnglish: isEnglish, appVM: appVM ?? inheritedModel,
+        SongInfoContent(song: song, appVM: appVM ?? inheritedModel,
                         showComposerSongs: initialShowComposerSongs)
     }
 }
@@ -17,13 +17,13 @@ struct SongInfoSheet: View {
 struct SongNavigationBar: ViewModifier {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.pianoTheme) private var theme
-    let isEnglish: Bool
+    let language: AppLanguage
 
     var isCollection = false
 
     private var backButton: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            DuoNativeToolbarBackButton(accessibilityLabel: isEnglish ? "Back" : "返回") {
+            DuoNativeToolbarBackButton(accessibilityLabel: language.text("native.back")) {
                 dismiss()
             }
             .accessibilityIdentifier("songNavigationBack")
@@ -54,8 +54,8 @@ private struct SongInfoContent: View {
     @Environment(\.dismiss) private var dismiss
     // 自动切到下一首时，仍可继续浏览原曲的作者。
     @State var song: SongDefinition
-    let isEnglish: Bool
     @ObservedObject var appVM: AppViewModel
+    private var language: AppLanguage { appVM.language }
     @State var showComposerSongs: Bool
 
     private var meta: SongCatalogEntry { song.meta }
@@ -106,10 +106,10 @@ private struct SongInfoContent: View {
                 .padding(.vertical, 14)
             }
             .background(theme.background.ignoresSafeArea())
-            .navigationTitle(isEnglish ? "Piece Notes" : "曲目详情与赏析")
-            .modifier(SongNavigationBar(isEnglish: isEnglish))
+            .navigationTitle(language.text("ui.songInfoDrawer.title"))
+            .modifier(SongNavigationBar(language: language))
             .navigationDestination(isPresented: $showComposerSongs) {
-                ComposerSongsView(appVM: appVM, composerName: meta.displayComposer(isEnglish: isEnglish),
+                ComposerSongsView(appVM: appVM, composerName: meta.displayComposer(language: language),
                                   entries: songs, closeSheet: { dismiss() })
             }
         }
@@ -126,7 +126,7 @@ private struct SongInfoContent: View {
                     .padding(.vertical, 3)
                     .background(Capsule().fill(theme.goldSoft))
 
-                Text(isEnglish ? "Grade \(meta.difficulty)" : "\(meta.difficulty) 级")
+                Text(language.text("ui.home.gradeLabel", ["grade": String(meta.difficulty)]))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(theme.textSecondary)
                     .padding(.horizontal, 9)
@@ -139,18 +139,18 @@ private struct SongInfoContent: View {
                         .foregroundColor(theme.textMuted)
                 }
                 Spacer(minLength: 0)
-                FavoriteButton(songId: song.id, isFavorite: appVM.isFavorite(song.id), isEnglish: isEnglish) {
+                FavoriteButton(songId: song.id, isFavorite: appVM.isFavorite(song.id), language: language) {
                     appVM.toggleFavorite(song.id)
                 }
                 .padding(.vertical, -10)
             }
 
-            Text(meta.displayTitle(isEnglish: isEnglish))
+            Text(meta.displayTitle(language: language))
                 .font(PianoFont.display(24, weight: .bold))
                 .foregroundColor(theme.textPrimary)
 
-            let secondaryTitle = meta.displayTitle(isEnglish: !isEnglish)
-            if secondaryTitle != meta.displayTitle(isEnglish: isEnglish) && !secondaryTitle.isEmpty {
+            let secondaryTitle = meta.displaySubtitle(language: language)
+            if secondaryTitle != meta.displayTitle(language: language) && !secondaryTitle.isEmpty {
                 Text(secondaryTitle)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(theme.textSecondary)
@@ -160,10 +160,10 @@ private struct SongInfoContent: View {
                 showComposerSongs = true
             } label: {
                 HStack(spacing: 7) {
-                    Text(meta.displayComposer(isEnglish: isEnglish))
+                    Text(meta.displayComposer(language: language))
                         .font(.system(size: 14, weight: .semibold))
                         .lineLimit(2)
-                    Text(isEnglish ? "\(count) pieces" : "\(count) 首")
+                    Text(language.text("ui.home.songCountSuffix", ["count": String(count)]))
                         .font(.caption).fixedSize()
                     Image(systemName: "chevron.right").font(.caption.bold())
                 }
@@ -175,7 +175,7 @@ private struct SongInfoContent: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("openComposerSongs")
             .disabled(count == 0)
-            if let era = isEnglish ? meta.eraOrStyleEn ?? meta.eraOrStyle : meta.eraOrStyle, !era.isEmpty {
+            if let era = meta.displayEraOrStyle(language: language), !era.isEmpty {
                 Text(era)
                     .font(.system(size: 13))
                     .foregroundColor(theme.textMuted)
@@ -188,15 +188,15 @@ private struct SongInfoContent: View {
 
     private var statsGrid: some View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-            statCell(label: isEnglish ? "Key" : "调号", value: isEnglish ? meta.keySignature.labelEn : meta.keySignature.labelZh)
-            statCell(label: isEnglish ? "Meter" : "拍号", value: "\(meta.timeSignature.numerator)/\(meta.timeSignature.denominator)")
-            statCell(label: isEnglish ? "Tempo" : "速度", value: "\(Int(meta.bpm.rounded())) BPM")
-            statCell(label: isEnglish ? "Duration" : "时长", value: durationText)
-            statCell(label: isEnglish ? "Measures" : "小节数", value: "\(measureCount)")
-            statCell(label: isEnglish ? "Notes" : "音符数", value: "\(song.score.notes.count)")
-            statCell(label: isEnglish ? "Range" : "音域", value: pitchRangeText)
-            statCell(label: isEnglish ? "Marking" : "表情", value: meta.tempoMarking.isEmpty ? "—" : meta.tempoMarking)
-            statCell(label: isEnglish ? "Opus" : "编号", value: meta.names?.catalogOpus ?? "—")
+            statCell(label: language.text("ui.home.keyLabel"), value: MusicTheory.keySignatureLabel(meta.keySignature, language: language))
+            statCell(label: language.text("ui.visualizer.timeShort"), value: "\(meta.timeSignature.numerator)/\(meta.timeSignature.denominator)")
+            statCell(label: language.text("ui.songInfoDrawer.tempoLabel"), value: "\(Int(meta.bpm.rounded())) BPM")
+            statCell(label: language.text("ui.songInfoDrawer.durationLabel"), value: durationText)
+            statCell(label: language.text("ui.songInfoDrawer.measuresLabel"), value: "\(measureCount)")
+            statCell(label: language.text("ui.songInfoDrawer.notesLabel"), value: "\(song.score.notes.count)")
+            statCell(label: language.text("ui.songInfoDrawer.rangeLabel"), value: pitchRangeText)
+            statCell(label: language.text("ui.songInfoDrawer.tempoMarkingLabel"), value: meta.tempoMarking.isEmpty ? "—" : MusicTheory.tempoMarkingLabel(meta.tempoMarking, language: language))
+            statCell(label: language.text("ui.songInfoDrawer.opusLabel"), value: meta.displayCatalogOpus(language: language).isEmpty ? "—" : meta.displayCatalogOpus(language: language))
         }
     }
 
@@ -217,31 +217,38 @@ private struct SongInfoContent: View {
     }
 
     private var hasNamesBlock: Bool {
-        guard let names = meta.names else { return false }
-        let hasPop = !(names.popular ?? []).isEmpty
-        return hasPop || names.original != nil || names.officialZh != nil || names.officialEn != nil
+        !meta.displayAliases(language: language).isEmpty
+            || meta.names?.original != nil
+            || !meta.displayOriginalLang(language: language).isEmpty
+            || meta.names?.officialEn != nil
+            || (language == .simplifiedChinese && meta.names?.officialZh != nil)
     }
 
     private var namesCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(isEnglish ? "TITLES & CATALOG" : "曲名与别名")
+            Text(language.text("ui.songInfoDrawer.sectionNames"))
                 .font(.system(size: 11, weight: .bold))
                 .tracking(0.8)
                 .foregroundColor(theme.gold)
 
             VStack(alignment: .leading, spacing: 6) {
-                if let officialZh = meta.names?.officialZh, !officialZh.isEmpty {
-                    nameRow(label: isEnglish ? "Chinese" : "中文正式名", value: officialZh)
+                if language == .simplifiedChinese, let officialZh = meta.names?.officialZh, !officialZh.isEmpty {
+                    nameRow(label: language.text("ui.songInfoDrawer.officialZhLabel"), value: officialZh)
                 }
                 if let officialEn = meta.names?.officialEn, !officialEn.isEmpty {
-                    nameRow(label: isEnglish ? "English" : "英文正式名", value: officialEn)
+                    nameRow(label: language.text("ui.songInfoDrawer.officialEnLabel"), value: officialEn)
                 }
-                if let original = meta.names?.original, !original.isEmpty {
-                    let langSuffix = meta.names?.originalLang.map { " (\($0))" } ?? ""
-                    nameRow(label: isEnglish ? "Original" : "原名", value: "\(original)\(langSuffix)")
+                if meta.names?.original?.isEmpty == false {
+                    nameRow(label: language.text("ui.songInfoDrawer.originalLabel"),
+                            value: meta.displayOriginalTitle(language: language))
                 }
-                if let popular = meta.names?.popular, !popular.isEmpty {
-                    nameRow(label: isEnglish ? "Also Known As" : "常用别名", value: popular.joined(separator: " / "))
+                let originalLanguage = meta.displayOriginalLang(language: language)
+                if !originalLanguage.isEmpty {
+                    nameRow(label: language.text("native.originalLanguage"), value: originalLanguage)
+                }
+                let popular = meta.displayAliases(language: language)
+                if !popular.isEmpty {
+                    nameRow(label: language.text("ui.songInfoDrawer.popularLabel"), value: popular.joined(separator: " / "))
                 }
             }
             .padding(14)
@@ -264,15 +271,12 @@ private struct SongInfoContent: View {
     }
 
     private var focusTags: [String] {
-        if isEnglish {
-            return meta.techniqueFocusEn ?? meta.techniqueFocus
-        }
-        return meta.techniqueFocus
+        meta.displayTechniqueFocus(language: language)
     }
 
     private var tagsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(isEnglish ? "TECHNIQUE FOCUS" : "演奏技巧重点")
+            Text(language.text("ui.songInfoDrawer.techniqueFocus"))
                 .font(.system(size: 11, weight: .bold))
                 .tracking(0.8)
                 .foregroundColor(theme.gold)
@@ -290,15 +294,12 @@ private struct SongInfoContent: View {
     }
 
     private var introText: String {
-        if isEnglish {
-            return meta.detailedIntroEn ?? meta.descriptionEn ?? meta.detailedIntro ?? meta.description
-        }
-        return meta.detailedIntro ?? meta.description
+        meta.displayDetailedIntro(language: language)
     }
 
     private var introSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(isEnglish ? "BACKGROUND" : "作品简介")
+            Text(language.text("ui.songInfoDrawer.sectionIntro"))
                 .font(.system(size: 11, weight: .bold))
                 .tracking(0.8)
                 .foregroundColor(theme.gold)
@@ -314,15 +315,12 @@ private struct SongInfoContent: View {
     }
 
     private var tipsList: [String] {
-        if isEnglish {
-            return meta.practiceTipsEn ?? meta.practiceTips ?? []
-        }
-        return meta.practiceTips ?? []
+        meta.displayPracticeTips(language: language)
     }
 
     private var tipsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(isEnglish ? "PRACTICE TIPS" : "练习建议")
+            Text(language.text("ui.songInfoDrawer.sectionTips"))
                 .font(.system(size: 11, weight: .bold))
                 .tracking(0.8)
                 .foregroundColor(theme.gold)
@@ -350,12 +348,12 @@ private struct SongInfoContent: View {
 
     private func categoryName(_ category: SongCategory) -> String {
         switch category {
-        case .beginner: return isEnglish ? "Beginner" : "启蒙"
-        case .etude: return isEnglish ? "Etude" : "练习曲"
-        case .classical: return isEnglish ? "Classical" : "古典"
-        case .modern: return isEnglish ? "Modern" : "现代"
-        case .ost: return isEnglish ? "OST" : "影视"
-        case .pop: return isEnglish ? "Pop" : "流行"
+        case .beginner: return language.text("categories.piano.badges.beginner")
+        case .etude: return language.text("categories.piano.badges.etude")
+        case .classical: return language.text("categories.piano.badges.classical")
+        case .modern: return language.text("categories.piano.badges.modern")
+        case .ost: return language.text("categories.piano.badges.ost")
+        case .pop: return language.text("categories.piano.badges.pop")
         }
     }
 }

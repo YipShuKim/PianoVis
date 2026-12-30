@@ -53,11 +53,11 @@ final class FavoritesAndComposerTests: XCTestCase {
         vm.selectedArtistKey = artist.key
         XCTAssertEqual(Set(vm.orderedHomeEntries.map(\.id)), artist.songIDs)
         XCTAssertTrue(vm.filteredEntries.allSatisfy { $0.category == .classical })
-        vm.isEnglish.toggle()
+        vm.setLanguage(vm.language == .english ? .simplifiedChinese : .english)
         XCTAssertEqual(vm.selectedArtistKey, artist.key)
         XCTAssertEqual(vm.filteredEntries.count, artist.count)
         let entry = try XCTUnwrap(vm.filteredEntries.first)
-        vm.searchQuery = entry.displayTitle(isEnglish: vm.isEnglish)
+        vm.searchQuery = entry.displayTitle(language: vm.language)
         XCTAssertFalse(vm.isCrossCategorySearchFallback)
         XCTAssertTrue(vm.filteredEntries.contains(entry))
         XCTAssertTrue(Set(vm.filteredEntries.map(\.id)).isSubset(of: artist.songIDs))
@@ -152,22 +152,22 @@ final class FavoritesAndComposerTests: XCTestCase {
         for entry in pieces.prefix(3) {
             XCTAssertEqual(CatalogOrdering.songs(byComposerOf: entry, in: pieces), Array(pieces.prefix(3)))
         }
-        let zh = CatalogOrdering.composerFacets(for: pieces, isEnglish: false)
-        let en = CatalogOrdering.composerFacets(for: pieces, isEnglish: true)
+        let zh = CatalogOrdering.composerFacets(for: pieces, language: .simplifiedChinese)
+        let en = CatalogOrdering.composerFacets(for: pieces, language: .english)
         XCTAssertEqual(zh.map(\.key), en.map(\.key))
         XCTAssertEqual(zh.map(\.displayName), ["肖邦", "巴赫", "舒伯特"])
         XCTAssertEqual(en.map(\.displayName), ["Chopin", "Bach", "Schubert"])
         XCTAssertEqual(en.map(\.count), [3, 1, 1])
         let pop = [song("First", "甲和乙", "One and Two", 45, artist: "甲"),
                    song("Second", "甲", "One", 50, artist: "甲")]
-        let singer = try XCTUnwrap(CatalogOrdering.composerFacets(for: pieces + pop, isEnglish: false, homeCategory: .pop).first)
+        let singer = try XCTUnwrap(CatalogOrdering.composerFacets(for: pieces + pop, language: .simplifiedChinese, homeCategory: .pop).first)
         XCTAssertEqual(singer.displayName, "甲")
         XCTAssertEqual(singer.nameEn, "One")
         XCTAssertEqual(singer.songIDs, ["First", "Second"])
         for key in ["肖邦", " Chopin", en[0].key] {
             let hits = CatalogOrdering.filterFavorites(
                 entries: pieces, composerKey: key, searchQuery: " wALtz major ", sortBy: .popular,
-                playCounts: ["Waltz": 2], isEnglish: false
+                playCounts: ["Waltz": 2], language: .simplifiedChinese
             )
             XCTAssertEqual(hits.map(\.id), ["Waltz", "Waltz 2"])
         }
@@ -176,20 +176,20 @@ final class FavoritesAndComposerTests: XCTestCase {
     func testSourceLabels() {
         var source = PlaylistSourceInfo.defaultLibrary
         source.isFavoritesList = true
-        XCTAssertEqual(source.formattedLabel(isEnglish: false), "我喜爱的音乐")
-        XCTAssertEqual(source.formattedLabel(isEnglish: true), "My Favorites")
+        XCTAssertEqual(source.formattedLabel(language: .simplifiedChinese), "我喜爱的音乐")
+        XCTAssertEqual(source.formattedLabel(language: .english), "My favorites")
         source.composerFilter = "肖邦"
         source.composerFilterEn = "Chopin"
-        XCTAssertEqual(source.formattedLabel(isEnglish: false), "我喜爱的音乐 · 肖邦")
-        XCTAssertEqual(source.formattedLabel(isEnglish: true), "My Favorites · Chopin")
+        XCTAssertEqual(source.formattedLabel(language: .simplifiedChinese), "我喜爱的音乐 · 肖邦")
+        XCTAssertEqual(source.formattedLabel(language: .english), "My favorites · Chopin")
         source.isFavoritesList = false
-        XCTAssertEqual(source.formattedLabel(isEnglish: false), "作者：肖邦")
-        XCTAssertEqual(source.formattedLabel(isEnglish: true), "Composer: Chopin")
+        XCTAssertEqual(source.formattedLabel(language: .simplifiedChinese), "作者：肖邦")
+        XCTAssertEqual(source.formattedLabel(language: .english), "Composer: Chopin")
         let pop = PlaylistSourceInfo(category: .pop, difficulty: nil, keyFilter: .all, sortBy: .popular,
                                      groupBy: .none, searchQuery: "", isImportedList: false,
                                      composerFilter: "甲", composerFilterEn: "One")
-        XCTAssertEqual(pop.formattedLabel(isEnglish: false), "流行 · 甲")
-        XCTAssertEqual(pop.formattedLabel(isEnglish: true), "Pop · One")
+        XCTAssertEqual(pop.formattedLabel(language: .simplifiedChinese), "流行 · 甲")
+        XCTAssertEqual(pop.formattedLabel(language: .english), "Pop · One")
     }
 
     func testBrowseAndFavoriteDuringPlaybackThenSwitchComposerTrack() async throws {
@@ -198,7 +198,7 @@ final class FavoritesAndComposerTests: XCTestCase {
         defer { vm.closeVisualizer() }
         let engine = vm.playbackEngine
         let entry = try XCTUnwrap(vm.catalogEntries.first { $0.composerEn?.contains("Chopin") == true })
-        let name = entry.displayComposer(isEnglish: vm.isEnglish)
+        let name = entry.displayComposer(language: vm.language)
         let pieces = vm.songs(byComposerOf: entry)
         let other = try XCTUnwrap(pieces.first { $0.id != entry.id })
         func waitForLoad(_ id: String) async throws {
@@ -219,7 +219,7 @@ final class FavoritesAndComposerTests: XCTestCase {
         vm.playCurrentTrack()
         XCTAssertTrue(engine.snapshot.isPlaying)
         let host = UIHostingController(rootView: SongInfoSheet(
-            song: try XCTUnwrap(vm.selectedSong), isEnglish: vm.isEnglish, appVM: vm, initialShowComposerSongs: true
+            song: try XCTUnwrap(vm.selectedSong), language: vm.language, appVM: vm, initialShowComposerSongs: true
         ))
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let previousWindow = scene.keyWindow

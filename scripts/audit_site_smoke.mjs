@@ -742,13 +742,17 @@ async function startDistServer(distDir) {
   let stallSalamander = false;
   const stalledQueue = [];
 
-  const serveFile = (res, filePath) => {
+  const serveFile = (res, filePath, pathname = '') => {
     if (res.writableEnded || res.destroyed) return;
     const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, {
-      'Content-Type': MIME_TYPES.get(ext) || 'application/octet-stream',
+    const headers = {
+      'Content-Type': ext === '.pianodb' ? 'application/octet-stream' : (MIME_TYPES.get(ext) || 'application/octet-stream'),
       'Cache-Control': 'no-cache',
-    });
+    };
+    if (ext === '.pianodb') {
+      headers['Content-Disposition'] = `attachment; filename="${path.posix.basename(pathname || filePath)}"`;
+    }
+    res.writeHead(200, headers);
     fs.createReadStream(filePath).pipe(res);
   };
 
@@ -797,7 +801,7 @@ async function startDistServer(distDir) {
         stalledQueue.push(entry);
         return;
       }
-      serveFile(res, filePath);
+      serveFile(res, filePath, pathname);
       return;
     }
 
@@ -2709,7 +2713,26 @@ async function runWholeSiteChecks(opts) {
               );
             }
 
-            return `songs=${manifest.songCount}, pack="${manifest.packNameZh}", dbBytes=${dbBuf.length}, contentType=${dbCt}`;
+            const aliasResp = await fetch(`${baseUrl}/data.pianodb`);
+            if (aliasResp.status !== 200) {
+              throw new Error(`Expected HTTP 200 for /data.pianodb, got ${aliasResp.status}`);
+            }
+            const aliasCt = (aliasResp.headers.get('content-type') || '').toLowerCase();
+            if (aliasCt.includes('text/html')) {
+              throw new Error(`/data.pianodb returned HTML content-type: "${aliasCt}"`);
+            }
+            const aliasBuf = Buffer.from(await aliasResp.arrayBuffer());
+            if (aliasBuf.length < sqliteMagic.length || !aliasBuf.subarray(0, 16).equals(sqliteMagic)) {
+              const preview = aliasBuf.subarray(0, 32).toString('utf8').replace(/\s+/g, ' ');
+              throw new Error(`/data.pianodb missing SQLite format 3 header (got: "${preview}")`);
+            }
+            if (aliasBuf.length !== manifest.byteSize) {
+              throw new Error(
+                `/data.pianodb byte length (${aliasBuf.length}) !== manifest.byteSize (${manifest.byteSize})`,
+              );
+            }
+
+            return `songs=${manifest.songCount}, pack="${manifest.packNameZh}", dbBytes=${dbBuf.length}, aliasBytes=${aliasBuf.length}, contentType=${dbCt}`;
           });
         },
       },

@@ -25,14 +25,14 @@ enum NowPlayingMetadataBuilder {
         song: SongDefinition,
         snapshot: PlaybackSnapshot,
         playlistState: PlaylistState,
-        isEnglish: Bool,
+        language: AppLanguage,
         artwork: MPMediaItemArtwork?
     ) -> [String: Any] {
-        let title = song.meta.displayTitle(isEnglish: isEnglish)
-        let composer = song.meta.displayComposer(isEnglish: isEnglish)
+        let title = song.meta.displayTitle(language: language)
+        let composer = song.meta.displayComposer(language: language)
         let albumTitle: String
         if playlistState.totalCount > 0 {
-            albumTitle = "PianoVis · \(playlistState.source.formattedLabel(isEnglish: isEnglish))"
+            albumTitle = "PianoVis · \(playlistState.source.formattedLabel(language: language))"
         } else {
             albumTitle = "PianoVis"
         }
@@ -229,7 +229,7 @@ final class NowPlayingManager {
         song: SongDefinition,
         snapshot: PlaybackSnapshot,
         playlistState: PlaylistState,
-        isEnglish: Bool
+        language: AppLanguage
     ) {
         guard !PianoAudioEngine.usesOfflineAudio else { return }
         let center = MPRemoteCommandCenter.shared()
@@ -245,7 +245,7 @@ final class NowPlayingManager {
             song: song,
             snapshot: snapshot,
             playlistState: playlistState,
-            isEnglish: isEnglish,
+            language: language,
             artwork: cachedArtwork
         )
         let infoCenter = MPNowPlayingInfoCenter.default()

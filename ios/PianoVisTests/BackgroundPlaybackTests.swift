@@ -226,7 +226,7 @@ final class BackgroundPlaybackTests: XCTestCase {
             song: song,
             snapshot: snapshot,
             playlistState: playlist,
-            isEnglish: false,
+            language: .simplifiedChinese,
             artwork: artwork
         )
         XCTAssertEqual(zhInfo[MPMediaItemPropertyTitle] as? String, "后台测试曲")
@@ -243,10 +243,33 @@ final class BackgroundPlaybackTests: XCTestCase {
             song: song,
             snapshot: snapshot,
             playlistState: playlist,
-            isEnglish: true,
+            language: .english,
             artwork: nil
         )
         XCTAssertEqual(enInfo[MPMediaItemPropertyTitle] as? String, "Background Test Piece")
+    }
+
+    func testNowPlayingMetadataFollowsAllEightCatalogTranslations() throws {
+        let template = makeShortSong(id: "localized-metadata", bpm: 120, totalBeats: 16)
+        let database = SongDatabase(databaseURL: try XCTUnwrap(SongDatabase.bundleDatabaseURL()))
+        let entry = try XCTUnwrap(database.loadCatalogEntry(id: "clair-de-lune"))
+        let song = SongDefinition(meta: entry, score: template.score)
+        let engine = PlaybackEngine()
+        engine.loadSong(song)
+        let playlist = PlaylistQueueEngine.create(baseEntries: [entry], currentId: entry.id,
+                                                   mode: .listLoop, source: .defaultLibrary)
+        for language in AppLanguage.allCases {
+            let info = NowPlayingMetadataBuilder.buildInfo(song: song, snapshot: engine.snapshot,
+                                                           playlistState: playlist, language: language, artwork: nil)
+            XCTAssertEqual(info[MPMediaItemPropertyTitle] as? String, entry.displayTitle(language: language))
+            XCTAssertEqual(info[MPMediaItemPropertyArtist] as? String, entry.displayComposer(language: language))
+            XCTAssertEqual(info[MPMediaItemPropertyAlbumTitle] as? String,
+                           "PianoVis · \(playlist.source.formattedLabel(language: language))")
+            if language == .japanese {
+                XCTAssertEqual(info[MPMediaItemPropertyTitle] as? String, "月の光（ベルガマスク組曲）")
+            }
+        }
+        engine.stop()
     }
 
     func testStageCoordinatorPausesMetalInBackgroundAndIgnoresWakeUntilForeground() {

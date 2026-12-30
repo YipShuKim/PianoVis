@@ -323,11 +323,31 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
         let modes = HandPracticeMode.allCases
         XCTAssertEqual(modes, [.left, .both, .right])
         XCTAssertEqual(modes.map(\.rawValue), ["left", "both", "right"])
-        XCTAssertEqual(modes.map { $0.label(isEnglish: false) }, ["左手", "双手", "右手"])
-        XCTAssertEqual(modes.map { $0.label(isEnglish: true) }, ["LH", "Both", "RH"])
+        XCTAssertEqual(modes.map { $0.label(language: .simplifiedChinese) }, ["左手", "双手", "右手"])
+        XCTAssertEqual(modes.map { $0.label(language: .english) }, ["LH", "Both", "RH"])
         for mode in modes {
             let data = Data(#"{"handMode":"\#(mode.rawValue)"}"#.utf8)
             XCTAssertEqual(try JSONDecoder().decode(VisualizerSettings.self, from: data).handMode, mode)
+        }
+    }
+
+    @MainActor
+    func testLanguageMenuKeepsCompactSizeInEveryLanguage() throws {
+        guard PianoAudioEngine.usesOfflineAudio else { return XCTFail("测试进程必须隔离音频输出") }
+        let suite = "pianovis.tests.language-menu.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = AppViewModel(defaults: defaults)
+        defer { model.playbackEngine.stop() }
+        for language in AppLanguage.allCases {
+            model.setLanguage(language)
+            for side: CGFloat in [26, 30, 34] {
+                let host = UIHostingController(rootView: LanguageMenu(appVM: model, size: side))
+                if #available(iOS 16.4, *) { host.safeAreaRegions = [] }
+                let size = host.sizeThatFits(in: CGSize(width: 466, height: 678))
+                XCTAssertEqual(size.width, side, accuracy: 0.5, language.rawValue)
+                XCTAssertEqual(size.height, side, accuracy: 0.5, language.rawValue)
+            }
         }
     }
 
@@ -503,14 +523,14 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
         for metrics in postures {
             let size = metrics.size
             let hideFavoriteForDuo = metrics.usesDuoVerticalToolbar || (metrics.isDuoInnerLandscape && size.width == 951) || (metrics.interfaceIdiom == .phone && size.width == 466 && size.height == 644)
-            for english in [false, true] {
+            for language in AppLanguage.allCases {
                 let edgeInset: CGFloat = (size.width == 874 && size.height == 402) ? 20 : 0
                 let bar = ControlBarView(
                     song: song, engine: engine, hudState: engine.hudState, snapshot: engine.snapshot,
                     settings: VisualizerSettings(
                         tempoScale: 0.75, noteBadgeMode: .solfege, showPedal: true, cameraPreset: .cinematic
                     ),
-                    metrics: metrics, isEnglish: english, manualPedal: false, onManualPedalChange: { _ in },
+                    metrics: metrics, language: language, manualPedal: false, onManualPedalChange: { _ in },
                     onTogglePlay: {}, onRestart: {}, onToggleLoop: {}, onSeekBeat: { _ in }, onResetCamera: {},
                     onUpdateSettings: { _ in }, playlistState: playlist, onPrevTrack: {}, onNextTrack: {},
                     onCyclePlayOrderMode: {}, onOpenPlaylist: {},
@@ -538,7 +558,7 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
                 window.rootViewController?.view.addSubview(host.view)
                 defer { host.view.removeFromSuperview() }
                 host.view.layoutIfNeeded()
-                let label = "\(english ? "英文" : "中文")底栏在 \(size) 下实测 \(measured)"
+                let label = "\(language.nativeName)底栏在 \(size) 下实测 \(measured)"
                 #if DEBUG
                 let loop = try XCTUnwrap(frames[.practiceLoop], label)
                 let waveform = try XCTUnwrap(frames[.waveform], label)
@@ -680,8 +700,8 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
         for mode in OrientationMode.allCases {
             XCTAssertEqual(mode.next.next.next, mode)
             XCTAssertFalse(mode.systemImage.isEmpty)
-            XCTAssertFalse(mode.label(isEnglish: true).isEmpty)
-            XCTAssertFalse(mode.label(isEnglish: false).isEmpty)
+            XCTAssertFalse(mode.label(language: .english).isEmpty)
+            XCTAssertFalse(mode.label(language: .simplifiedChinese).isEmpty)
         }
     }
 

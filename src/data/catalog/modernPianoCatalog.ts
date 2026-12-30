@@ -1261,7 +1261,7 @@ export const MODERN_PIANO_CATALOG: SongCatalogEntry[] = [
   {
     id: "ost-nausicaa",
     titleZh: "风之谷",
-    titleEn: "Nausicaa of the Valley of the Wind",
+    titleEn: "Nausicaä of the Valley of the Wind",
     composer: "久石让 Joe Hisaishi",
     category: "ost",
     difficulty: 4,
@@ -1512,7 +1512,7 @@ export const MODERN_PIANO_CATALOG: SongCatalogEntry[] = [
   {
     id: "ost-lyphard-melodie",
     titleZh: "星空",
-    titleEn: "Lyphard Melodie",
+    titleEn: "Lyphard Mélodie",
     composer: "理查德·克莱德曼 Richard Clayderman",
     category: "modern",
     difficulty: 7,
@@ -1562,7 +1562,7 @@ export const MODERN_PIANO_CATALOG: SongCatalogEntry[] = [
   {
     id: "ost-ping-pong-love",
     titleZh: "乒乓之恋",
-    titleEn: "Ping Pong Love",
+    titleEn: "Ping Pong Sous Les Arbres",
     composer: "理查德·克莱德曼 Richard Clayderman",
     category: "modern",
     difficulty: 8,
@@ -2289,7 +2289,7 @@ export const MODERN_PIANO_CATALOG: SongCatalogEntry[] = [
   {
     id: "ost-tv-yizhi-anjing",
     titleZh: "一直很安静（仙剑奇侠传）",
-    titleEn: "Always Quiet (Chinese Paladin)",
+    titleEn: "Silent All Along (Chinese Paladin)",
     composer: "阿桑 A-Sun",
     category: "ost",
     difficulty: 5,
@@ -2364,7 +2364,7 @@ export const MODERN_PIANO_CATALOG: SongCatalogEntry[] = [
   {
     id: "ost-tv-liangliang",
     titleZh: "凉凉（三生三世十里桃花）",
-    titleEn: "Chilly (Eternal Love)",
+    titleEn: "Liang Liang (Eternal Love)",
     composer: "谭旋 / 张碧晨 & 杨宗纬",
     category: "ost",
     difficulty: 6,
@@ -2414,7 +2414,7 @@ export const MODERN_PIANO_CATALOG: SongCatalogEntry[] = [
   {
     id: "ost-tv-hongyanjie",
     titleZh: "红颜劫（甄嬛传）",
-    titleEn: "Beauty's Doom (Empresses in the Palace)",
+    titleEn: "Beauty's Fate (Empresses in the Palace)",
     composer: "刘欢 / 姚贝娜",
     category: "ost",
     difficulty: 4,
@@ -2464,7 +2464,7 @@ export const MODERN_PIANO_CATALOG: SongCatalogEntry[] = [
   {
     id: "ost-tv-qingfeideyi",
     titleZh: "情非得已（流星花园）",
-    titleEn: "Can't Help Falling (Meteor Garden)",
+    titleEn: "Can't Help Falling for You (Meteor Garden)",
     composer: "庾澄庆 Harlem Yu",
     category: "ost",
     difficulty: 5,
@@ -2564,7 +2564,7 @@ export const MODERN_PIANO_CATALOG: SongCatalogEntry[] = [
   {
     id: "ost-tv-tiexue-danxin",
     titleZh: "铁血丹心（射雕英雄传）",
-    titleEn: "Iron Blood and Loyal Heart",
+    titleEn: "Iron Blood, Loyal Heart (Legend of the Condor Heroes)",
     composer: "顾嘉煇 Joseph Koo",
     category: "ost",
     difficulty: 6,

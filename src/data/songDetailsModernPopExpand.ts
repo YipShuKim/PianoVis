@@ -10,7 +10,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "清晨",
       "officialEn": "Una Mattina",
       "original": "Una Mattina",
-      "originalLang": "意大利语",
+      "originalLang": "纯音乐",
       "catalogOpus": "卢多维科·艾奥迪（2004）"
     },
     "year": "2004",
@@ -30,7 +30,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "杜兰的微笑",
       "officialEn": "Dolannes Melodie",
       "original": "Dolannes Mélodie",
-      "originalLang": "法语",
+      "originalLang": "纯音乐",
       "catalogOpus": "理查德·克莱德曼（1975）"
     },
     "year": "1975",
@@ -50,7 +50,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "乡愁",
       "officialEn": "Nostalgy",
       "original": "Nostalgy",
-      "originalLang": "英语",
+      "originalLang": "纯音乐",
       "catalogOpus": "理查德·克莱德曼"
     },
     "year": "2000",
@@ -70,7 +70,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "亲亲宝贝",
       "officialEn": "Corazon de Nino",
       "original": "Corazón de Niño",
-      "originalLang": "西班牙语",
+      "originalLang": "纯音乐",
       "catalogOpus": "劳尔·迪·布拉西奥（1993）"
     },
     "year": "1993",
@@ -90,7 +90,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "欢沁",
       "officialEn": "Huanqin (Joy)",
       "original": "欢沁",
-      "originalLang": "中文",
+      "originalLang": "纯音乐",
       "catalogOpus": "林海（2003）"
     },
     "year": "2003",
@@ -110,7 +110,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "承诺",
       "officialEn": "The Promise",
       "original": "The Promise",
-      "originalLang": "英语",
+      "originalLang": "纯音乐",
       "catalogOpus": "神秘园（2002）"
     },
     "year": "2002",
@@ -130,7 +130,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "理由",
       "officialEn": "Reason",
       "original": "Reason",
-      "originalLang": "英语",
+      "originalLang": "纯音乐",
       "catalogOpus": "李闰珉（2003）"
     },
     "year": "2003",
@@ -150,7 +150,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "在另一段人生中",
       "officialEn": "In un'altra vita",
       "original": "In un'altra vita",
-      "originalLang": "意大利语",
+      "originalLang": "纯音乐",
       "catalogOpus": "卢多维科·艾奥迪（1996）"
     },
     "year": "1996",
@@ -170,7 +170,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "美好的夜晚",
       "officialEn": "Bella Notte",
       "original": "Bella Notte",
-      "originalLang": "意大利语",
+      "originalLang": "纯音乐",
       "catalogOpus": "卢多维科·艾奥迪（1999）"
     },
     "year": "1999",
@@ -190,7 +190,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "喜悦（喜多郎）",
       "officialEn": "Delight",
       "original": "Delight",
-      "originalLang": "英语",
+      "originalLang": "纯音乐",
       "catalogOpus": "喜多郎（1986）"
     },
     "year": "1986",
@@ -210,7 +210,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "桃子拉格（海上钢琴师）",
       "officialEn": "Peacherine Rag (The Legend of 1900)",
       "original": "Peacherine Rag",
-      "originalLang": "英语",
+      "originalLang": "纯音乐",
       "catalogOpus": "斯科特·乔普林（1901）"
     },
     "year": "1901",
@@ -230,7 +230,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "琴房（不能说的秘密）",
       "officialEn": "Piano Room (Secret)",
       "original": "琴房",
-      "originalLang": "中文",
+      "originalLang": "纯音乐",
       "catalogOpus": "周杰伦（2007）"
     },
     "year": "2007",
@@ -250,7 +250,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "First Kiss（不能说的秘密）",
       "officialEn": "First Kiss (Secret)",
       "original": "First Kiss",
-      "originalLang": "英语",
+      "originalLang": "纯音乐",
       "catalogOpus": "周杰伦（2007）"
     },
     "year": "2007",
@@ -270,7 +270,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "Angel（不能说的秘密）",
       "officialEn": "Angel (Secret)",
       "original": "Angel",
-      "originalLang": "英语",
+      "originalLang": "纯音乐",
       "catalogOpus": "周杰伦（2007）"
     },
     "year": "2007",
@@ -290,7 +290,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "早操（不能说的秘密）",
       "officialEn": "Morning Exercises (Secret)",
       "original": "早操",
-      "originalLang": "中文",
+      "originalLang": "纯音乐",
       "catalogOpus": "周杰伦（2007）"
     },
     "year": "2007",
@@ -310,7 +310,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "斗琴三（不能说的秘密）",
       "officialEn": "Piano Battle III (Secret)",
       "original": "斗琴三",
-      "originalLang": "中文",
+      "originalLang": "纯音乐",
       "catalogOpus": "周杰伦（2007）"
     },
     "year": "2007",
@@ -330,7 +330,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "三叶的主题（你的名字。）",
       "officialEn": "Mitsuha's Theme (Your Name)",
       "original": "三葉のテーマ",
-      "originalLang": "日语",
+      "originalLang": "纯音乐",
       "catalogOpus": "野田洋次郎（2016）"
     },
     "year": "2016",
@@ -350,7 +350,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "黄昏之时（你的名字。）",
       "officialEn": "Katawaredoki (Your Name)",
       "original": "かたわれ時",
-      "originalLang": "日语",
+      "originalLang": "纯音乐",
       "catalogOpus": "野田洋次郎（2016）"
     },
     "year": "2016",
@@ -370,7 +370,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "Greenery Rain（言叶之庭）",
       "officialEn": "Greenery Rain (The Garden of Words)",
       "original": "Greenery Rain",
-      "originalLang": "英语",
+      "originalLang": "纯音乐",
       "catalogOpus": "柏大辅（2013）"
     },
     "year": "2013",
@@ -830,7 +830,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "漠河舞厅",
       "officialEn": "Mohe Ballroom",
       "original": "漠河舞厅",
-      "originalLang": "中文",
+      "originalLang": "汉语",
       "catalogOpus": "柳爽（2020）"
     },
     "year": "2020",
@@ -850,7 +850,7 @@ export const MODERN_POP_EXPAND_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "以父之名",
       "officialEn": "In the Name of Father",
       "original": "以父之名",
-      "originalLang": "中文",
+      "originalLang": "汉语",
       "catalogOpus": "周杰伦（2003）"
     },
     "year": "2003",

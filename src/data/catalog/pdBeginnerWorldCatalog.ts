@@ -64,7 +64,7 @@ export const PD_BEGINNER_WORLD_CATALOG: SongCatalogEntry[] = [
   {
     id: "beg-world-first-noel",
     titleZh: "第一个圣诞夜",
-    titleEn: "The First Noel",
+    titleEn: "The First Noël",
     composer: "传统英格兰圣诞颂歌 Traditional English Carol",
     category: "beginner",
     difficulty: 1,

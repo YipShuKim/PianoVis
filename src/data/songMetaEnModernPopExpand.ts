@@ -27,7 +27,7 @@ export const SONG_META_EN_MODERN_POP_EXPAND: SongEnglishSourceMap = {
     "year": "1975",
     "originalLang": "French",
     "catalogOpus": "Richard Clayderman (1975)",
-    "detailedIntro": "\"Dolannes Melodie,\" composed by Paul de Senneville and popularized by Richard Clayderman, is a signature romantic solo piano piece.\n\nSet in warm B-flat major, it pairs long singing right-hand phrases with graceful arpeggiated transitions.",
+    "detailedIntro": "\"Dolannes Mélodie,\" composed by Paul de Senneville and popularized by Richard Clayderman, is a signature romantic solo piano piece.\n\nSet in warm B-flat major, it pairs long singing right-hand phrases with graceful arpeggiated transitions.",
     "practiceTips": [
       "Map out the B-flat and E-flat black-key positions early to keep the wrist relaxed.",
       "Let long phrase endings taper naturally before entering the next melodic statement."
@@ -41,7 +41,7 @@ export const SONG_META_EN_MODERN_POP_EXPAND: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Romantic Easy-Listening Solo Piano",
     "year": "2000",
-    "originalLang": "English",
+    "originalLang": "Instrumental",
     "catalogOpus": "Richard Clayderman (2000)",
     "detailedIntro": "\"Nostalgy\" is an intimate 1979 miniature from Richard Clayderman's early repertoire.\n\nAlternating gently between C major and its relative minor, it supports a wistful descending melody over steady chordal accompaniment.",
     "practiceTips": [
@@ -73,7 +73,7 @@ export const SONG_META_EN_MODERN_POP_EXPAND: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Contemporary Chinese Solo Piano",
     "year": "2003",
-    "originalLang": "Chinese",
+    "originalLang": "Instrumental",
     "catalogOpus": "Lin Hai (2003)",
     "detailedIntro": "\"Huanqin (Joy)\" is a solo piano rendition of Lin Hai's beloved 2003 piece from the album Pipa Language.\n\nMoving at a lively 120 BPM, it captures folk-inspired pentatonic motifs with crisp syncopation and sparkling right-hand runs.",
     "practiceTips": [
@@ -89,7 +89,7 @@ export const SONG_META_EN_MODERN_POP_EXPAND: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "New Age Instrumental Piano",
     "year": "2002",
-    "originalLang": "English",
+    "originalLang": "Instrumental",
     "catalogOpus": "Secret Garden (2002)",
     "detailedIntro": "\"The Promise\" appears on Secret Garden's 2002 album Once in a Red Moon, offering a serene, hymn-like solo piano meditation.\n\nAt a calm 60 BPM in C major, its uncluttered texture makes an ideal study in tone control and legato phrasing.",
     "practiceTips": [
@@ -105,7 +105,7 @@ export const SONG_META_EN_MODERN_POP_EXPAND: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Contemporary Lyrical Solo Piano",
     "year": "2003",
-    "originalLang": "English",
+    "originalLang": "Instrumental",
     "catalogOpus": "Yiruma (2003)",
     "detailedIntro": "\"Reason\" is a lyrical solo piano piece from Yiruma's 2003 album From the Yellow Room.\n\nSet in A major (3 sharps) in 4/4 time, it pairs a tender, rising right-hand melody with steady open-fifth and octave left-hand patterns.",
     "practiceTips": [
@@ -185,7 +185,7 @@ export const SONG_META_EN_MODERN_POP_EXPAND: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Film Score Solo Piano",
     "year": "2007",
-    "originalLang": "Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "Jay Chou (2007)",
     "detailedIntro": "\"Piano Room\" is an original solo piano cue from Jay Chou's 2007 film Secret, underscoring the quiet encounters in the old practice room.\n\nWritten in G major at 70 BPM, its transparent texture echoes a classical miniature.",
     "practiceTips": [
@@ -233,7 +233,7 @@ export const SONG_META_EN_MODERN_POP_EXPAND: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Film Score Solo Piano",
     "year": "2007",
-    "originalLang": "Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "Jay Chou (2007)",
     "detailedIntro": "\"Morning Exercises\" is a cheerful solo piano cue from the 2007 film Secret, capturing bright campus energy.\n\nCompact and rhythmically crisp at 80 BPM in C major, it contrasts buoyant staccato motifs with clean legato phrases.",
     "practiceTips": [
@@ -249,7 +249,7 @@ export const SONG_META_EN_MODERN_POP_EXPAND: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Film Score Solo Piano",
     "year": "2007",
-    "originalLang": "Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "Jay Chou (2007)",
     "detailedIntro": "\"Piano Battle III\" is the dazzling final round from the iconic piano duel in the 2007 film Secret.\n\nDriven at a blistering 160 BPM, it packs rapid scale runs and chromatic bursts into an intense, high-energy showcase.",
     "practiceTips": [
@@ -665,7 +665,7 @@ export const SONG_META_EN_MODERN_POP_EXPAND: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Contemporary Mandopop Ballad",
     "year": "2020",
-    "originalLang": "Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "Liu Shuang (2020)",
     "detailedIntro": "\"Mohe Ballroom\" (2020) by Chinese singer-songwriter Liu Shuang became a cultural phenomenon for its poignant storytelling.\n\nSet in C major at 71 BPM, the solo piano version captures its nostalgic, bittersweet warmth.",
     "practiceTips": [
@@ -681,7 +681,7 @@ export const SONG_META_EN_MODERN_POP_EXPAND: SongEnglishSourceMap = {
     ],
     "eraOrStyle": "Mandopop Piano",
     "year": "2003",
-    "originalLang": "Chinese",
+    "originalLang": "Chinese (Mandarin)",
     "catalogOpus": "Jay Chou (2003)",
     "detailedIntro": "\"In the Name of Father\" (2003) from Jay Chou's landmark album Yeh Hui-Mei fuses neoclassical drama with dark rhythmic drive.\n\nSet in A minor at 89 BPM, the piano arrangement balances tight syncopated verses with a soaring, gothic chorus.",
     "practiceTips": [

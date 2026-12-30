@@ -2,7 +2,7 @@ import Compression
 import Foundation
 import SQLite3
 
-public struct SongLocalizationRecord: Hashable, Sendable {
+public struct SongLocalizationRecord: Codable, Hashable, Sendable {
     public let songId: String
     public let locale: String
     public let title: String
@@ -64,6 +64,7 @@ public final class SongDatabase: @unchecked Sendable {
     private var didLoadLegacyPreviewPack: Bool = false
     private var previewCache: [String: SongPreview] = [:]
     private var previewCacheOrder: [String] = []
+    private var localizationCache: [String: [String: SongLocalizationRecord]]?
 
     public init(databaseURL: URL? = nil) {
         self.customDatabaseURL = databaseURL
@@ -182,7 +183,10 @@ public final class SongDatabase: @unchecked Sendable {
             return buffer
         }
 
-        return try JSONDecoder().decode([SongCatalogEntry].self, from: combinedJSON)
+        var entries = try JSONDecoder().decode([SongCatalogEntry].self, from: combinedJSON)
+        let localized = try loadCatalogLocalizations()
+        for index in entries.indices { entries[index].localizations = localized[entries[index].id] }
+        return entries
     }
 
     public func loadCatalogEntry(id: String) throws -> SongCatalogEntry? {
@@ -208,7 +212,9 @@ public final class SongDatabase: @unchecked Sendable {
         }
 
         guard let payloadData else { return nil }
-        return try JSONDecoder().decode(SongCatalogEntry.self, from: payloadData)
+        var entry = try JSONDecoder().decode(SongCatalogEntry.self, from: payloadData)
+        entry.localizations = try loadCatalogLocalizations()[entry.id]
+        return entry
     }
 
     // MARK: - Asset & Preview Queries
@@ -401,53 +407,45 @@ public final class SongDatabase: @unchecked Sendable {
         }) ?? ["zh-Hans", "en"]
     }
 
-    public func loadSongI18n(songId: String, locale: String) -> SongLocalizationRecord? {
-        try? withDatabase { db in
-            guard Self.tableExists(db: db, name: "song_i18n") else { return nil }
+    /// Read the localization table once for this database; legacy libraries may omit it.
+    private func loadCatalogLocalizations() throws -> [String: [String: SongLocalizationRecord]] {
+        try withDatabase { db in
+            if let localizationCache { return localizationCache }
+            guard Self.tableExists(db: db, name: "song_i18n") else {
+                localizationCache = [:]
+                return [:]
+            }
             let sql = """
                 SELECT song_id, locale, title, composer, catalog_opus, description,
                        technique_focus_json, era_or_style, original_lang,
                        detailed_intro, practice_tips_json, aliases_json
-                FROM song_i18n
-                WHERE song_id = ?1 AND locale = ?2
-                LIMIT 1;
+                FROM song_i18n;
                 """
             var stmt: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
-                return nil
+                throw SongDatabaseError.queryFailed(Self.lastErrorMessage(db))
             }
             defer { sqlite3_finalize(stmt) }
-            try Self.bindText(db: db, stmt: stmt, index: 1, value: songId)
-            try Self.bindText(db: db, stmt: stmt, index: 2, value: locale)
-            guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
-            return Self.decodeSongLocalizationRow(stmt)
+            var result: [String: [String: SongLocalizationRecord]] = [:]
+            while true {
+                let code = sqlite3_step(stmt)
+                if code == SQLITE_DONE { break }
+                guard code == SQLITE_ROW else { throw SongDatabaseError.queryFailed(Self.lastErrorMessage(db)) }
+                if let record = Self.decodeSongLocalizationRow(stmt), AppLanguage(rawValue: record.locale) != nil {
+                    result[record.songId, default: [:]][record.locale] = record
+                }
+            }
+            localizationCache = result
+            return result
         }
     }
 
+    public func loadSongI18n(songId: String, locale: String) -> SongLocalizationRecord? {
+        try? loadCatalogLocalizations()[songId]?[locale]
+    }
+
     public func loadAllSongI18n(locale: String) -> [String: SongLocalizationRecord] {
-        (try? withDatabase { db in
-            guard Self.tableExists(db: db, name: "song_i18n") else { return [:] }
-            let sql = """
-                SELECT song_id, locale, title, composer, catalog_opus, description,
-                       technique_focus_json, era_or_style, original_lang,
-                       detailed_intro, practice_tips_json, aliases_json
-                FROM song_i18n
-                WHERE locale = ?1;
-                """
-            var stmt: OpaquePointer?
-            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
-                return [:]
-            }
-            defer { sqlite3_finalize(stmt) }
-            try Self.bindText(db: db, stmt: stmt, index: 1, value: locale)
-            var result: [String: SongLocalizationRecord] = [:]
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                if let record = Self.decodeSongLocalizationRow(stmt) {
-                    result[record.songId] = record
-                }
-            }
-            return result
-        }) ?? [:]
+        ((try? loadCatalogLocalizations()) ?? [:]).compactMapValues { $0[locale] }
     }
 
     private static func decodeSongLocalizationRow(_ stmt: OpaquePointer) -> SongLocalizationRecord? {
@@ -585,6 +583,7 @@ public final class SongDatabase: @unchecked Sendable {
     }
 
     private func clearRuntimeCachesLocked() {
+        localizationCache = nil
         cachedSchemaVersion = nil
         cachedHasPreviewsTable = nil
         legacyPreviewPack = nil

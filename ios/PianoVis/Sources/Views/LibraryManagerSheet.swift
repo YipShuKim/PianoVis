@@ -19,14 +19,14 @@ struct LibraryManagerSheet: View {
     @State private var showResetConfirmation = false
     @State private var showImportGuide = false
 
-    private var isEnglish: Bool { appVM.isEnglish }
+    private var language: AppLanguage { appVM.language }
     private var activeLibrary: LibraryInfo? {
         appVM.libraryInfo ?? CatalogStore.shared.libraryInfo
     }
 
     private var formattedSongCount: String {
         let count = activeLibrary?.songCount ?? appVM.catalogEntries.count
-        return NumberFormatter.localizedString(from: NSNumber(value: count), number: .decimal)
+        return count.formatted(.number.locale(language.locale))
     }
 
     private var libraryContentTypes: [UTType] {
@@ -99,7 +99,7 @@ struct LibraryManagerSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(theme.background.ignoresSafeArea())
-            .navigationTitle(isEnglish ? "Score Library" : "曲库管理")
+            .navigationTitle(language.text("native.scoreLibrary"))
             .navigationBarTitleDisplayMode(.inline)
             .background(TransparentNavigationBacking(barTintColor: UIColor(theme.gold)))
             .applyClearNavigationContainer()
@@ -107,7 +107,7 @@ struct LibraryManagerSheet: View {
             .applyNativeVerticalToolbarBehavior()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    DuoNativeToolbarIconButton(systemImage: "xmark", accessibilityLabel: isEnglish ? "Close" : "关闭") {
+                    DuoNativeToolbarIconButton(systemImage: "xmark", accessibilityLabel: language.text("ui.common.dismiss")) {
                         dismiss()
                     }
                 }
@@ -123,23 +123,21 @@ struct LibraryManagerSheet: View {
             .presentationDetents([.medium, .large])
         }
         .confirmationDialog(
-            isEnglish ? "Reset to Built-in Library?" : "确认恢复内置曲库？",
+            language.text("native.resetLibraryQuestion"),
             isPresented: $showResetConfirmation,
             titleVisibility: .visible
         ) {
             Button(
-                isEnglish ? "Reset to Built-in Library" : "恢复内置曲库",
+                language.text("native.resetLibrary"),
                 role: .destructive
             ) {
                 HapticsManager.selection()
                 appVM.resetToBuiltInLibrary()
             }
-            Button(isEnglish ? "Cancel" : "取消", role: .cancel) {}
+            Button(language.text("native.cancel"), role: .cancel) {}
         } message: {
             Text(
-                isEnglish
-                    ? "The active external library pack will be cleared and switched back to the built-in library. Your preferences, play counts, and locally imported MIDI files will be preserved."
-                    : "将清除当前外部曲库并切回应用内置曲库。您的界面设置、播放计数以及本地导入的 MIDI 曲目均会保留。"
+                language.text("native.resetLibraryExplanation")
             )
         }
     }
@@ -150,11 +148,11 @@ struct LibraryManagerSheet: View {
         let isExternal = activeLibrary?.isExternalLibrary == true
         let badgeColor = isExternal ? theme.goldBright : theme.emerald
         let badgeText = isExternal
-            ? (isEnglish ? "External Library" : "外部曲库")
-            : (isEnglish ? "Built-in Library" : "内置曲库")
+            ? (language.text("native.externalLibrary"))
+            : (language.text("native.builtInLibrary"))
         let nonZeroCategories = SongCategory.allCases.filter { appVM.categoryCount($0) > 0 }
 
-        return sectionCard(title: isEnglish ? "Current Library" : "当前曲库状态") {
+        return sectionCard(title: language.text("native.currentLibrary")) {
             HStack(alignment: .center, spacing: 8) {
                 Text(badgeText)
                     .font(.system(size: 11, weight: .bold))
@@ -174,12 +172,12 @@ struct LibraryManagerSheet: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(activeLibrary?.displayName(isEnglish: isEnglish) ?? (isEnglish ? "Built-in Library" : "内置曲库"))
+                Text(activeLibrary?.displayName(language: language) ?? (language.text("native.builtInLibrary")))
                     .font(PianoFont.display(18, weight: .bold))
                     .foregroundColor(theme.textPrimary)
 
                 if let info = activeLibrary, !info.builtAt.isEmpty {
-                    Text(isEnglish ? "Built: \(displayBuiltAt(info.builtAt))" : "构建日期：\(displayBuiltAt(info.builtAt))")
+                    Text(language.text("native.libraryBuiltAt", ["p0": String(displayBuiltAt(info.builtAt))]))
                         .font(.system(size: 11))
                         .foregroundColor(theme.textMuted)
                 }
@@ -187,16 +185,16 @@ struct LibraryManagerSheet: View {
 
             HStack(spacing: 10) {
                 statTile(
-                    label: isEnglish ? "Pieces" : "总曲目",
+                    label: language.text("native.pieces"),
                     value: formattedSongCount
                 )
                 statTile(
-                    label: isEnglish ? "Size" : "库大小",
+                    label: language.text("native.librarySize"),
                     value: formattedFileSize(activeLibrary?.fileSizeBytes ?? 0)
                 )
                 if let info = activeLibrary {
                     statTile(
-                        label: isEnglish ? "Schema" : "格式版本",
+                        label: language.text("native.librarySchema"),
                         value: "V\(info.schemaVersion)"
                     )
                 }
@@ -206,14 +204,14 @@ struct LibraryManagerSheet: View {
                 Divider().overlay(theme.borderSubtle)
 
                 VStack(alignment: .leading, spacing: 7) {
-                    Text(isEnglish ? "Categories" : "分类统计")
+                    Text(language.text("ui.home.categoriesAria"))
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundColor(theme.textSecondary)
 
                     LibraryChipFlowLayout(horizontalSpacing: 6, verticalSpacing: 6) {
                         ForEach(nonZeroCategories, id: \.self) { category in
                             HStack(spacing: 4) {
-                                Text(category.shortLabel(isEnglish: isEnglish))
+                                Text(category.shortLabel(language: language))
                                     .font(.system(size: 11.5, weight: .medium))
                                     .foregroundColor(theme.textPrimary)
                                 Text("\(appVM.categoryCount(category))")
@@ -239,7 +237,7 @@ struct LibraryManagerSheet: View {
                 Divider().overlay(theme.borderSubtle)
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(isEnglish ? "Installed Packs (\(packs.count))" : "已安装曲库包（\(packs.count)）")
+                    Text(language.text("native.installedPacks", ["p0": String(packs.count)]))
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundColor(theme.textSecondary)
 
@@ -260,12 +258,12 @@ struct LibraryManagerSheet: View {
                         ProgressView()
                             .scaleEffect(0.75)
                             .tint(theme.goldBright)
-                        Text(isEnglish ? "Preparing Library File…" : "正在准备曲库文件…")
+                        Text(language.text("native.preparingLibrary"))
                             .font(.system(size: 12.5, weight: .semibold))
                     } else {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 13, weight: .semibold))
-                        Text(isEnglish ? "Export Current Library (.pianodb)" : "导出当前曲库（.pianodb）")
+                        Text(language.text("native.exportLibrary"))
                             .font(.system(size: 12.5, weight: .semibold))
                     }
                     Spacer()
@@ -318,12 +316,6 @@ struct LibraryManagerSheet: View {
         )
     }
 
-    private static let packDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter
-    }()
-
     private static let isoFormatterWithFractional: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -337,11 +329,18 @@ struct LibraryManagerSheet: View {
     }()
 
     private func packRow(_ pack: LibraryPackRecord) -> some View {
-        let packName = isEnglish
-            ? (pack.nameEn.isEmpty ? pack.nameZh : pack.nameEn)
-            : (pack.nameZh.isEmpty ? pack.nameEn : pack.nameZh)
-        let installedText = Self.packDateFormatter.string(from: pack.installedAt)
-        let formattedCount = NumberFormatter.localizedString(from: NSNumber(value: pack.songCount), number: .decimal)
+        let packName: String
+        if ["public-domain", "builtin"].contains(pack.edition.lowercased()) {
+            packName = language.text("native.builtInLibrary")
+        } else if pack.nameEn.isEmpty && pack.nameZh.isEmpty {
+            packName = language.text("native.importedLibrary")
+        } else {
+            packName = language == .simplifiedChinese
+                ? (pack.nameZh.isEmpty ? pack.nameEn : pack.nameZh)
+                : (pack.nameEn.isEmpty ? pack.nameZh : pack.nameEn)
+        }
+        let installedText = formattedLibraryDate(pack.installedAt)
+        let formattedCount = pack.songCount.formatted(.number.locale(language.locale))
 
         return HStack(alignment: .top, spacing: 10) {
             Image(systemName: "shippingbox.fill")
@@ -385,7 +384,7 @@ struct LibraryManagerSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Text(isEnglish ? formattedCount : "\(formattedCount) 首")
+            Text(language.text("ui.home.songCountSuffix", ["count": formattedCount]))
                 .font(PianoFont.mono(11, weight: .bold))
                 .foregroundColor(theme.goldBright)
                 .lineLimit(1)
@@ -413,31 +412,31 @@ struct LibraryManagerSheet: View {
             switch appVM.iCloudSyncState {
             case .unavailable:
                 return (
-                    isEnglish ? "Not Signed In" : "未登录 iCloud",
+                    language.text("native.notSignedIn"),
                     theme.textMuted,
                     "icloud.slash"
                 )
             case .idle:
                 return (
-                    isEnglish ? "Ready" : "已就绪",
+                    language.text("native.ready"),
                     theme.gold,
                     "icloud"
                 )
             case .syncing:
                 return (
-                    isEnglish ? "Syncing…" : "同步中…",
+                    language.text("native.syncing"),
                     theme.goldBright,
                     "arrow.triangle.2.circlepath.icloud"
                 )
             case .synced:
                 return (
-                    isEnglish ? "Synced" : "已自动同步",
+                    language.text("native.synced"),
                     theme.emerald,
                     "checkmark.icloud.fill"
                 )
             case .error:
                 return (
-                    isEnglish ? "Sync Issue" : "同步异常",
+                    language.text("native.syncIssue"),
                     theme.rose,
                     "exclamationmark.icloud.fill"
                 )
@@ -449,7 +448,7 @@ struct LibraryManagerSheet: View {
             return false
         }()
 
-        return sectionCard(title: isEnglish ? "iCloud Sync" : "iCloud 云同步") {
+        return sectionCard(title: language.text("native.iCloudSync")) {
             HStack(spacing: 8) {
                 HStack(spacing: 5) {
                     Image(systemName: badge.icon)
@@ -466,15 +465,15 @@ struct LibraryManagerSheet: View {
                 Spacer(minLength: 4)
 
                 if let lastDate = appVM.lastICloudSyncDate {
-                    Text(Self.syncTimeFormatter.string(from: lastDate))
+                    Text(lastDate.formatted(.dateTime.month(.twoDigits).day(.twoDigits).hour().minute().second().locale(language.locale)))
                         .font(PianoFont.mono(10.5, weight: .medium))
                         .foregroundColor(theme.textMuted)
                 }
             }
 
-            if case .syncing(let progress, let detailZh, let detailEn) = appVM.iCloudSyncState {
+            if case .syncing(let progress, let message) = appVM.iCloudSyncState {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(isEnglish ? detailEn : detailZh)
+                    Text(message.text(language: language))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundColor(theme.goldBright)
                     if let progress {
@@ -485,16 +484,14 @@ struct LibraryManagerSheet: View {
                             .tint(theme.goldBright)
                     }
                 }
-            } else if case .error(let msg) = appVM.iCloudSyncState, appVM.iCloudManualFeedback != msg {
-                Text(msg)
+            } else if case .error(let msg) = appVM.iCloudSyncState, appVM.iCloudManualFeedback != msg.text(language: language) {
+                Text(msg.text(language: language))
                     .font(.system(size: 11.5))
                     .foregroundColor(theme.rose)
             }
 
             Text(
-                isEnglish
-                    ? "Like GarageBand, your imported libraries, MIDI pieces, settings, and play counts automatically sync across devices signed in with the same Apple ID. You can drop files into Files → iCloud Drive → PianoVis and tap Sync Now — imported libraries are moved into private sync storage to avoid duplicate space."
-                    : "与库乐队体验一致：已导入的曲库、本地 MIDI、演奏设置与播放次数会在同一 Apple ID 的设备间及换机时自动同步。可将文件放入「文件 → iCloud 云盘 → PianoVis」后点「立即同步」；导入后会自动收纳至私有同步空间，避免双份占用云盘。"
+                language.text("native.iCloudExplanation")
             )
             .font(.system(size: 11.5))
             .lineSpacing(3)
@@ -512,10 +509,10 @@ struct LibraryManagerSheet: View {
                 )
             ) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(isEnglish ? "Sync External Library via iCloud" : "通过 iCloud 同步外部曲库")
+                    Text(language.text("native.syncExternalLibrary"))
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundColor(theme.textPrimary)
-                    Text(isEnglish ? "Disable to save iCloud Drive space; settings & MIDI still sync" : "关闭可节省云盘空间，仍保留设置与 MIDI 同步")
+                    Text(language.text("native.syncExternalLibraryHint"))
                         .font(.system(size: 11))
                         .foregroundColor(theme.textMuted)
                 }
@@ -531,12 +528,12 @@ struct LibraryManagerSheet: View {
                         ProgressView()
                             .scaleEffect(0.75)
                             .tint(theme.goldBright)
-                        Text(isEnglish ? "Syncing…" : "正在同步…")
+                        Text(language.text("native.syncing"))
                             .font(.system(size: 12.5, weight: .bold))
                     } else {
                         Image(systemName: "arrow.triangle.2.circlepath")
                             .font(.system(size: 12, weight: .semibold))
-                        Text(isEnglish ? "Sync Now" : "立即同步")
+                        Text(language.text("native.syncNow"))
                             .font(.system(size: 12.5, weight: .bold))
                     }
                 }
@@ -587,25 +584,21 @@ struct LibraryManagerSheet: View {
         }
     }
 
-    private static let syncTimeFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MM-dd HH:mm:ss"
-        return formatter
-    }()
+
 
     // MARK: - Section 2: Import External Library
 
     private var importLibrarySection: some View {
-        sectionCard(title: isEnglish ? "Import External Library" : "导入外部曲库") {
+        sectionCard(title: language.text("native.importLibrary")) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(isEnglish ? "Import Mode" : "导入模式")
+                Text(language.text("native.importMode"))
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundColor(theme.textPrimary)
 
                 Picker("", selection: $selectedMode) {
-                    Text(isEnglish ? "Auto" : "自动识别").tag(LibraryImportMode.auto)
-                    Text(isEnglish ? "Merge" : "合并去重").tag(LibraryImportMode.merge)
-                    Text(isEnglish ? "Replace" : "整库替换").tag(LibraryImportMode.replace)
+                    Text(language.text("native.autoImport")).tag(LibraryImportMode.auto)
+                    Text(language.text("native.mergeLibrary")).tag(LibraryImportMode.merge)
+                    Text(language.text("native.replaceLibrary")).tag(LibraryImportMode.replace)
                 }
                 .pickerStyle(.segmented)
                 .disabled(appVM.isImportingLibrary)
@@ -624,7 +617,7 @@ struct LibraryManagerSheet: View {
                 HStack(spacing: 8) {
                     Image(systemName: "doc.badge.plus")
                         .font(.system(size: 14, weight: .semibold))
-                    Text(isEnglish ? "Import Local Library (.pianodb / .sqlite)" : "选择本地曲库文件（.pianodb / .sqlite）")
+                    Text(language.text("native.chooseLibrary"))
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -658,9 +651,7 @@ struct LibraryManagerSheet: View {
                         appVM.importLibraryFile(from: url, mode: selectedMode)
                     }
                 case .failure(let error):
-                    appVM.loadError = isEnglish
-                        ? "Failed to open library file: \(error.localizedDescription)"
-                        : "打开曲库文件失败：\(error.localizedDescription)"
+                    appVM.reportError(LocalizedMessage("native.openLibraryFailed"))
                 }
             }
 
@@ -669,9 +660,7 @@ struct LibraryManagerSheet: View {
             }
 
             Text(
-                isEnglish
-                    ? "Uses the dedicated .pianodb format (standard SQLite 3 single file; compatible with .sqlite / .db extensions). Open .pianodb files directly from Files, Safari downloads, or AirDrop, or drop them into iCloud Drive. Merging deduplicates automatically by song ID and content hash."
-                    : "采用 PianoVis 专属 .pianodb 后缀（底层为标准 SQLite 3 单文件，兼容 .sqlite / .db）。在「文件」、Safari 下载或隔空投送中点开 .pianodb 即可直接导入，也可放入 iCloud 云盘自动同步；合并模式按曲目编号与内容摘要自动去重。"
+                language.text("native.libraryFormatExplanation")
             )
             .font(.system(size: 11))
             .foregroundColor(theme.textMuted)
@@ -686,7 +675,7 @@ struct LibraryManagerSheet: View {
             Text(
                 (appVM.libraryImportStatusText?.isEmpty == false)
                     ? appVM.libraryImportStatusText!
-                    : (isEnglish ? "Working…" : "处理中…")
+                    : (language.text("native.working"))
             )
             .font(.system(size: 11.5, weight: .medium))
             .foregroundColor(theme.textSecondary)
@@ -707,7 +696,7 @@ struct LibraryManagerSheet: View {
     // MARK: - Section 2.5: Supported Formats & Import Guide
 
     private var importGuideSection: some View {
-        sectionCard(title: isEnglish ? "Supported Formats & Guide" : "支持格式与导入引导") {
+        sectionCard(title: language.text("native.importGuide")) {
             Button {
                 HapticsManager.selection()
                 withAnimation(.easeInOut(duration: 0.2)) {
@@ -718,7 +707,7 @@ struct LibraryManagerSheet: View {
                     Image(systemName: "questionmark.circle")
                         .font(.system(size: 13.5, weight: .semibold))
                         .foregroundColor(theme.gold)
-                    Text(isEnglish ? "View supported formats & 3 import ways" : "查看支持的文件格式与三种导入方式")
+                    Text(language.text("native.showImportGuide"))
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundColor(theme.textPrimary)
                         .lineLimit(1)
@@ -737,36 +726,32 @@ struct LibraryManagerSheet: View {
                 Divider().overlay(theme.borderSubtle)
 
                 VStack(alignment: .leading, spacing: 10) {
-                    guideGroupTitle(isEnglish ? "SUPPORTED FORMATS" : "支持格式")
+                    guideGroupTitle(language.text("native.supportedFormats"))
 
                     guideRow(
                         badge: ".pianodb",
-                        detail: isEnglish
-                            ? "Dedicated PianoVis library format (standard SQLite 3 single file; compatible with .sqlite / .db extensions). Opens directly with PianoVis from Files, Safari downloads, or AirDrop, and validates integrity before loading."
-                            : "PianoVis 专属曲库后缀（底层为标准 SQLite 3 单文件，兼容 .sqlite / .db）。在「文件」、Safari 下载或隔空投送中点开即可直接唤起导入，校验通过后才生效，损坏文件不会覆盖现有曲库。"
+                        detail: language.text("native.pianodbFormatGuide")
                     )
                     guideRow(
                         badge: ".mid / .midi",
-                        detail: isEnglish
-                            ? "Standard MIDI (SMF 0 / 1). Automatically reads tempo, meter, key signature, sustain pedal, and computes hands & fingering. SMPTE / MusicXML / ABC are not supported yet."
-                            : "标准 MIDI（SMF 0 / 1），自动识别速度、拍号、调号与延音踏板并分轨左右手与指法。暂不支持 SMPTE / MusicXML / ABC。"
+                        detail: language.text("native.midiFormatGuide")
                     )
 
                     Divider().overlay(theme.borderSubtle)
 
-                    guideGroupTitle(isEnglish ? "3 EASY WAYS TO IMPORT" : "三种导入方式")
+                    guideGroupTitle(language.text("native.threeImportWays"))
 
-                    guideBullet(isEnglish ? "1. Open .pianodb, .sqlite, or .mid files directly in PianoVis from Files, Safari downloads, AirDrop, or other apps." : "1. 在「文件」、Safari 下载、隔空投送或其他应用中点开 .pianodb / .sqlite / .mid，直接用 PianoVis 打开导入。")
-                    guideBullet(isEnglish ? "2. Pick local library or MIDI files right here on this page." : "2. 在本页直接选择本地曲库包或 MIDI 文件导入。")
-                    guideBullet(isEnglish ? "3. Drop files into Files → iCloud Drive → PianoVis to import and sync across devices automatically (libraries are moved into private sync storage without duplicate copies)." : "3. 放入「文件 → iCloud 云盘 → PianoVis」自动导入并跨设备同步（曲库导入后会自动收纳至私有同步空间，不重复占用云盘）。")
+                    guideBullet(language.text("native.importWayOpen"))
+                    guideBullet(language.text("native.importWayPicker"))
+                    guideBullet(language.text("native.importWayCloud"))
 
                     Divider().overlay(theme.borderSubtle)
 
-                    guideGroupTitle(isEnglish ? "MODE, BACKUP & SAFETY" : "模式、备份与安全说明")
+                    guideGroupTitle(language.text("native.importSafety"))
 
-                    guideBullet(isEnglish ? "Auto mode replaces on standard library packs and merges/deduplicates on expansion packs by song ID and content hash." : "「自动识别」会在导入标准曲库包时整库替换，导入扩展包时按编号与内容摘要合并去重。")
-                    guideBullet(isEnglish ? "Tap Export Current Library (.pianodb) above anytime to back up or share via Files and AirDrop." : "可随时在上方点击「导出当前曲库（.pianodb）」，通过隔空投送或存储到「文件」备份与分享。")
-                    guideBullet(isEnglish ? "You can reset to the built-in library anytime while keeping settings, play counts, and MIDI pieces." : "随时可一键恢复内置曲库，界面设置、播放计数与已导入 MIDI 均会保留。")
+                    guideBullet(language.text("native.autoImportExplanation"))
+                    guideBullet(language.text("native.exportLibraryGuide"))
+                    guideBullet(language.text("native.resetLibraryGuide"))
                 }
             }
         }
@@ -806,16 +791,12 @@ struct LibraryManagerSheet: View {
     // MARK: - Section 3: Import Single MIDI
 
     private var importMidiSection: some View {
-        sectionCard(title: isEnglish ? "Import Single MIDI" : "导入单首 MIDI") {
+        sectionCard(title: language.text("native.importSingleMIDI")) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(
                     appVM.isICloudAvailable
-                        ? (isEnglish
-                            ? "Open a local .mid or .midi file to play right away. Imported MIDI pieces sync across your devices via iCloud and are kept when resetting to the built-in library."
-                            : "打开 .mid 或 .midi 文件即可直接播放。导入的单曲会随 iCloud 自动同步到同账号设备，恢复内置曲库时不会被清除。")
-                        : (isEnglish
-                            ? "Open a local .mid or .midi file to play right away. Imported MIDI pieces are stored on device and kept when resetting to the built-in library."
-                            : "打开 .mid 或 .midi 文件即可直接播放。导入的单曲保存在本机，恢复内置曲库时不会被清除。")
+                        ? (language.text("native.importMIDICloudHint"))
+                        : (language.text("native.importMIDILocalHint"))
                 )
                 .font(.system(size: 11.5))
                 .foregroundColor(theme.textMuted)
@@ -828,7 +809,7 @@ struct LibraryManagerSheet: View {
                     HStack(spacing: 8) {
                         Image(systemName: "pianokeys")
                             .font(.system(size: 14, weight: .semibold))
-                        Text(isEnglish ? "Choose MIDI File" : "选择本地 MIDI 文件")
+                        Text(language.text("native.chooseMIDI"))
                             .font(.system(size: 13, weight: .semibold))
                         Spacer()
                         Image(systemName: "chevron.right")
@@ -862,9 +843,7 @@ struct LibraryManagerSheet: View {
                             }
                         }
                     case .failure(let error):
-                        appVM.loadError = isEnglish
-                            ? "Failed to open MIDI file: \(error.localizedDescription)"
-                            : "打开 MIDI 文件失败：\(error.localizedDescription)"
+                        appVM.reportError(LocalizedMessage("native.openMIDIFailed"))
                     }
                 }
             }
@@ -874,12 +853,10 @@ struct LibraryManagerSheet: View {
     // MARK: - Section 4: Reset to Built-in Library
 
     private var resetLibrarySection: some View {
-        sectionCard(title: isEnglish ? "Restore Built-in Library" : "恢复内置曲库") {
+        sectionCard(title: language.text("native.resetLibrary")) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(
-                    isEnglish
-                        ? "Remove the external library pack and return to the built-in library. Settings, play counts, and imported MIDI files remain intact."
-                        : "移除当前外部曲库并恢复为应用内置曲库。设置、播放计数与已导入的 MIDI 文件均会保留。"
+                    language.text("native.resetLibraryExplanation")
                 )
                 .font(.system(size: 11.5))
                 .foregroundColor(theme.textMuted)
@@ -892,7 +869,7 @@ struct LibraryManagerSheet: View {
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.counterclockwise")
                             .font(.system(size: 13, weight: .semibold))
-                        Text(isEnglish ? "Reset to Built-in Library" : "恢复内置曲库")
+                        Text(language.text("native.resetLibrary"))
                             .font(.system(size: 13, weight: .bold))
                     }
                     .foregroundColor(theme.rose)
@@ -944,30 +921,24 @@ struct LibraryManagerSheet: View {
     private func importModeHint(_ mode: LibraryImportMode) -> String {
         switch mode {
         case .auto:
-            return isEnglish
-                ? "Automatically replaces on standard library packs and merges on expansion packs."
-                : "标准曲库包自动整库替换，扩展包自动按编号合并去重。"
+            return language.text("native.autoImportHint")
         case .merge:
-            return isEnglish
-                ? "Adds new pieces into the current library while skipping duplicate IDs and hashes."
-                : "将新曲目并入当前曲库，自动跳过重复编号与相同内容摘要。"
+            return language.text("native.mergeLibraryHint")
         case .replace:
-            return isEnglish
-                ? "Replaces the active catalog with the imported library pack."
-                : "使用新导入的曲库包完整替换当前曲库目录。"
+            return language.text("native.replaceLibraryHint")
         }
     }
 
     private func displayEditionLabel(_ edition: String) -> String {
         switch edition.lowercased() {
         case "public-domain", "builtin":
-            return isEnglish ? "Built-in" : "内置"
+            return language.text("native.builtIn")
         case "full":
-            return isEnglish ? "External" : "外部"
+            return language.text("native.external")
         case "expansion":
-            return isEnglish ? "Expansion" : "扩展"
+            return language.text("native.expansion")
         case "merged":
-            return isEnglish ? "Merged" : "合并"
+            return language.text("native.merged")
         default:
             return edition
         }
@@ -985,14 +956,21 @@ struct LibraryManagerSheet: View {
     private func displayBuiltAt(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if let date = Self.isoFormatterWithFractional.date(from: trimmed) ?? Self.isoFormatterBasic.date(from: trimmed) {
-            return Self.packDateFormatter.string(from: date)
+            return formattedLibraryDate(date)
         }
         return trimmed
     }
 
+    private func formattedLibraryDate(_ date: Date) -> String {
+        date.formatted(.dateTime.year().month(.twoDigits).day(.twoDigits).locale(language.locale))
+    }
+
     private func formattedFileSize(_ bytes: Int64) -> String {
         guard bytes > 0 else { return "—" }
-        return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        return bytes.formatted(ByteCountFormatStyle(
+            style: .file, allowedUnits: .all, spellsOutZero: false,
+            includesActualByteCount: false, locale: language.locale
+        ))
     }
 
     private func sectionCard<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {

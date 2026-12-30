@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   Sun,
   Trash2,
@@ -90,6 +91,12 @@ import {
 import { SONG_CATALOG } from '../data/songCatalog';
 import { SongCardFrame, useFavorites } from './FavoriteButton';
 import { CollectionSongList } from './CollectionSongList';
+import { IosAppBanner, IosAppModal } from './IosAppBanner';
+import {
+  readIosPromoDismissed,
+  saveIosPromoDismissed,
+  shouldShowIosAppPromo,
+} from '../utils/iosAppPromo';
 import { buildComposerAliases, buildComposerFacets, filterFavorites } from '../utils/composerCatalog';
 import { extractDisplayArtist } from '../data/songPopularity';
 import { PlayCountsMap } from '../utils/playHistory';
@@ -1336,6 +1343,18 @@ export const HomePage: React.FC<HomePageProps> = ({
         : [];
 
   const { ids, isFavorite, onToggleFavorite } = useFavorites(instrument);
+  const [iosPromoDismissed, setIosPromoDismissed] = useState<boolean>(() =>
+    readIosPromoDismissed(),
+  );
+  const [iosAppModalOpen, setIosAppModalOpen] = useState(false);
+  const showIosAppBanner = useMemo(
+    () => shouldShowIosAppPromo({ dismissed: iosPromoDismissed }),
+    [iosPromoDismissed],
+  );
+  const handleDismissIosPromo = useCallback(() => {
+    saveIosPromoDismissed();
+    setIosPromoDismissed(true);
+  }, []);
   const favoriteFilters = activeFilters.favorites;
   const favoriteSongs = useMemo(() => {
     if (!ids.length) return [];
@@ -1872,6 +1891,20 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
 
           <div className="home-top-actions">
+            <button
+              type="button"
+              className="pref-btn ios-app-header-btn"
+              onClick={() => setIosAppModalOpen(true)}
+              title={t.home.iosApp.regionAria}
+              aria-label={t.home.iosApp.regionAria}
+              aria-haspopup="dialog"
+              aria-expanded={iosAppModalOpen}
+              data-testid="ios-app-header-btn"
+            >
+              <Smartphone size={13} aria-hidden="true" />
+              <span className="ios-app-header-label-full">{t.home.iosApp.badge}</span>
+              <span className="ios-app-header-label-short" aria-hidden="true">App</span>
+            </button>
             {!isAltInstrument && onImportMidiFiles && (
               <button
                 type="button"
@@ -2165,6 +2198,13 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
           </>)}
         </div>
+
+        {!isAltInstrument && !favorites && showIosAppBanner && (
+          <IosAppBanner
+            songCount={SONG_CATALOG.length}
+            onDismiss={handleDismissIosPromo}
+          />
+        )}
 
         {favorites ? (
           <section className="favorites-view repertoire-section">
@@ -2709,6 +2749,11 @@ export const HomePage: React.FC<HomePageProps> = ({
           </a>
         </footer>
       </div>
+      <IosAppModal
+        open={iosAppModalOpen}
+        songCount={SONG_CATALOG.length}
+        onClose={() => setIosAppModalOpen(false)}
+      />
     </div>
   );
 };

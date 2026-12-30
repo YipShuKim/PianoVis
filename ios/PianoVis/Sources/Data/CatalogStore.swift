@@ -19,6 +19,7 @@ public final class CatalogStore: ObservableObject {
     @Published public private(set) var isLoaded: Bool = false
     @Published public private(set) var loadError: String? = nil
 
+    private let database: SongDatabase
     private var entriesById: [String: SongCatalogEntry] = [:]
     private var entriesBySlug: [String: SongCatalogEntry] = [:]
     private var countsByCategory: [SongCategory: Int] = [:]
@@ -26,7 +27,8 @@ public final class CatalogStore: ObservableObject {
     private var uniqueKeySignatures: [KeySignature] = []
     private var searchHaystackById: [String: String] = [:]
 
-    public init(autoLoad: Bool = true) {
+    public init(autoLoad: Bool = true, database: SongDatabase = .shared) {
+        self.database = database
         if autoLoad {
             loadIfNeeded()
         }
@@ -45,7 +47,6 @@ public final class CatalogStore: ObservableObject {
 
     public func loadIfNeeded() {
         guard !isLoaded else { return }
-        let database = SongDatabase.shared
 
         do {
             let decoded = try database.loadAllCatalogEntries()
@@ -101,26 +102,7 @@ public final class CatalogStore: ObservableObject {
                 keysList.append(item.keySignature)
             }
 
-            var tokens: [String] = [
-                item.id,
-                item.titleZh,
-                item.titleEn,
-                item.composer,
-                item.composerEn ?? "",
-                item.artistZh ?? "",
-                item.keySignature.labelZh,
-                item.keySignature.labelEn,
-                item.eraOrStyle ?? "",
-                item.eraOrStyleEn ?? ""
-            ]
-            if let names = item.names {
-                if let popular = names.popular { tokens.append(contentsOf: popular) }
-                if let offZh = names.officialZh { tokens.append(offZh) }
-                if let offEn = names.officialEn { tokens.append(offEn) }
-                if let orig = names.original { tokens.append(orig) }
-                if let opus = names.catalogOpus { tokens.append(opus) }
-            }
-            haystacks[item.id] = tokens.joined(separator: " ").lowercased()
+            haystacks[item.id] = CatalogOrdering.buildSearchHaystack(for: item)
         }
 
         keysList.sort { lhs, rhs in
@@ -160,7 +142,7 @@ public final class CatalogStore: ObservableObject {
             return ImportedSongStore.shared.preview(for: songId)
         }
         loadIfNeeded()
-        if let dbPreview = SongDatabase.shared.loadPreview(songId: songId) {
+        if let dbPreview = database.loadPreview(songId: songId) {
             return dbPreview
         }
         return previewPack?.preview(for: songId)
@@ -196,14 +178,13 @@ public final class CatalogStore: ObservableObject {
         keyId: String? = nil,
         composer: String? = nil,
         sort: CatalogSortOrder = .popular,
-        isEnglish: Bool = false,
+        language: AppLanguage = .simplifiedChinese,
         playCounts: [String: Int] = [:],
         playSeconds: [String: Double] = [:]
     ) -> [SongCatalogEntry] {
         loadIfNeeded()
-        let queryTerms = searchText
+        let queryTerms = CatalogOrdering.normalizedSearchText(searchText)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
             .split(whereSeparator: { $0.isWhitespace })
             .map(String.init)
 
@@ -221,6 +202,7 @@ public final class CatalogStore: ObservableObject {
                 let matchesArtist = item.artistZh == composer
                     || item.composer == composer
                     || item.composerEn == composer
+                    || item.localizations?.values.contains { $0.composer == composer } == true
                 if !matchesArtist {
                     return false
                 }
@@ -247,8 +229,8 @@ public final class CatalogStore: ObservableObject {
                 if leftPlays != rightPlays { return leftPlays > rightPlays }
                 if abs(leftSecs - rightSecs) > 0.001 { return leftSecs > rightSecs }
                 if lhs.difficulty != rhs.difficulty { return lhs.difficulty < rhs.difficulty }
-                return lhs.displayTitle(isEnglish: isEnglish)
-                    .localizedCaseInsensitiveCompare(rhs.displayTitle(isEnglish: isEnglish)) == .orderedAscending
+                return lhs.displayTitle(language: language)
+                    .compare(rhs.displayTitle(language: language), options: [.caseInsensitive, .diacriticInsensitive, .numeric], locale: language.locale) == .orderedAscending
             }
         case .difficultyAsc:
             return filtered.sorted { lhs, rhs in
@@ -280,8 +262,8 @@ public final class CatalogStore: ObservableObject {
             }
         case .titleAsc:
             return filtered.sorted { lhs, rhs in
-                lhs.displayTitle(isEnglish: isEnglish)
-                    .localizedCaseInsensitiveCompare(rhs.displayTitle(isEnglish: isEnglish)) == .orderedAscending
+                lhs.displayTitle(language: language)
+                    .compare(rhs.displayTitle(language: language), options: [.caseInsensitive, .diacriticInsensitive, .numeric], locale: language.locale) == .orderedAscending
             }
         case .mostPlayed:
             return filtered.sorted { lhs, rhs in

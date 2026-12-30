@@ -647,7 +647,7 @@ function buildHandIntervals(
     } else {
       activeReattackGroup = -1;
       finalEndBeat = activeEnd;
-      if ((Math.max(activeEnd, lastReleaseBeat) - activeEnd) * secPerBeat > 1.2) {
+      if (pose.pedalRelaxed || (Math.max(activeEnd, lastReleaseBeat) - activeEnd) * secPerBeat > 1.2) {
         const settleEnd = Math.min(songEndBeat, activeEnd + IDLE_SETTLE_SEC / secPerBeat);
         if (settleEnd > activeEnd + BEAT_EPS) pushIv(activeEnd, settleEnd, 'IDLE_PARK', { pose });
         if (songEndBeat > settleEnd + BEAT_EPS) pushIv(settleEnd, songEndBeat, 'IDLE_PARK', { pose, idleHoldGroupId: nextIdleHoldGroup++ });

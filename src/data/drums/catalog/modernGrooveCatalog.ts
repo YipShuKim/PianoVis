@@ -59,7 +59,13 @@ export const DRUM_MODERN_CATALOG: DrumSongCatalogEntry[] = [
       "《爵士摇摆实录（4/4 Swing）》建议先以 70% 速度（约 71 BPM）放慢核对 4/4 拍下鼓边、踩镲踏板、军鼓的起落，再逐步提速至 102 BPM。",
       "练习《爵士摇摆实录（4/4 Swing）》第 1 至第 8 小节时可重点打磨真实叮叮镲摇摆、左脚踩镲二四拍、军鼓对话即兴，注意手腕自然回弹与肩部放松。",
       "打开《爵士摇摆实录（4/4 Swing）》鼓谱模式与棒法标注，连续循环 33 小节（1:18），逐遍核对左脚踩镲二四拍。"
-    ]
+    ],
+    "names": {
+      "officialZh": "爵士摇摆实录（4/4 Swing）",
+      "officialEn": "Jazz Swing Session (GMD)",
+      "original": "Jazz Swing Session (GMD)",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-mod-gmd-jazz-waltz",
@@ -119,7 +125,13 @@ export const DRUM_MODERN_CATALOG: DrumSongCatalogEntry[] = [
       "《爵士圆舞曲实录（3/4 Jazz）》建议先以 70% 速度（约 84 BPM）放慢核对 3/4 拍下踩镲踏板、军鼓、高音通鼓的起落，再逐步提速至 120 BPM。",
       "练习《爵士圆舞曲实录（3/4 Jazz）》第 1 至第 8 小节时可重点打磨三拍子摇摆律动、左手comping细腻鬼音、柔和踏板踩镲，注意手腕自然回弹与肩部放松。",
       "打开《爵士圆舞曲实录（3/4 Jazz）》鼓谱模式与棒法标注，连续循环 33 小节（0:50），逐遍核对左手comping细腻鬼音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "爵士圆舞曲实录（3/4 Jazz）",
+      "officialEn": "Jazz Waltz Session (GMD)",
+      "original": "Jazz Waltz Session (GMD)",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-mod-gmd-jazz-linear",
@@ -176,7 +188,13 @@ export const DRUM_MODERN_CATALOG: DrumSongCatalogEntry[] = [
       "《线性爵士实录（Linear Jazz）》建议先以 70% 速度（约 90 BPM）放慢核对 4/4 拍下军鼓、踩镲踏板、底鼓的起落，再逐步提速至 128 BPM。",
       "练习《线性爵士实录（Linear Jazz）》第 1 至第 8 小节时可重点打磨手脚线性交错分布、真实强弱颗粒对比、高阶独立性，注意手腕自然回弹与肩部放松。",
       "打开《线性爵士实录（Linear Jazz）》鼓谱模式与棒法标注，连续循环 33 小节（1:02），逐遍核对真实强弱颗粒对比。"
-    ]
+    ],
+    "names": {
+      "officialZh": "线性爵士实录（Linear Jazz）",
+      "officialEn": "Linear Jazz Session (GMD)",
+      "original": "Linear Jazz Session (GMD)",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-mod-gmd-jazz-fusion",
@@ -235,7 +253,13 @@ export const DRUM_MODERN_CATALOG: DrumSongCatalogEntry[] = [
       "《融合爵士实录（Fusion）》建议先以 70% 速度（约 67 BPM）放慢核对 4/4 拍下叮叮镲、底鼓、踩镲踏板的起落，再逐步提速至 96 BPM。",
       "练习《融合爵士实录（Fusion）》第 1 至第 8 小节时可重点打磨切分底鼓与融合军鼓、细腻镲帽色彩、灵动律动微调，注意手腕自然回弹与肩部放松。",
       "打开《融合爵士实录（Fusion）》鼓谱模式与棒法标注，连续循环 24 小节（1:00），逐遍核对细腻镲帽色彩。"
-    ]
+    ],
+    "names": {
+      "officialZh": "融合爵士实录（Fusion）",
+      "officialEn": "Jazz Fusion Session (GMD)",
+      "original": "Jazz Fusion Session (GMD)",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-mod-gmd-funk",
@@ -294,7 +318,13 @@ export const DRUM_MODERN_CATALOG: DrumSongCatalogEntry[] = [
       "《放克律动实录（Funk Pocket）》建议先以 70% 速度（约 64 BPM）放慢核对 4/4 拍下踩镲踏板、军鼓、闭镲的起落，再逐步提速至 92 BPM。",
       "练习《放克律动实录（Funk Pocket）》第 1 至第 8 小节时可重点打磨紧凑放克口袋感、密集军鼓鬼音、精准开闭镲控制，注意手腕自然回弹与肩部放松。",
       "打开《放克律动实录（Funk Pocket）》鼓谱模式与棒法标注，连续循环 32 小节（1:23），逐遍核对密集军鼓鬼音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "放克律动实录（Funk Pocket）",
+      "officialEn": "Funk Pocket Session (GMD)",
+      "original": "Funk Pocket Session (GMD)",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-mod-gmd-purdie",
@@ -354,7 +384,13 @@ export const DRUM_MODERN_CATALOG: DrumSongCatalogEntry[] = [
       "《半拍曳步实录（Purdie Shuffle）》建议先以 70% 速度（约 91 BPM）放慢核对 4/4 拍下踩镲踏板、军鼓、底鼓的起落，再逐步提速至 130 BPM。",
       "练习《半拍曳步实录（Purdie Shuffle）》第 1 至第 8 小节时可重点打磨三连音鬼音织体、半速重拍律动、弹性右手曳步，注意手腕自然回弹与肩部放松。",
       "打开《半拍曳步实录（Purdie Shuffle）》鼓谱模式与棒法标注，连续循环 33 小节（1:01），逐遍核对半速重拍律动。"
-    ]
+    ],
+    "names": {
+      "officialZh": "半拍曳步实录（Purdie Shuffle）",
+      "officialEn": "Purdie Shuffle Session (GMD)",
+      "original": "Purdie Shuffle Session (GMD)",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-mod-gmd-blues",
@@ -414,7 +450,13 @@ export const DRUM_MODERN_CATALOG: DrumSongCatalogEntry[] = [
       "《蓝调曳步实录（Blues Shuffle）》建议先以 70% 速度（约 50 BPM）放慢核对 4/4 拍下闭镲、军鼓、底鼓的起落，再逐步提速至 72 BPM。",
       "练习《蓝调曳步实录（Blues Shuffle）》第 1 至第 8 小节时可重点打磨慢板蓝调曳步摇摆、沉稳反拍军鼓、放松的腕部弹性，注意手腕自然回弹与肩部放松。",
       "打开《蓝调曳步实录（Blues Shuffle）》鼓谱模式与棒法标注，连续循环 25 小节（1:23），逐遍核对沉稳反拍军鼓。"
-    ]
+    ],
+    "names": {
+      "officialZh": "蓝调曳步实录（Blues Shuffle）",
+      "officialEn": "Blues Shuffle Session (GMD)",
+      "original": "Blues Shuffle Session (GMD)",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-mod-gmd-afrobeat",
@@ -472,7 +514,13 @@ export const DRUM_MODERN_CATALOG: DrumSongCatalogEntry[] = [
       "《阿非利加律动实录（Afrobeat）》建议先以 70% 速度（约 66 BPM）放慢核对 4/4 拍下军鼓、闭镲、鼓边的起落，再逐步提速至 94 BPM。",
       "练习《阿非利加律动实录（Afrobeat）》第 1 至第 8 小节时可重点打磨持续踩镲十六分、错落通鼓与军鼓、催眠式多声部循环，注意手腕自然回弹与肩部放松。",
       "打开《阿非利加律动实录（Afrobeat）》鼓谱模式与棒法标注，连续循环 33 小节（1:24），逐遍核对错落通鼓与军鼓。"
-    ]
+    ],
+    "names": {
+      "officialZh": "阿非利加律动实录（Afrobeat）",
+      "officialEn": "Afrobeat Session (GMD)",
+      "original": "Afrobeat Session (GMD)",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-mod-gmd-afrocuban",
@@ -529,7 +577,13 @@ export const DRUM_MODERN_CATALOG: DrumSongCatalogEntry[] = [
       "《非古贝姆贝实录（Afro-Cuban Bembé）》建议先以 70% 速度（约 85 BPM）放慢核对 4/4 拍下军鼓、叮叮镲、踩镲踏板的起落，再逐步提速至 122 BPM。",
       "练习《非古贝姆贝实录（Afro-Cuban Bembé）》第 1 至第 8 小节时可重点打磨钟型节奏与通鼓对话、跨拍切分重音、拉丁摇曳感，注意手腕自然回弹与肩部放松。",
       "打开《非古贝姆贝实录（Afro-Cuban Bembé）》鼓谱模式与棒法标注，连续循环 33 小节（1:05），逐遍核对跨拍切分重音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "非古贝姆贝实录（Afro-Cuban Bembé）",
+      "officialEn": "Afro-Cuban Bembé (GMD)",
+      "original": "Afro-Cuban Bembé (GMD)",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-mod-gmd-latin-merengue",
@@ -584,7 +638,13 @@ export const DRUM_MODERN_CATALOG: DrumSongCatalogEntry[] = [
       "《5/8 拍梅伦格实录（Latin 5/8）》建议先以 70% 速度（约 113 BPM）放慢核对 5/8 拍下军鼓、底鼓、踩镲踏板的起落，再逐步提速至 162 BPM。",
       "练习《5/8 拍梅伦格实录（Latin 5/8）》第 1 至第 8 小节时可重点打磨5/8 拍奇拍感、拉丁重音移位、右手持续推进，注意手腕自然回弹与肩部放松。",
       "打开《5/8 拍梅伦格实录（Latin 5/8）》鼓谱模式与棒法标注，连续循环 33 小节（0:31），逐遍核对拉丁重音移位。"
-    ]
+    ],
+    "names": {
+      "officialZh": "5/8 拍梅伦格实录（Latin 5/8）",
+      "officialEn": "Venezuelan Merengue 5/8 (GMD)",
+      "original": "Venezuelan Merengue 5/8 (GMD)",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-mod-gmd-secondline",
@@ -641,7 +701,13 @@ export const DRUM_MODERN_CATALOG: DrumSongCatalogEntry[] = [
       "《新奥尔良第二线实录（Second Line）》建议先以 70% 速度（约 69 BPM）放慢核对 4/4 拍下底鼓、军鼓、踩镲踏板的起落，再逐步提速至 99 BPM。",
       "练习《新奥尔良第二线实录（Second Line）》第 1 至第 8 小节时可重点打磨游行式军鼓重音、标志性底鼓切分、热烈的摇摆弹性，注意手腕自然回弹与肩部放松。",
       "打开《新奥尔良第二线实录（Second Line）》鼓谱模式与棒法标注，连续循环 33 小节（1:20），逐遍核对标志性底鼓切分。"
-    ]
+    ],
+    "names": {
+      "officialZh": "新奥尔良第二线实录（Second Line）",
+      "officialEn": "New Orleans Second Line (GMD)",
+      "original": "New Orleans Second Line (GMD)",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-mod-gmd-reggae",
@@ -701,7 +767,13 @@ export const DRUM_MODERN_CATALOG: DrumSongCatalogEntry[] = [
       "《雷鬼律动实录（Reggae）》建议先以 70% 速度（约 88 BPM）放慢核对 4/4 拍下开镲、底鼓、踩镲踏板的起落，再逐步提速至 126 BPM。",
       "练习《雷鬼律动实录（Reggae）》第 1 至第 8 小节时可重点打磨第三拍重音落点、敲鼓边与闭镲交错、宽松向后躺拍，注意手腕自然回弹与肩部放松。",
       "打开《雷鬼律动实录（Reggae）》鼓谱模式与棒法标注，连续循环 33 小节（1:03），逐遍核对敲鼓边与闭镲交错。"
-    ]
+    ],
+    "names": {
+      "officialZh": "雷鬼律动实录（Reggae）",
+      "officialEn": "Reggae Session (GMD)",
+      "original": "Reggae Session (GMD)",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-mod-gmd-motown",
@@ -759,7 +831,13 @@ export const DRUM_MODERN_CATALOG: DrumSongCatalogEntry[] = [
       "《摩城灵魂乐实录（Motown Soul）》建议先以 70% 速度（约 104 BPM）放慢核对 4/4 拍下闭镲、军鼓、底鼓的起落，再逐步提速至 148 BPM。",
       "练习《摩城灵魂乐实录（Motown Soul）》第 1 至第 8 小节时可重点打磨经典四拍军鼓齐击、轻快推进踩镲、复古灵魂律动，注意手腕自然回弹与肩部放松。",
       "打开《摩城灵魂乐实录（Motown Soul）》鼓谱模式与棒法标注，连续循环 33 小节（0:54），逐遍核对轻快推进踩镲。"
-    ]
+    ],
+    "names": {
+      "officialZh": "摩城灵魂乐实录（Motown Soul）",
+      "officialEn": "Motown Soul Session (GMD)",
+      "original": "Motown Soul Session (GMD)",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-mod-gmd-prog-5-4",
@@ -819,6 +897,12 @@ export const DRUM_MODERN_CATALOG: DrumSongCatalogEntry[] = [
       "《5/4 拍前卫摇滚实录（Prog 5/4）》建议先以 70% 速度（约 77 BPM）放慢核对 5/4 拍下叮叮镲、底鼓、踩镲踏板的起落，再逐步提速至 110 BPM。",
       "练习《5/4 拍前卫摇滚实录（Prog 5/4）》第 1 至第 8 小节时可重点打磨5/4 拍拍子分组、高能奇拍过渡、强力重拍锚定，注意手腕自然回弹与肩部放松。",
       "打开《5/4 拍前卫摇滚实录（Prog 5/4）》鼓谱模式与棒法标注，连续循环 21 小节（0:57），逐遍核对高能奇拍过渡。"
-    ]
+    ],
+    "names": {
+      "officialZh": "5/4 拍前卫摇滚实录（Prog 5/4）",
+      "officialEn": "Progressive Rock 5/4 (GMD)",
+      "original": "Progressive Rock 5/4 (GMD)",
+      "originalLang": "Instrumental"
+    }
   }
 ];

@@ -1786,7 +1786,7 @@ export const CATALOG_EXPAND_2026: SongCatalogEntry[] = [
   {
     id: "ost-oscar-soul-chinese",
     titleZh: "最向往的地方（心灵奇旅）",
-    titleEn: "The Place I Long For (Soul)",
+    titleEn: "Embark (Soul)",
     composer: "特伦特·雷兹诺 / 乔恩·巴蒂斯特",
     category: "ost",
     difficulty: 6,
@@ -1819,7 +1819,7 @@ export const CATALOG_EXPAND_2026: SongCatalogEntry[] = [
   {
     id: "pop-famous-zhoushen-guangliang",
     titleZh: "光亮",
-    titleEn: "Guangliang (Light)",
+    titleEn: "Light (Guangliang)",
     composer: "周深 Zhou Shen",
     category: "pop",
     difficulty: 5,
@@ -1852,7 +1852,7 @@ export const CATALOG_EXPAND_2026: SongCatalogEntry[] = [
   {
     id: "pop-famous-zhoushen-yuanqi",
     titleZh: "缘起",
-    titleEn: "Yuanqi (Origin)",
+    titleEn: "Origin (Yuanqi)",
     composer: "周深 Zhou Shen",
     category: "pop",
     difficulty: 5,
@@ -1918,7 +1918,7 @@ export const CATALOG_EXPAND_2026: SongCatalogEntry[] = [
   {
     id: "pop-famous-zhoushen-ruomeng",
     titleZh: "若梦",
-    titleEn: "Ruo Meng (Like a Dream)",
+    titleEn: "Like a Dream (Ruo Meng)",
     composer: "周深 Zhou Shen",
     category: "pop",
     difficulty: 4,
@@ -2446,7 +2446,7 @@ export const CATALOG_EXPAND_2026: SongCatalogEntry[] = [
   {
     id: "pop-famous-zhangjie-yangwang",
     titleZh: "仰望星空",
-    titleEn: "Looking Up at the Starry Sky",
+    titleEn: "Gazing at the Stars",
     composer: "张杰 Jason Zhang",
     category: "pop",
     difficulty: 5,

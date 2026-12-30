@@ -41,7 +41,7 @@ export const PD_BEGINNER_WORLD_SONG_DETAILS: Record<string, SongDetailedMeta> = 
       "officialZh": "C 大调快板（克莱门蒂第 6 课）",
       "officialEn": "Allegro in C Major (Clementi Lesson 6)",
       "original": "Allegro in C-Dur (Lektion 6)",
-      "originalLang": "意大利语 / 德语",
+      "originalLang": "德语 / 意大利语",
       "catalogOpus": "克莱门蒂教程第 6 课"
     },
     "year": "17 世纪末巴洛克",

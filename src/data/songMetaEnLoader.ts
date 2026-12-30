@@ -334,10 +334,10 @@ export function formatComposerForLang(composer: string, lang: LanguageLike): str
 }
 
 const ORIGINAL_LANG_MAP: Readonly<Record<string, string>> = {
-  汉语: 'Mandarin Chinese',
-  中文: 'Chinese',
-  国语: 'Mandarin Chinese',
-  普通话: 'Mandarin Chinese',
+  汉语: 'Chinese (Mandarin)',
+  中文: 'Chinese (Mandarin)',
+  国语: 'Chinese (Mandarin)',
+  普通话: 'Chinese (Mandarin)',
   粤语: 'Cantonese',
   英语: 'English',
   法语: 'French',

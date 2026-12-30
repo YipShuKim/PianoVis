@@ -4,7 +4,7 @@ struct PedalLyreView: View {
     @Environment(\.pianoTheme) private var theme
 
     let pedalActive: Bool
-    let isEnglish: Bool
+    let language: AppLanguage
     var compact: Bool = false
     let onManualPedalChange: (Bool) -> Void
 
@@ -16,8 +16,8 @@ struct PedalLyreView: View {
 
     var body: some View {
         HStack(spacing: compact ? 3 : 4) {
-            passivePedalSlot(label: isEnglish ? "Una" : "弱音")
-            passivePedalSlot(label: isEnglish ? "Sost" : "选择")
+            passivePedalSlot(label: language.text("native.pedal.unaCorda"))
+            passivePedalSlot(label: language.text("native.pedal.sostenuto"))
             sustainPedalSlot
         }
         .padding(.horizontal, compact ? 5 : 6)
@@ -53,7 +53,7 @@ struct PedalLyreView: View {
             y: 1
         )
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(isEnglish ? "Piano Pedals" : "钢琴踏板")
+        .accessibilityLabel(language.text("ui.pedalWidget.ariaLabel"))
     }
 
     private func passivePedalSlot(label: String) -> some View {
@@ -78,7 +78,7 @@ struct PedalLyreView: View {
     private var sustainPedalSlot: some View {
         VStack(spacing: 2) {
             brassLeverShape(depressed: effectiveActive, glowing: effectiveActive)
-            Text(isEnglish ? "Ped" : "延音")
+            Text(language.text("native.pedal.sustain"))
                 .font(.system(size: compact ? 8.5 : 9, weight: effectiveActive ? .bold : .semibold))
                 .foregroundColor(
                     theme.isDark
@@ -130,7 +130,7 @@ struct PedalLyreView: View {
                 onManualPedalChange(false)
             }
         }
-        .accessibilityLabel(isEnglish ? "Sustain Pedal" : "延音踏板")
+        .accessibilityLabel(language.text("ui.common.sustainPedal"))
         .accessibilityAddTraits(.isButton)
     }
 

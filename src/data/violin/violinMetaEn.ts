@@ -25,7 +25,7 @@ export const VIOLIN_META_EN: Record<string, ViolinSongMetaEn> = {
     "practiceTipsEn": [
       "Feel the 12/8 meter in four gentle compound beats per bar, lightening the sixteenth note after each dotted eighth for a buoyant pastoral sway.",
       "Keep left-hand fingers well arched in double stops so the upper cantabile line sings freely over a lightly articulated bass.",
-      "Reach back cleanly for low first-finger B-flat and E-flat to keep major thirds and sixths warm and Beat-free."
+      "Reach back cleanly for low first-finger B-flat and E-flat to keep major thirds and sixths warm and beat-free."
     ]
   },
   "vcl-bach-bwv1001-4-presto": {
@@ -529,7 +529,7 @@ export const VIOLIN_META_EN: Record<string, ViolinSongMetaEn> = {
     "practiceTipsEn": [
       "Draw a plush, velvety E-flat-major cantabile with generous bow speed and warm vibrato—the polar opposite of the icy first movement.",
       "Cushion wide ascending sixth and octave melodic leaps with smooth wrist string crossings so upper notes glow gently.",
-      "Sustain focused hair contact right through the final渐弱 cadence to leave a lingering fireside warmth."
+      "Sustain focused hair contact right through the final diminuendo cadence to leave a lingering fireside warmth."
     ]
   },
   "vcl-vivaldi-winter-3": {
@@ -1085,7 +1085,7 @@ export const VIOLIN_META_EN: Record<string, ViolinSongMetaEn> = {
     ]
   },
   "vet-kreutzer-42": {
-    "detailedIntroEn": "Crowning Rodolphe Kreutzer’s monumental 42 Études, No. 42 in D Minor is a full-scale 119-measure unaccompanied violin Fugue in 6/8 meter (1,203 notes, 401 contrapuntal double stops). From its incisive single-voice subject entry through tonal answers, countersubjects, modulatory episodes, and climactic stretti, it bridges classical French pedagogy directly to J.S. Bach’s solo violin fugues.",
+    "detailedIntroEn": "Crowning Rodolphe Kreutzer’s monumental 42 Études, No. 42 in D Minor is a full-scale 119-measure unaccompanied violin Fugue in 6/8 meter (1,203 notes, 401 contrapuntal double stops). From its incisive single-voice subject entry through tonal answers, countersubjects, modulatory episodes, and climactic stretti, it bridges classical French pedagogy directly to J. S. Bach’s solo violin fugues.",
     "practiceTipsEn": [
       "Identify every entry of the rhythmic fugue subject—whether in the bass string or upper soprano—and lean bow weight toward that string so the polyphonic architecture shines clearly.",
       "Keep accompanying countersubject voices slightly lighter and buoyant rather than playing both strings at identical volume.",
@@ -1349,7 +1349,7 @@ export const VIOLIN_META_EN: Record<string, ViolinSongMetaEn> = {
     ]
   },
   "vet-baltzar-division-13": {
-    "detailedIntroEn": "Half a century before J.S. Bach’s Sei Solo, Lübeck virtuoso Thomas Baltzar astonished seventeenth-century England with polyphonic solo violin playing preserved in John Playford’s landmark 1684 anthology The Division Violin. No. 13 in G Major (455 notes, 25 double, triple, and quadruple stops) unfolds progressive rhythmic \"divisions\" and resonant four-string chordal counterpoint over a classic Renaissance ground.",
+    "detailedIntroEn": "Half a century before J. S. Bach’s Sei Solo, Lübeck virtuoso Thomas Baltzar astonished seventeenth-century England with polyphonic solo violin playing preserved in John Playford’s landmark 1684 anthology The Division Violin. No. 13 in G Major (455 notes, 25 double, triple, and quadruple stops) unfolds progressive rhythmic \"divisions\" and resonant four-string chordal counterpoint over a classic Renaissance ground.",
     "practiceTipsEn": [
       "Roll Baroque three- and four-note chords with airy, resonant bow speed rather than heavy Romantic pressure so sympathetic open strings shimmer.",
       "Hold the underlying ground-bass pulse rock-steady as each successive division doubles rhythmic density into brilliant sixteenths.",
@@ -1845,7 +1845,7 @@ export const VIOLIN_META_EN: Record<string, ViolinSongMetaEn> = {
     ]
   },
   "vmp-river-flows-in-you": {
-    "detailedIntroEn": "Composed by South Korean pianist-composer Yiruma for his 2001 album First Love, River Flows in You has become a cornerstone of modern solo violin crossover repertoire thanks to its crystalline F♯m–D–A–E harmonic cycle. This open-source solo violin part opens with intimate rhythmic ripples in first position on the A and E strings before blossoming into flowing sixteenth-note chorus arabesques that demand seamless wrist-led string crossings and luminous, unhurried bow distribution.",
+    "detailedIntroEn": "Composed by South Korean pianist-composer Yiruma for his 2001 album First Love, River Flows in You has become a cornerstone of modern solo violin crossover repertoire thanks to its crystalline F♯m–D–A–E harmonic cycle. This solo violin arrangement opens with intimate rhythmic ripples in first position on the A and E strings before blossoming into flowing sixteenth-note chorus arabesques that demand seamless wrist-led string crossings and luminous, unhurried bow distribution.",
     "practiceTipsEn": [
       "Begin the opening motif in the upper-middle half of the bow with feather-light index-finger weight so attacks emerge softly without harshness.",
       "During the flowing sixteenth-note chorus figures, hover the right elbow near the A/E double-stop plane and let supple wrist motion handle rapid string crossings.",
@@ -1967,7 +1967,7 @@ export const VIOLIN_META_EN: Record<string, ViolinSongMetaEn> = {
   "vmp-sous-le-ciel-de-paris": {
     "detailedIntroEn": "Written by Hubert Giraud for the 1951 film of the same name and immortalized by Édith Piaf and Yves Montand, Sous le ciel de Paris is the quintessential French musette waltz for café and concert violinists alike. Spanning 119 measures, its bittersweet minor-to-major arches and graceful ornamental turns capture the timeless romance of the Seine.",
     "practiceTipsEn": [
-      "Cultivate a light,airy French musette bow stroke with brisk bow speed and gentle finger weight rather than heavy symphonic pressure.",
+      "Cultivate a light, airy French musette bow stroke with brisk bow speed and gentle finger weight rather than heavy symphonic pressure.",
       "Keep ornamental turns crisp in the left hand while maintaining an unbroken, singing bow stream.",
       "Brighten your vibrato speed when the sunny major-key episode arrives to contrast against the wistful minor opening."
     ]

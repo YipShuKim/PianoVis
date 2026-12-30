@@ -135,7 +135,7 @@ export const SONG_META_EN_PD_ETUDE_EXPAND: SongEnglishSourceMap = {
       "Balanced hand coordination",
       "Clear phrasing and articulation"
     ],
-    "eraOrStyle": "Piano Etude & Pedagogical Piece",
+    "eraOrStyle": "Piano Étude & Pedagogical Piece",
     "year": "1852",
     "originalLang": "German",
     "catalogOpus": "Op. 821, No. 11",
@@ -151,7 +151,7 @@ export const SONG_META_EN_PD_ETUDE_EXPAND: SongEnglishSourceMap = {
       "Balanced hand coordination",
       "Clear phrasing and articulation"
     ],
-    "eraOrStyle": "Piano Etude & Pedagogical Piece",
+    "eraOrStyle": "Piano Étude & Pedagogical Piece",
     "year": "1852",
     "originalLang": "German",
     "catalogOpus": "Op. 821, No. 13",
@@ -167,7 +167,7 @@ export const SONG_META_EN_PD_ETUDE_EXPAND: SongEnglishSourceMap = {
       "Balanced hand coordination",
       "Clear phrasing and articulation"
     ],
-    "eraOrStyle": "Piano Etude & Pedagogical Piece",
+    "eraOrStyle": "Piano Étude & Pedagogical Piece",
     "year": "1852",
     "originalLang": "German",
     "catalogOpus": "Op. 821, No. 14",
@@ -183,7 +183,7 @@ export const SONG_META_EN_PD_ETUDE_EXPAND: SongEnglishSourceMap = {
       "Balanced hand coordination",
       "Clear phrasing and articulation"
     ],
-    "eraOrStyle": "Piano Etude & Pedagogical Piece",
+    "eraOrStyle": "Piano Étude & Pedagogical Piece",
     "year": "1852",
     "originalLang": "German",
     "catalogOpus": "Op. 821, No. 15",
@@ -199,7 +199,7 @@ export const SONG_META_EN_PD_ETUDE_EXPAND: SongEnglishSourceMap = {
       "Balanced hand coordination",
       "Clear phrasing and articulation"
     ],
-    "eraOrStyle": "Piano Etude & Pedagogical Piece",
+    "eraOrStyle": "Piano Étude & Pedagogical Piece",
     "year": "1852",
     "originalLang": "German",
     "catalogOpus": "Op. 821, No. 16",
@@ -215,7 +215,7 @@ export const SONG_META_EN_PD_ETUDE_EXPAND: SongEnglishSourceMap = {
       "Balanced hand coordination",
       "Clear phrasing and articulation"
     ],
-    "eraOrStyle": "Piano Etude & Pedagogical Piece",
+    "eraOrStyle": "Piano Étude & Pedagogical Piece",
     "year": "1852",
     "originalLang": "German",
     "catalogOpus": "Op. 821, No. 18",
@@ -231,7 +231,7 @@ export const SONG_META_EN_PD_ETUDE_EXPAND: SongEnglishSourceMap = {
       "Balanced hand coordination",
       "Clear phrasing and articulation"
     ],
-    "eraOrStyle": "Piano Etude & Pedagogical Piece",
+    "eraOrStyle": "Piano Étude & Pedagogical Piece",
     "year": "1852",
     "originalLang": "German",
     "catalogOpus": "Op. 821, No. 19",
@@ -247,11 +247,11 @@ export const SONG_META_EN_PD_ETUDE_EXPAND: SongEnglishSourceMap = {
       "Balanced hand coordination",
       "Clear phrasing and articulation"
     ],
-    "eraOrStyle": "Piano Etude & Pedagogical Piece",
+    "eraOrStyle": "Piano Étude & Pedagogical Piece",
     "year": "1854",
     "originalLang": "German",
     "catalogOpus": "Op. 840, No. 9",
-    "detailedIntro": "No. 9 from Czerny's 50 Melodic Etudes, Op. 840 blends Bb major finger agility with a lyrical top line.",
+    "detailedIntro": "No. 9 from Czerny's 50 Melodic Études, Op. 840 blends Bb major finger agility with a lyrical top line.",
     "practiceTips": [
       "Keep the upper melody singing above the accompaniment even as you build tempo.",
       "Keep the wrist relaxed during phrase-by-phrase practice before playing straight through."
@@ -263,7 +263,7 @@ export const SONG_META_EN_PD_ETUDE_EXPAND: SongEnglishSourceMap = {
       "Balanced hand coordination",
       "Clear phrasing and articulation"
     ],
-    "eraOrStyle": "Piano Etude & Pedagogical Piece",
+    "eraOrStyle": "Piano Étude & Pedagogical Piece",
     "year": "1854",
     "originalLang": "German",
     "catalogOpus": "Op. 840, No. 10",
@@ -279,7 +279,7 @@ export const SONG_META_EN_PD_ETUDE_EXPAND: SongEnglishSourceMap = {
       "Balanced hand coordination",
       "Clear phrasing and articulation"
     ],
-    "eraOrStyle": "Piano Etude & Pedagogical Piece",
+    "eraOrStyle": "Piano Étude & Pedagogical Piece",
     "year": "1800",
     "originalLang": "German",
     "catalogOpus": "Op. 42, No. 1",
@@ -295,7 +295,7 @@ export const SONG_META_EN_PD_ETUDE_EXPAND: SongEnglishSourceMap = {
       "Balanced hand coordination",
       "Clear phrasing and articulation"
     ],
-    "eraOrStyle": "Piano Etude & Pedagogical Piece",
+    "eraOrStyle": "Piano Étude & Pedagogical Piece",
     "year": "1875",
     "originalLang": "German",
     "catalogOpus": "Les Étoiles d'or, No. 1",
@@ -311,7 +311,7 @@ export const SONG_META_EN_PD_ETUDE_EXPAND: SongEnglishSourceMap = {
       "Balanced hand coordination",
       "Clear phrasing and articulation"
     ],
-    "eraOrStyle": "Piano Etude & Pedagogical Piece",
+    "eraOrStyle": "Piano Étude & Pedagogical Piece",
     "year": "1795",
     "originalLang": "German",
     "catalogOpus": "Menuett in C",
@@ -327,7 +327,7 @@ export const SONG_META_EN_PD_ETUDE_EXPAND: SongEnglishSourceMap = {
       "Balanced hand coordination",
       "Clear phrasing and articulation"
     ],
-    "eraOrStyle": "Piano Etude & Pedagogical Piece",
+    "eraOrStyle": "Piano Étude & Pedagogical Piece",
     "year": "1804",
     "originalLang": "German",
     "catalogOpus": "Siciliano in A Minor",
@@ -343,7 +343,7 @@ export const SONG_META_EN_PD_ETUDE_EXPAND: SongEnglishSourceMap = {
       "Balanced hand coordination",
       "Clear phrasing and articulation"
     ],
-    "eraOrStyle": "Piano Etude & Pedagogical Piece",
+    "eraOrStyle": "Piano Étude & Pedagogical Piece",
     "year": "1786",
     "originalLang": "German",
     "catalogOpus": "H. 288",
@@ -359,7 +359,7 @@ export const SONG_META_EN_PD_ETUDE_EXPAND: SongEnglishSourceMap = {
       "Brilliant Bb major runs and double notes",
       "Romantic concert etude lightness"
     ],
-    "eraOrStyle": "Romantic Virtuoso Etude",
+    "eraOrStyle": "Romantic Virtuoso Étude",
     "year": "1886",
     "originalLang": "French",
     "catalogOpus": "Op. 36, No. 6",

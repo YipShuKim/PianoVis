@@ -576,6 +576,7 @@ export class PianoKeyboard3D {
   private lastFlushedDamperLift = -1;
   private lastShowPedal = true;
   private labelsNeedFullSync = false;
+  private fullBuffersNeedUpload = false;
 
   private currentLabelMode: KeyLabelMode = 'note';
   private disposables: Array<{ dispose: () => void }> = [];
@@ -2165,19 +2166,38 @@ export class PianoKeyboard3D {
       }
     }
 
-    flushAttributeRange(this.whiteKeyInstanced.instanceMatrix, whiteMatMin, whiteMatMax, 16);
-    if (this.whiteKeyInstanced.instanceColor) {
-      flushAttributeRange(this.whiteKeyInstanced.instanceColor, whiteColorMin, whiteColorMax, 3);
-    }
-    flushAttributeRange(this.whiteEmissiveAttr, whiteEmMin, whiteEmMax, 3);
+    if (this.partialDynamicMode) {
+      // Full key meshes are hidden in partial mode, so Three.js skips uploading their sub-ranges.
+      // Flag a full upload for when partial mode exits so pressed keys never snap back flat.
+      if (
+        whiteMatMax >= whiteMatMin ||
+        whiteColorMax >= whiteColorMin ||
+        whiteEmMax >= whiteEmMin ||
+        blackMatMax >= blackMatMin ||
+        blackColorMax >= blackColorMin ||
+        blackEmMax >= blackEmMin ||
+        labelMax >= labelMin
+      ) {
+        this.fullBuffersNeedUpload = true;
+      }
+    } else if (this.fullBuffersNeedUpload) {
+      this.fullBuffersNeedUpload = false;
+      this.markFullKeyBuffersDirty();
+    } else {
+      flushAttributeRange(this.whiteKeyInstanced.instanceMatrix, whiteMatMin, whiteMatMax, 16);
+      if (this.whiteKeyInstanced.instanceColor) {
+        flushAttributeRange(this.whiteKeyInstanced.instanceColor, whiteColorMin, whiteColorMax, 3);
+      }
+      flushAttributeRange(this.whiteEmissiveAttr, whiteEmMin, whiteEmMax, 3);
 
-    flushAttributeRange(this.blackKeyInstanced.instanceMatrix, blackMatMin, blackMatMax, 16);
-    if (this.blackKeyInstanced.instanceColor) {
-      flushAttributeRange(this.blackKeyInstanced.instanceColor, blackColorMin, blackColorMax, 3);
-    }
-    flushAttributeRange(this.blackEmissiveAttr, blackEmMin, blackEmMax, 3);
+      flushAttributeRange(this.blackKeyInstanced.instanceMatrix, blackMatMin, blackMatMax, 16);
+      if (this.blackKeyInstanced.instanceColor) {
+        flushAttributeRange(this.blackKeyInstanced.instanceColor, blackColorMin, blackColorMax, 3);
+      }
+      flushAttributeRange(this.blackEmissiveAttr, blackEmMin, blackEmMax, 3);
 
-    flushAttributeRange(this.labelPosAttr, labelMin, labelMax, 12);
+      flushAttributeRange(this.labelPosAttr, labelMin, labelMax, 12);
+    }
 
     if (activeStripCount !== this.prevStripCount || (activeStripCount > 0 && stripsDirty)) {
       this.stripInstanced.count = activeStripCount;
@@ -2380,13 +2400,57 @@ export class PianoKeyboard3D {
     flushAttributeRange(this.blackEmissiveAttr, bMin, bMax, 3);
     flushAttributeRange(this.labelPosAttr, lMin, lMax, 12);
 
+    this.fullBuffersNeedUpload = true;
     this.applyVisibilityForPartialMode();
+  }
+
+  private markFullKeyBuffersDirty(): void {
+    if (this.labelsNeedFullSync && this.currentLabelMode !== 'none') {
+      this.labelsNeedFullSync = false;
+      const labelPosArr = this.labelPosAttr.array as Float32Array;
+      for (let i = 0; i < this.keyList.length; i++) {
+        const entry = this.keyList[i];
+        if (!entry.spec.isBlack) {
+          this.writeLabelQuadPositions(
+            labelPosArr,
+            entry.labelIndex,
+            entry.spec.x,
+            entry.pivotY,
+            entry.lastAngle,
+          );
+        }
+      }
+    }
+    this.whiteKeyInstanced.instanceMatrix.clearUpdateRanges();
+    this.whiteKeyInstanced.instanceMatrix.needsUpdate = true;
+    if (this.whiteKeyInstanced.instanceColor) {
+      this.whiteKeyInstanced.instanceColor.clearUpdateRanges();
+      this.whiteKeyInstanced.instanceColor.needsUpdate = true;
+    }
+    this.whiteEmissiveAttr.clearUpdateRanges();
+    this.whiteEmissiveAttr.needsUpdate = true;
+
+    this.blackKeyInstanced.instanceMatrix.clearUpdateRanges();
+    this.blackKeyInstanced.instanceMatrix.needsUpdate = true;
+    if (this.blackKeyInstanced.instanceColor) {
+      this.blackKeyInstanced.instanceColor.clearUpdateRanges();
+      this.blackKeyInstanced.instanceColor.needsUpdate = true;
+    }
+    this.blackEmissiveAttr.clearUpdateRanges();
+    this.blackEmissiveAttr.needsUpdate = true;
+
+    this.labelPosAttr.clearUpdateRanges();
+    this.labelPosAttr.needsUpdate = true;
   }
 
   public setPartialDynamicMode(enabled: boolean): void {
     if (this.partialDynamicMode === enabled) return;
     this.partialDynamicMode = enabled;
     this.applyVisibilityForPartialMode();
+    if (!enabled) {
+      this.markFullKeyBuffersDirty();
+      this.fullBuffersNeedUpload = true;
+    }
   }
 
   private applyVisibilityForPartialMode(): void {

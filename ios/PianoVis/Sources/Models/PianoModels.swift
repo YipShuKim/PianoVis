@@ -15,27 +15,14 @@ public enum SongCategory: String, Codable, CaseIterable, Hashable, Sendable {
     case ost
     case pop
 
-    public func label(isEnglish: Bool) -> String {
-        switch self {
-        case .beginner: return isEnglish ? "Beginner" : "启蒙"
-        case .etude: return isEnglish ? "Etude" : "练习曲"
-        case .classical: return isEnglish ? "Classical" : "古典"
-        case .modern: return isEnglish ? "Modern" : "现代"
-        case .ost: return isEnglish ? "Film & Anime" : "影视动漫"
-        case .pop: return isEnglish ? "Pop" : "流行"
-        }
+    public func label(language: AppLanguage) -> String {
+        language.text("categories.piano.labels.\(rawValue)")
     }
 
-    public func shortLabel(isEnglish: Bool) -> String {
-        switch self {
-        case .beginner: return isEnglish ? "Beginner" : "启蒙"
-        case .etude: return isEnglish ? "Etude" : "练习曲"
-        case .classical: return isEnglish ? "Classical" : "古典"
-        case .modern: return isEnglish ? "Modern" : "现代"
-        case .ost: return isEnglish ? "OST" : "影视"
-        case .pop: return isEnglish ? "Pop" : "流行"
-        }
+    public func shortLabel(language: AppLanguage) -> String {
+        language.text("categories.piano.badges.\(rawValue)")
     }
+
 }
 
 public enum DynamicMarking: String, Codable, Hashable, Sendable {
@@ -78,11 +65,15 @@ public enum HandPracticeMode: String, Codable, CaseIterable, Hashable, Sendable 
     case both
     case right
 
-    func label(isEnglish: Bool) -> String {
+    func compactLabel(language: AppLanguage) -> String {
+        language.text("native.controlBar.hand.\(rawValue)")
+    }
+
+    func label(language: AppLanguage) -> String {
         switch self {
-        case .left: return isEnglish ? "LH" : "左手"
-        case .both: return isEnglish ? "Both" : "双手"
-        case .right: return isEnglish ? "RH" : "右手"
+        case .left: return language.text("ui.common.leftHand")
+        case .both: return language.text("ui.common.bothHands")
+        case .right: return language.text("ui.common.rightHand")
         }
     }
 }
@@ -147,8 +138,8 @@ public struct KeySignature: Codable, Hashable, Sendable {
         "\(tonic)-\(mode)"
     }
 
-    public func displayLabel(isEnglish: Bool) -> String {
-        MusicTheory.keySignatureLabel(self, isEnglish: isEnglish)
+    public func displayLabel(language: AppLanguage) -> String {
+        MusicTheory.keySignatureLabel(self, language: language)
     }
 }
 
@@ -326,80 +317,129 @@ public struct SongCatalogEntry: Codable, Identifiable, Hashable, Sendable {
     public let practiceTips: [String]?
     public let practiceTipsEn: [String]?
 
-    public func displayTitle(isEnglish: Bool) -> String {
-        if isEnglish {
-            return titleEn.isEmpty ? titleZh : titleEn
-        }
-        return titleZh.isEmpty ? titleEn : titleZh
+    /// The six additional translations travel with each entry, including playlist snapshots.
+    public var localizations: [String: SongLocalizationRecord]? = nil
+
+    private func localized(_ language: AppLanguage) -> SongLocalizationRecord? {
+        localizations?[language.rawValue]
     }
 
-    public func displaySubtitle(isEnglish: Bool) -> String {
-        if isEnglish {
-            return titleZh != titleEn ? titleZh : ""
-        }
-        return titleEn != titleZh ? titleEn : ""
+    private static func firstText(_ candidates: String?...) -> String {
+        candidates.compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty } ?? ""
     }
 
-    public func displayComposer(isEnglish: Bool) -> String {
-        if isEnglish {
-            if let en = composerEn, !en.isEmpty {
-                return en
-            }
+    private static func firstList(_ candidates: [String]?...) -> [String] {
+        for candidate in candidates {
+            let values = (candidate ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            if !values.isEmpty { return values }
         }
-        return composer
+        return []
     }
 
-    public func displayArtist(isEnglish: Bool) -> String {
-        if isEnglish {
-            return displayComposer(isEnglish: true)
-        }
-        if let artist = artistZh, !artist.isEmpty {
-            return artist
-        }
-        return composer
+    public func displayTitle(language: AppLanguage) -> String {
+        let base = language == .simplifiedChinese
+            ? Self.firstText(titleZh, titleEn) : Self.firstText(titleEn, titleZh)
+        return Self.firstText(localized(language)?.title, base, id)
     }
 
-    public func displayDescription(isEnglish: Bool) -> String {
-        if isEnglish, let en = descriptionEn, !en.isEmpty {
-            return en
-        }
-        return description
+    public func displaySubtitle(language: AppLanguage) -> String {
+        let alternate = language == .english ? "" : titleEn
+        return alternate == displayTitle(language: language) ? "" : alternate
     }
 
-    public func displayDetailedIntro(isEnglish: Bool) -> String {
-        if isEnglish, let en = detailedIntroEn, !en.isEmpty {
-            return en
-        }
-        if let zh = detailedIntro, !zh.isEmpty {
-            return zh
-        }
-        return displayDescription(isEnglish: isEnglish)
+    public func displayComposer(language: AppLanguage) -> String {
+        if ImportedSongStore.isImportedSongId(id) { return language.text("music.imported.composer") }
+        let base = language == .simplifiedChinese
+            ? Self.firstText(composer, composerEn) : Self.firstText(composerEn, composer)
+        return Self.firstText(localized(language)?.composer, base)
     }
 
-    public func displayTechniqueFocus(isEnglish: Bool) -> [String] {
-        if isEnglish, let en = techniqueFocusEn, !en.isEmpty {
-            return en
-        }
-        return techniqueFocus
+    public func displayArtist(language: AppLanguage) -> String {
+        if language == .simplifiedChinese { return Self.firstText(artistZh, displayComposer(language: language)) }
+        return displayComposer(language: language)
     }
 
-    public func displayPracticeTips(isEnglish: Bool) -> [String] {
-        if isEnglish, let en = practiceTipsEn, !en.isEmpty {
-            return en
-        }
-        return practiceTips ?? []
+    public func displayDescription(language: AppLanguage) -> String {
+        if ImportedSongStore.isImportedSongId(id) { return language.text("music.imported.description") }
+        let base = language == .simplifiedChinese
+            ? Self.firstText(description, descriptionEn) : Self.firstText(descriptionEn, description)
+        return Self.firstText(localized(language)?.description, base)
     }
 
-    public func displayEraOrStyle(isEnglish: Bool) -> String? {
-        if isEnglish, let en = eraOrStyleEn, !en.isEmpty {
-            return en
-        }
-        return eraOrStyle
+    public func displayDetailedIntro(language: AppLanguage) -> String {
+        if ImportedSongStore.isImportedSongId(id) { return displayDescription(language: language) }
+        let base = language == .simplifiedChinese
+            ? Self.firstText(detailedIntro, detailedIntroEn) : Self.firstText(detailedIntroEn, detailedIntro)
+        return Self.firstText(localized(language)?.detailedIntro, base, displayDescription(language: language))
     }
 
-    public func displayDifficulty(isEnglish: Bool) -> String {
-        let clamped = max(1, min(10, difficulty))
-        return isEnglish ? "Grade \(clamped)" : "\(clamped) 级"
+    public func displayTechniqueFocus(language: AppLanguage) -> [String] {
+        if ImportedSongStore.isImportedSongId(id) { return [language.text("playlist.source.imported")] }
+        return language == .simplifiedChinese
+            ? Self.firstList(localized(language)?.techniqueFocus, techniqueFocus, techniqueFocusEn)
+            : Self.firstList(localized(language)?.techniqueFocus, techniqueFocusEn, techniqueFocus)
+    }
+
+    public func displayPracticeTips(language: AppLanguage) -> [String] {
+        if ImportedSongStore.isImportedSongId(id) { return [] }
+        return language == .simplifiedChinese
+            ? Self.firstList(localized(language)?.practiceTips, practiceTips, practiceTipsEn)
+            : Self.firstList(localized(language)?.practiceTips, practiceTipsEn, practiceTips)
+    }
+
+    public func displayEraOrStyle(language: AppLanguage) -> String? {
+        if ImportedSongStore.isImportedSongId(id) { return language.text("playlist.source.imported") }
+        let base = language == .simplifiedChinese
+            ? Self.firstText(eraOrStyle, eraOrStyleEn) : Self.firstText(eraOrStyleEn, eraOrStyle)
+        let value = Self.firstText(localized(language)?.eraOrStyle, base)
+        return value.isEmpty ? nil : value
+    }
+
+    public func displayCatalogOpus(language: AppLanguage) -> String {
+        let translated = Self.firstText(localized(language)?.catalogOpus)
+        if !translated.isEmpty { return translated }
+        let original = Self.firstText(names?.catalogOpus)
+        if language == .simplifiedChinese { return original }
+        let english = Self.firstText(EnglishCatalogOpus.values[id])
+        if !english.isEmpty { return english }
+        return original.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) } ? "" : original
+    }
+
+    public func displayOriginalTitle(language: AppLanguage) -> String {
+        let original = Self.firstText(names?.original)
+        let forbidden: String
+        switch language {
+        case .simplifiedChinese: return original
+        case .traditionalChinese: forbidden = "钢谱练节选设隐简键响声击扫转换关乐启复随单库"
+        case .japanese: forbidden = "钢谱练节选设隐简键响击扫转换关乐启复单库"
+        default:
+            return original.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
+                ? displayTitle(language: language) : original
+        }
+        return original.contains(where: { forbidden.contains($0) }) ? displayTitle(language: language) : original
+    }
+
+    public func displayOriginalLang(language: AppLanguage) -> String {
+        let base = language == .simplifiedChinese
+            ? Self.firstText(names?.originalLang, names?.originalLangEn)
+            : Self.firstText(names?.originalLangEn, names?.originalLang)
+        return Self.firstText(localized(language)?.originalLang, base)
+    }
+
+    public func displayAliases(language: AppLanguage) -> [String] {
+        let translated = Self.firstList(localized(language)?.aliases)
+        if !translated.isEmpty { return translated }
+        let aliases = Self.firstList(names?.popular)
+        if language == .simplifiedChinese { return aliases }
+        return aliases.filter { value in
+            !value.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
+        }
+    }
+
+    public func displayDifficulty(language: AppLanguage) -> String {
+        language.text("ui.home.gradeLabel", ["grade": String(max(1, min(10, difficulty)))])
     }
 
     public var displayDurationSec: Double {
@@ -613,12 +653,14 @@ public struct PlaybackSnapshot: Sendable {
 enum SettingsPreset: CaseIterable {
     case concert, practice, sightRead
 
-    func label(isEnglish: Bool) -> String {
+    func label(language: AppLanguage) -> String {
+        let key: String
         switch self {
-        case .concert: return isEnglish ? "Concert" : "沉浸欣赏"
-        case .practice: return isEnglish ? "Practice" : "节奏跟练"
-        case .sightRead: return isEnglish ? "Sight Reading" : "五线谱精练"
+        case .concert: key = "concert"
+        case .practice: key = "practice"
+        case .sightRead: key = "sightRead"
         }
+        return language.text("ui.settingsDrawer.presetChoices.\(key).label")
     }
 }
 

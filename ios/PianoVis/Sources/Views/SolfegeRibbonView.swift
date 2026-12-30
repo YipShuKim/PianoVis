@@ -211,7 +211,7 @@ struct SolfegeRibbonView: View {
     let leadMelodyNotes: [LeadMelodyNote]
     let solfegeSystem: SolfegeSystem
     let isPlaying: Bool
-    let isEnglish: Bool
+    let language: AppLanguage
     let compact: Bool
     let onChangeSolfegeSystem: (SolfegeSystem) -> Void
     let onHideBar: () -> Void
@@ -246,11 +246,11 @@ struct SolfegeRibbonView: View {
         HStack(spacing: 2) {
             systemSegmentButton(
                 system: .fixed,
-                title: isEnglish ? "Fixed" : "固定"
+                title: language.text("ui.settingsDrawer.fixedDoOption")
             )
             systemSegmentButton(
                 system: .movable,
-                title: isEnglish ? "Mov" : "首调"
+                title: language.text("ui.settingsDrawer.movableDoOption")
             )
         }
         .padding(2)
@@ -332,7 +332,7 @@ struct SolfegeRibbonView: View {
                 .contentShape(Circle().inset(by: -4))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isEnglish ? "Hide Solfege Ribbon" : "隐藏唱名条")
+        .accessibilityLabel(language.text("ui.lyricsBar.hideBarTitle"))
     }
 
     // MARK: - 20Hz Read-Only Syllable Chips

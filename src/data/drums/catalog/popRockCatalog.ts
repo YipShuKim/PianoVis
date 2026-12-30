@@ -58,7 +58,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《海阔天空》建议先以 70% 速度（约 53 BPM）放慢核对 4/4 拍下右吊镲、底鼓、军鼓的起落，再逐步提速至 75 BPM。",
       "练习《海阔天空》第 1 至第 8 小节时可重点打磨抒情摇滚重拍、开闭镲层次、情绪递进过门，注意手腕自然回弹与肩部放松。",
       "在《海阔天空》中调适“伴奏音量”并切至鼓手视角，可借 Beyond 原谱 4290 个伴奏音符提前预判情绪递进过门。"
-    ]
+    ],
+    "names": {
+      "officialZh": "海阔天空",
+      "officialEn": "Boundless Oceans, Vast Skies",
+      "original": "海阔天空",
+      "originalLang": "Cantonese"
+    }
   },
   {
     "id": "drm-pop-guanghui-suiyue",
@@ -116,7 +122,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《光辉岁月》建议先以 70% 速度（约 50 BPM）放慢核对 4/4 拍下闭镲、右吊镲、底鼓的起落，再逐步提速至 72 BPM。",
       "练习《光辉岁月》第 1 至第 8 小节时可重点打磨稳健八分律动、副歌吊镲推进、通鼓滚奏过门，注意手腕自然回弹与肩部放松。",
       "在《光辉岁月》中调适“伴奏音量”并切至鼓手视角，可借 Beyond 原谱 5606 个伴奏音符提前预判通鼓滚奏过门。"
-    ]
+    ],
+    "names": {
+      "officialZh": "光辉岁月",
+      "officialEn": "Glorious Years",
+      "original": "光辉岁月",
+      "originalLang": "Cantonese"
+    }
   },
   {
     "id": "drm-pop-buzai-youyu",
@@ -173,7 +185,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《不再犹豫》建议先以 70% 速度（约 92 BPM）放慢核对 4/4 拍下中音通鼓、军鼓、底鼓的起落，再逐步提速至 132 BPM。",
       "练习《不再犹豫》第 1 至第 8 小节时可重点打磨高能驱动节奏、军鼓反拍切分、连续吊镲重音，注意手腕自然回弹与肩部放松。",
       "在《不再犹豫》中调适“伴奏音量”并切至鼓手视角，可借 Beyond 原谱 5199 个伴奏音符提前预判连续吊镲重音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "不再犹豫",
+      "officialEn": "No Longer Hesitating",
+      "original": "不再犹豫",
+      "originalLang": "Cantonese"
+    }
   },
   {
     "id": "drm-pop-jay-daoxiang",
@@ -227,7 +245,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《稻香》建议先以 70% 速度（约 56 BPM）放慢核对 4/4 拍下军鼓、闭镲、底鼓的起落，再逐步提速至 80 BPM。",
       "练习《稻香》第 1 至第 8 小节时可重点打磨轻盈摇摆踩镲、底鼓切分律动、松弛反拍控制，注意手腕自然回弹与肩部放松。",
       "在《稻香》中调适“伴奏音量”并切至鼓手视角，可借 周杰伦 原谱 1186 个伴奏音符提前预判松弛反拍控制。"
-    ]
+    ],
+    "names": {
+      "officialZh": "稻香",
+      "officialEn": "Rice Field",
+      "original": "稻香",
+      "originalLang": "Chinese (Mandarin)"
+    }
   },
   {
     "id": "drm-pop-mayday-juejiang",
@@ -288,14 +312,20 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《倔强》建议先以 70% 速度（约 55 BPM）放慢核对 4/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 78 BPM。",
       "练习《倔强》第 1 至第 8 小节时可重点打磨全乐队总谱配合、副歌推力过渡、动态起伏控制，注意手腕自然回弹与肩部放松。",
       "在《倔强》中调适“伴奏音量”并切至鼓手视角，可借 五月天 原谱 3908 个伴奏音符提前预判动态起伏控制。"
-    ]
+    ],
+    "names": {
+      "officialZh": "倔强",
+      "officialEn": "Stubborn",
+      "original": "倔强",
+      "originalLang": "Chinese (Mandarin)"
+    }
   },
   {
     "id": "drm-pop-mayday-turan",
     "slug": "mayday-turan-drums",
     "instrument": "drums",
     "titleZh": "突然好想你",
-    "titleEn": "Suddenly Missing You",
+    "titleEn": "Suddenly Missing You So Bad",
     "composer": "五月天",
     "category": "pop",
     "difficulty": 4,
@@ -347,7 +377,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《突然好想你》建议先以 70% 速度（约 49 BPM）放慢核对 4/4 拍下左吊镲、底鼓、闭镲的起落，再逐步提速至 70 BPM。",
       "练习《突然好想你》第 1 至第 8 小节时可重点打磨慢板情绪铺垫、尾奏爆发式推进、踩镲细节变化，注意手腕自然回弹与肩部放松。",
       "在《突然好想你》中调适“伴奏音量”并切至鼓手视角，可借 五月天 原谱 2857 个伴奏音符提前预判踩镲细节变化。"
-    ]
+    ],
+    "names": {
+      "officialZh": "突然好想你",
+      "officialEn": "Suddenly Missing You So Bad",
+      "original": "突然好想你",
+      "originalLang": "Chinese (Mandarin)"
+    }
   },
   {
     "id": "drm-pop-mayday-ganbei",
@@ -407,7 +443,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《干杯》建议先以 70% 速度（约 50 BPM）放慢核对 4/4 拍下中音通鼓、落地通鼓、军鼓的起落，再逐步提速至 72 BPM。",
       "练习《干杯》第 1 至第 8 小节时可重点打磨前奏留白进入、叮叮镲持续驱动、段落转折过门，注意手腕自然回弹与肩部放松。",
       "在《干杯》中调适“伴奏音量”并切至鼓手视角，可借 五月天 原谱 2968 个伴奏音符提前预判段落转折过门。"
-    ]
+    ],
+    "names": {
+      "officialZh": "干杯",
+      "officialEn": "Cheers",
+      "original": "干杯",
+      "originalLang": "Chinese (Mandarin)"
+    }
   },
   {
     "id": "drm-pop-yekongzhong",
@@ -461,7 +503,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《夜空中最亮的星》建议先以 70% 速度（约 75 BPM）放慢核对 4/4 拍下闭镲、左吊镲、军鼓的起落，再逐步提速至 107 BPM。",
       "练习《夜空中最亮的星》第 1 至第 8 小节时可重点打磨四拍稳态底鼓、简洁明亮军鼓、层层递进动态，注意手腕自然回弹与肩部放松。",
       "在《夜空中最亮的星》中调适“伴奏音量”并切至鼓手视角，可借 逃跑计划 原谱 1676 个伴奏音符提前预判层层递进动态。"
-    ]
+    ],
+    "names": {
+      "officialZh": "夜空中最亮的星",
+      "officialEn": "Brightest Star in the Night Sky",
+      "original": "夜空中最亮的星",
+      "originalLang": "Chinese (Mandarin)"
+    }
   },
   {
     "id": "drm-pop-xuwei-lanlianhua",
@@ -518,7 +566,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《蓝莲花》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下右吊镲、底鼓、叮叮镲的起落，再逐步提速至 90 BPM。",
       "练习《蓝莲花》第 1 至第 8 小节时可重点打磨流畅八分踩镲、副歌饱满通鼓、宽广呼吸感，注意手腕自然回弹与肩部放松。",
       "在《蓝莲花》中调适“伴奏音量”并切至鼓手视角，可借 许巍 原谱 4181 个伴奏音符提前预判宽广呼吸感。"
-    ]
+    ],
+    "names": {
+      "officialZh": "蓝莲花",
+      "officialEn": "Blue Lotus",
+      "original": "蓝莲花",
+      "originalLang": "Chinese (Mandarin)"
+    }
   },
   {
     "id": "drm-pop-xuwei-cengjing",
@@ -577,7 +631,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《曾经的你》建议先以 70% 速度（约 67 BPM）放慢核对 4/4 拍下闭镲、右吊镲、底鼓的起落，再逐步提速至 95 BPM。",
       "练习《曾经的你》第 1 至第 8 小节时可重点打磨紧凑底鼓驱动、高频吊镲重拍、长乐句体力分配，注意手腕自然回弹与肩部放松。",
       "在《曾经的你》中调适“伴奏音量”并切至鼓手视角，可借 许巍 原谱 5713 个伴奏音符提前预判长乐句体力分配。"
-    ]
+    ],
+    "names": {
+      "officialZh": "曾经的你",
+      "officialEn": "Once You",
+      "original": "曾经的你",
+      "originalLang": "Chinese (Mandarin)"
+    }
   },
   {
     "id": "drm-pop-wubai-nuowei",
@@ -638,7 +698,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《挪威的森林》建议先以 70% 速度（约 49 BPM）放慢核对 4/4 拍下闭镲、开镲、叮叮镲的起落，再逐步提速至 70 BPM。",
       "练习《挪威的森林》第 1 至第 8 小节时可重点打磨慢摇滚拖拽感、厚重军鼓反拍、通鼓情绪过渡，注意手腕自然回弹与肩部放松。",
       "在《挪威的森林》中调适“伴奏音量”并切至鼓手视角，可借 伍佰 & China Blue 原谱 2699 个伴奏音符提前预判通鼓情绪过渡。"
-    ]
+    ],
+    "names": {
+      "officialZh": "挪威的森林",
+      "officialEn": "Norwegian Forest",
+      "original": "挪威的森林",
+      "originalLang": "Chinese (Mandarin)"
+    }
   },
   {
     "id": "drm-pop-pushu-pingfan",
@@ -696,7 +762,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《平凡之路》建议先以 70% 速度（约 59 BPM）放慢核对 4/4 拍下底鼓、军鼓、左吊镲的起落，再逐步提速至 84 BPM。",
       "练习《平凡之路》第 1 至第 8 小节时可重点打磨克制脉冲推进、通鼓低音铺陈、尾段开阔释放，注意手腕自然回弹与肩部放松。",
       "在《平凡之路》中调适“伴奏音量”并切至鼓手视角，可借 朴树 原谱 1607 个伴奏音符提前预判尾段开阔释放。"
-    ]
+    ],
+    "names": {
+      "officialZh": "平凡之路",
+      "officialEn": "The Ordinary Road",
+      "original": "平凡之路",
+      "originalLang": "Chinese (Mandarin)"
+    }
   },
   {
     "id": "drm-pop-heibao-wudi",
@@ -752,7 +824,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《无地自容》建议先以 70% 速度（约 85 BPM）放慢核对 4/4 拍下底鼓、开镲、军鼓的起落，再逐步提速至 121 BPM。",
       "练习《无地自容》第 1 至第 8 小节时可重点打磨高速密集击打、硬核底鼓推进、爆发力过门，注意手腕自然回弹与肩部放松。",
       "在《无地自容》中调适“伴奏音量”并切至鼓手视角，可借 黑豹乐队 原谱 4103 个伴奏音符提前预判爆发力过门。"
-    ]
+    ],
+    "names": {
+      "officialZh": "无地自容",
+      "officialEn": "Nowhere to Hide",
+      "original": "无地自容",
+      "originalLang": "Chinese (Mandarin)"
+    }
   },
   {
     "id": "drm-pop-gem-guangnian",
@@ -808,7 +886,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《光年之外》建议先以 70% 速度（约 62 BPM）放慢核对 4/4 拍下底鼓、军鼓、高音通鼓的起落，再逐步提速至 88 BPM。",
       "练习《光年之外》第 1 至第 8 小节时可重点打磨轻柔前奏进入、电子感稳健底鼓、副歌宽阔开镲，注意手腕自然回弹与肩部放松。",
       "在《光年之外》中调适“伴奏音量”并切至鼓手视角，可借 邓紫棋 原谱 2249 个伴奏音符提前预判副歌宽阔开镲。"
-    ]
+    ],
+    "names": {
+      "officialZh": "光年之外",
+      "officialEn": "Light Years Away",
+      "original": "光年之外",
+      "originalLang": "Chinese (Mandarin)"
+    }
   },
   {
     "id": "drm-pop-zhaolei-chengdu",
@@ -862,7 +946,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《成都》建议先以 70% 速度（约 59 BPM）放慢核对 6/8 拍下开镲、底鼓、闭镲的起落，再逐步提速至 85 BPM。",
       "练习《成都》第 1 至第 8 小节时可重点打磨6/8 拍复拍子摇曳、轻柔敲击铺垫、克制动态层次，注意手腕自然回弹与肩部放松。",
       "在《成都》中调适“伴奏音量”并切至鼓手视角，可借 赵雷 原谱 1425 个伴奏音符提前预判克制动态层次。"
-    ]
+    ],
+    "names": {
+      "officialZh": "成都",
+      "officialEn": "Chengdu",
+      "original": "成都",
+      "originalLang": "Chinese (Mandarin)"
+    }
   },
   {
     "id": "drm-pop-eason-fukua",
@@ -919,7 +1009,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《浮夸》建议先以 70% 速度（约 71 BPM）放慢核对 6/8 拍下右吊镲、底鼓、闭镲的起落，再逐步提速至 102 BPM。",
       "练习《浮夸》第 1 至第 8 小节时可重点打磨6/8 拍三连音张力、渐强戏剧爆发、高潮吊镲齐奏，注意手腕自然回弹与肩部放松。",
       "在《浮夸》中调适“伴奏音量”并切至鼓手视角，可借 陈奕迅 原谱 2339 个伴奏音符提前预判高潮吊镲齐奏。"
-    ]
+    ],
+    "names": {
+      "officialZh": "浮夸",
+      "officialEn": "Exaggerated",
+      "original": "浮夸",
+      "originalLang": "Cantonese"
+    }
   },
   {
     "id": "drm-pop-queen-bohemian",
@@ -979,7 +1075,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《波西米亚狂想曲》建议先以 70% 速度（约 50 BPM）放慢核对 4/4 拍下开镲、左吊镲、底鼓的起落，再逐步提速至 71 BPM。",
       "练习《波西米亚狂想曲》第 1 至第 8 小节时可重点打磨多段变速转折、戏剧性通鼓滚奏、重型摇滚收尾，注意手腕自然回弹与肩部放松。",
       "在《波西米亚狂想曲》中调适“伴奏音量”并切至鼓手视角，可借 Queen 原谱 2811 个伴奏音符提前预判重型摇滚收尾。"
-    ]
+    ],
+    "names": {
+      "officialZh": "波西米亚狂想曲",
+      "officialEn": "Bohemian Rhapsody",
+      "original": "Bohemian Rhapsody",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-mj-billie-jean",
@@ -1036,7 +1138,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《Billie Jean》建议先以 70% 速度（约 84 BPM）放慢核对 4/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 120 BPM。",
       "练习《Billie Jean》第 1 至第 8 小节时可重点打磨教科书级四拍律动、精准闭镲颗粒感、军鼓反拍锁定，注意手腕自然回弹与肩部放松。",
       "在《Billie Jean》中调适“伴奏音量”并切至鼓手视角，可借 Michael Jackson 原谱 2978 个伴奏音符提前预判军鼓反拍锁定。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Billie Jean",
+      "officialEn": "Billie Jean",
+      "original": "Billie Jean",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-mj-beat-it",
@@ -1092,7 +1200,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《Beat It》建议先以 70% 速度（约 97 BPM）放慢核对 4/4 拍下军鼓、左吊镲、底鼓的起落，再逐步提速至 139 BPM。",
       "练习《Beat It》第 1 至第 8 小节时可重点打磨高密度踩镲切换、底鼓军鼓咬合、强力开镲重音，注意手腕自然回弹与肩部放松。",
       "在《Beat It》中调适“伴奏音量”并切至鼓手视角，可借 Michael Jackson 原谱 3747 个伴奏音符提前预判强力开镲重音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Beat It",
+      "officialEn": "Beat It",
+      "original": "Beat It",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-eagles-hotel",
@@ -1149,7 +1263,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《加州旅馆》建议先以 70% 速度（约 53 BPM）放慢核对 4/4 拍下中音通鼓、底鼓、闭镲的起落，再逐步提速至 75 BPM。",
       "练习《加州旅馆》第 1 至第 8 小节时可重点打磨慵懒切分底鼓、柔和叮叮镲线条、双吉他尾奏配合，注意手腕自然回弹与肩部放松。",
       "在《加州旅馆》中调适“伴奏音量”并切至鼓手视角，可借 Eagles 原谱 3368 个伴奏音符提前预判双吉他尾奏配合。"
-    ]
+    ],
+    "names": {
+      "officialZh": "加州旅馆",
+      "officialEn": "Hotel California",
+      "original": "Hotel California",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-gnr-sweet-child",
@@ -1209,7 +1329,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《Sweet Child O' Mine》建议先以 70% 速度（约 90 BPM）放慢核对 4/4 拍下叮叮镲、左吊镲、闭镲的起落，再逐步提速至 128 BPM。",
       "练习《Sweet Child O' Mine》第 1 至第 8 小节时可重点打磨标志性开场通鼓、饱满叮叮镲摇滚、长solo推进控制，注意手腕自然回弹与肩部放松。",
       "在《Sweet Child O' Mine》中调适“伴奏音量”并切至鼓手视角，可借 Guns N' Roses 原谱 3949 个伴奏音符提前预判长solo推进控制。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Sweet Child O' Mine",
+      "officialEn": "Sweet Child O' Mine",
+      "original": "Sweet Child O' Mine",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-metallica-sandman",
@@ -1266,7 +1392,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《Enter Sandman》建议先以 70% 速度（约 91 BPM）放慢核对 4/4 拍下闭镲、落地通鼓、底鼓的起落，再逐步提速至 130 BPM。",
       "练习《Enter Sandman》第 1 至第 8 小节时可重点打磨沉重通鼓引子、高力度吊镲齐击、紧致底鼓riff同步，注意手腕自然回弹与肩部放松。",
       "在《Enter Sandman》中调适“伴奏音量”并切至鼓手视角，可借 Metallica 原谱 2756 个伴奏音符提前预判紧致底鼓riff同步。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Enter Sandman",
+      "officialEn": "Enter Sandman",
+      "original": "Enter Sandman",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-metallica-nothing",
@@ -1356,7 +1488,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《Nothing Else Matters》建议先以 70% 速度（约 48 BPM）放慢核对 6/8 拍下右吊镲、底鼓、闭镲的起落，再逐步提速至 69 BPM。",
       "练习《Nothing Else Matters》第 1 至第 8 小节时可重点打磨6/8 拍宽广摇摆、克制动态渐强、沉稳反拍军鼓，注意手腕自然回弹与肩部放松。",
       "在《Nothing Else Matters》中调适“伴奏音量”并切至鼓手视角，可借 Metallica 原谱 2079 个伴奏音符提前预判沉稳反拍军鼓。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Nothing Else Matters",
+      "officialEn": "Nothing Else Matters",
+      "original": "Nothing Else Matters",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-acdc-highway",
@@ -1415,7 +1553,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《Highway to Hell》建议先以 70% 速度（约 81 BPM）放慢核对 4/4 拍下闭镲、底鼓、踩镲踏板的起落，再逐步提速至 116 BPM。",
       "练习《Highway to Hell》第 1 至第 8 小节时可重点打磨极简重锤律动、精准弱起切入、坚如磐石的拍感，注意手腕自然回弹与肩部放松。",
       "在《Highway to Hell》中调适“伴奏音量”并切至鼓手视角，可借 AC/DC 原谱 1913 个伴奏音符提前预判坚如磐石的拍感。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Highway to Hell",
+      "officialEn": "Highway to Hell",
+      "original": "Highway to Hell",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-nirvana-lithium",
@@ -1474,7 +1618,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《Lithium》建议先以 70% 速度（约 86 BPM）放慢核对 4/4 拍下叮叮镲、底鼓、鼓边的起落，再逐步提速至 123 BPM。",
       "练习《Lithium》第 1 至第 8 小节时可重点打磨主副歌剧烈动静反差、重拍吊镲连砸、强力军鼓打击感，注意手腕自然回弹与肩部放松。",
       "在《Lithium》中调适“伴奏音量”并切至鼓手视角，可借 Nirvana 原谱 3054 个伴奏音符提前预判强力军鼓打击感。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Lithium",
+      "officialEn": "Lithium",
+      "original": "Lithium",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-linkin-numb",
@@ -1530,7 +1680,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《Numb》建议先以 70% 速度（约 77 BPM）放慢核对 4/4 拍下闭镲、底鼓、踩镲踏板的起落，再逐步提速至 110 BPM。",
       "练习《Numb》第 1 至第 8 小节时可重点打磨切分底鼓与副歌齐奏、开闭镲反差切换、简洁有力过门，注意手腕自然回弹与肩部放松。",
       "在《Numb》中调适“伴奏音量”并切至鼓手视角，可借 Linkin Park 原谱 1167 个伴奏音符提前预判简洁有力过门。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Numb",
+      "officialEn": "Numb",
+      "original": "Numb",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-greenday-idiot",
@@ -1587,7 +1743,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《American Idiot》建议先以 70% 速度（约 130 BPM）放慢核对 4/4 拍下中音通鼓、军鼓、闭镲的起落，再逐步提速至 186 BPM。",
       "练习《American Idiot》第 1 至第 8 小节时可重点打磨186 BPM 高速耐力、紧凑开镲与底鼓、干脆利落过门，注意手腕自然回弹与肩部放松。",
       "在《American Idiot》中调适“伴奏音量”并切至鼓手视角，可借 Green Day 原谱 2797 个伴奏音符提前预判干脆利落过门。"
-    ]
+    ],
+    "names": {
+      "officialZh": "American Idiot",
+      "officialEn": "American Idiot",
+      "original": "American Idiot",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-pinkfloyd-brick",
@@ -1644,7 +1806,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《Another Brick in the Wall》建议先以 70% 速度（约 76 BPM）放慢核对 4/4 拍下底鼓、闭镲、左吊镲的起落，再逐步提速至 109 BPM。",
       "练习《Another Brick in the Wall》第 1 至第 8 小节时可重点打磨四拍踩地迪斯科底鼓、切分踩镲开合、极稳律动控制，注意手腕自然回弹与肩部放松。",
       "在《Another Brick in the Wall》中调适“伴奏音量”并切至鼓手视角，可借 Pink Floyd 原谱 2364 个伴奏音符提前预判极稳律动控制。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Another Brick in the Wall",
+      "officialEn": "Another Brick in the Wall",
+      "original": "Another Brick in the Wall",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-oasis-wonderwall",
@@ -1705,7 +1873,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《Wonderwall》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下踩镲踏板、叮叮镲、左吊镲的起落，再逐步提速至 90 BPM。",
       "练习《Wonderwall》第 1 至第 8 小节时可重点打磨十六分碎拍切分军鼓、轻快鬼音层次、第二段骤入律动，注意手腕自然回弹与肩部放松。",
       "在《Wonderwall》中调适“伴奏音量”并切至鼓手视角，可借 Oasis 原谱 3324 个伴奏音符提前预判第二段骤入律动。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Wonderwall",
+      "officialEn": "Wonderwall",
+      "original": "Wonderwall",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-beatles-hey-jude",
@@ -1764,7 +1938,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《Hey Jude》建议先以 70% 速度（约 52 BPM）放慢核对 4/4 拍下军鼓、高音通鼓、中音通鼓的起落，再逐步提速至 74 BPM。",
       "练习《Hey Jude》第 1 至第 8 小节时可重点打磨松弛经典摇滚拍感、尾奏合唱持续驱动、清晰通鼓加花，注意手腕自然回弹与肩部放松。",
       "在《Hey Jude》中调适“伴奏音量”并切至鼓手视角，可借 The Beatles 原谱 2846 个伴奏音符提前预判清晰通鼓加花。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Hey Jude",
+      "officialEn": "Hey Jude",
+      "original": "Hey Jude",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-rhcp-californication",
@@ -1822,7 +2002,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《Californication》建议先以 70% 速度（约 67 BPM）放慢核对 4/4 拍下军鼓、底鼓、踩镲踏板的起落，再逐步提速至 96 BPM。",
       "练习《Californication》第 1 至第 8 小节时可重点打磨丰富十六分鬼音、弹性十足底鼓、细腻军鼓动态，注意手腕自然回弹与肩部放松。",
       "在《Californication》中调适“伴奏音量”并切至鼓手视角，可借 Red Hot Chili Peppers 原谱 3866 个伴奏音符提前预判细腻军鼓动态。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Californication",
+      "officialEn": "Californication",
+      "original": "Californication",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-europe-countdown",
@@ -1880,7 +2066,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《The Final Countdown》建议先以 70% 速度（约 83 BPM）放慢核对 4/4 拍下底鼓、高音通鼓、中音通鼓的起落，再逐步提速至 118 BPM。",
       "练习《The Final Countdown》第 1 至第 8 小节时可重点打磨宏大重拍开场、强劲八分推动、清晰金属质感过门，注意手腕自然回弹与肩部放松。",
       "在《The Final Countdown》中调适“伴奏音量”并切至鼓手视角，可借 Europe 原谱 3494 个伴奏音符提前预判清晰金属质感过门。"
-    ]
+    ],
+    "names": {
+      "officialZh": "The Final Countdown",
+      "officialEn": "The Final Countdown",
+      "original": "The Final Countdown",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-aha-take-on-me",
@@ -1935,7 +2127,13 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《Take On Me》建议先以 70% 速度（约 118 BPM）放慢核对 4/4 拍下闭镲、底鼓、军鼓的起落，再逐步提速至 169 BPM。",
       "练习《Take On Me》第 1 至第 8 小节时可重点打磨轻快高速踩镲、利落舞曲反拍、连贯持久速度感，注意手腕自然回弹与肩部放松。",
       "在《Take On Me》中调适“伴奏音量”并切至鼓手视角，可借 a-ha 原谱 1976 个伴奏音符提前预判连贯持久速度感。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Take On Me",
+      "officialEn": "Take On Me",
+      "original": "Take On Me",
+      "originalLang": "English"
+    }
   },
   {
     "id": "drm-pop-whitestripes-seven",
@@ -1990,6 +2188,12 @@ export const DRUM_POP_ROCK_CATALOG: DrumSongCatalogEntry[] = [
       "《Seven Nation Army》建议先以 70% 速度（约 87 BPM）放慢核对 4/4 拍下底鼓、军鼓、左吊镲的起落，再逐步提速至 124 BPM。",
       "练习《Seven Nation Army》第 1 至第 8 小节时可重点打磨入门四拍踩底鼓、落地通鼓重锤推进、清晰段落切换，注意手腕自然回弹与肩部放松。",
       "在《Seven Nation Army》中调适“伴奏音量”并切至鼓手视角，可借 The White Stripes 原谱 1430 个伴奏音符提前预判清晰段落切换。"
-    ]
+    ],
+    "names": {
+      "officialZh": "Seven Nation Army",
+      "officialEn": "Seven Nation Army",
+      "original": "Seven Nation Army",
+      "originalLang": "English"
+    }
   }
 ];

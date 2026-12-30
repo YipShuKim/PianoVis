@@ -475,25 +475,8 @@ public enum MusicTheory {
         return .ff
     }
 
-    public static func dynamicLabel(_ marking: DynamicMarking, isEnglish: Bool) -> String {
-        if isEnglish {
-            switch marking {
-            case .pp: return "pp pianissimo"
-            case .p: return "p piano"
-            case .mp: return "mp mezzo-piano"
-            case .mf: return "mf mezzo-forte"
-            case .f: return "f forte"
-            case .ff: return "ff fortissimo"
-            }
-        }
-        switch marking {
-        case .pp: return "pp 极弱"
-        case .p: return "p 弱"
-        case .mp: return "mp 中弱"
-        case .mf: return "mf 中强"
-        case .f: return "f 强"
-        case .ff: return "ff 极强"
-        }
+    public static func dynamicLabel(_ marking: DynamicMarking, language: AppLanguage) -> String {
+        language.text("music.dynamic.\(marking.rawValue)")
     }
 
     private static let tempoMarkingZh: [String: String] = [
@@ -505,6 +488,7 @@ public enum MusicTheory {
         "allegro": "快板",
         "allegro con brio": "充满活力的快板",
         "allegro moderato": "中庸的快板",
+        "animato": "活泼地",
         "andante": "行板",
         "andante con moto": "流动的行板",
         "andante espressivo": "富有表现力的行板",
@@ -542,6 +526,7 @@ public enum MusicTheory {
         "moderato": "中板",
         "allegretto": "小快板",
         "allegro": "快板",
+        "animato": "活泼地",
         "vivace": "活泼的快板",
         "vivo": "生动地",
         "presto": "急板",
@@ -571,58 +556,266 @@ public enum MusicTheory {
         "langsam": "慢",
         "douloureux": "悲痛地",
         "et": "而",
+        "di": "",
         "ragtime": "拉格泰姆",
         "fast": "快",
         "not": "不"
     ]
 
-    public static func tempoMarkingLabel(_ marking: String, isEnglish: Bool = false) -> String {
-        let trimmed = marking.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return "" }
-        if isEnglish { return trimmed }
+    private static let japaneseTonicNames: [String: String] = [
+        "C": "ハ",
+        "C#": "嬰ハ",
+        "Db": "変ニ",
+        "D": "ニ",
+        "D#": "嬰ニ",
+        "Eb": "変ホ",
+        "E": "ホ",
+        "F": "ヘ",
+        "F#": "嬰ヘ",
+        "Gb": "変ト",
+        "G": "ト",
+        "G#": "嬰ト",
+        "Ab": "変イ",
+        "A": "イ",
+        "A#": "嬰イ",
+        "Bb": "変ロ",
+        "B": "ロ",
+        "Cb": "変ハ",
+        "B#": "嬰ロ",
+        "E#": "嬰ホ",
+        "Fb": "変ヘ"
+    ]
 
-        for scalar in trimmed.unicodeScalars {
-            if scalar.value >= 0x4E00 && scalar.value <= 0x9FFF {
-                return trimmed
-            }
+    private static let koreanTonicNames: [String: String] = [
+        "C": "다",
+        "C#": "올림다",
+        "Db": "내림라",
+        "D": "라",
+        "D#": "올림라",
+        "Eb": "내림마",
+        "E": "마",
+        "F": "바",
+        "F#": "올림바",
+        "Gb": "내림사",
+        "G": "사",
+        "G#": "올림사",
+        "Ab": "내림가",
+        "A": "가",
+        "A#": "올림가",
+        "Bb": "내림나",
+        "B": "나",
+        "Cb": "내림다",
+        "B#": "올림나",
+        "E#": "올림마",
+        "Fb": "내림바"
+    ]
+
+    private static let frenchTonicNames: [String: String] = [
+        "C": "do",
+        "C#": "do dièse",
+        "Db": "ré bémol",
+        "D": "ré",
+        "D#": "ré dièse",
+        "Eb": "mi bémol",
+        "E": "mi",
+        "F": "fa",
+        "F#": "fa dièse",
+        "Gb": "sol bémol",
+        "G": "sol",
+        "G#": "sol dièse",
+        "Ab": "la bémol",
+        "A": "la",
+        "A#": "la dièse",
+        "Bb": "si bémol",
+        "B": "si",
+        "Cb": "do bémol",
+        "B#": "si dièse",
+        "E#": "mi dièse",
+        "Fb": "fa bémol"
+    ]
+
+    private static let germanMajorTonicNames: [String: String] = [
+        "C": "C",
+        "C#": "Cis",
+        "Db": "Des",
+        "D": "D",
+        "D#": "Dis",
+        "Eb": "Es",
+        "E": "E",
+        "F": "F",
+        "F#": "Fis",
+        "Gb": "Ges",
+        "G": "G",
+        "G#": "Gis",
+        "Ab": "As",
+        "A": "A",
+        "A#": "Ais",
+        "Bb": "B",
+        "B": "H",
+        "Cb": "Ces",
+        "B#": "His",
+        "E#": "Eis",
+        "Fb": "Fes"
+    ]
+
+    private static let germanMinorTonicNames: [String: String] = [
+        "C": "c",
+        "C#": "cis",
+        "Db": "des",
+        "D": "d",
+        "D#": "dis",
+        "Eb": "es",
+        "E": "e",
+        "F": "f",
+        "F#": "fis",
+        "Gb": "ges",
+        "G": "g",
+        "G#": "gis",
+        "Ab": "as",
+        "A": "a",
+        "A#": "ais",
+        "Bb": "b",
+        "B": "h",
+        "Cb": "ces",
+        "B#": "his",
+        "E#": "eis",
+        "Fb": "fes"
+    ]
+
+    private static let spanishTonicNames: [String: String] = [
+        "C": "do",
+        "C#": "do sostenido",
+        "Db": "re bemol",
+        "D": "re",
+        "D#": "re sostenido",
+        "Eb": "mi bemol",
+        "E": "mi",
+        "F": "fa",
+        "F#": "fa sostenido",
+        "Gb": "sol bemol",
+        "G": "sol",
+        "G#": "sol sostenido",
+        "Ab": "la bemol",
+        "A": "la",
+        "A#": "la sostenido",
+        "Bb": "si bemol",
+        "B": "si",
+        "Cb": "do bemol",
+        "B#": "si sostenido",
+        "E#": "mi sostenido",
+        "Fb": "fa bemol"
+    ]
+
+    private static let traditionalMusicPairs: [(String, String)] = [
+        ("大调", "大調"),
+        ("小调", "小調"),
+        ("充满", "充滿"),
+        ("庄", "莊"),
+        ("广", "廣"),
+        ("泼", "潑"),
+        ("欢", "歡"),
+        ("优", "優"),
+        ("轻", "輕"),
+        ("带", "帶"),
+        ("流动", "流動"),
+        ("动", "動"),
+        ("表现", "表現"),
+        ("持续", "持續"),
+        ("慢", "慢"),
+        ("缓", "緩"),
+        ("极", "極"),
+        ("严", "嚴"),
+        ("圆", "圓"),
+        ("舞", "舞"),
+        ("曲", "曲"),
+        ("进", "進"),
+        ("行", "行"),
+        ("态", "態"),
+        ("气", "氣"),
+        ("略", "略"),
+        ("表", "表"),
+        ("情", "情"),
+        ("过", "過"),
+        ("满", "滿"),
+        ("现", "現"),
+        ("续", "續"),
+        ("调", "調"),
+        ("乐", "樂"),
+        ("声", "聲"),
+        ("节", "節"),
+        ("激", "激"),
+        ("拉格泰姆", "拉格泰姆")
+    ]
+
+    private static func traditionalMusicText(_ text: String) -> String {
+        traditionalMusicPairs.reduce(text) { value, pair in
+            value.replacingOccurrences(of: pair.0, with: pair.1)
         }
-
-        let normalized = trimmed
-            .components(separatedBy: .whitespacesAndNewlines)
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
-            .lowercased()
-
-        if let exact = tempoMarkingZh[normalized] {
-            return "\(trimmed) \(exact)"
-        }
-
-        if normalized.contains(" / ") {
-            let parts = normalized.components(separatedBy: " / ").compactMap { part -> String? in
-                tempoMarkingZh[part] ?? tempoWordZh[part]
-            }
-            if !parts.isEmpty {
-                return "\(trimmed) \(parts.joined(separator: " / "))"
-            }
-        }
-
-        let separators = CharacterSet(charactersIn: " ,()")
-        let tokens = normalized.components(separatedBy: separators).filter { !$0.isEmpty }
-        let translated = tokens.compactMap { tempoWordZh[$0] }
-        if !translated.isEmpty && translated.count * 2 >= tokens.count {
-            return "\(trimmed) \(translated.joined(separator: " "))"
-        }
-        return trimmed
     }
 
-    public static func keySignatureLabel(_ keySignature: KeySignature, isEnglish: Bool) -> String {
+    private static func tempoTranslation(_ marking: String) -> String {
+        let normalized = marking.components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }.joined(separator: " ").lowercased()
+        if let exact = tempoMarkingZh[normalized] { return exact }
+        if normalized.contains(" / ") {
+            let parts = normalized.components(separatedBy: " / ").map(tempoTranslation)
+            if parts.allSatisfy({ !$0.isEmpty }) { return parts.joined(separator: " / ") }
+        }
+        let tokens = normalized.components(separatedBy: CharacterSet(charactersIn: " ,()"))
+            .filter { !$0.isEmpty }
+        let translated = tokens.compactMap { tempoWordZh[$0] }.filter { !$0.isEmpty }
+        return !translated.isEmpty && translated.count * 2 >= tokens.count
+            ? translated.joined(separator: " ") : ""
+    }
+
+    public static func tempoMarkingLabel(_ marking: String, language: AppLanguage = .simplifiedChinese) -> String {
+        let trimmed = marking.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard language.isChinese else { return trimmed }
+        let translation = tempoTranslation(trimmed)
+        let hasHan = trimmed.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
+        let label = hasHan || translation.isEmpty ? trimmed : "\(trimmed) \(translation)"
+        return language == .traditionalChinese ? traditionalMusicText(label) : label
+    }
+
+    private static let keyLabelPattern = try! NSRegularExpression(
+        pattern: #"^([A-Ga-g])([♯♭#b]?)\s*(Major|Minor)(\s*\([^)]*\))?$"#,
+        options: [.caseInsensitive]
+    )
+
+    private static func localizedKeyPart(_ label: String, language: AppLanguage) -> String {
+        let value = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        let range = NSRange(value.startIndex..<value.endIndex, in: value)
+        guard let match = keyLabelPattern.firstMatch(in: value, range: range) else { return value }
+        func capture(_ index: Int) -> String {
+            Range(match.range(at: index), in: value).map { String(value[$0]) } ?? ""
+        }
+        let letter = capture(1).uppercased()
+        let accidental = capture(2).replacingOccurrences(of: "♯", with: "#").replacingOccurrences(of: "♭", with: "b")
+        let key = letter + accidental
+        let minor = capture(3).lowercased() == "minor"
+        let suffix = capture(4)
+        switch language {
+        case .japanese: return (japaneseTonicNames[key] ?? key) + (minor ? "短調" : "長調") + suffix
+        case .korean: return (koreanTonicNames[key] ?? key) + (minor ? "단조" : "장조") + suffix
+        case .french: return (frenchTonicNames[key] ?? key.lowercased()) + (minor ? " mineur" : " majeur") + suffix
+        case .german:
+            let name = minor ? germanMinorTonicNames[key] ?? key.lowercased() : germanMajorTonicNames[key] ?? key
+            return name + (minor ? "-Moll" : "-Dur") + suffix
+        case .spanish: return (spanishTonicNames[key] ?? key.lowercased()) + (minor ? " menor" : " mayor") + suffix
+        default: return value
+        }
+    }
+
+    public static func keySignatureLabel(_ keySignature: KeySignature, language: AppLanguage) -> String {
         let zh = keySignature.labelZh.trimmingCharacters(in: .whitespacesAndNewlines)
         let en = keySignature.labelEn.trimmingCharacters(in: .whitespacesAndNewlines)
-        if isEnglish {
-            return en.isEmpty ? zh : en
+        if language.isChinese {
+            let zhBase = zh.replacingOccurrences(of: #"\s*\([^)]*[♯♭][^)]*\)\s*$"#, with: "", options: .regularExpression)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let label = en.isEmpty ? zh : (zh.isEmpty ? en : "\(zhBase) · \(en)")
+            return language == .traditionalChinese ? traditionalMusicText(label) : label
         }
-        if en.isEmpty { return zh }
-        if zh.isEmpty { return en }
-        return "\(zh) · \(en)"
+        let base = en.isEmpty ? "\(keySignature.tonic) \(keySignature.mode.lowercased() == "minor" ? "Minor" : "Major")" : en
+        return base.components(separatedBy: " / ").map { localizedKeyPart($0, language: language) }.joined(separator: " / ")
     }
 }

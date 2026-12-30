@@ -505,7 +505,7 @@ export const CLASSICAL_EXTRA_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       officialZh: "C 大调小奏鸣曲 Op. 36 No. 1 第一乐章",
       officialEn: "Sonatina in C major, Op. 36, No. 1 (1st mvt)",
       original: "Sonatine in C-Dur, Op. 36 Nr. 1 - I. Spiritoso",
-      originalLang: "意大利语 / 德语",
+      originalLang: "德语 / 意大利语",
       catalogOpus: "Op. 36, No. 1, I",
     },
     year: "1797",

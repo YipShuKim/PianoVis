@@ -50,7 +50,13 @@ export const DRUM_ETUDE_CATALOG: DrumSongCatalogEntry[] = [
       "《基础军鼓滚奏练习 1（Roll 1）》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下军鼓的起落，再逐步提速至 90 BPM。",
       "练习《基础军鼓滚奏练习 1（Roll 1）》第 1 至第 8 小节时可重点打磨左右手均匀发力、手腕自然回弹、时值密度衔接，注意手腕自然回弹与肩部放松。",
       "打开《基础军鼓滚奏练习 1（Roll 1）》鼓谱模式与棒法标注，连续循环 8 小节（0:21），逐遍核对手腕自然回弹。"
-    ]
+    ],
+    "names": {
+      "officialZh": "基础军鼓滚奏练习 1（Roll 1）",
+      "officialEn": "Snare Roll Study 1",
+      "original": "Snare Roll Study 1",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-etu-sf-roll-3",
@@ -101,7 +107,13 @@ export const DRUM_ETUDE_CATALOG: DrumSongCatalogEntry[] = [
       "《十六分连击滚奏练习 3（Roll 3）》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下军鼓的起落，再逐步提速至 90 BPM。",
       "练习《十六分连击滚奏练习 3（Roll 3）》第 1 至第 8 小节时可重点打磨连续十六分耐力、双手音色一致、支点放松控制，注意手腕自然回弹与肩部放松。",
       "打开《十六分连击滚奏练习 3（Roll 3）》鼓谱模式与棒法标注，连续循环 9 小节（0:24），逐遍核对双手音色一致。"
-    ]
+    ],
+    "names": {
+      "officialZh": "十六分连击滚奏练习 3（Roll 3）",
+      "officialEn": "Sixteenth Roll Study 3",
+      "original": "Sixteenth Roll Study 3",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-etu-sf-flam",
@@ -152,7 +164,13 @@ export const DRUM_ETUDE_CATALOG: DrumSongCatalogEntry[] = [
       "《倚音击打（Flam）》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下军鼓的起落，再逐步提速至 90 BPM。",
       "练习《倚音击打（Flam）》第 1 至第 8 小节时可重点打磨高低棒预备落差、轻重声层次、交替双手控制，注意手腕自然回弹与肩部放松。",
       "打开《倚音击打（Flam）》鼓谱模式与棒法标注，连续循环 8 小节（0:21），逐遍核对轻重声层次。"
-    ]
+    ],
+    "names": {
+      "officialZh": "倚音击打（Flam）",
+      "officialEn": "Flam Rudiment",
+      "original": "Flam Rudiment",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-etu-sf-flam-accent",
@@ -203,7 +221,13 @@ export const DRUM_ETUDE_CATALOG: DrumSongCatalogEntry[] = [
       "《重音倚音三连音（Flam Accent）》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下军鼓的起落，再逐步提速至 90 BPM。",
       "练习《重音倚音三连音（Flam Accent）》第 1 至第 8 小节时可重点打磨三连音重音周期、高举低控交替、流畅手腕挥动，注意手腕自然回弹与肩部放松。",
       "打开《重音倚音三连音（Flam Accent）》鼓谱模式与棒法标注，连续循环 12 小节（0:32），逐遍核对高举低控交替。"
-    ]
+    ],
+    "names": {
+      "officialZh": "重音倚音三连音（Flam Accent）",
+      "officialEn": "Flam Accent",
+      "original": "Flam Accent",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-etu-sf-flam-tap",
@@ -254,7 +278,13 @@ export const DRUM_ETUDE_CATALOG: DrumSongCatalogEntry[] = [
       "《倚音双击（Flam Tap）》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下军鼓的起落，再逐步提速至 90 BPM。",
       "练习《倚音双击（Flam Tap）》第 1 至第 8 小节时可重点打磨倚音衔接自然双击、控制反弹性起音、节奏均等稳定，注意手腕自然回弹与肩部放松。",
       "打开《倚音双击（Flam Tap）》鼓谱模式与棒法标注，连续循环 11 小节（0:29），逐遍核对控制反弹性起音。"
-    ]
+    ],
+    "names": {
+      "officialZh": "倚音双击（Flam Tap）",
+      "officialEn": "Flam Tap",
+      "original": "Flam Tap",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-etu-sf-flam-paradiddle",
@@ -305,7 +335,13 @@ export const DRUM_ETUDE_CATALOG: DrumSongCatalogEntry[] = [
       "《倚音复合跳（Flam Paradiddle）》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下军鼓的起落，再逐步提速至 90 BPM。",
       "练习《倚音复合跳（Flam Paradiddle）》第 1 至第 8 小节时可重点打磨复合跳与倚音结合、左右手对称换棒、弱拍收棒预备，注意手腕自然回弹与肩部放松。",
       "打开《倚音复合跳（Flam Paradiddle）》鼓谱模式与棒法标注，连续循环 11 小节（0:29），逐遍核对左右手对称换棒。"
-    ]
+    ],
+    "names": {
+      "officialZh": "倚音复合跳（Flam Paradiddle）",
+      "officialEn": "Flam Paradiddle",
+      "original": "Flam Paradiddle",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-etu-sf-flam-pdd",
@@ -356,7 +392,13 @@ export const DRUM_ETUDE_CATALOG: DrumSongCatalogEntry[] = [
       "《倚音双复合跳（Flam Paradiddlediddle）》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下军鼓的起落，再逐步提速至 90 BPM。",
       "练习《倚音双复合跳（Flam Paradiddlediddle）》第 1 至第 8 小节时可重点打磨六连音律动控制、双击均匀度、流畅换手，注意手腕自然回弹与肩部放松。",
       "打开《倚音双复合跳（Flam Paradiddlediddle）》鼓谱模式与棒法标注，连续循环 11 小节（0:29），逐遍核对双击均匀度。"
-    ]
+    ],
+    "names": {
+      "officialZh": "倚音双复合跳（Flam Paradiddlediddle）",
+      "officialEn": "Flam Paradiddlediddle",
+      "original": "Flam Paradiddlediddle",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-etu-sf-swiss-triplet",
@@ -407,7 +449,13 @@ export const DRUM_ETUDE_CATALOG: DrumSongCatalogEntry[] = [
       "《瑞士军鼓三连音（Swiss Army Triplet）》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下军鼓的起落，再逐步提速至 90 BPM。",
       "练习《瑞士军鼓三连音（Swiss Army Triplet）》第 1 至第 8 小节时可重点打磨单侧连击弹性、三连音重拍稳定、军鼓过门语汇，注意手腕自然回弹与肩部放松。",
       "打开《瑞士军鼓三连音（Swiss Army Triplet）》鼓谱模式与棒法标注，连续循环 11 小节（0:29），逐遍核对三连音重拍稳定。"
-    ]
+    ],
+    "names": {
+      "officialZh": "瑞士军鼓三连音（Swiss Army Triplet）",
+      "officialEn": "Swiss Army Triplet",
+      "original": "Swiss Army Triplet",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-etu-sf-fill-1bar",
@@ -460,7 +508,13 @@ export const DRUM_ETUDE_CATALOG: DrumSongCatalogEntry[] = [
       "《整小节通鼓过门（1-Bar Fill #10）》建议先以 70% 速度（约 63 BPM）放慢核对 4/4 拍下落地通鼓、军鼓、高音通鼓的起落，再逐步提速至 90 BPM。",
       "练习《整小节通鼓过门（1-Bar Fill #10）》第 1 至第 8 小节时可重点打磨军鼓到落地通鼓移动、十六分过门流畅度、强拍衔接精准，注意手腕自然回弹与肩部放松。",
       "打开《整小节通鼓过门（1-Bar Fill #10）》鼓谱模式与棒法标注，连续循环 9 小节（0:24），逐遍核对十六分过门流畅度。"
-    ]
+    ],
+    "names": {
+      "officialZh": "整小节通鼓过门（1-Bar Fill #10）",
+      "officialEn": "1-Bar Tom Fill #10",
+      "original": "1-Bar Tom Fill #10",
+      "originalLang": "Instrumental"
+    }
   },
   {
     "id": "drm-etu-sf-bossa-clave",
@@ -514,6 +568,12 @@ export const DRUM_ETUDE_CATALOG: DrumSongCatalogEntry[] = [
       "《波萨诺瓦 Son Clave 律动》建议先以 70% 速度（约 63 BPM）放慢核对 2/4 拍下叮叮镲、底鼓、鼓边的起落，再逐步提速至 90 BPM。",
       "练习《波萨诺瓦 Son Clave 律动》第 1 至第 8 小节时可重点打磨巴西波萨底鼓型、左手 Clave 独立、轻盈平衡声部，注意手腕自然回弹与肩部放松。",
       "打开《波萨诺瓦 Son Clave 律动》鼓谱模式与棒法标注，连续循环 17 小节（0:23），逐遍核对左手 Clave 独立。"
-    ]
+    ],
+    "names": {
+      "officialZh": "波萨诺瓦 Son Clave 律动",
+      "officialEn": "Bossa Nova w/ Son Clave",
+      "original": "Bossa Nova w/ Son Clave",
+      "originalLang": "Instrumental"
+    }
   }
 ];

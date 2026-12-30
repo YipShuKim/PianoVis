@@ -8,22 +8,22 @@ struct FavoritesView: View {
     @State private var query = ""
     @State private var composerKey: String?
 
-    private var isEnglish: Bool { appVM.isEnglish }
+    private var language: AppLanguage { appVM.language }
 
     var body: some View {
         let favorites = appVM.favoriteEntries
-        let facets = CatalogOrdering.composerFacets(for: favorites, isEnglish: isEnglish)
+        let facets = CatalogOrdering.composerFacets(for: favorites, language: language)
         let composer = facets.first { $0.key == composerKey }
         let results = composer == nil && query.isEmpty ? favorites : CatalogOrdering.filterFavorites(
             entries: favorites, composerKey: composer?.key, searchQuery: query, sortBy: appVM.sortBy,
             playCounts: appVM.playCounts, playSeconds: appVM.playSeconds,
-            lastPlayedAt: appVM.playLastPlayedAt, isEnglish: isEnglish
+            lastPlayedAt: appVM.playLastPlayedAt, language: language
         )
 
         NavigationStack {
             SongCollectionLayout {
-                SongSearchBar(search: search, query: $query, isEnglish: isEnglish)
-                HomeArtistFilterView(facets: facets, total: favorites.count, isEnglish: isEnglish,
+                SongSearchBar(search: search, query: $query, language: language)
+                HomeArtistFilterView(facets: facets, total: favorites.count, language: language,
                                      composerKey: $composerKey)
             } grid: {
                 SongCollectionGrid(appVM: appVM, search: search, entries: results, trackPrefix: "favoriteTrack",
@@ -35,8 +35,8 @@ struct FavoritesView: View {
             }
             .background(theme.pageGradient.ignoresSafeArea())
             .ignoresSafeArea(.keyboard, edges: .bottom)
-            .navigationTitle(isEnglish ? "My Favorites" : "我喜爱的音乐")
-            .modifier(SongNavigationBar(isEnglish: isEnglish, isCollection: true))
+            .navigationTitle(language.text("ui.home.favorites"))
+            .modifier(SongNavigationBar(language: language, isCollection: true))
             .onChange(of: facets.map(\.key)) { keys in
                 if let composerKey, !keys.contains(composerKey) { self.composerKey = nil }
             }
@@ -84,8 +84,8 @@ struct SongCollectionGrid: View {
             ScrollView {
                 if entries.isEmpty {
                     Text(isEmptyLibrary
-                         ? (appVM.isEnglish ? "Tap a heart in the library to add a favorite." : "轻点曲库里的爱心，即可收藏曲目。")
-                         : (appVM.isEnglish ? "No matching pieces" : "没有找到匹配的曲目"))
+                         ? (appVM.language.text("ui.home.favoritesEmpty"))
+                         : (appVM.language.text("ui.home.noMatches")))
                         .font(.subheadline)
                         .foregroundColor(theme.textSecondary)
                         .frame(maxWidth: .infinity).padding(.vertical, 48)

@@ -24,7 +24,7 @@ export const MODERN_POP_EXPAND_CATALOG: SongCatalogEntry[] = [
   {
     id: "mod-ext-clayderman-dolannes",
     titleZh: "杜兰的微笑",
-    titleEn: "Dolannes Melodie",
+    titleEn: "Dolannes Mélodie",
     composer: "理查德·克莱德曼 Richard Clayderman",
     category: "modern",
     difficulty: 5,
@@ -64,7 +64,7 @@ export const MODERN_POP_EXPAND_CATALOG: SongCatalogEntry[] = [
   {
     id: "mod-ext-clayderman-corazon",
     titleZh: "亲亲宝贝",
-    titleEn: "Corazon de Nino",
+    titleEn: "Corazón de Niño",
     composer: "劳尔·迪·布拉西奥 Raúl di Blasio",
     category: "modern",
     difficulty: 8,

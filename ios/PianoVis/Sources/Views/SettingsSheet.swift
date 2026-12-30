@@ -7,12 +7,12 @@ private struct SettingsPresetsView: View {
     let onResetCamera: (() -> Void)?
 
     var body: some View {
-        let isEnglish = appVM.isEnglish
+        let language = appVM.language
         let current = appVM.settings.activePreset
         let canReset = cameraAdjusted || appVM.settings.canResetDrawer
         VStack(spacing: 8) {
             HStack {
-                Text(isEnglish ? "Quick Presets" : "快捷预设")
+                Text(language.text("ui.settingsDrawer.sectionPresets"))
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(theme.gold)
                 Spacer()
@@ -21,7 +21,7 @@ private struct SettingsPresetsView: View {
                     appVM.updateSettings { $0 = $0.drawerDefaults }
                     onResetCamera?()
                 } label: {
-                    Label(isEnglish ? "Restore Defaults" : "恢复默认", systemImage: "arrow.counterclockwise")
+                    Label(language.text("ui.settingsDrawer.resetDefaultsBtn"), systemImage: "arrow.counterclockwise")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(canReset ? theme.goldBright : theme.textMuted)
                         .padding(.horizontal, 10).frame(height: 30)
@@ -38,7 +38,7 @@ private struct SettingsPresetsView: View {
                         appVM.updateSettings { $0.applyPreset(preset) }
                         onResetCamera?()
                     } label: {
-                        Text(preset.label(isEnglish: isEnglish))
+                        Text(preset.label(language: language))
                             .font(.system(size: 13, weight: active ? .bold : .medium))
                             .lineLimit(1).minimumScaleFactor(0.8)
                             .foregroundColor(active ? Color(hex: 0x0A0C12) : theme.textSecondary)
@@ -73,7 +73,7 @@ struct SettingsSheet: View {
                 onResetCamera: onResetCamera, showLibraryManager: $showLibraryManager
             )
             .background(theme.background.ignoresSafeArea())
-            .navigationTitle(appVM.isEnglish ? "Playback Settings" : "演奏与显示设置")
+            .navigationTitle(appVM.language.text("ui.settingsDrawer.title"))
             .navigationBarTitleDisplayMode(.inline)
             .background(TransparentNavigationBacking(barTintColor: UIColor(theme.gold)))
             .applyClearNavigationContainer()
@@ -81,7 +81,7 @@ struct SettingsSheet: View {
             .applyNativeVerticalToolbarBehavior()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    DuoNativeToolbarIconButton(systemImage: "xmark", accessibilityLabel: appVM.isEnglish ? "Close" : "关闭") {
+                    DuoNativeToolbarIconButton(systemImage: "xmark", accessibilityLabel: appVM.language.text("ui.common.dismiss")) {
                         dismiss()
                     }
                 }
@@ -105,7 +105,7 @@ private struct SettingsSectionsView: View {
     @Binding var showLibraryManager: Bool
     @State private var showThirdPartyCredits = false
 
-    private var isEnglish: Bool { appVM.isEnglish }
+    private var language: AppLanguage { appVM.language }
     private var settings: VisualizerSettings { appVM.settings }
     private var activeLibraryInfo: LibraryInfo? {
         appVM.libraryInfo ?? CatalogStore.shared.libraryInfo
@@ -117,7 +117,7 @@ private struct SettingsSectionsView: View {
         activeLibraryInfo?.songCount ?? appVM.catalogEntries.count
     }
     private var formattedSongCount: String {
-        NumberFormatter.localizedString(from: NSNumber(value: librarySongCount), number: .decimal)
+        librarySongCount.formatted(.number.locale(language.locale))
     }
     private var snapshotDateText: String {
         librarySources.map(\.snapshotDate).first(where: { !$0.isEmpty }) ?? "2026-12"
@@ -127,6 +127,16 @@ private struct SettingsSectionsView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 16) {
+                    HStack {
+                        Text(language.text("ui.common.langSelectLabel"))
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundColor(theme.textPrimary)
+                        Spacer()
+                        Text(language.nativeName)
+                            .font(.system(size: 12.5))
+                            .foregroundColor(theme.textSecondary)
+                        LanguageMenu(appVM: appVM, size: 30)
+                    }
                     SettingsPresetsView(appVM: appVM, cameraAdjusted: cameraAdjusted, onResetCamera: onResetCamera)
                     stageSection
                     displaySection
@@ -170,9 +180,9 @@ private struct SettingsSectionsView: View {
     }
 
     private var stageSection: some View {
-        sectionCard(title: isEnglish ? "3D Stage & Camera" : "3D 舞台与视角") {
+        sectionCard(title: language.text("ui.settingsDrawer.sectionStage")) {
             VStack(alignment: .leading, spacing: 10) {
-                Text(isEnglish ? "Camera Preset" : "镜头视角")
+                Text(language.text("ui.settingsDrawer.cameraLabel"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(theme.textPrimary)
 
@@ -217,7 +227,7 @@ private struct SettingsSectionsView: View {
                         HStack(spacing: 6) {
                             Image(systemName: "arrow.counterclockwise")
                                 .font(.system(size: 11.5, weight: .semibold))
-                            Text(isEnglish ? "Reset Default View" : "恢复默认视角")
+                            Text(language.text("ui.settingsDrawer.cameraResetBtn"))
                                 .font(.system(size: 12, weight: .semibold))
                         }
                         .foregroundColor(theme.gold)
@@ -239,8 +249,8 @@ private struct SettingsSectionsView: View {
             Divider().overlay(theme.borderSubtle)
 
             toggleRow(
-                title: isEnglish ? "Translucent Hands" : "半透明演奏手模",
-                subtitle: isEnglish ? "Display translucent crystal hands for fingering" : "显示半透明水晶手部指法演示",
+                title: language.text("ui.settingsDrawer.handsLabel"),
+                subtitle: language.text("ui.settingsDrawer.handsDesc"),
                 isOn: Binding(
                     get: { settings.showHands },
                     set: { v in appVM.updateSettings { $0.showHands = v } }
@@ -251,7 +261,7 @@ private struct SettingsSectionsView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text(isEnglish ? "Waterfall Speed" : "瀑布流下落速度")
+                    Text(language.text("ui.settingsDrawer.fallRate"))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(theme.textPrimary)
                     Spacer()
@@ -273,9 +283,9 @@ private struct SettingsSectionsView: View {
     }
 
     private var displaySection: some View {
-        sectionCard(title: isEnglish ? "Keyboard & Notation" : "琴键与谱面标注") {
+        sectionCard(title: language.text("ui.settingsDrawer.sectionNotation")) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(isEnglish ? "Key Labels" : "琴键标签")
+                Text(language.text("ui.settingsDrawer.sectionKeyLabels"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(theme.textPrimary)
 
@@ -286,9 +296,9 @@ private struct SettingsSectionsView: View {
                         appVM.updateSettings { $0.keyLabelMode = next }
                     }
                 )) {
-                    Text(isEnglish ? "Off" : "隐藏").tag(KeyLabelMode.none)
-                    Text(isEnglish ? "Note (C4)" : "音名 (C4)").tag(KeyLabelMode.note)
-                    Text(isEnglish ? "Solfege" : "唱名 (Do)").tag(KeyLabelMode.solfege)
+                    Text(language.text("ui.common.off")).tag(KeyLabelMode.none)
+                    Text(language.text("ui.settingsDrawer.keyLabelChoices.note.label")).tag(KeyLabelMode.note)
+                    Text(language.text("ui.controlBar.badgeSolfege")).tag(KeyLabelMode.solfege)
                 }
                 .pickerStyle(.segmented)
             }
@@ -296,8 +306,8 @@ private struct SettingsSectionsView: View {
             Divider().overlay(theme.borderSubtle)
 
             toggleRow(
-                title: isEnglish ? "Dynamic Markings" : "力度记号 (pp–ff)",
-                subtitle: isEnglish ? "Display expression markings during playback" : "在谱面与舞台中显示强弱力度记号",
+                title: language.text("ui.settingsDrawer.dynamicsLabel"),
+                subtitle: language.text("ui.settingsDrawer.dynamicsDesc"),
                 isOn: Binding(
                     get: { settings.showDynamics },
                     set: { v in appVM.updateSettings { $0.showDynamics = v } }
@@ -307,8 +317,8 @@ private struct SettingsSectionsView: View {
             Divider().overlay(theme.borderSubtle)
 
             toggleRow(
-                title: isEnglish ? "Sustain Pedal" : "延音踏板",
-                subtitle: isEnglish ? "Apply and visualize damper pedal events" : "自动触发并显示踏板与止音器联动",
+                title: language.text("ui.common.sustainPedal"),
+                subtitle: language.text("ui.settingsDrawer.pedalDesc"),
                 isOn: Binding(
                     get: { settings.showPedal },
                     set: { v in appVM.updateSettings { $0.showPedal = v } }
@@ -318,8 +328,8 @@ private struct SettingsSectionsView: View {
             Divider().overlay(theme.borderSubtle)
 
             toggleRow(
-                title: isEnglish ? "Solfege Ribbon" : "唱名歌词条",
-                subtitle: isEnglish ? "Show phrase-grouped melody solfege bar" : "显示分句高亮的主旋律唱名跟唱条",
+                title: language.text("ui.settingsDrawer.showLyricsBarLabel"),
+                subtitle: language.text("ui.settingsDrawer.showLyricsBarDesc"),
                 isOn: Binding(
                     get: { settings.showLyricsBar },
                     set: { v in appVM.updateSettings { $0.showLyricsBar = v } }
@@ -329,9 +339,9 @@ private struct SettingsSectionsView: View {
     }
 
     private var solfegeSection: some View {
-        sectionCard(title: isEnglish ? "Solfege & Vocal Guide" : "唱名与人声跟唱") {
+        sectionCard(title: language.text("ui.settingsDrawer.sectionVocalLyrics")) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(isEnglish ? "Solfege System" : "唱名体系")
+                Text(language.text("ui.settingsDrawer.solfegeSystemLabel"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(theme.textPrimary)
 
@@ -342,8 +352,8 @@ private struct SettingsSectionsView: View {
                         appVM.updateSettings { $0.solfegeSystem = next }
                     }
                 )) {
-                    Text(isEnglish ? "Fixed-Do" : "固定调").tag(SolfegeSystem.fixed)
-                    Text(isEnglish ? "Movable-Do" : "首调").tag(SolfegeSystem.movable)
+                    Text(language.text("ui.settingsDrawer.fixedDoOption")).tag(SolfegeSystem.fixed)
+                    Text(language.text("ui.settingsDrawer.movableDoOption")).tag(SolfegeSystem.movable)
                 }
                 .pickerStyle(.segmented)
             }
@@ -351,7 +361,7 @@ private struct SettingsSectionsView: View {
             Divider().overlay(theme.borderSubtle)
 
             VStack(alignment: .leading, spacing: 8) {
-                Text(isEnglish ? "Vocal Solfege" : "人声唱名领唱")
+                Text(language.text("ui.settingsDrawer.vocalModeLabel"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(theme.textPrimary)
 
@@ -362,9 +372,9 @@ private struct SettingsSectionsView: View {
                         appVM.updateSettings { $0.vocalSolfegeMode = next }
                     }
                 )) {
-                    Text(isEnglish ? "Off" : "关闭").tag(VocalSolfegeMode.off)
-                    Text(isEnglish ? "Fixed" : "固定调").tag(VocalSolfegeMode.fixed)
-                    Text(isEnglish ? "Movable" : "首调").tag(VocalSolfegeMode.movable)
+                    Text(language.text("ui.common.off")).tag(VocalSolfegeMode.off)
+                    Text(language.text("ui.settingsDrawer.fixedDoOption")).tag(VocalSolfegeMode.fixed)
+                    Text(language.text("ui.settingsDrawer.movableDoOption")).tag(VocalSolfegeMode.movable)
                 }
                 .pickerStyle(.segmented)
             }
@@ -372,7 +382,7 @@ private struct SettingsSectionsView: View {
             if settings.vocalSolfegeMode != .off {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(isEnglish ? "Vocal Volume" : "人声音量")
+                        Text(language.text("ui.settingsDrawer.vocalVolumeLabel"))
                             .font(.system(size: 13, weight: .medium))
                             .foregroundColor(theme.textSecondary)
                         Spacer()
@@ -395,10 +405,10 @@ private struct SettingsSectionsView: View {
     }
 
     private var audioSection: some View {
-        sectionCard(title: isEnglish ? "Audio Engine" : "音频引擎") {
+        sectionCard(title: language.text("ui.settingsDrawer.sectionAudio")) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text(isEnglish ? "Master Volume" : "主音量")
+                    Text(language.text("ui.settingsDrawer.masterVolumeLabel"))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(theme.textPrimary)
                     Spacer()
@@ -420,7 +430,7 @@ private struct SettingsSectionsView: View {
             Divider().overlay(theme.borderSubtle)
 
             HStack {
-                Text(isEnglish ? "Engine Mode" : "当前音色引擎")
+                Text(language.text("ui.settingsDrawer.engineModeLabel"))
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(theme.textSecondary)
                 Spacer()
@@ -443,21 +453,24 @@ private struct SettingsSectionsView: View {
         let isExternal = activeLibraryInfo?.isExternalLibrary == true
         let badgeColor = isExternal ? theme.goldBright : theme.emerald
         let badgeText = isExternal
-            ? (isEnglish ? "External Library" : "外部曲库")
-            : (isEnglish ? "Built-in Library" : "内置曲库")
+            ? (language.text("native.externalLibrary"))
+            : (language.text("native.builtInLibrary"))
         let sizeText: String? = {
             guard let bytes = activeLibraryInfo?.fileSizeBytes, bytes > 0 else { return nil }
-            return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+            return Int64(bytes).formatted(ByteCountFormatStyle(
+                style: .file, allowedUnits: .all, spellsOutZero: false,
+                includesActualByteCount: false, locale: language.locale
+            ))
         }()
 
-        return sectionCard(title: isEnglish ? "Score Library" : "曲库管理") {
+        return sectionCard(title: language.text("native.scoreLibrary")) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(activeLibraryInfo?.displayName(isEnglish: isEnglish) ?? (isEnglish ? "Built-in Library" : "内置曲库"))
+                    Text(activeLibraryInfo?.displayName(language: language) ?? (language.text("native.builtInLibrary")))
                         .font(.system(size: 13.5, weight: .semibold))
                         .foregroundColor(theme.textPrimary)
                     HStack(spacing: 6) {
-                        Text(isEnglish ? "\(formattedSongCount) pieces" : "\(formattedSongCount) 首曲目")
+                        Text(language.text("ui.home.songCountSuffix", ["count": String(formattedSongCount)]))
                             .font(PianoFont.mono(11, weight: .semibold))
                             .foregroundColor(theme.goldBright)
                         if let sizeText {
@@ -493,7 +506,7 @@ private struct SettingsSectionsView: View {
                 HStack(spacing: 7) {
                     Image(systemName: "books.vertical")
                         .font(.system(size: 13, weight: .semibold))
-                    Text(isEnglish ? "Manage / Import External Library" : "管理 / 导入外部曲库")
+                    Text(language.text("native.manageLibrary"))
                         .font(.system(size: 12.5, weight: .bold))
                     Spacer()
                     Image(systemName: "chevron.right")
@@ -517,10 +530,10 @@ private struct SettingsSectionsView: View {
     }
 
     private var creditsSection: some View {
-        sectionCard(title: isEnglish ? "Open Source & Credits" : "开源与致谢") {
+        sectionCard(title: language.text("ui.credits.sectionTitle")) {
             creditRow(
                 name: "PianoVis",
-                detail: isEnglish ? "App Source & 3D Engine" : "应用源码与 3D 引擎",
+                detail: language.text("ui.credits.appDesc"),
                 badge: "MIT",
                 licenseUrlString: "https://github.com/ypwhs/PianoVis/blob/master/LICENSE",
                 links: [
@@ -537,12 +550,12 @@ private struct SettingsSectionsView: View {
                 }
             } label: {
                 HStack(spacing: 8) {
-                    Text(isEnglish ? "Third-Party Scores, Audio & Models" : "第三方曲谱、音源与模型致谢")
+                    Text(language.text("ui.credits.thirdPartyTrigger"))
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundColor(theme.textPrimary)
                     Spacer()
                     if !showThirdPartyCredits {
-                        Text(isEnglish ? "\(librarySources.count) Sources · Audio · 3D" : "\(librarySources.count) 源 · 音源 · 模型")
+                        Text(language.text("native.creditSourcesSummary", ["p0": String(librarySources.count)]))
                             .font(.system(size: 11))
                             .foregroundColor(theme.textMuted)
                     }
@@ -560,7 +573,7 @@ private struct SettingsSectionsView: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(isEnglish ? "PIANO SOURCES (\(formattedSongCount) · SORTED)" : "钢琴曲库来源（\(formattedSongCount) 首 · 按收录数排序）")
+                        Text(language.text("native.scoreSourcesHeading"))
                             .font(.system(size: 10.5, weight: .bold))
                             .tracking(0.5)
                             .foregroundColor(theme.gold)
@@ -568,12 +581,12 @@ private struct SettingsSectionsView: View {
                     }
                     .id("scoreSourcesSection")
 
-                    Text(isEnglish ? "Star snapshot: \(snapshotDateText) (no runtime requests)" : "Star 为 \(snapshotDateText) 静态快照，运行时零联网")
+                    Text(language.text("ui.credits.starsSnapshot", ["date": String(snapshotDateText)]))
                         .font(.system(size: 10))
                         .foregroundColor(theme.textMuted)
 
                     if librarySources.isEmpty {
-                        Text(isEnglish ? "No source attribution records in this library." : "当前曲库未附带来源明细记录。")
+                        Text(language.text("native.missingAttribution"))
                             .font(.system(size: 11.5))
                             .foregroundColor(theme.textMuted)
                             .padding(.vertical, 4)
@@ -588,7 +601,7 @@ private struct SettingsSectionsView: View {
                     Divider().overlay(theme.borderSubtle)
 
                     HStack(alignment: .firstTextBaseline) {
-                        Text(isEnglish ? "AUDIO & 3D MODELS" : "音源与三维模型")
+                        Text(language.text("native.audioModels"))
                             .font(.system(size: 10.5, weight: .bold))
                             .tracking(0.6)
                             .foregroundColor(theme.gold)
@@ -598,7 +611,7 @@ private struct SettingsSectionsView: View {
 
                     creditRow(
                         name: "Salamander Grand Piano",
-                        detail: isEnglish ? "Piano Samples · Alexander Holm" : "钢琴采样 · Alexander Holm",
+                        detail: language.text("ui.settingsDrawer.creditSalamanderDesc"),
                         badge: "CC-BY-3.0",
                         licenseUrlString: "https://creativecommons.org/licenses/by/3.0/",
                         links: [
@@ -608,7 +621,7 @@ private struct SettingsSectionsView: View {
                     )
                     creditRow(
                         name: "SolfeSinger",
-                        detail: isEnglish ? "Vocal Solfège · Frieve-A" : "真人感唱名 · Frieve-A",
+                        detail: language.text("ui.settingsDrawer.creditSolfegeDesc"),
                         badge: "MIT",
                         licenseUrlString: "https://github.com/Frieve-A/solfesinger",
                         links: [
@@ -616,7 +629,7 @@ private struct SettingsSectionsView: View {
                         ]
                     )
                     creditRow(
-                        name: "3D Hand Models",
+                        name: language.text("native.handModels"),
                         detail: "@webxr-input-profiles/assets",
                         badge: "MIT",
                         licenseUrlString: "https://github.com/immersive-web/webxr-input-profiles",
@@ -644,7 +657,7 @@ private struct SettingsSectionsView: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
 
-            Text(isEnglish ? "\(item.songCount)" : "\(item.songCount) 首")
+            Text(language.text("ui.home.songCountSuffix", ["count": String(item.songCount)]))
                 .font(PianoFont.mono(9.5, weight: .semibold))
                 .foregroundColor(theme.goldBright)
                 .padding(.horizontal, 4)
@@ -835,15 +848,15 @@ private struct SettingsSectionsView: View {
     private var iCloudStatusText: String {
         switch appVM.iCloudSyncState {
         case .synced:
-            return isEnglish ? "iCloud: Synced across devices" : "iCloud：已开启换机与跨设备自动同步"
+            return language.text("native.iCloudSynced")
         case .syncing:
-            return isEnglish ? "iCloud: Syncing…" : "iCloud：正在同步…"
+            return language.text("native.iCloudSyncing")
         case .idle:
-            return isEnglish ? "iCloud: Ready" : "iCloud：已就绪"
+            return language.text("native.iCloudReady")
         case .error:
-            return isEnglish ? "iCloud: Sync issue" : "iCloud：同步异常"
+            return language.text("native.iCloudSyncIssue")
         case .unavailable:
-            return isEnglish ? "iCloud: Not signed in (device backup only)" : "iCloud：未登录（仅随整机备份保留）"
+            return language.text("native.iCloudNotSignedIn")
         }
     }
 
@@ -857,17 +870,17 @@ private struct SettingsSectionsView: View {
 
     private var engineBadgeText: String {
         switch audioEngine.engineMode {
-        case "salamander": return isEnglish ? "Salamander Grand (AVAudioEngine)" : "Salamander 真实采样"
-        case "loading": return isEnglish ? "Loading Samples…" : "采样加载中…"
-        default: return isEnglish ? "Harmonic Synth" : "物理谐波合成"
+        case "salamander": return language.text("ui.settingsDrawer.engineSalamander")
+        case "loading": return language.text("native.loadingSamples")
+        default: return language.text("ui.settingsDrawer.engineSynth")
         }
     }
 
     private func cameraLabel(_ preset: CameraPreset) -> String {
         switch preset {
-        case .classic: return isEnglish ? "Classic" : "经典"
-        case .performer: return isEnglish ? "Performer" : "演奏者"
-        case .cinematic: return isEnglish ? "Cinematic" : "电影"
+        case .classic: return language.text("ui.controlBar.cameraClassic")
+        case .performer: return language.text("ui.controlBar.cameraPerformer")
+        case .cinematic: return language.text("ui.settingsDrawer.cameraChoices.cinematic.label")
         }
     }
 

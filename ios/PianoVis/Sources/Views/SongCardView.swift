@@ -4,7 +4,7 @@ struct FavoriteButton: View {
     @Environment(\.pianoTheme) private var theme
     let songId: String
     let isFavorite: Bool
-    let isEnglish: Bool
+    let language: AppLanguage
     let action: (() -> Void)?
 
     var body: some View {
@@ -19,8 +19,8 @@ struct FavoriteButton: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("favorite.\(songId)")
             .accessibilityLabel(isFavorite
-                ? (isEnglish ? "Remove from Favorites" : "取消收藏")
-                : (isEnglish ? "Add to Favorites" : "收藏"))
+                ? (language.text("ui.home.removeFavorite"))
+                : (language.text("ui.home.addFavorite")))
         } else if isFavorite {
             Image(systemName: "heart.fill")
                 .foregroundColor(theme.rose)
@@ -40,14 +40,14 @@ struct CatalogSongCard: View {
     var body: some View {
         if metrics.isCompactGridCard {
             CompactSongCardView(
-                entry: entry, isEnglish: appVM.isEnglish, isLoading: appVM.loadingSongId == entry.id,
+                entry: entry, language: appVM.language, isLoading: appVM.loadingSongId == entry.id,
                 playCount: appVM.playCount(for: entry.id), coverHeight: metrics.homeCoverHeight,
                 isFavorite: appVM.isFavorite(entry.id), onToggleFavorite: { appVM.toggleFavorite(entry.id) },
                 trackPrefix: trackPrefix, onTap: onTap
             )
         } else {
             SongCardView(
-                entry: entry, isEnglish: appVM.isEnglish, isLoading: appVM.loadingSongId == entry.id,
+                entry: entry, language: appVM.language, isLoading: appVM.loadingSongId == entry.id,
                 playCount: appVM.playCount(for: entry.id), coverHeight: metrics.homeCoverHeight,
                 isFavorite: appVM.isFavorite(entry.id), onToggleFavorite: { appVM.toggleFavorite(entry.id) },
                 trackPrefix: trackPrefix, onTap: onTap
@@ -59,7 +59,7 @@ struct CatalogSongCard: View {
 struct SongCardView: View {
     @Environment(\.pianoTheme) private var theme
     let entry: SongCatalogEntry
-    let isEnglish: Bool
+    let language: AppLanguage
     let isLoading: Bool
     let playCount: Int
     var coverHeight: CGFloat = 112
@@ -98,7 +98,7 @@ struct SongCardView: View {
         .buttonStyle(CardPressStyle())
         .accessibilityIdentifier("\(trackPrefix).\(entry.id)")
         .overlay(alignment: .bottomTrailing) {
-            FavoriteButton(songId: entry.id, isFavorite: isFavorite, isEnglish: isEnglish, action: onToggleFavorite)
+            FavoriteButton(songId: entry.id, isFavorite: isFavorite, language: language, action: onToggleFavorite)
                 .padding(.bottom, 29)
         }
     }
@@ -108,7 +108,7 @@ struct SongCardView: View {
             PianoRollPreviewCanvas(
                 entry: entry,
                 preview: CatalogStore.shared.preview(for: entry.id),
-                isEnglish: isEnglish
+                language: language
             )
             .frame(height: coverHeight)
             .frame(maxWidth: .infinity)
@@ -143,7 +143,7 @@ struct SongCardView: View {
 
     private var gradePill: some View {
         let color = gradeColor(entry.difficulty)
-        return Text(isEnglish ? "Lv.\(entry.difficulty)" : "\(entry.difficulty) 级")
+        return Text(language.text("ui.home.gradeLabel", ["grade": String(entry.difficulty)]))
             .font(.system(size: 10, weight: .bold))
             .foregroundColor(color)
             .padding(.horizontal, 7)
@@ -154,20 +154,20 @@ struct SongCardView: View {
 
     private var infoSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(entry.displayTitle(isEnglish: isEnglish))
+            Text(entry.displayTitle(language: language))
                 .font(.system(size: 15.5, weight: .bold))
                 .foregroundColor(theme.textPrimary)
                 .lineLimit(1)
                 .padding(.trailing, isFavorite || onToggleFavorite != nil ? 32 : 0)
 
-            Text(entry.displayComposer(isEnglish: isEnglish))
+            Text(entry.displayComposer(language: language))
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundColor(theme.gold)
                 .lineLimit(1)
                 .padding(.trailing, isFavorite || onToggleFavorite != nil ? 32 : 0)
 
             HStack(spacing: 8) {
-                metaTag(icon: "tuningfork", text: isEnglish ? entry.keySignature.labelEn : entry.keySignature.labelZh)
+                metaTag(icon: "tuningfork", text: MusicTheory.keySignatureLabel(entry.keySignature, language: language))
                 metaTag(icon: "metronome", text: "\(Int(entry.bpm.rounded()))")
                 Spacer(minLength: 4)
                 Text(formatDuration(entry.displayDurationSec))
@@ -203,12 +203,12 @@ struct SongCardView: View {
 
     private func categoryShortLabel(_ category: SongCategory) -> String {
         switch category {
-        case .beginner: return isEnglish ? "Beginner" : "启蒙"
-        case .etude: return isEnglish ? "Etude" : "练习曲"
-        case .classical: return isEnglish ? "Classical" : "古典"
-        case .modern: return isEnglish ? "Modern" : "现代"
-        case .ost: return isEnglish ? "OST" : "影视"
-        case .pop: return isEnglish ? "Pop" : "流行"
+        case .beginner: return language.text("categories.piano.badges.beginner")
+        case .etude: return language.text("categories.piano.badges.etude")
+        case .classical: return language.text("categories.piano.badges.classical")
+        case .modern: return language.text("categories.piano.badges.modern")
+        case .ost: return language.text("categories.piano.badges.ost")
+        case .pop: return language.text("categories.piano.badges.pop")
         }
     }
 
@@ -230,7 +230,7 @@ private struct CardPressStyle: ButtonStyle {
 struct PianoRollPreviewCanvas: View {
     let entry: SongCatalogEntry
     let preview: SongPreview?
-    let isEnglish: Bool
+    let language: AppLanguage
 
     var body: some View {
         Canvas { ctx, size in
@@ -336,7 +336,7 @@ struct PianoRollPreviewCanvas: View {
 
                 let isFull = preview.startSec == 0 && preview.endSec == preview.totalSec
                 let timeTag = isFull
-                    ? (isEnglish ? "Full" : "全曲")
+                    ? (language.text("ui.home.fullSongTag"))
                     : "\(compactTime(preview.startSec))–\(compactTime(preview.endSec))"
                 let timeText = Text(timeTag)
                     .font(.system(size: 9.5, weight: .medium, design: .monospaced))

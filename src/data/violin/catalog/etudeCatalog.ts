@@ -3404,7 +3404,7 @@ export const VIOLIN_ETUDE_CATALOG: ViolinSongCatalogEntry[] = [
     "names": {
       "officialZh": "帕格尼尼第 5 号随想曲",
       "officialEn": "Caprice No. 5 in A Minor, Op. 1 No. 5",
-      "original": "Capriccio No. 5 in la minore, Op. 1",
+      "original": "Capriccio n. 5 in la minore, Op. 1",
       "originalLang": "Italian"
     },
     "year": "1820",

@@ -6,8 +6,8 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "玩具兵进行曲",
       "officialEn": "Parade of the Tin Soldiers",
-      "original": "Parade of the Tin Soldiers",
-      "originalLang": "英语"
+      "original": "Die Parade der Zinnsoldaten",
+      "originalLang": "德语"
     },
     "year": "1897",
     "eraOrStyle": "古典经典 · 进行曲与画展名篇",
@@ -22,8 +22,8 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "图画展览会：基辅大门",
       "officialEn": "The Great Gate of Kiev",
-      "original": "The Great Gate of Kiev",
-      "originalLang": "英语"
+      "original": "Картинки с выставки: Богатырские ворота",
+      "originalLang": "俄语"
     },
     "year": "1874",
     "eraOrStyle": "古典经典 · 进行曲与画展名篇",
@@ -39,7 +39,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "相聚",
       "officialEn": "Saman",
       "original": "Saman",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2018",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -55,7 +55,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "贝阿特丽丝",
       "officialEn": "Beatrix",
       "original": "Beatrix",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1996",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -71,7 +71,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "迷雾水珠",
       "officialEn": "The Foggy Dew",
       "original": "The Foggy Dew",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1998",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -87,7 +87,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "火星与金星",
       "officialEn": "Mars and Venus",
       "original": "Mars and Venus",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1999",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -103,7 +103,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "月光仙子",
       "officialEn": "Princess of the Moon",
       "original": "Princess of the Moon",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1998",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -119,7 +119,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "夏日华尔兹",
       "officialEn": "Summer Waltz",
       "original": "Summer Waltz",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2000",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -135,7 +135,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "流转",
       "officialEn": "Turning",
       "original": "Turning",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1996",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -151,7 +151,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "蝴蝶圆舞曲",
       "officialEn": "Butterfly Waltz",
       "original": "Butterfly Waltz",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2006",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -167,7 +167,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "飞翔之梦",
       "officialEn": "Dream of Flying",
       "original": "Dream of Flying",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2003",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -183,7 +183,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "常春藤门前",
       "officialEn": "At the Ivy Gates",
       "original": "At the Ivy Gates",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2003",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -199,7 +199,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "风（Brian Crain）",
       "officialEn": "Wind",
       "original": "Wind",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2003",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -215,7 +215,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "下雨的星期日",
       "officialEn": "Rainy Sunday",
       "original": "Rainy Sunday",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2001",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -231,7 +231,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "铭记（The Daydream）",
       "officialEn": "Remember",
       "original": "Remember",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2001",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -247,7 +247,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "与你同行",
       "officialEn": "Walking with You",
       "original": "Walking with You",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2001",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -263,7 +263,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "岁月",
       "officialEn": "I Giorni",
       "original": "I Giorni",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2001",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -279,7 +279,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "海浪",
       "officialEn": "Le Onde",
       "original": "Le Onde",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1996",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -295,7 +295,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "亚洲之梦",
       "officialEn": "Asian Dream Song",
       "original": "Asian Dream Song",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1998",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -311,7 +311,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "月光下的告白",
       "officialEn": "Confessions in the Moonlight",
       "original": "Confessions in the Moonlight",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1998",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -327,7 +327,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "秋（July）",
       "officialEn": "Autumn",
       "original": "Autumn",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2010",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -343,7 +343,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "记忆彼端",
       "officialEn": "Beyond the Memory",
       "original": "Beyond the Memory",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2011",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -359,7 +359,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "风中（July）",
       "officialEn": "In the Wind",
       "original": "In the Wind",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2011",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -375,7 +375,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "忧伤还是快乐",
       "officialEn": "My Soul",
       "original": "My Soul",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2009",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -391,7 +391,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "某处（July）",
       "officialEn": "Somewhere",
       "original": "Somewhere",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2012",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -407,7 +407,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "流动的城市",
       "officialEn": "Flowing City",
       "original": "流动的城市",
-      "originalLang": "汉语"
+      "originalLang": "纯音乐"
     },
     "year": "2001",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -423,7 +423,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "几度枫红",
       "officialEn": "Autumn Maple",
       "original": "几度枫红",
-      "originalLang": "汉语"
+      "originalLang": "纯音乐"
     },
     "year": "2001",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -439,7 +439,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "月光边境",
       "officialEn": "Moonlight Border",
       "original": "月光边境",
-      "originalLang": "汉语"
+      "originalLang": "纯音乐"
     },
     "year": "2001",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -454,8 +454,8 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "匈牙利狂想曲第六号",
       "officialEn": "Hungarian Rhapsody No. 6",
-      "original": "Hungarian Rhapsody No. 6",
-      "originalLang": "英语"
+      "original": "Rhapsodie hongroise n° 6, S. 244/6",
+      "originalLang": "法语 / 匈牙利语"
     },
     "year": "1847",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -471,7 +471,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "我的一切（马克西姆）",
       "officialEn": "All of Me",
       "original": "All of Me",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2011",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -486,8 +486,8 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "布达佩斯咖啡馆",
       "officialEn": "Budapest Cafe",
-      "original": "Budapest Cafe",
-      "originalLang": "英语"
+      "original": "Budapest Café",
+      "originalLang": "纯音乐"
     },
     "year": "2014",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -503,7 +503,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "克劳汀幻想曲",
       "officialEn": "Claudine",
       "original": "Claudine",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2003",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -519,7 +519,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "时钟（马克西姆版）",
       "officialEn": "Clocks (Maksim)",
       "original": "Clocks (Maksim)",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2005",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -535,7 +535,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "蜂鸟",
       "officialEn": "Kolibre",
       "original": "Kolibre",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2003",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -551,7 +551,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "亨德尔的萨拉班德",
       "officialEn": "Handel's Sarabande",
       "original": "Handel's Sarabande",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2004",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -567,7 +567,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "澄镜之水",
       "officialEn": "Still Waters",
       "original": "Still Waters",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2003",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -583,7 +583,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "胜利（马克西姆版）",
       "officialEn": "Victory (Maksim)",
       "original": "Victory (Maksim)",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2003",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -599,7 +599,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "仙境",
       "officialEn": "Wonderland",
       "original": "Wonderland",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2003",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -615,7 +615,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "蓝鸟物语",
       "officialEn": "Bluebird Story",
       "original": "Bluebird Story",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2011",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -631,7 +631,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "闪电瞬间",
       "officialEn": "Lightning Moment",
       "original": "Lightning Moment",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2011",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -647,7 +647,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "海市蜃楼",
       "officialEn": "Mirage",
       "original": "Mirage",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2010",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -663,7 +663,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "夏日绿荫",
       "officialEn": "Summer Shade",
       "original": "夏日绿荫",
-      "originalLang": "汉语"
+      "originalLang": "纯音乐"
     },
     "year": "2011",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -678,8 +678,8 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "骷髅之舞（钢琴独奏版）",
       "officialEn": "Danse Macabre (Piano Solo)",
-      "original": "Danse Macabre (Piano Solo)",
-      "originalLang": "英语"
+      "original": "Danse macabre, Op. 40",
+      "originalLang": "法语"
     },
     "year": "1874",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -695,7 +695,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "归家",
       "officialEn": "Coming Home",
       "original": "Coming Home",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1998",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -711,7 +711,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "雨滴（S.E.N.S.）",
       "officialEn": "Raindrops",
       "original": "Raindrops",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1997",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -727,7 +727,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "追梦人（神秘园）",
       "officialEn": "Dream Catcher",
       "original": "Dream Catcher",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1999",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -743,7 +743,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "蝴蝶（神秘园）",
       "officialEn": "Papillon",
       "original": "Papillon",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1995",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -759,7 +759,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "下雨的时候",
       "officialEn": "Sometimes When It Rains",
       "original": "Sometimes When It Rains",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2001",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -774,8 +774,8 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "土耳其进行曲（爵士幻想版）",
       "officialEn": "Turkish March (Jazz Fantasy)",
-      "original": "Turkish March (Jazz Fantasy)",
-      "originalLang": "英语"
+      "original": "Alla Turca (Klaviersonate Nr. 11, KV 331)",
+      "originalLang": "德语 / 意大利语"
     },
     "year": "2010",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -790,8 +790,8 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "popular": [],
       "officialZh": "土耳其进行曲（沃洛多斯改编）",
       "officialEn": "Turkish March (Volodos Transcription)",
-      "original": "Turkish March (Volodos Transcription)",
-      "originalLang": "英语"
+      "original": "Alla Turca (Klaviersonate Nr. 11, KV 331)",
+      "originalLang": "德语 / 意大利语"
     },
     "year": "1997",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -807,7 +807,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "二月海",
       "officialEn": "February Sea",
       "original": "February Sea",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1982",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -823,7 +823,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "喜悦",
       "officialEn": "Joy",
       "original": "Joy",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1982",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -839,7 +839,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "感恩",
       "officialEn": "Thanksgiving",
       "original": "Thanksgiving",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1982",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -855,7 +855,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "c 小调柔板（雅尼）",
       "officialEn": "Adagio in C Minor",
       "original": "Adagio in C Minor",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1997",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -871,7 +871,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "迷恋",
       "officialEn": "Enchantment",
       "original": "Enchantment",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1997",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -887,7 +887,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "费丽萨",
       "officialEn": "Felitsa",
       "original": "Felitsa",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1993",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -903,7 +903,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "镜中",
       "officialEn": "In the Mirror",
       "original": "In the Mirror",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1993",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -919,7 +919,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "美人鱼（雅尼）",
       "officialEn": "The Mermaid",
       "original": "The Mermaid",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1997",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -935,7 +935,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "晨光之中",
       "officialEn": "In the Morning Light",
       "original": "In the Morning Light",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1993",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -951,7 +951,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "一个男人的梦想",
       "officialEn": "One Man's Dream",
       "original": "One Man's Dream",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1993",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -967,7 +967,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "激情倒影",
       "officialEn": "Reflections of Passion",
       "original": "Reflections of Passion",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1990",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -983,7 +983,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "圣托里尼",
       "officialEn": "Santorini",
       "original": "Santorini",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1986",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -999,7 +999,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "秋叶（李闰珉）",
       "officialEn": "Autumn Leaves (Yiruma)",
       "original": "Autumn Leaves (Yiruma)",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2005",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -1015,7 +1015,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "恰空（李闰珉）",
       "officialEn": "Chaconne",
       "original": "Chaconne",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2003",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -1031,7 +1031,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "森林幻想曲（李闰珉）",
       "officialEn": "Forest Fantasy",
       "original": "Forest Fantasy",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2003",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -1047,7 +1047,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "I Could See You",
       "officialEn": "I Could See You",
       "original": "I Could See You",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2001",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -1063,7 +1063,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "It's Your Day",
       "officialEn": "It's Your Day",
       "original": "It's Your Day",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2001",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -1079,7 +1079,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "Loanna",
       "officialEn": "Loanna",
       "original": "Loanna",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2008",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -1095,7 +1095,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "The Day After",
       "officialEn": "The Day After",
       "original": "The Day After",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2001",
     "eraOrStyle": "现代钢琴 · 新世纪与跨界",
@@ -1111,7 +1111,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "007 主题曲",
       "officialEn": "James Bond Theme",
       "original": "James Bond Theme",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1962",
     "eraOrStyle": "影视原声 · 银幕配乐",
@@ -1127,7 +1127,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "魔法圆舞曲（海上钢琴师）",
       "officialEn": "Magic Waltz (The Legend of 1900)",
       "original": "Magic Waltz (The Legend of 1900)",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1998",
     "eraOrStyle": "影视原声 · 银幕配乐",
@@ -1143,7 +1143,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "演奏爱（海上钢琴师）",
       "officialEn": "Playing Love (The Legend of 1900)",
       "original": "Playing Love (The Legend of 1900)",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1998",
     "eraOrStyle": "影视原声 · 银幕配乐",
@@ -1175,7 +1175,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "碟中谍主题曲",
       "officialEn": "Mission: Impossible Theme",
       "original": "Mission: Impossible Theme",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1966",
     "eraOrStyle": "影视原声 · 银幕配乐",
@@ -1239,7 +1239,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "大海的咏叹（泰坦尼克号）",
       "officialEn": "Hymn to the Sea (Titanic)",
       "original": "Hymn to the Sea (Titanic)",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1997",
     "eraOrStyle": "影视原声 · 银幕配乐",
@@ -1271,7 +1271,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "The Medallion Calls（加勒比海盗）",
       "officialEn": "The Medallion Calls (Pirates)",
       "original": "The Medallion Calls (Pirates)",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2003",
     "eraOrStyle": "影视原声 · 银幕配乐",
@@ -1287,7 +1287,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "No Time for Caution（星际穿越）",
       "officialEn": "No Time for Caution (Interstellar)",
       "original": "No Time for Caution (Interstellar)",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2014",
     "eraOrStyle": "影视原声 · 银幕配乐",
@@ -1303,7 +1303,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "Discombobulate（大侦探福尔摩斯）",
       "officialEn": "Discombobulate (Sherlock Holmes)",
       "original": "Discombobulate (Sherlock Holmes)",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2009",
     "eraOrStyle": "影视原声 · 银幕配乐",
@@ -1319,7 +1319,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "This Land（狮子王）",
       "officialEn": "This Land (The Lion King)",
       "original": "This Land (The Lion King)",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "1994",
     "eraOrStyle": "影视原声 · 银幕配乐",
@@ -1335,7 +1335,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "Up Is Down（加勒比海盗3）",
       "officialEn": "Up Is Down (Pirates 3)",
       "original": "Up Is Down (Pirates 3)",
-      "originalLang": "英语"
+      "originalLang": "纯音乐"
     },
     "year": "2007",
     "eraOrStyle": "影视原声 · 银幕配乐",
@@ -1351,7 +1351,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "Shall We Talk",
       "officialEn": "Shall We Talk",
       "original": "Shall We Talk",
-      "originalLang": "汉语"
+      "originalLang": "粤语"
     },
     "year": "2001",
     "eraOrStyle": "华语流行 · 钢琴独奏改编",
@@ -1429,13 +1429,13 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
     "names": {
       "popular": [],
       "officialZh": "本草纲目",
-      "officialEn": "Chinese Herbal Manual",
+      "officialEn": "Ben Cao Gang Mu (A Herbalist's Manual)",
       "original": "本草纲目",
       "originalLang": "汉语"
     },
     "year": "2006",
     "eraOrStyle": "华语流行 · 钢琴独奏改编",
-    "detailedIntro": "《本草纲目》（Chinese Herbal Manual）是 周杰伦 Jay Chou 于 2006 年推出的华语流行歌曲。\n\n本谱为 4/4 拍、A 大调 (3♯)、速度约 100 BPM（全长约 2 分 10 秒），共约 54 小节、912 个音符（左手 381、右手 531）与 54 处踏板变化，音域横跨 G2 至 C5。",
+    "detailedIntro": "《本草纲目》（Ben Cao Gang Mu）是 周杰伦 Jay Chou 于 2006 年推出的华语流行歌曲。\n\n本谱为 4/4 拍、A 大调 (3♯)、速度约 100 BPM（全长约 2 分 10 秒），共约 54 小节、912 个音符（左手 381、右手 531）与 54 处踏板变化，音域横跨 G2 至 C5。",
     "practiceTips": [
       "在 A 大调 (3♯) 的 4/4 拍中突出右手主旋律的歌唱性，左手 381 个伴奏音保持柔和托底。",
       "全曲共 54 处踏板变化，建议在和弦根音转换处及时抬放踏板，避免低音混响叠加。"
@@ -2167,7 +2167,7 @@ export const EXPAND_2026_W2_SONG_DETAILS: Record<string, SongDetailedMeta> = {
       "officialZh": "Rubia",
       "officialEn": "Rubia",
       "original": "Rubia",
-      "originalLang": "汉语"
+      "originalLang": "英语"
     },
     "year": "2021",
     "eraOrStyle": "华语流行 · 钢琴独奏改编",

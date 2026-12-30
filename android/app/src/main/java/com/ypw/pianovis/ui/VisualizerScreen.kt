@@ -27,13 +27,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,8 +59,10 @@ import com.ypw.pianovis.app.AdaptiveLayoutMetrics
 import com.ypw.pianovis.app.LocalAppStrings
 import com.ypw.pianovis.app.LocalPianoTheme
 import com.ypw.pianovis.app.PianoFont
+import com.ypw.pianovis.app.ViewportLayoutClass
 import com.ypw.pianovis.app.glassCapsule
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -107,7 +110,12 @@ fun VisualizerScreen(
                 .background(stageBackdrop),
         ) {
             val stageHeightDp = maxHeight.value
-            val sheetHeightDp = metrics.sheetPaneHeight(stageHeightDp)
+            val baseSheetHeightDp = metrics.sheetPaneHeight(stageHeightDp)
+            val sheetHeightDp = if (metrics.layoutClass == ViewportLayoutClass.COMPACT_LANDSCAPE && !metrics.isTabletopMode) {
+                max(baseSheetHeightDp, min(124f, stageHeightDp * 0.56f))
+            } else {
+                baseSheetHeightDp
+            }
             val hingeGapDp = if (metrics.isTabletopMode) {
                 metrics.hingeBounds?.height?.coerceIn(0f, 36f) ?: 0f
             } else {
@@ -117,22 +125,54 @@ fun VisualizerScreen(
 
             Column(modifier = Modifier.fillMaxSize()) {
                 if (showSheet) {
+                    val sheetPadH = if (metrics.isCompactWidth) 8.dp else 14.dp
+                    val sheetPadTop = if (metrics.isCompactHeight) 2.dp else 8.dp
+                    val sheetPadBottom = if (metrics.isCompactHeight) 2.dp else 6.dp
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(sheetHeightDp.dp)
-                            .background(if (theme.isDark) Color(0xFF11151E) else Color(0xFFFAF7F0))
-                            .padding(
-                                start = metrics.safeAreaInsets.start.dp,
-                                end = metrics.safeAreaInsets.end.dp,
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = Color(0xFFD4AF5A).copy(alpha = 0.34f),
-                            )
+                            .background(if (theme.isDark) Color(0xFF080B11) else Color(0xFFDCE1EB))
                             .testTag("visualizer.sheetPane"),
                     ) {
-                        sheetMusicSlot(Modifier.fillMaxSize())
+                        // Subtle top warm gold halo matching iOS/Web .stage-sheet-pane
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .drawWithContent {
+                                    drawContent()
+                                    drawRect(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                Color(0xFFD4AF5A).copy(alpha = if (theme.isDark) 0.10f else 0.08f),
+                                                Color.Transparent,
+                                            ),
+                                            center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, 0f),
+                                            radius = max(180f, size.height * 1.1f),
+                                        ),
+                                    )
+                                }
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(
+                                    start = metrics.safeAreaInsets.start.dp + sheetPadH,
+                                    end = metrics.safeAreaInsets.end.dp + sheetPadH,
+                                    top = sheetPadTop,
+                                    bottom = sheetPadBottom,
+                                ),
+                        ) {
+                            // SheetMusicView already renders its own RoundedCornerShape(12.dp) + 1.dp gold border.
+                            sheetMusicSlot(Modifier.fillMaxSize())
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(Color(0xFFD4AF5A).copy(alpha = 0.28f))
+                        )
                     }
                     if (hingeGapDp > 0f) {
                         Spacer(
@@ -186,8 +226,12 @@ private fun VisualizerTopHud(
 ) {
     val theme = LocalPianoTheme.current
     val strings = LocalAppStrings.current
-    val topPad = (metrics.safeAreaInsets.top + metrics.hudTopPadding).dp
-    val bottomPad = metrics.hudVerticalPadding.dp
+    val topPad = if (metrics.isCompactHeight) {
+        (metrics.safeAreaInsets.top + 2f).dp
+    } else {
+        (metrics.safeAreaInsets.top + metrics.hudTopPadding).dp
+    }
+    val bottomPad = if (metrics.isCompactHeight) 2.dp else metrics.hudVerticalPadding.dp
     val startPad = (metrics.safeAreaInsets.start + metrics.hudStartPadding).dp
     val endPad = (metrics.safeAreaInsets.end + metrics.hudEndPadding).dp
     val iconSize = if (metrics.isCompactHeight) 28.dp else 32.dp
@@ -228,17 +272,18 @@ private fun VisualizerTopHud(
                         titleMaxWidth = if (metrics.isWide) 230.dp else if (metrics.isTightSingleRowHud) 128.dp else 170.dp,
                     )
 
+                    HudBadgesStrip(
+                        song = song,
+                        playback = state.playback,
+                        showPedal = state.settings.showPedal,
+                        compact = metrics.isCompactHeight || metrics.isTightSingleRowHud,
+                        modifier = Modifier.weight(1f),
+                    )
+
                     ModeToggleSegmented(
                         mode = state.settings.mode,
                         compact = metrics.isCompactHeight || metrics.isTightSingleRowHud,
                         onChangeMode = { next -> callbacks.onUpdateSettings { it.copy(mode = next) } },
-                    )
-
-                    HudBadgesStrip(
-                        song = song,
-                        playback = state.playback,
-                        compact = metrics.isCompactHeight || metrics.isTightSingleRowHud,
-                        modifier = Modifier.weight(1f),
                     )
 
                     if (state.playback.showFpsBadge && state.playback.fps != null) {
@@ -312,6 +357,7 @@ private fun VisualizerTopHud(
                     HudBadgesStrip(
                         song = song,
                         playback = state.playback,
+                        showPedal = state.settings.showPedal,
                         compact = true,
                         modifier = Modifier.weight(1f),
                     )
@@ -483,6 +529,7 @@ private fun ModeToggleSegmented(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         ModeSegmentButton(
+            icon = Icons.Rounded.Layers,
             label = strings.text("ui.visualizer.modeWaterfall"),
             selected = mode == UiVisualizerMode.WATERFALL,
             compact = compact,
@@ -490,6 +537,7 @@ private fun ModeToggleSegmented(
             testTag = "visualizer.mode.waterfall",
         )
         ModeSegmentButton(
+            icon = Icons.AutoMirrored.Rounded.QueueMusic,
             label = strings.text("ui.visualizer.modeSheet"),
             selected = mode == UiVisualizerMode.SHEET,
             compact = compact,
@@ -501,6 +549,7 @@ private fun ModeToggleSegmented(
 
 @Composable
 private fun ModeSegmentButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     selected: Boolean,
     compact: Boolean,
@@ -508,7 +557,8 @@ private fun ModeSegmentButton(
     testTag: String,
 ) {
     val theme = LocalPianoTheme.current
-    Box(
+    val fgColor = if (selected) Color(0xFF141008) else theme.textSecondary
+    Row(
         modifier = Modifier
             .fillMaxHeight()
             .clip(CircleShape)
@@ -522,15 +572,22 @@ private fun ModeSegmentButton(
             .clickable(onClick = onClick)
             .padding(horizontal = if (compact) 7.dp else 10.dp)
             .testTag(testTag),
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 4.dp),
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = fgColor,
+            modifier = Modifier.size(if (compact) 11.dp else 12.5.dp),
+        )
         Text(
             text = label,
             style = PianoFont.body(
                 size = if (compact) 10.sp else 11.5.sp,
                 weight = if (selected) FontWeight.Bold else FontWeight.Medium,
             ),
-            color = if (selected) Color(0xFF141008) else theme.textSecondary,
+            color = fgColor,
             maxLines = 1,
         )
     }
@@ -540,6 +597,7 @@ private fun ModeSegmentButton(
 private fun HudBadgesStrip(
     song: UiSongSummary,
     playback: UiPlaybackHudState,
+    showPedal: Boolean,
     compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -606,14 +664,16 @@ private fun HudBadgesStrip(
                 accent = theme.rightHandBright,
             )
         }
-        if (playback.effectivePedalActive) {
+        if (showPedal) {
+            val active = playback.effectivePedalActive
             HudTheoryChip(
                 text = strings.text("ui.visualizer.sustainShort"),
                 compact = compact,
-                accent = theme.goldBright,
-                highlighted = true,
+                accent = if (active) theme.goldBright else theme.textMuted,
+                highlighted = active,
             )
         }
+        Spacer(modifier = Modifier.width(6.dp))
     }
 }
 
@@ -706,91 +766,80 @@ private fun StageOverlays(
 ) {
     val theme = LocalPianoTheme.current
     val strings = LocalAppStrings.current
+    val showWaterfallHud = settings.mode == UiVisualizerMode.WATERFALL
     val compact = metrics.isCompactHeight || metrics.stageOverlayUsesSeparateRows
-    val showRibbon = settings.mode == UiVisualizerMode.WATERFALL &&
+    val showRibbon = showWaterfallHud &&
         settings.showLyricsBar &&
         playback.solfegePhrases.isNotEmpty()
+    val useSeparateRows = metrics.stageOverlayUsesSeparateRows ||
+        (showWaterfallHud && showRibbon && metrics.widthDp < 900f)
+    val showHandShiftLegend = settings.noteBadgeMode == UiNoteBadgeMode.FINGER && playback.hasHandShifts
 
     Box(
         modifier = modifier.padding(
-            start = (metrics.safeAreaInsets.start + max(8f, metrics.hudStartPadding)).dp,
-            end = (metrics.safeAreaInsets.end + max(8f, metrics.hudEndPadding)).dp,
-            top = 8.dp,
+            start = (metrics.safeAreaInsets.start + max(10f, metrics.hudStartPadding)).dp,
+            end = (metrics.safeAreaInsets.end + max(10f, metrics.hudEndPadding)).dp,
+            top = if (metrics.isCompactHeight) 8.dp else 10.dp,
             bottom = 8.dp,
         )
     ) {
-        // Top-left: Subtle LH/RH Velocity Meter
-        VelocityMeterPill(
-            leftVelocity = playback.leftVelocity,
-            rightVelocity = playback.rightVelocity,
-            compact = compact,
-            modifier = Modifier.align(Alignment.TopStart),
-        )
+        if (useSeparateRows) {
+            // Narrow portrait & bi-fold layout: legend on TopStart, Reset Camera & Loading Samples on TopEnd
+            if (showWaterfallHud) {
+                WaterfallStageHudCard(
+                    leftVelocity = playback.leftVelocity,
+                    rightVelocity = playback.rightVelocity,
+                    showDynamics = settings.showDynamics,
+                    showHandShift = showHandShiftLegend,
+                    compact = true,
+                    modifier = Modifier.align(Alignment.TopStart),
+                )
+            }
 
-        // Top-right: Reset Camera pill and/or Loading Samples pill (stacked cleanly, zero overlap)
-        Column(
-            modifier = Modifier.align(Alignment.TopEnd),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            AnimatedVisibility(
-                visible = playback.cameraAdjusted,
-                enter = fadeIn(),
-                exit = fadeOut(),
+            Column(
+                modifier = Modifier.align(Alignment.TopEnd),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Row(
-                    modifier = Modifier
-                        .glassCapsule(theme = theme, active = true)
-                        .clickable(onClick = callbacks.onResetCamera)
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                        .testTag("visualizer.resetCamera"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = null,
-                        tint = theme.goldBright,
-                        modifier = Modifier.size(13.dp),
-                    )
-                    Text(
-                        text = strings.text("ui.common.resetView"),
-                        style = PianoFont.body(11.sp, FontWeight.Bold),
-                        color = theme.goldBright,
-                        maxLines = 1,
+                ResetCameraPill(
+                    visible = playback.cameraAdjusted,
+                    onClick = callbacks.onResetCamera,
+                )
+                if (playback.isLoadingSamples) {
+                    LoadingSamplesPill()
+                }
+            }
+        } else {
+            // Wide / Expanded / Landscape layout: legend + Reset Camera stacked at TopStart (matching iOS)
+            Column(
+                modifier = Modifier.align(Alignment.TopStart),
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                if (showWaterfallHud) {
+                    WaterfallStageHudCard(
+                        leftVelocity = playback.leftVelocity,
+                        rightVelocity = playback.rightVelocity,
+                        showDynamics = settings.showDynamics,
+                        showHandShift = showHandShiftLegend,
+                        compact = metrics.isCompactHeight,
                     )
                 }
+                ResetCameraPill(
+                    visible = playback.cameraAdjusted,
+                    onClick = callbacks.onResetCamera,
+                )
             }
 
             if (playback.isLoadingSamples) {
-                Row(
-                    modifier = Modifier
-                        .glassCapsule(theme = theme)
-                        .padding(horizontal = 9.dp, vertical = 4.dp)
-                        .testTag("visualizer.loadingSamples"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.GraphicEq,
-                        contentDescription = null,
-                        tint = theme.goldBright,
-                        modifier = Modifier.size(12.dp),
-                    )
-                    Text(
-                        text = strings.text("native.loadingSamples"),
-                        style = PianoFont.body(10.sp, FontWeight.SemiBold),
-                        color = theme.textSecondary,
-                        maxLines = 1,
-                    )
-                }
+                LoadingSamplesPill(modifier = Modifier.align(Alignment.TopEnd))
             }
         }
 
-        // Top-center / bottom-center: Solfège Ribbon (or compact restore button when hidden)
+        // Top-center / bottom-center: Solfège Ribbon (Waterfall mode only, matching iOS)
         if (showRibbon) {
             val ribbonAtBottom = compact && metrics.isPortraitPhone
-            val ribbonTopOffset = if (!ribbonAtBottom && metrics.widthDp < 980f) 34.dp else 0.dp
+            val ribbonTopOffset = if (!ribbonAtBottom && useSeparateRows) 54.dp else 0.dp
             SolfegeRibbon(
                 phrases = playback.solfegePhrases,
                 activeIndex = playback.activeSolfegeIndex,
@@ -808,7 +857,7 @@ private fun StageOverlays(
                     .padding(top = ribbonTopOffset)
                     .widthIn(max = 680.dp),
             )
-        } else if (settings.mode == UiVisualizerMode.WATERFALL && !settings.showLyricsBar && playback.solfegePhrases.isNotEmpty()) {
+        } else if (showWaterfallHud && !settings.showLyricsBar && playback.solfegePhrases.isNotEmpty()) {
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -837,70 +886,188 @@ private fun StageOverlays(
 }
 
 @Composable
-private fun VelocityMeterPill(
+private fun ResetCameraPill(
+    visible: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val theme = LocalPianoTheme.current
+    val strings = LocalAppStrings.current
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier
+                .glassCapsule(theme = theme, active = true)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+                .testTag("visualizer.resetCamera"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Refresh,
+                contentDescription = null,
+                tint = theme.goldBright,
+                modifier = Modifier.size(13.dp),
+            )
+            Text(
+                text = strings.text("ui.common.resetView"),
+                style = PianoFont.body(11.sp, FontWeight.Bold),
+                color = theme.goldBright,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LoadingSamplesPill(modifier: Modifier = Modifier) {
+    val theme = LocalPianoTheme.current
+    val strings = LocalAppStrings.current
+    Row(
+        modifier = modifier
+            .glassCapsule(theme = theme)
+            .padding(horizontal = 9.dp, vertical = 4.dp)
+            .testTag("visualizer.loadingSamples"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.GraphicEq,
+            contentDescription = null,
+            tint = theme.goldBright,
+            modifier = Modifier.size(12.dp),
+        )
+        Text(
+            text = strings.text("native.loadingSamples"),
+            style = PianoFont.body(10.sp, FontWeight.SemiBold),
+            color = theme.textSecondary,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun WaterfallStageHudCard(
     leftVelocity: Float,
     rightVelocity: Float,
+    showDynamics: Boolean,
+    showHandShift: Boolean,
     compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val theme = LocalPianoTheme.current
     val strings = LocalAppStrings.current
-    val barWidth = if (compact) 36.dp else 48.dp
-    val lh = leftVelocity.coerceIn(0f, 1f)
-    val rh = rightVelocity.coerceIn(0f, 1f)
+    val barWidth = if (compact) 76.dp else 96.dp
+    val maxVel = max(leftVelocity, rightVelocity).coerceIn(0f, 1f)
+    val shiftColor = if (theme.isDark) Color(0xFF2DD4BF) else Color(0xFF0F766E)
+    val cardShape = RoundedCornerShape(11.dp)
+    val cardBg = if (theme.isDark) Color(0xFF090C12).copy(alpha = 0.84f) else Color(0xFFFAF7F0).copy(alpha = 0.90f)
 
-    Row(
+    Column(
         modifier = modifier
-            .glassCapsule(theme = theme)
-            .padding(horizontal = 7.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .clip(cardShape)
+            .background(cardBg, cardShape)
+            .border(0.8.dp, theme.borderHairline, cardShape)
+            .padding(horizontal = if (compact) 9.dp else 11.dp, vertical = if (compact) 6.dp else 8.dp)
+            .testTag("visualizer.legendHud"),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 6.dp),
     ) {
-        if (!compact) {
-            Icon(
-                imageVector = Icons.Rounded.Tune,
-                contentDescription = strings.text("ui.visualizer.velocityLabel"),
-                tint = theme.textMuted,
-                modifier = Modifier.size(12.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 11.dp),
+        ) {
+            StageLegendItem(
+                color = theme.leftHand,
+                label = strings.text("ui.common.leftHand"),
+                compact = compact,
             )
+            StageLegendItem(
+                color = theme.rightHand,
+                label = strings.text("ui.common.rightHand"),
+                compact = compact,
+            )
+            if (showHandShift) {
+                StageLegendItem(
+                    color = shiftColor,
+                    label = strings.text("ui.common.handShift"),
+                    compact = compact,
+                    ring = true,
+                )
+            }
         }
-        VelocityMiniBar(label = strings.text("ui.common.leftHand"), value = lh, color = theme.leftHand, width = barWidth)
-        VelocityMiniBar(label = strings.text("ui.common.rightHand"), value = rh, color = theme.rightHand, width = barWidth)
+
+        if (showDynamics) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = strings.text("ui.visualizer.velocityLabel"),
+                    style = PianoFont.body(if (compact) 9.5.sp else 10.5.sp, FontWeight.Medium),
+                    color = theme.textMuted,
+                    maxLines = 1,
+                )
+                Box(
+                    modifier = Modifier
+                        .width(barWidth)
+                        .height(5.dp)
+                        .clip(CircleShape)
+                        .background(if (theme.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.09f)),
+                ) {
+                    if (maxVel > 0.01f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(maxVel)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(theme.leftHand, theme.goldBright, theme.rightHand),
+                                    )
+                                ),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun VelocityMiniBar(
-    label: String,
-    value: Float,
+private fun StageLegendItem(
     color: Color,
-    width: Dp,
+    label: String,
+    compact: Boolean,
+    ring: Boolean = false,
 ) {
     val theme = LocalPianoTheme.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(
-            text = label,
-            style = PianoFont.mono(9.sp, FontWeight.Bold),
-            color = color,
-            maxLines = 1,
-        )
-        Box(
-            modifier = Modifier
-                .width(width)
-                .height(5.dp)
-                .clip(CircleShape)
-                .background(if (theme.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.12f)),
-        ) {
+        if (ring) {
             Box(
                 modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(value)
-                    .clip(CircleShape)
-                    .background(color),
+                    .size(9.dp)
+                    .border(1.5.dp, color, CircleShape)
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(if (compact) 6.dp else 7.dp)
+                    .background(color, CircleShape)
             )
         }
+        Text(
+            text = label,
+            style = PianoFont.body(if (compact) 10.sp else 11.sp, FontWeight.Medium),
+            color = theme.textSecondary,
+            maxLines = 1,
+        )
     }
 }

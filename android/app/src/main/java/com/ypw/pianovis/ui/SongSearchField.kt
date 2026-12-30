@@ -16,7 +16,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -129,8 +129,8 @@ fun SongSearchField(
             .clip(shape)
             .background(theme.surface, shape)
             .border(
-                width = if (isFocused) 1.2.dp else 0.9.dp,
-                color = if (isFocused) theme.borderGold else theme.borderHairline,
+                width = 0.9.dp,
+                color = theme.borderHairline,
                 shape = shape,
             )
             .padding(horizontal = 12.dp),
@@ -202,7 +202,7 @@ fun SongSearchField(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    imageVector = Icons.Rounded.Cancel,
                     contentDescription = null,
                     tint = theme.textMuted,
                     modifier = Modifier.size(16.dp),

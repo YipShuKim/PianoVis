@@ -24,11 +24,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Replay
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -50,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -138,11 +142,15 @@ fun ControlBar(
                 .padding(
                     start = (metrics.safeAreaInsets.start + metrics.controlBarStartPadding).dp,
                     end = (metrics.safeAreaInsets.end + metrics.controlBarEndPadding).dp,
-                    top = metrics.controlBarTopPadding.dp,
-                    bottom = max(metrics.safeAreaInsets.bottom + 6f, metrics.controlBarBottomPadding).dp,
+                    top = if (metrics.isCompactHeight) 2.dp else metrics.controlBarTopPadding.dp,
+                    bottom = if (metrics.isCompactHeight) {
+                        max(metrics.safeAreaInsets.bottom + 2f, 5f).dp
+                    } else {
+                        max(metrics.safeAreaInsets.bottom + 6f, metrics.controlBarBottomPadding).dp
+                    },
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (metrics.isCompactHeight) 3.dp else 6.dp),
+            verticalArrangement = Arrangement.spacedBy(if (metrics.isCompactHeight) 2.dp else 6.dp),
         ) {
             if (metrics.isWideSingleRowConsole) {
                 val wideScroll = rememberScrollState()
@@ -195,7 +203,7 @@ fun ControlBar(
                         playback = playback,
                         playlist = playlist,
                         compact = compact,
-                        sliderWidth = if (compact) 56.dp else 96.dp,
+                        sliderWidth = if (compact) 42.dp else 96.dp,
                         onToggleMute = onToggleMute,
                         onUpdateLastVolume = { lastNonZeroVolume = it },
                         callbacks = callbacks,
@@ -221,12 +229,14 @@ fun ControlBar(
                 }
             }
 
-            // Bottom waveform progress scrubber
+            // Bottom waveform progress scrubber with trailing A–B loop pill (matching iOS)
             WaveformScrubberRow(
                 song = song,
                 playback = playback,
                 height = metrics.waveformHeight.dp,
+                compact = metrics.isCompactHeight || metrics.isInnerExpandedLandscape,
                 onSeekBeat = callbacks.onSeekBeat,
+                onToggleLoop = callbacks.onToggleLoop,
             )
         }
     }
@@ -246,14 +256,14 @@ private fun PlaybackControlsRowContent(
 ) {
     val theme = LocalPianoTheme.current
     val strings = LocalAppStrings.current
-    val btnHeight = if (compact) 28.dp else 32.dp
-    val playSize = if (compact) 34.dp else 38.dp
-    val iconBtnSize = if (compact) 28.dp else 30.dp
+    val btnHeight = if (compact) 26.dp else 32.dp
+    val playSize = if (compact) 32.dp else 38.dp
+    val iconBtnSize = if (compact) 26.dp else 30.dp
 
     // Transport group: Prev / Play-Pause / Next / Restart
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 5.dp),
     ) {
         ConsoleIconButton(
             icon = Icons.Rounded.SkipPrevious,
@@ -272,8 +282,19 @@ private fun PlaybackControlsRowContent(
         Box(
             modifier = Modifier
                 .size(playSize)
+                .shadow(
+                    elevation = 8.dp,
+                    shape = CircleShape,
+                    ambientColor = Color(0xFFD4AF5A).copy(alpha = 0.36f),
+                    spotColor = Color(0xFFD4AF5A).copy(alpha = 0.36f),
+                )
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Color(0xFFF5C85B), Color(0xFFD4AF5A))))
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFFFBE08C), Color(0xFFF5C85B), Color(0xFFD4AF5A))
+                    )
+                )
+                .border(1.dp, Color(0xFFFFF0BE).copy(alpha = 0.42f), CircleShape)
                 .clickable(onClick = callbacks.onTogglePlay)
                 .semantics { contentDescription = playLabel }
                 .testTag("controlBar.playPause"),
@@ -327,44 +348,6 @@ private fun PlaybackControlsRowContent(
             contentDescription = null,
             tint = if (song.isFavorite) theme.rose else theme.textSecondary,
             modifier = Modifier.size(if (compact) 15.dp else 16.dp),
-        )
-    }
-
-    // A–B Loop pill
-    val loopActive = playback.loopState != UiPracticeLoopState.OFF
-    val loopDesc = when (playback.loopState) {
-        UiPracticeLoopState.OFF -> strings.text("ui.violin.loopSetA")
-        UiPracticeLoopState.START -> strings.text("ui.violin.loopSetB")
-        UiPracticeLoopState.ACTIVE -> strings.text("ui.violin.loopClear")
-    }
-    val loopText = when (playback.loopState) {
-        UiPracticeLoopState.START -> "A…"
-        else -> "A–B"
-    }
-    Row(
-        modifier = Modifier
-            .height(btnHeight)
-            .clip(CircleShape)
-            .background(if (loopActive) theme.goldSoft else theme.surfaceHover)
-            .border(0.8.dp, if (loopActive) theme.borderGold else theme.borderHairline, CircleShape)
-            .clickable(onClick = callbacks.onToggleLoop)
-            .padding(horizontal = if (compact) 7.dp else 9.dp)
-            .semantics { contentDescription = loopDesc }
-            .testTag("controlBar.practiceLoop"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Repeat,
-            contentDescription = null,
-            tint = if (loopActive) theme.goldBright else theme.textSecondary,
-            modifier = Modifier.size(13.dp),
-        )
-        Text(
-            text = loopText,
-            style = PianoFont.mono(if (compact) 10.sp else 10.5.sp, FontWeight.Bold),
-            color = if (loopActive) theme.goldBright else theme.textSecondary,
-            maxLines = 1,
         )
     }
 
@@ -430,32 +413,49 @@ private fun PlaybackControlsRowContent(
         }
     }
 
-    // Speed slider (0.25x - 2.0x) + BPM + 1x reset
-    val isDefaultSpeed = abs(settings.tempoScale - 1.0f) < 0.01f
+    // Speed capsule: [-] slider [+] + stacked 1.00x / 60 BPM (range 0.25..1.5 matching iOS)
+    val clampedTempo = settings.tempoScale.coerceIn(0.25f, 1.5f)
+    val isDefaultSpeed = abs(clampedTempo - 1.0f) < 0.01f
+    val stepperSize = if (compact) 18.dp else 24.dp
     Row(
         modifier = Modifier
-            .height(btnHeight)
+            .height(if (compact) 31.dp else 38.dp)
             .clip(RoundedCornerShape(9.dp))
-            .background(theme.surfaceHover)
-            .border(0.8.dp, theme.borderHairline, RoundedCornerShape(9.dp))
-            .padding(horizontal = if (compact) 6.dp else 8.dp),
+            .background(if (isDefaultSpeed) theme.surfaceHover else theme.goldSoft.copy(alpha = 0.45f))
+            .border(
+                0.8.dp,
+                if (isDefaultSpeed) theme.borderHairline else theme.borderGold.copy(alpha = 0.7f),
+                RoundedCornerShape(9.dp),
+            )
+            .padding(horizontal = if (compact) 3.5.dp else 6.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 2.5.dp else 5.dp),
     ) {
-        Text(
-            text = UiFormatters.formatTempoScale(settings.tempoScale),
-            style = PianoFont.mono(if (compact) 9.5.sp else 10.5.sp, FontWeight.Bold),
-            color = if (isDefaultSpeed) theme.textSecondary else theme.goldBright,
-            maxLines = 1,
+        Box(
             modifier = Modifier
-                .clickable { callbacks.onUpdateSettings { it.copy(tempoScale = 1.0f) } }
-                .testTag("controlBar.speedReset"),
-        )
+                .size(stepperSize)
+                .clip(CircleShape)
+                .background(theme.surfaceHover)
+                .clickable {
+                    val next = ((clampedTempo - 0.05f) / 0.05f).roundToInt() * 0.05f
+                    callbacks.onUpdateSettings { it.copy(tempoScale = next.coerceIn(0.25f, 1.5f)) }
+                }
+                .semantics { contentDescription = strings.text("ui.controlBar.speedDown") }
+                .testTag("controlBar.speedDown"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Remove,
+                contentDescription = null,
+                tint = theme.textSecondary,
+                modifier = Modifier.size(if (compact) 11.dp else 13.dp),
+            )
+        }
         SlimConsoleSlider(
-            value = settings.tempoScale.coerceIn(0.25f, 2.0f),
-            range = 0.25f..2.0f,
+            value = clampedTempo,
+            range = 0.25f..1.5f,
             onValueChange = { raw ->
-                val stepped = ((raw / 0.05f).roundToInt() * 0.05f).coerceIn(0.25f, 2.0f)
+                val stepped = ((raw / 0.05f).roundToInt() * 0.05f).coerceIn(0.25f, 1.5f)
                 callbacks.onUpdateSettings { it.copy(tempoScale = stepped) }
             },
             trackColor = theme.borderHairline,
@@ -463,12 +463,51 @@ private fun PlaybackControlsRowContent(
             thumbColor = theme.goldBright,
             modifier = Modifier.width(sliderWidth).height(btnHeight),
         )
-        Text(
-            text = "${playback.effectiveBpm.roundToInt()}",
-            style = PianoFont.mono(if (compact) 9.5.sp else 10.sp, FontWeight.Medium),
-            color = theme.textMuted,
-            maxLines = 1,
-        )
+        Box(
+            modifier = Modifier
+                .size(stepperSize)
+                .clip(CircleShape)
+                .background(theme.surfaceHover)
+                .clickable {
+                    val next = ((clampedTempo + 0.05f) / 0.05f).roundToInt() * 0.05f
+                    callbacks.onUpdateSettings { it.copy(tempoScale = next.coerceIn(0.25f, 1.5f)) }
+                }
+                .semantics { contentDescription = strings.text("ui.controlBar.speedUp") }
+                .testTag("controlBar.speedUp"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = null,
+                tint = theme.textSecondary,
+                modifier = Modifier.size(if (compact) 11.dp else 13.dp),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .clickable { callbacks.onUpdateSettings { it.copy(tempoScale = 1.0f) } }
+                .padding(horizontal = 2.dp, vertical = 1.dp)
+                .testTag("controlBar.speedReset"),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            Text(
+                text = UiFormatters.formatTempoScale(clampedTempo),
+                style = PianoFont.mono(if (compact) 9.sp else 10.5.sp, FontWeight.SemiBold).copy(
+                    lineHeight = if (compact) 10.5.sp else 12.sp,
+                ),
+                color = if (isDefaultSpeed) theme.textPrimary else theme.goldBright,
+                maxLines = 1,
+            )
+            Text(
+                text = "${playback.effectiveBpm.roundToInt()} BPM",
+                style = PianoFont.mono(if (compact) 8.sp else 9.sp, FontWeight.Medium).copy(
+                    lineHeight = if (compact) 9.5.sp else 10.5.sp,
+                ),
+                color = theme.textSecondary,
+                maxLines = 1,
+            )
+        }
     }
 
     // Volume mute + slider
@@ -521,7 +560,7 @@ private fun PracticeControlsRowContent(
 ) {
     val theme = LocalPianoTheme.current
     val strings = LocalAppStrings.current
-    val segHeight = if (compact) 28.dp else 30.dp
+    val segHeight = if (compact) 26.dp else 30.dp
 
     // Hand mode segmented control: EXACT iOS/Web order: Left / Both / Right
     Row(
@@ -651,7 +690,7 @@ private fun PracticeControlsRowContent(
         )
     }
 
-    // Camera preset segmented control: Classic / Performer / Cinema
+    // Camera preset segmented control: [video reset icon] Classic / Performer / Cinema
     Row(
         modifier = Modifier
             .height(segHeight)
@@ -662,6 +701,23 @@ private fun PracticeControlsRowContent(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        Box(
+            modifier = Modifier
+                .size(if (compact) 22.dp else 24.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(if (playback.cameraAdjusted) theme.goldSoft else Color.Transparent)
+                .clickable(onClick = callbacks.onResetCamera)
+                .semantics { contentDescription = strings.text("ui.settingsDrawer.cameraResetBtn") }
+                .testTag("controlBar.cameraReset"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Videocam,
+                contentDescription = null,
+                tint = if (playback.cameraAdjusted) theme.goldBright else theme.textMuted,
+                modifier = Modifier.size(if (compact) 13.dp else 14.dp),
+            )
+        }
         UiCameraPreset.entries.forEach { preset ->
             val selected = settings.cameraPreset == preset
             SegmentedConsoleItem(
@@ -845,7 +901,7 @@ private fun SegmentedConsoleItem(
                 shape = RoundedCornerShape(7.dp),
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 4.dp)
+            .padding(horizontal = if (compact) 5.dp else 8.dp, vertical = 4.dp)
             .testTag(testTag),
         contentAlignment = Alignment.Center,
     ) {
@@ -866,7 +922,9 @@ private fun WaveformScrubberRow(
     song: UiSongSummary,
     playback: UiPlaybackHudState,
     height: Dp,
+    compact: Boolean,
     onSeekBeat: (Double) -> Unit,
+    onToggleLoop: () -> Unit,
 ) {
     val theme = LocalPianoTheme.current
     val strings = LocalAppStrings.current
@@ -884,19 +942,30 @@ private fun WaveformScrubberRow(
     }
     val displaySec = if (isScrubbing) safeTotalSec * scrubRatio else playback.currentSec
     val scrubberAria = strings.text("ui.controlBar.progressAria")
+    val pillHeight = if (compact) 20.dp else 22.dp
+    val loopActive = playback.loopState != UiPracticeLoopState.OFF
+    val loopDesc = when (playback.loopState) {
+        UiPracticeLoopState.OFF -> strings.text("ui.violin.loopSetA")
+        UiPracticeLoopState.START -> strings.text("ui.violin.loopSetB")
+        UiPracticeLoopState.ACTIVE -> strings.text("ui.violin.loopClear")
+    }
+    val loopText = when (playback.loopState) {
+        UiPracticeLoopState.START -> "A…"
+        else -> "A–B"
+    }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .semantics { contentDescription = scrubberAria },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
     ) {
-        Text(
+        WaveformTimePill(
             text = UiFormatters.formatDuration(displaySec),
-            style = PianoFont.mono(10.5.sp, FontWeight.SemiBold),
-            color = if (isScrubbing) theme.goldBright else theme.textSecondary,
-            maxLines = 1,
+            highlighted = true,
+            compact = compact,
+            height = pillHeight,
         )
 
         val peaks = playback.waveformPeaks
@@ -996,10 +1065,64 @@ private fun WaveformScrubberRow(
             }
         }
 
-        Text(
+        WaveformTimePill(
             text = UiFormatters.formatDuration(safeTotalSec),
-            style = PianoFont.mono(10.5.sp, FontWeight.Medium),
-            color = theme.textSecondary,
+            highlighted = false,
+            compact = compact,
+            height = pillHeight,
+        )
+
+        // Trailing A–B Loop pill at right end of waveform row (matching iOS)
+        Row(
+            modifier = Modifier
+                .height(if (height >= pillHeight) height else pillHeight)
+                .clip(CircleShape)
+                .background(if (loopActive) theme.goldSoft else theme.surfaceHover)
+                .border(0.8.dp, if (loopActive) theme.borderGold else theme.borderHairline, CircleShape)
+                .clickable(onClick = onToggleLoop)
+                .padding(horizontal = if (compact) 7.dp else 9.dp)
+                .semantics { contentDescription = loopDesc }
+                .testTag("controlBar.practiceLoop"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Repeat,
+                contentDescription = null,
+                tint = if (loopActive) theme.goldBright else theme.textSecondary,
+                modifier = Modifier.size(12.dp),
+            )
+            Text(
+                text = loopText,
+                style = PianoFont.mono(if (compact) 9.5.sp else 10.sp, FontWeight.Bold),
+                color = if (loopActive) theme.goldBright else theme.textSecondary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun WaveformTimePill(
+    text: String,
+    highlighted: Boolean,
+    compact: Boolean,
+    height: Dp,
+) {
+    val theme = LocalPianoTheme.current
+    Box(
+        modifier = Modifier
+            .height(height)
+            .clip(CircleShape)
+            .background(if (highlighted) theme.goldSoft else theme.surfaceHover)
+            .border(0.8.dp, if (highlighted) theme.borderGold else theme.borderHairline, CircleShape)
+            .padding(horizontal = if (compact) 6.dp else 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = PianoFont.mono(if (compact) 9.5.sp else 10.sp, FontWeight.SemiBold),
+            color = if (highlighted) theme.goldBright else theme.textSecondary,
             maxLines = 1,
         )
     }

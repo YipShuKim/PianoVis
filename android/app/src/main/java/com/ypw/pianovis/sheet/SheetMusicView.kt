@@ -393,7 +393,14 @@ fun SheetMusicView(
                 palette = palette,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(start = if (metrics.compactLegend) 6.dp else 8.dp, top = if (metrics.compactLegend) 3.dp else 5.dp),
+                    .padding(
+                        start = if (metrics.compactLegend) 6.dp else 8.dp,
+                        top = when {
+                            metrics.heightDp < 130f -> 2.0.dp
+                            metrics.compactLegend -> 2.5.dp
+                            else -> 4.5.dp
+                        },
+                    ),
             )
         }
 
@@ -601,8 +608,14 @@ private object SheetCanvasRenderer {
     }
 
     fun drawPlayhead(canvas: Canvas, metrics: SheetStaffMetrics, playheadXPx: Float, px: Float, palette: SheetContrastPalette) {
-        val haloTop = max(3f * px, (metrics.trebleTopDp - metrics.lineSpacingDp * 2.3f) * px)
-        val haloBottom = min(metrics.heightDp * px - 2f, (metrics.bassBottomDp + metrics.lineSpacingDp * 2.2f) * px)
+        val dotR = metrics.playheadBeadRadiusDp * px
+        val dotY = metrics.playheadTopDp * px
+        val glowR = dotR * (if (metrics.heightDp < 130f) 1.75f else 2.0f)
+        val haloTop = dotY
+        val haloBottom = min(
+            if (metrics.drawPedalStrip) (metrics.pedalYDp - 7f) * px else metrics.heightDp * px - 2f * px,
+            (metrics.bassBottomDp + metrics.lineSpacingDp * 2.2f) * px,
+        )
         val halfHalo = 18f * px
 
         fillPaint.shader = LinearGradient(
@@ -617,10 +630,8 @@ private object SheetCanvasRenderer {
         strokePaint.color = palette.playheadLine.toInt()
         strokePaint.strokeWidth = (1.8f * px).coerceAtLeast(1.4f)
         strokePaint.pathEffect = null
-        canvas.drawLine(playheadXPx, haloTop + 2f * px, playheadXPx, haloBottom - 2f * px, strokePaint)
+        canvas.drawLine(playheadXPx, dotY, playheadXPx, haloBottom - 1.5f * px, strokePaint)
 
-        val dotY = haloTop + 2f * px
-        val glowR = 5.0f * px
         fillPaint.shader = RadialGradient(
             playheadXPx, dotY, glowR,
             palette.playheadDotGlow.toInt(),
@@ -631,7 +642,7 @@ private object SheetCanvasRenderer {
         fillPaint.shader = null
 
         fillPaint.color = palette.playheadDot.toInt()
-        canvas.drawCircle(playheadXPx, dotY, 2.0f * px, fillPaint)
+        canvas.drawCircle(playheadXPx, dotY, dotR, fillPaint)
     }
 
     fun drawEdgeVignettes(canvas: Canvas, w: Float, h: Float, px: Float, palette: SheetContrastPalette) {
@@ -773,8 +784,8 @@ private object SheetCanvasRenderer {
             if (barX >= -24f * px && barX <= tileWPx + 12f * px) {
                 textPaint.typeface = monoBold
                 textPaint.color = palette.barNumberInk.toInt()
-                textPaint.textSize = (if (metrics.isTightHeight) 8.5f else 9.5f) * px
-                drawCenteredText(canvas, layout.measureBarNumbers[barIdx].toString(), barX + 1f * px, metrics.barNumYDp * px, textPaint)
+                textPaint.textSize = metrics.barNumFontDp * px
+                drawCenteredText(canvas, layout.measureBarNumbers[barIdx].toString(), barX, metrics.barNumYDp * px, textPaint)
             }
             barIdx++
         }
@@ -808,12 +819,12 @@ private object SheetCanvasRenderer {
             canvas.drawLine(endX, y1, endX, y2, strokePaint)
         }
 
-        // 3. Chord symbols above treble staff (non-overlapping)
-        if (overlayState.showChordSymbols && layout.chords.isNotEmpty() && metrics.heightDp >= 132f) {
+        // 3. Chord symbols above treble staff (dedicated non-overlapping chord lane)
+        if (overlayState.showChordSymbols && metrics.drawChordStrip && layout.chords.isNotEmpty()) {
             var lastChordRight = Float.NEGATIVE_INFINITY
             textPaint.typeface = sansBold
             textPaint.color = palette.chordSymbolInk.toInt()
-            textPaint.textSize = (if (metrics.isTightHeight) 9.0f else 10.5f) * px
+            textPaint.textSize = metrics.chordFontDp * px
             var cIdx = SheetEngravingEngine.lowerBound(layout.chordBeats, tileStartBeat - edgeMargin)
             while (cIdx < layout.chords.size) {
                 val c = layout.chords[cIdx]
@@ -900,7 +911,14 @@ private object SheetCanvasRenderer {
         val stemH = metrics.stemHeightDp * px
         val labelEndLeft = floatArrayOf(Float.NEGATIVE_INFINITY)
         val labelEndRight = floatArrayOf(Float.NEGATIVE_INFINITY)
-        val badgeTextSize = max(7.6f * px, lsPx * 0.80f)
+        val badgeTextSize = max(
+            when {
+                metrics.heightDp < 130f -> 6.2f
+                metrics.heightDp < 155f -> 7.0f
+                else -> 7.6f
+            } * px,
+            lsPx * 0.80f,
+        )
         val accGlyphSize = lsPx * 1.15f
 
         val segSearch = tileStartBeat - max(edgeMargin, max(layout.maxSegmentDuration, 1.6))
@@ -1049,6 +1067,7 @@ private object SheetCanvasRenderer {
                     } else {
                         max(metrics.bassBottomDp * px, spanBottom + if (!seg.durationSpec.isWhole && !up) hStem else 0f)
                     }
+                    val topLimit = metrics.fingeringTopDp * px
                     val bottomLimit = if (overlayState.showPedal && metrics.drawPedalStrip) {
                         metrics.pedalYDp * px - 9f * px
                     } else {
@@ -1062,6 +1081,7 @@ private object SheetCanvasRenderer {
                         chordEnd = seg.chordEnd,
                         centerX = centerX,
                         outerY = outerY,
+                        topLimit = topLimit,
                         bottomLimit = bottomLimit,
                         labelEndTracker = tracker,
                         badgeTextSize = badgeTextSize,
@@ -1218,6 +1238,7 @@ private object SheetCanvasRenderer {
         chordEnd: Int,
         centerX: Float,
         outerY: Float,
+        topLimit: Float,
         bottomLimit: Float,
         labelEndTracker: FloatArray,
         badgeTextSize: Float,
@@ -1268,7 +1289,9 @@ private object SheetCanvasRenderer {
 
         val extraCrossGap = if (hasCross && badge.isNotEmpty()) 13.5f * px else 0f
         val rawY = outerY + sign * (radius + (if (hasShift) 5.5f else 3.5f) * px)
-        val y = rawY.coerceIn(radius + extraCrossGap + 1.5f * px, max(radius + 2f * px, bottomLimit - radius - extraCrossGap - 1f * px))
+        val minCenterY = topLimit + radius + extraCrossGap
+        val maxCenterY = max(minCenterY, bottomLimit - radius - extraCrossGap - 1f * px)
+        val y = rawY.coerceIn(minCenterY, maxCenterY)
 
         if (badge.isNotEmpty()) {
             if (hasShift) {
@@ -1289,7 +1312,7 @@ private object SheetCanvasRenderer {
         if (hasCross) {
             val cy = y + sign * extraCrossGap
             val pillH = 11.5f * px
-            val tag = overlayState.crossHandLabel
+            val tag = sanitizeSheetLegendLabel(overlayState.crossHandLabel, "Cross")
             textPaint.typeface = sansBold
             textPaint.textSize = 7.2f * px
             val tagHalf = max(crossHalf, textPaint.measureText(tag) * 0.5f + 4f * px)

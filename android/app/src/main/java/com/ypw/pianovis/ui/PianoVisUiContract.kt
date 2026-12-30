@@ -90,8 +90,8 @@ enum class UiCatalogGroupMode(val key: String) {
     NONE("none"),
     CATEGORY("category"),
     DIFFICULTY("difficulty"),
-    ARTIST("artist"),
     KEY("key"),
+    ARTIST("artist"),
 }
 
 enum class UiKeySignatureFilter(val key: String) {
@@ -354,7 +354,7 @@ data class UiFilterState(
     val selectedKeyFilter: UiKeySignatureFilter = UiKeySignatureFilter.ALL,
     val selectedGrade: Int? = null,
     val sortMode: UiCatalogSortMode = UiCatalogSortMode.POPULAR,
-    val groupMode: UiCatalogGroupMode = UiCatalogGroupMode.CATEGORY,
+    val groupMode: UiCatalogGroupMode = UiCatalogGroupMode.NONE,
     val isCrossCategoryFallback: Boolean = false,
     val crossCategoryMatchCount: Int = 0,
     val filtersExpanded: Boolean = false,

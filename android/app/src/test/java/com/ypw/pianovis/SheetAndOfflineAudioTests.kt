@@ -96,6 +96,84 @@ class SheetAndOfflineAudioTests {
     }
 
     @Test
+    fun sheetEngravingEngine_separatesTopLanesAndPlayheadBeadAcrossHeights() {
+        val scoreWithAll = SheetScoreData(
+            id = "lane-sep-full",
+            title = "Lane Separation Check",
+            bpm = 60.0,
+            totalBeats = 16.0,
+            pickupBeats = 0.5,
+            timeSignature = SheetTimeSignature(3, 8),
+            keySignature = SheetKeySignature(sharps = 0),
+            notes = listOf(
+                SheetNoteItem("p1", 76, 0.0, 0.25, hand = SheetHand.RIGHT, finger = 4),
+                SheetNoteItem("p2", 75, 0.25, 0.25, hand = SheetHand.RIGHT, finger = 3),
+                SheetNoteItem("m1", 76, 0.5, 0.25, hand = SheetHand.RIGHT, finger = 4, isShifted = true),
+                SheetNoteItem("m2", 81, 1.0, 0.5, hand = SheetHand.RIGHT, finger = 5, isCrossover = true),
+                SheetNoteItem("b1", 45, 0.5, 0.5, hand = SheetHand.LEFT, finger = 5, isShifted = true),
+                SheetNoteItem("b2", 38, 1.5, 0.5, hand = SheetHand.LEFT, finger = 1),
+            ),
+            pedalSpans = listOf(SheetPedalSpan(0.5, 3.5)),
+            dynamics = listOf(SheetDynamicItem(0.5, "pp")),
+            chords = listOf(SheetChordItem(0.5, "Am")),
+        )
+        val layout = SheetEngravingEngine.build(scoreWithAll, SheetHandMode.BOTH)
+        assertTrue(layout.hasVisibleShiftMarker)
+        assertTrue(layout.hasVisibleCrossMarker)
+
+        val cases = listOf(
+            Triple("extreme-tight-96", 852f, 96f),
+            Triple("extreme-tight-100", 852f, 100f),
+            Triple("ultra-tight-112", 852f, 112f),
+            Triple("compact-125", 852f, 125f),
+            Triple("compact-135", 852f, 135f),
+            Triple("compact-145", 852f, 145f),
+            Triple("compact-160", 852f, 160f),
+            Triple("portrait-210", 393f, 210f),
+            Triple("portrait-280", 393f, 280f),
+            Triple("portrait-350", 393f, 350f),
+        )
+        for (showChords in listOf(false, true)) {
+            for (showPedal in listOf(false, true)) {
+                for ((label, w, h) in cases) {
+                    val m = layout.computeMetrics(
+                        widthDp = w,
+                        heightDp = h,
+                        showChords = showChords,
+                        showPedal = showPedal,
+                    )
+                    val ctx = "$label chords=$showChords pedal=$showPedal"
+                    val barNumTop = m.barNumYDp - m.barNumFontDp * 0.56f
+                    val barNumBottom = m.barNumYDp + m.barNumFontDp * 0.56f
+                    assertTrue("$ctx legend(${m.legendBottomDp}) < barNumTop($barNumTop)", m.legendBottomDp < barNumTop)
+
+                    var upperLaneBottom = barNumBottom
+                    if (m.drawChordStrip) {
+                        val chordTop = m.chordYDp - m.chordFontDp * 0.58f
+                        val chordBottom = m.chordYDp + m.chordFontDp * 0.58f
+                        assertTrue("$ctx barNumBottom($barNumBottom) < chordTop($chordTop)", barNumBottom < chordTop)
+                        upperLaneBottom = chordBottom
+                    }
+
+                    val beadTop = m.playheadTopDp - m.playheadBeadRadiusDp
+                    val beadBottom = m.playheadTopDp + m.playheadBeadRadiusDp
+                    assertTrue("$ctx upperLaneBottom($upperLaneBottom) < beadTop($beadTop)", upperLaneBottom < beadTop)
+                    assertTrue("$ctx beadBottom($beadBottom) < fingeringTop(${m.fingeringTopDp})", beadBottom < m.fingeringTopDp)
+                    val minTrebleClearance = if (h < 130f) 9f else 10f
+                    assertTrue("$ctx fingeringTop(${m.fingeringTopDp}) + $minTrebleClearance <= trebleTop(${m.trebleTopDp})", m.fingeringTopDp + minTrebleClearance <= m.trebleTopDp)
+                    assertTrue("$ctx trebleBottom(${m.trebleBottomDp}) < bassTop(${m.bassTopDp})", m.trebleBottomDp < m.bassTopDp)
+                    assertTrue("$ctx bassBottom(${m.bassBottomDp}) <= height($h) - 2", m.bassBottomDp <= h - 2f)
+                    assertTrue("$ctx bassBottom(${m.bassBottomDp}) < height($h) - 9", m.bassBottomDp < h - 9f)
+                    if (m.drawPedalStrip) {
+                        assertTrue("$ctx bassBottom(${m.bassBottomDp}) + 10 <= pedalY(${m.pedalYDp}) - 8", m.bassBottomDp + 10f <= m.pedalYDp - 8f)
+                        assertTrue("$ctx pedalY(${m.pedalYDp}) <= height($h) - 4", m.pedalYDp <= h - 4f)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun sheetContrastPalette_guaranteesWcagAAInLightParchmentAndDarkSlate() {
         val light = SheetContrastPalette.forTheme(isDark = false)
         val dark = SheetContrastPalette.forTheme(isDark = true)
@@ -118,10 +196,13 @@ class SheetAndOfflineAudioTests {
                 assertWcag("$name leftHand on $bgName", p.leftHand, bg)
                 assertWcag("$name rightHand on $bgName", p.rightHand, bg)
                 assertWcag("$name chordSymbolInk on $bgName", p.chordSymbolInk, bg)
+                assertWcag("$name pedalInk on $bgName", p.pedalInk, bg)
                 assertWcag("$name pedalActiveInk on $bgName", p.pedalActiveInk, bg)
             }
             assertWcag("$name handShiftText on handShiftFill", p.handShiftText, p.handShiftFill)
             assertWcag("$name crossHandText on crossHandFill", p.crossHandText, p.crossHandFill)
+            assertWcag("$name legendText on legendBg", p.legendText, p.legendBg or 0xFF000000L)
+            assertWcag("$name seekPillText on seekPillBg", p.seekPillText, p.seekPillBg or 0xFF000000L)
         }
     }
 

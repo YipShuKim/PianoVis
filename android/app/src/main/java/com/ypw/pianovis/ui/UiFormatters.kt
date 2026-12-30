@@ -31,6 +31,33 @@ internal object UiFormatters {
     fun formatShortSpeed(scale: Float): String =
         String.format(Locale.US, "%.1fx", scale)
 
+    fun formatDisplayVersion(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return "—"
+        return when {
+            trimmed.startsWith("v", ignoreCase = true) -> "v${trimmed.substring(1)}"
+            trimmed.first().isDigit() -> "v$trimmed"
+            else -> trimmed
+        }
+    }
+
+    fun formatLibraryDate(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        return try {
+            val instant = java.time.Instant.parse(trimmed)
+            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.US)
+                .withZone(java.time.ZoneId.systemDefault())
+                .format(instant)
+        } catch (_: Exception) {
+            if (trimmed.length >= 10 && trimmed[4] == '-' && trimmed[7] == '-') {
+                trimmed.substring(0, 10)
+            } else {
+                trimmed
+            }
+        }
+    }
+
     fun gradeColor(grade: Int): Color = when (grade) {
         in 1..2 -> Color(0xFF34D399)
         in 3..5 -> Color(0xFF38BDF8)

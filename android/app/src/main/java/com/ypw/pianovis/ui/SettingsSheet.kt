@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,7 +60,7 @@ import com.ypw.pianovis.app.LocalPianoTheme
 import com.ypw.pianovis.app.PianoFont
 import com.ypw.pianovis.app.glassCard
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsSheet(
     language: AppLanguage,
@@ -360,15 +362,17 @@ fun SettingsSheet(
                     tagPrefix = "settings.vocalMode",
                 )
 
-                HorizontalDivider(color = theme.borderSubtle)
+                if (settings.vocalSolfegeMode != UiVocalSolfegeMode.OFF) {
+                    HorizontalDivider(color = theme.borderSubtle)
 
-                SettingsSliderRow(
-                    title = strings.text("ui.settingsDrawer.vocalVolumeLabel"),
-                    valueText = "${(settings.vocalVolume * 100).toInt()}%",
-                    value = settings.vocalVolume.coerceIn(0f, 1f),
-                    range = 0f..1f,
-                    onValueChange = { v -> callbacks.onUpdateSettings { it.copy(vocalVolume = v) } },
-                )
+                    SettingsSliderRow(
+                        title = strings.text("ui.settingsDrawer.vocalVolumeLabel"),
+                        valueText = "${(settings.vocalVolume * 100).toInt()}%",
+                        value = settings.vocalVolume.coerceIn(0f, 1f),
+                        range = 0f..1f,
+                        onValueChange = { v -> callbacks.onUpdateSettings { it.copy(vocalVolume = v) } },
+                    )
+                }
             }
 
             // 4. Audio Engine section
@@ -421,55 +425,108 @@ fun SettingsSheet(
                 )
             }
 
-            // 5. Library Manager entry
+            // 5. Library Manager entry (shows live library badge/name/count/size summary matching iOS)
             SettingsCard(title = strings.text("native.scoreLibrary")) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            onDismiss()
-                            callbacks.onSetShowLibraryManager(true)
+                val isExternal = libraryInfo?.isExternal == true
+                val libBadgeColor = if (isExternal) theme.goldBright else theme.emerald
+                val libBadgeText = if (isExternal) {
+                    strings.text("native.externalLibrary")
+                } else {
+                    strings.text("native.builtInLibrary")
+                }
+                val libName = libraryInfo?.name?.ifBlank { strings.text("native.builtInLibrary") }
+                    ?: strings.text("native.builtInLibrary")
+                val sizeLabel = UiFormatters.formatFileSize(libraryInfo?.fileSizeBytes ?: 0L)
+                val countLabel = if (dynamicSongCount > 0) {
+                    UiFormatters.formatSongCount(dynamicSongCount, strings)
+                } else {
+                    strings.text("native.builtInLibrary")
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = libBadgeText,
+                            style = PianoFont.body(10.5.sp, FontWeight.Bold),
+                            color = libBadgeColor,
+                            modifier = Modifier
+                                .background(libBadgeColor.copy(alpha = 0.14f), CircleShape)
+                                .border(0.7.dp, libBadgeColor.copy(alpha = 0.35f), CircleShape)
+                                .padding(horizontal = 8.dp, vertical = 2.5.dp),
+                        )
+                        Text(
+                            text = libName,
+                            style = PianoFont.body(13.sp, FontWeight.SemiBold),
+                            color = theme.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = countLabel,
+                            style = PianoFont.mono(11.sp, FontWeight.SemiBold),
+                            color = theme.goldBright,
+                        )
+                        if (sizeLabel != "—") {
+                            Text(
+                                text = "·",
+                                style = PianoFont.body(11.sp),
+                                color = theme.textMuted,
+                            )
+                            Text(
+                                text = sizeLabel,
+                                style = PianoFont.mono(11.sp),
+                                color = theme.textMuted,
+                            )
                         }
-                        .padding(vertical = 4.dp)
-                        .testTag("settings.openLibrary"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Box(
+                    }
+
+                    Row(
                         modifier = Modifier
-                            .size(34.dp)
-                            .background(theme.goldSoft, RoundedCornerShape(9.dp)),
-                        contentAlignment = Alignment.Center,
+                            .fillMaxWidth()
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(theme.goldSoft.copy(alpha = 0.8f))
+                            .border(0.85.dp, theme.borderGold.copy(alpha = 0.75f), RoundedCornerShape(10.dp))
+                            .clickable {
+                                onDismiss()
+                                callbacks.onSetShowLibraryManager(true)
+                            }
+                            .padding(horizontal = 12.dp)
+                            .testTag("settings.openLibrary"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.LibraryMusic,
                             contentDescription = null,
                             tint = theme.goldBright,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(16.dp),
                         )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = strings.text("native.manageLibrary"),
-                            style = PianoFont.body(13.5.sp, FontWeight.SemiBold),
-                            color = theme.textPrimary,
+                            style = PianoFont.body(12.5.sp, FontWeight.SemiBold),
+                            color = theme.goldBright,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
-                        val countLabel = if (dynamicSongCount > 0) {
-                            UiFormatters.formatSongCount(dynamicSongCount, strings)
-                        } else {
-                            strings.text("native.builtInLibrary")
-                        }
-                        Text(
-                            text = countLabel,
-                            style = PianoFont.body(11.5.sp),
-                            color = theme.textMuted,
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = theme.goldBright,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = theme.textMuted,
-                    )
                 }
             }
 
@@ -555,32 +612,47 @@ fun SettingsSheet(
                                 color = theme.textMuted,
                             )
                         } else {
-                            sources.sortedByDescending { it.songCount }.forEach { src ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = src.name,
-                                        style = PianoFont.body(11.5.sp, FontWeight.Medium),
-                                        color = theme.textPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    if (src.license.isNotBlank()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                sources.sortedByDescending { it.songCount }.forEach { src ->
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .background(
+                                                if (theme.isDark) Color.White.copy(alpha = 0.05f)
+                                                else Color.Black.copy(alpha = 0.035f),
+                                            )
+                                            .border(0.7.dp, theme.borderHairline, RoundedCornerShape(7.dp))
+                                            .padding(horizontal = 7.dp, vertical = 4.5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
                                         Text(
-                                            text = src.license,
-                                            style = PianoFont.mono(9.5.sp),
-                                            color = theme.textMuted,
-                                            modifier = Modifier.padding(horizontal = 6.dp),
+                                            text = src.name,
+                                            style = PianoFont.body(10.5.sp, FontWeight.Medium),
+                                            color = theme.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
+                                        Text(
+                                            text = UiFormatters.formatSongCount(src.songCount, strings),
+                                            style = PianoFont.mono(9.5.sp, FontWeight.SemiBold),
+                                            color = theme.goldBright,
+                                            modifier = Modifier
+                                                .background(theme.goldSoft, RoundedCornerShape(4.dp))
+                                                .padding(horizontal = 4.dp, vertical = 1.5.dp),
+                                        )
+                                        if (src.license.isNotBlank()) {
+                                            Text(
+                                                text = src.license,
+                                                style = PianoFont.mono(9.sp),
+                                                color = theme.textMuted,
+                                                maxLines = 1,
+                                            )
+                                        }
                                     }
-                                    Text(
-                                        text = UiFormatters.formatSongCount(src.songCount, strings),
-                                        style = PianoFont.mono(10.5.sp, FontWeight.SemiBold),
-                                        color = theme.goldBright,
-                                    )
                                 }
                             }
                         }

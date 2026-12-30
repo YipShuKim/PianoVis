@@ -1,6 +1,6 @@
 package com.ypw.pianovis.ui
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,17 +29,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Piano
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -53,17 +59,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ypw.pianovis.R
 import com.ypw.pianovis.app.AdaptiveLayoutMetrics
 import com.ypw.pianovis.app.LocalAppStrings
 import com.ypw.pianovis.app.LocalPianoTheme
@@ -168,22 +181,34 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(gridSpacing),
                 verticalArrangement = Arrangement.spacedBy(gridSpacing),
             ) {
-                // Category pills row
+                // Category pills row + inline artist/composer filter strip when facets exist
                 item(span = { GridItemSpan(maxLineSpan) }, key = "categoryPills") {
-                    CategoryPillsRow(
-                        categories = nonZeroCategories,
-                        categoryCounts = state.categoryCounts,
-                        totalCount = state.totalCatalogCount,
-                        selectedCategory = state.filters.selectedCategory,
-                        onSelectCategory = callbacks.onSelectCategory,
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CategoryPillsRow(
+                            categories = nonZeroCategories,
+                            categoryCounts = state.categoryCounts,
+                            totalCount = state.totalCatalogCount,
+                            selectedCategory = state.filters.selectedCategory,
+                            onSelectCategory = callbacks.onSelectCategory,
+                        )
+                        if (state.composerFacets.isNotEmpty()) {
+                            val activeTotal = state.filters.selectedCategory?.let { state.categoryCounts[it] ?: 0 }
+                                ?: state.totalCatalogCount
+                            ComposerFilterStrip(
+                                facets = state.composerFacets,
+                                totalCount = activeTotal,
+                                isPop = state.filters.selectedCategory == UiSongCategory.POP,
+                                selectedKey = state.filters.selectedComposerKey,
+                                onSelectKey = callbacks.onSelectComposerKey,
+                            )
+                        }
+                    }
                 }
 
-                // Compact filter controls (group, sort, key, grade)
+                // Inline 4-pill filter controls (Group -> Sort -> Key -> Grade 1–10 + circular reset)
                 item(span = { GridItemSpan(maxLineSpan) }, key = "filterBar") {
                     HomeFilterControlsBar(
                         filters = state.filters,
-                        composerFacets = state.composerFacets,
                         callbacks = callbacks,
                     )
                 }
@@ -208,24 +233,22 @@ fun HomeScreen(
                     }
                 }
 
-                // "My Favorites" horizontal carousel
-                if (state.favoriteEntries.isNotEmpty() || state.filters.searchQuery.isBlank()) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "favoritesCarousel") {
-                        HomeFavoritesCarousel(
-                            favorites = state.favoriteEntries,
-                            activeSongId = state.currentSong?.id,
-                            loadingSongId = state.playback.loadingSongId,
-                            onOpenAll = {
-                                focusManager.clearFocus()
-                                callbacks.onOpenFavorites()
-                            },
-                            onSelectSong = { entry ->
-                                focusManager.clearFocus()
-                                callbacks.onSelectSongFromFavorites(entry, state.favoriteEntries)
-                            },
-                            onToggleFavorite = callbacks.onToggleFavorite,
-                        )
-                    }
+                // "My Favorites" horizontal carousel (always visible & tappable matching iOS)
+                item(span = { GridItemSpan(maxLineSpan) }, key = "favoritesCarousel") {
+                    HomeFavoritesCarousel(
+                        favorites = state.favoriteEntries,
+                        activeSongId = state.currentSong?.id,
+                        loadingSongId = state.playback.loadingSongId,
+                        onOpenAll = {
+                            focusManager.clearFocus()
+                            callbacks.onOpenFavorites()
+                        },
+                        onSelectSong = { entry ->
+                            focusManager.clearFocus()
+                            callbacks.onSelectSongFromFavorites(entry, state.favoriteEntries)
+                        },
+                        onToggleFavorite = callbacks.onToggleFavorite,
+                    )
                 }
 
                 // Imported MIDI section
@@ -373,7 +396,38 @@ fun HomeScreen(
                 }
             }
         }
+
+        // Bottom gradient scrim so scrolled card metadata never collides behind transparent nav buttons
+        if (metrics.safeAreaInsets.bottom > 0f) {
+            BottomNavScrim(
+                insetBottomDp = metrics.safeAreaInsets.bottom,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
     }
+}
+
+@Composable
+internal fun BottomNavScrim(
+    insetBottomDp: Float,
+    modifier: Modifier = Modifier,
+) {
+    val theme = LocalPianoTheme.current
+    val baseColor = if (theme.isDark) Color(0xFF07090F) else Color(0xFFF6F1E7)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height((insetBottomDp + 20f).dp)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        baseColor.copy(alpha = 0f),
+                        baseColor.copy(alpha = 0.86f),
+                        baseColor,
+                    )
+                )
+            )
+    )
 }
 
 @Composable
@@ -385,20 +439,19 @@ private fun HomeHeaderRow(
 ) {
     val theme = LocalPianoTheme.current
     val strings = LocalAppStrings.current
-    val isNarrow = metrics.widthDp < 410f
-    val showSubtitle = (!metrics.isCompactHeight || metrics.heightDp >= 420f) && metrics.widthDp >= 440f
+    val isNarrow = metrics.widthDp < 380f
+    val showSubtitle = !metrics.isCompactHeight || metrics.heightDp >= 420f
     val showLibraryText = !isNarrow
     val iconSize = if (metrics.isCompactHeight) 30.dp else 32.dp
     val libraryDesc = strings.text("native.openLibraryManager")
     val themeDesc = strings.text("native.toggleTheme")
-    val settingsDesc = strings.text("ui.visualizer.settings")
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (isNarrow) 6.dp else 8.dp),
     ) {
-        // Brand emblem + title
+        // Brand emblem (real app launcher vector artwork) + title
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
@@ -408,41 +461,40 @@ private fun HomeHeaderRow(
                 modifier = Modifier
                     .size(if (metrics.isCompactHeight) 28.dp else 32.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(Color(0xFF1E2538), Color(0xFF0E121D))
-                        )
-                    )
-                    .border(1.dp, theme.borderGold, RoundedCornerShape(8.dp)),
+                    .background(Color(0xFF0D0F14)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Piano,
+                Image(
+                    painter = painterResource(id = R.drawable.ic_launcher_foreground),
                     contentDescription = null,
-                    tint = theme.goldBright,
-                    modifier = Modifier.size(if (metrics.isCompactHeight) 17.dp else 19.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = 1.98f
+                            scaleY = 1.98f
+                        },
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 Text(
                     text = strings.text("app.name"),
                     style = PianoFont.display(if (metrics.isCompactHeight) 18.sp else 20.sp, FontWeight.Bold),
-                    color = theme.goldBright,
+                    color = theme.gold,
                     maxLines = 1,
                 )
                 if (showSubtitle) {
                     Text(
                         text = strings.text("ui.home.subtitle"),
-                        style = PianoFont.body(10.5.sp, FontWeight.Medium),
+                        style = PianoFont.body(9.5.sp, FontWeight.Medium).copy(lineHeight = 12.sp),
                         color = theme.textMuted,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
 
-        // Action cluster (zero overlap even at 360dp)
+        // Action cluster matching iOS order: [Library] -> [Language] -> [Theme]
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (isNarrow) 5.dp else 6.dp),
@@ -502,27 +554,6 @@ private fun HomeHeaderRow(
                     modifier = Modifier.size(16.dp),
                 )
             }
-
-            // Settings shortcut
-            Box(
-                modifier = Modifier
-                    .size(iconSize)
-                    .glassCapsule(theme = theme)
-                    .clickable {
-                        onBeforeModal()
-                        callbacks.onSetShowSettings(true)
-                    }
-                    .semantics { contentDescription = settingsDesc }
-                    .testTag("home.settingsButton"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Settings,
-                    contentDescription = null,
-                    tint = theme.textSecondary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
         }
     }
 }
@@ -566,234 +597,312 @@ private fun CategoryPillsRow(
 @Composable
 private fun HomeFilterControlsBar(
     filters: UiFilterState,
-    composerFacets: List<UiComposerFacet>,
     callbacks: PianoVisUiCallbacks,
 ) {
     val theme = LocalPianoTheme.current
     val strings = LocalAppStrings.current
-    var sortMenuExpanded by remember { mutableStateOf(false) }
     var groupMenuExpanded by remember { mutableStateOf(false) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var keyMenuExpanded by remember { mutableStateOf(false) }
+    var gradeMenuExpanded by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+    val hasAnyActiveFilter = filters.hasActiveRefinements ||
+        filters.groupMode != UiCatalogGroupMode.NONE ||
+        filters.sortMode != UiCatalogSortMode.POPULAR
+
+    val selectedGradeLabel = if (filters.selectedGrade != null) {
+        strings.text("ui.home.gradeLabel", mapOf("grade" to filters.selectedGrade.toString()))
+    } else {
+        strings.text("ui.home.allGrades")
+    }
+
+    val filterScroll = rememberScrollState()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .drawWithContent {
+                drawContent()
+                val fadePx = 12.dp.toPx().coerceAtMost(size.width * 0.12f)
+                if (fadePx > 0f && filterScroll.canScrollForward) {
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(Color.Black, Color.Transparent),
+                            startX = size.width - fadePx,
+                            endX = size.width,
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+            }
+            .horizontalScroll(filterScroll)
+            .padding(end = if (filterScroll.canScrollForward) 10.dp else 0.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.5.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Filter drawer toggle
-            Row(
-                modifier = Modifier
-                    .height(30.dp)
-                    .glassCapsule(theme = theme, active = filters.filtersExpanded || filters.selectedGrade != null || filters.selectedKeyFilter != UiKeySignatureFilter.ALL)
-                    .clickable(onClick = callbacks.onToggleFiltersExpanded)
-                    .padding(horizontal = 10.dp)
-                    .testTag("home.filterToggle"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+        // 1. Group dropdown
+        Box {
+            FilterMenuChip(
+                icon = Icons.Rounded.GridView,
+                text = UiFormatters.groupModeLabel(filters.groupMode, strings),
+                active = filters.groupMode != UiCatalogGroupMode.NONE,
+                onClick = { groupMenuExpanded = true },
+                testTag = "home.groupDropdown",
+            )
+            DropdownMenu(
+                expanded = groupMenuExpanded,
+                onDismissRequest = { groupMenuExpanded = false },
+                modifier = Modifier.background(theme.backgroundElevated),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.FilterList,
-                    contentDescription = null,
-                    tint = if (filters.filtersExpanded) theme.goldBright else theme.textSecondary,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = strings.text("ui.home.filterToggle"),
-                    style = PianoFont.body(11.5.sp, FontWeight.SemiBold),
-                    color = if (filters.filtersExpanded) theme.goldBright else theme.textSecondary,
-                    maxLines = 1,
-                )
-            }
-
-            // Group mode dropdown
-            Box {
-                SmallDropdownTrigger(
-                    prefix = strings.text("ui.home.groupByLabel"),
-                    value = UiFormatters.groupModeLabel(filters.groupMode, strings),
-                    onClick = { groupMenuExpanded = true },
-                    testTag = "home.groupDropdown",
-                )
-                DropdownMenu(
-                    expanded = groupMenuExpanded,
-                    onDismissRequest = { groupMenuExpanded = false },
-                    modifier = Modifier.background(theme.backgroundElevated),
-                ) {
-                    UiCatalogGroupMode.entries.forEach { mode ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = UiFormatters.groupModeLabel(mode, strings),
-                                    color = if (mode == filters.groupMode) theme.goldBright else theme.textPrimary,
-                                    fontWeight = if (mode == filters.groupMode) FontWeight.Bold else FontWeight.Normal,
-                                )
-                            },
-                            onClick = {
-                                groupMenuExpanded = false
-                                callbacks.onSelectGroupMode(mode)
-                            },
-                        )
-                    }
+                UiCatalogGroupMode.entries.forEach { mode ->
+                    FilterDropdownMenuItem(
+                        label = UiFormatters.groupModeLabel(mode, strings),
+                        selected = mode == filters.groupMode,
+                        onClick = {
+                            groupMenuExpanded = false
+                            callbacks.onSelectGroupMode(mode)
+                        },
+                    )
                 }
-            }
-
-            // Sort mode dropdown
-            Box {
-                SmallDropdownTrigger(
-                    prefix = strings.text("ui.home.sortByLabel"),
-                    value = UiFormatters.sortModeLabel(filters.sortMode, strings),
-                    onClick = { sortMenuExpanded = true },
-                    testTag = "home.sortDropdown",
-                )
-                DropdownMenu(
-                    expanded = sortMenuExpanded,
-                    onDismissRequest = { sortMenuExpanded = false },
-                    modifier = Modifier.background(theme.backgroundElevated),
-                ) {
-                    UiCatalogSortMode.entries.forEach { mode ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = UiFormatters.sortModeLabel(mode, strings),
-                                    color = if (mode == filters.sortMode) theme.goldBright else theme.textPrimary,
-                                    fontWeight = if (mode == filters.sortMode) FontWeight.Bold else FontWeight.Normal,
-                                )
-                            },
-                            onClick = {
-                                sortMenuExpanded = false
-                                callbacks.onSelectSortMode(mode)
-                            },
-                        )
-                    }
-                }
-            }
-
-            if (filters.hasActiveRefinements) {
-                Text(
-                    text = strings.text("ui.home.clearFiltersShort"),
-                    style = PianoFont.body(11.sp, FontWeight.SemiBold),
-                    color = theme.rose,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(theme.rose.copy(alpha = 0.14f))
-                        .clickable(onClick = callbacks.onClearFilters)
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                        .testTag("home.clearFilters"),
-                )
             }
         }
 
-        AnimatedVisibility(visible = filters.filtersExpanded) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .glassCard(theme = theme, cornerRadius = 12.dp)
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        // 2. Sort dropdown
+        Box {
+            FilterMenuChip(
+                icon = Icons.Rounded.SwapVert,
+                text = UiFormatters.sortModeLabel(filters.sortMode, strings),
+                active = filters.sortMode != UiCatalogSortMode.POPULAR,
+                onClick = { sortMenuExpanded = true },
+                testTag = "home.sortDropdown",
+            )
+            DropdownMenu(
+                expanded = sortMenuExpanded,
+                onDismissRequest = { sortMenuExpanded = false },
+                modifier = Modifier.background(theme.backgroundElevated),
             ) {
-                // Key signature filter row
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = strings.text("ui.home.keyLabel"),
-                        style = PianoFont.body(11.sp, FontWeight.Bold),
-                        color = theme.textMuted,
+                UiCatalogSortMode.entries.forEach { mode ->
+                    FilterDropdownMenuItem(
+                        label = UiFormatters.sortModeLabel(mode, strings),
+                        selected = mode == filters.sortMode,
+                        onClick = {
+                            sortMenuExpanded = false
+                            callbacks.onSelectSortMode(mode)
+                        },
                     )
-                    UiKeySignatureFilter.entries.forEach { keyFilter ->
-                        FilterPillChip(
-                            label = UiFormatters.keyFilterLabel(keyFilter, strings),
-                            count = null,
-                            selected = filters.selectedKeyFilter == keyFilter,
-                            onClick = { callbacks.onSelectKeyFilter(keyFilter) },
-                            compact = true,
-                        )
-                    }
                 }
+            }
+        }
 
-                // Difficulty grade 1–10 chips
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = strings.text("ui.home.difficultyLabel"),
-                        style = PianoFont.body(11.sp, FontWeight.Bold),
-                        color = theme.textMuted,
+        // 3. Key signature dropdown
+        Box {
+            FilterMenuChip(
+                icon = Icons.Rounded.MusicNote,
+                text = UiFormatters.keyFilterLabel(filters.selectedKeyFilter, strings),
+                active = filters.selectedKeyFilter != UiKeySignatureFilter.ALL,
+                onClick = { keyMenuExpanded = true },
+                testTag = "home.keyDropdown",
+            )
+            DropdownMenu(
+                expanded = keyMenuExpanded,
+                onDismissRequest = { keyMenuExpanded = false },
+                modifier = Modifier.background(theme.backgroundElevated),
+            ) {
+                UiKeySignatureFilter.entries.forEach { kf ->
+                    FilterDropdownMenuItem(
+                        label = UiFormatters.keyFilterLabel(kf, strings),
+                        selected = kf == filters.selectedKeyFilter,
+                        onClick = {
+                            keyMenuExpanded = false
+                            callbacks.onSelectKeyFilter(kf)
+                        },
                     )
-                    FilterPillChip(
-                        label = strings.text("ui.home.allGrades"),
-                        count = null,
-                        selected = filters.selectedGrade == null,
-                        onClick = { callbacks.onSelectGrade(null) },
-                        compact = true,
-                    )
-                    (1..10).forEach { grade ->
-                        FilterPillChip(
-                            label = strings.text("ui.home.gradeLabel", mapOf("grade" to grade.toString())),
-                            count = null,
-                            selected = filters.selectedGrade == grade,
-                            onClick = { callbacks.onSelectGrade(if (filters.selectedGrade == grade) null else grade) },
-                            compact = true,
-                        )
-                    }
                 }
+            }
+        }
 
-                // Composer / Artist chips (when available)
-                if (composerFacets.isNotEmpty()) {
-                    ComposerFilterStrip(
-                        facets = composerFacets.take(24),
-                        selectedKey = filters.selectedComposerKey,
-                        onSelectKey = callbacks.onSelectComposerKey,
+        // 4. Difficulty Grade 1–10 dropdown
+        Box {
+            FilterMenuChip(
+                icon = Icons.Rounded.BarChart,
+                text = selectedGradeLabel,
+                active = filters.selectedGrade != null,
+                onClick = { gradeMenuExpanded = true },
+                testTag = "home.gradeDropdown",
+            )
+            DropdownMenu(
+                expanded = gradeMenuExpanded,
+                onDismissRequest = { gradeMenuExpanded = false },
+                modifier = Modifier.background(theme.backgroundElevated),
+            ) {
+                FilterDropdownMenuItem(
+                    label = strings.text("ui.home.allGrades"),
+                    selected = filters.selectedGrade == null,
+                    onClick = {
+                        gradeMenuExpanded = false
+                        callbacks.onSelectGrade(null)
+                    },
+                )
+                (1..10).forEach { grade ->
+                    FilterDropdownMenuItem(
+                        label = strings.text("ui.home.gradeLabel", mapOf("grade" to grade.toString())),
+                        selected = filters.selectedGrade == grade,
+                        onClick = {
+                            gradeMenuExpanded = false
+                            callbacks.onSelectGrade(grade)
+                        },
                     )
                 }
+            }
+        }
+
+        // Circular gold icon-only reset button when any filter/sort/group is active
+        if (hasAnyActiveFilter) {
+            val resetDesc = strings.text("ui.home.resetFilters")
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(theme.goldSoft)
+                    .clickable(onClick = callbacks.onClearFilters)
+                    .semantics { contentDescription = resetDesc }
+                    .testTag("home.clearFilters"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = null,
+                    tint = theme.goldBright,
+                    modifier = Modifier.size(13.dp),
+                )
             }
         }
     }
 }
 
 @Composable
+private fun FilterDropdownMenuItem(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val theme = LocalPianoTheme.current
+    DropdownMenuItem(
+        text = {
+            Text(
+                text = label,
+                color = if (selected) theme.goldBright else theme.textPrimary,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            )
+        },
+        trailingIcon = if (selected) {
+            {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = theme.goldBright,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        } else {
+            null
+        },
+        onClick = onClick,
+    )
+}
+
+@Composable
 internal fun ComposerFilterStrip(
     facets: List<UiComposerFacet>,
+    totalCount: Int,
+    isPop: Boolean = false,
     selectedKey: String?,
     onSelectKey: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val theme = LocalPianoTheme.current
     val strings = LocalAppStrings.current
+    var menuExpanded by remember { mutableStateOf(false) }
+    val allLabel = if (isPop) strings.text("ui.home.allArtists") else strings.text("ui.home.allComposers")
+    val menuDesc = if (isPop) {
+        strings.text("ui.home.artistFilterPop")
+    } else {
+        strings.text("ui.home.artistFilterClassical")
+    }
+
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        FilterPillChip(
-            label = strings.text("ui.home.allComposers"),
-            count = null,
-            selected = selectedKey == null,
-            onClick = { onSelectKey(null) },
-            compact = true,
-        )
-        facets.forEach { facet ->
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             FilterPillChip(
-                label = facet.displayName,
-                count = facet.count,
-                selected = selectedKey == facet.key,
-                onClick = { onSelectKey(if (selectedKey == facet.key) null else facet.key) },
+                label = allLabel,
+                count = totalCount,
+                selected = selectedKey == null,
+                onClick = { onSelectKey(null) },
                 compact = true,
             )
+            facets.forEach { facet ->
+                FilterPillChip(
+                    label = facet.displayName,
+                    count = facet.count,
+                    selected = selectedKey == facet.key,
+                    onClick = { onSelectKey(if (selectedKey == facet.key) null else facet.key) },
+                    compact = true,
+                )
+            }
+        }
+
+        if (facets.size > 3) {
+            Box {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .clickable { menuExpanded = true }
+                        .semantics { contentDescription = menuDesc }
+                        .testTag("home.composerFilterMenu"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.FilterList,
+                        contentDescription = null,
+                        tint = theme.gold,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    modifier = Modifier.background(theme.backgroundElevated),
+                ) {
+                    FilterDropdownMenuItem(
+                        label = "$allLabel ($totalCount)",
+                        selected = selectedKey == null,
+                        onClick = {
+                            menuExpanded = false
+                            onSelectKey(null)
+                        },
+                    )
+                    facets.forEach { facet ->
+                        FilterDropdownMenuItem(
+                            label = "${facet.displayName} (${facet.count})",
+                            selected = selectedKey == facet.key,
+                            onClick = {
+                                menuExpanded = false
+                                onSelectKey(facet.key)
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -815,67 +924,83 @@ private fun HomeFavoritesCarousel(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassCard(theme = theme, cornerRadius = 12.dp)
+                .clickable(onClick = onOpenAll)
+                .padding(horizontal = 11.dp, vertical = 8.dp)
+                .semantics { contentDescription = viewAllDesc }
+                .testTag("home.favoritesViewAll"),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Favorite,
-                contentDescription = null,
-                tint = theme.rose,
-                modifier = Modifier.size(15.dp),
-            )
-            Text(
-                text = strings.text("ui.home.favorites"),
-                style = PianoFont.body(14.sp, FontWeight.Bold),
-                color = theme.textPrimary,
-                maxLines = 1,
-            )
-            if (favorites.isNotEmpty()) {
-                CountChip(favorites.size.toString())
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Favorite,
+                    contentDescription = null,
+                    tint = theme.rose,
+                    modifier = Modifier.size(15.dp),
+                )
+                Text(
+                    text = strings.text("ui.home.favorites"),
+                    style = PianoFont.body(14.5.sp, FontWeight.Bold),
+                    color = theme.textPrimary,
+                    maxLines = 1,
+                )
+                Text(
+                    text = favorites.size.toString(),
+                    style = PianoFont.mono(11.sp, FontWeight.SemiBold),
+                    color = theme.rose,
+                    modifier = Modifier
+                        .background(theme.rose.copy(alpha = 0.12f), CircleShape)
+                        .padding(horizontal = 7.dp, vertical = 1.5.dp),
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = viewAllDesc,
+                    style = PianoFont.body(12.sp, FontWeight.SemiBold),
+                    color = theme.gold,
+                    maxLines = 1,
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = theme.gold,
+                    modifier = Modifier.size(14.dp),
+                )
             }
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                text = viewAllDesc,
-                style = PianoFont.body(11.5.sp, FontWeight.SemiBold),
-                color = theme.goldBright,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(onClick = onOpenAll)
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                    .semantics { contentDescription = viewAllDesc }
-                    .testTag("home.favoritesViewAll"),
-            )
+            if (favorites.isEmpty()) {
+                Text(
+                    text = strings.text("ui.home.favoritesEmpty"),
+                    style = PianoFont.body(11.5.sp),
+                    color = theme.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
-        if (favorites.isEmpty()) {
-            Text(
-                text = strings.text("ui.home.favoritesEmpty"),
-                style = PianoFont.body(12.sp),
-                color = theme.textMuted,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .glassCard(theme = theme, cornerRadius = 12.dp)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-            )
-        } else {
+        if (favorites.isNotEmpty()) {
             LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
-                items(items = favorites.take(12), key = { "fav_card_${it.id}" }) { entry ->
+                items(items = favorites, key = { "fav_card_${it.id}" }) { entry ->
                     SongCard(
                         entry = entry,
-                        coverHeight = 82.dp,
+                        coverHeight = 60.dp,
                         compact = true,
                         isLoading = loadingSongId == entry.id,
                         isActive = activeSongId == entry.id,
                         trackPrefix = "favoriteCarouselTrack",
                         onTap = { onSelectSong(entry) },
                         onToggleFavorite = { onToggleFavorite(entry.id) },
-                        modifier = Modifier.width(214.dp),
+                        modifier = Modifier.width(184.dp),
                     )
                 }
             }
@@ -939,34 +1064,43 @@ internal fun FilterPillChip(
 }
 
 @Composable
-private fun SmallDropdownTrigger(
-    prefix: String,
-    value: String,
+private fun FilterMenuChip(
+    icon: ImageVector,
+    text: String,
+    active: Boolean,
     onClick: () -> Unit,
     testTag: String,
 ) {
     val theme = LocalPianoTheme.current
     Row(
         modifier = Modifier
-            .height(30.dp)
-            .glassCapsule(theme = theme)
+            .height(28.dp)
+            .clip(CircleShape)
+            .background(if (active) theme.goldSoft else theme.surface)
+            .border(0.9.dp, if (active) theme.borderGold else theme.borderHairline, CircleShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp)
+            .padding(horizontal = 7.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Text(
-            text = "$prefix:",
-            style = PianoFont.body(11.sp),
-            color = theme.textMuted,
-            maxLines = 1,
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (active) theme.goldBright else theme.gold,
+            modifier = Modifier.size(11.5.dp),
         )
         Text(
-            text = value,
-            style = PianoFont.body(11.5.sp, FontWeight.SemiBold),
-            color = theme.textPrimary,
+            text = text,
+            style = PianoFont.body(11.sp, FontWeight.SemiBold),
+            color = if (active) theme.goldBright else theme.textPrimary,
             maxLines = 1,
+        )
+        Icon(
+            imageVector = Icons.Rounded.KeyboardArrowDown,
+            contentDescription = null,
+            tint = if (active) theme.gold else theme.textMuted,
+            modifier = Modifier.size(11.5.dp),
         )
     }
 }

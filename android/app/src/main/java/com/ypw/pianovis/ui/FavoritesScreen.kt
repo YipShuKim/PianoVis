@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -80,9 +79,9 @@ fun FavoritesScreen(
             .sortedByDescending { it.count }
     }
 
-    val filtered = remember(favorites, query, selectedComposerKey) {
+    val filtered = remember(favorites, query, selectedComposerKey, state.filters.sortMode) {
         val needle = query.trim().lowercase(Locale.ROOT)
-        favorites.filter { entry ->
+        val matched = favorites.filter { entry ->
             val matchesComposer = selectedComposerKey == null || entry.composerKey == selectedComposerKey
             if (!matchesComposer) return@filter false
             if (needle.isEmpty()) return@filter true
@@ -99,10 +98,20 @@ fun FavoritesScreen(
             }
             needle.split(Regex("\\s+")).all { hay.contains(it) }
         }
+        when (state.filters.sortMode) {
+            UiCatalogSortMode.POPULAR -> matched.sortedWith(compareByDescending<UiSongSummary> { it.playCount }.thenBy { it.title })
+            UiCatalogSortMode.DIFFICULTY_ASC -> matched.sortedWith(compareBy<UiSongSummary> { it.difficulty }.thenBy { it.title })
+            UiCatalogSortMode.DIFFICULTY_DESC -> matched.sortedWith(compareByDescending<UiSongSummary> { it.difficulty }.thenBy { it.title })
+            UiCatalogSortMode.DURATION_ASC -> matched.sortedWith(compareBy<UiSongSummary> { it.durationSec }.thenBy { it.title })
+            UiCatalogSortMode.DURATION_DESC -> matched.sortedWith(compareByDescending<UiSongSummary> { it.durationSec }.thenBy { it.title })
+            UiCatalogSortMode.BPM_DESC -> matched.sortedWith(compareByDescending<UiSongSummary> { it.bpm }.thenBy { it.title })
+            UiCatalogSortMode.TITLE -> matched.sortedBy { it.title.lowercase(Locale.ROOT) }
+        }
     }
 
     val topPad = (metrics.safeAreaInsets.top + metrics.homeTopPadding).dp
     val bottomPad = (metrics.safeAreaInsets.bottom + 24f).dp
+    val creaseExtraPad = if (metrics.isBookMode) (metrics.hingeBounds?.width?.coerceIn(0f, 32f) ?: 0f) * 0.5f else 0f
     val startPad = (metrics.safeAreaInsets.start + metrics.homeStartPadding).dp
     val endPad = (metrics.safeAreaInsets.end + metrics.homeEndPadding).dp
     val maxContentWidth = metrics.homeMaxContentWidth?.dp
@@ -113,136 +122,142 @@ fun FavoritesScreen(
     }
     val backDesc = strings.text("native.back")
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(theme.pageGradient)
-            .padding(top = topPad),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .background(theme.pageGradient),
     ) {
         Column(
-            modifier = widthConstraint
-                .padding(start = startPad, end = endPad, bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = topPad),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Column(
+                modifier = widthConstraint
+                    .padding(start = startPad, end = endPad, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .glassCapsule(theme = theme)
-                        .clickable {
-                            focusManager.clearFocus()
-                            callbacks.onBack()
-                        }
-                        .semantics { contentDescription = backDesc }
-                        .testTag("favorites.back"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = null,
-                        tint = theme.textPrimary,
-                        modifier = Modifier.size(19.dp),
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Rounded.Favorite,
-                    contentDescription = null,
-                    tint = theme.rose,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = strings.text("ui.home.favorites"),
-                    style = PianoFont.display(20.sp, FontWeight.Bold),
-                    color = theme.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                CountChip(UiFormatters.formatSongCount(filtered.size, strings))
-            }
-
-            SongSearchField(
-                query = query,
-                onQueryChange = { query = it },
-                placeholder = strings.text("ui.home.searchFavorites"),
-                testTag = "favorites.searchField",
-            )
-
-            if (composerFacets.isNotEmpty()) {
-                ComposerFilterStrip(
-                    facets = composerFacets,
-                    selectedKey = selectedComposerKey,
-                    onSelectKey = { selectedComposerKey = it },
-                )
-            }
-        }
-
-        // Scrollable favorites grid; also dismisses keyboard on vertical drag when list has 1 item.
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(metrics.homeColumnCount),
-            modifier = widthConstraint
-                .weight(1f)
-                .nestedScroll(scrollDismissConnection)
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures { _, _ ->
-                        focusManager.clearFocus()
-                        keyboardController?.hide()
-                    }
-                }
-                .testTag("favorites.grid"),
-            contentPadding = PaddingValues(
-                start = startPad,
-                end = endPad,
-                top = 4.dp,
-                bottom = bottomPad,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(metrics.homeGridSpacing.dp),
-            verticalArrangement = Arrangement.spacedBy(metrics.homeGridSpacing.dp),
-        ) {
-            if (filtered.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "emptyFavorites") {
+                Box(modifier = Modifier.fillMaxWidth()) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 56.dp),
+                            .align(Alignment.CenterStart)
+                            .size(38.dp)
+                            .glassCapsule(theme = theme)
+                            .clickable {
+                                focusManager.clearFocus()
+                                callbacks.onBack()
+                            }
+                            .semantics { contentDescription = backDesc }
+                            .testTag("favorites.back"),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = if (favorites.isEmpty()) {
-                                strings.text("ui.home.favoritesEmpty")
-                            } else {
-                                strings.text("ui.home.noMatches")
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = null,
+                            tint = theme.textPrimary,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                    Text(
+                        text = strings.text("ui.home.favorites"),
+                        style = PianoFont.display(18.sp, FontWeight.Bold),
+                        color = theme.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 48.dp),
+                    )
+                }
+
+                SongSearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                    placeholder = strings.text("ui.home.searchFavorites"),
+                    testTag = "favorites.searchField",
+                )
+
+                if (composerFacets.isNotEmpty()) {
+                    ComposerFilterStrip(
+                        facets = composerFacets,
+                        totalCount = favorites.size,
+                        isPop = false,
+                        selectedKey = selectedComposerKey,
+                        onSelectKey = { selectedComposerKey = it },
+                    )
+                }
+            }
+
+            // Scrollable favorites grid; also dismisses keyboard on vertical drag when list has 1 item.
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(metrics.homeColumnCount),
+                modifier = widthConstraint
+                    .weight(1f)
+                    .nestedScroll(scrollDismissConnection)
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures { _, _ ->
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                        }
+                    }
+                    .testTag("favorites.grid"),
+                contentPadding = PaddingValues(
+                    start = startPad + creaseExtraPad.dp,
+                    end = endPad + creaseExtraPad.dp,
+                    top = 4.dp,
+                    bottom = bottomPad,
+                ),
+                horizontalArrangement = Arrangement.spacedBy((metrics.homeGridSpacing + if (metrics.isBookMode) 12f else 0f).dp),
+                verticalArrangement = Arrangement.spacedBy(metrics.homeGridSpacing.dp),
+            ) {
+                if (filtered.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "emptyFavorites") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 56.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (favorites.isEmpty()) {
+                                    strings.text("ui.home.favoritesEmpty")
+                                } else {
+                                    strings.text("ui.home.noMatches")
+                                },
+                                style = PianoFont.body(14.sp),
+                                color = theme.textSecondary,
+                            )
+                        }
+                    }
+                } else {
+                    items(items = filtered, key = { "fav_${it.id}" }) { entry ->
+                        SongCard(
+                            entry = entry,
+                            coverHeight = metrics.homeCoverHeight.dp,
+                            compact = metrics.isCompactGridCard,
+                            isLoading = state.playback.loadingSongId == entry.id,
+                            isActive = state.currentSong?.id == entry.id,
+                            trackPrefix = "favoriteTrack",
+                            onTap = {
+                                focusManager.clearFocus()
+                                callbacks.onSelectSongFromFavorites(entry, filtered)
                             },
-                            style = PianoFont.body(14.sp),
-                            color = theme.textSecondary,
+                            onToggleFavorite = { callbacks.onToggleFavorite(entry.id) },
                         )
                     }
                 }
-            } else {
-                items(items = filtered, key = { "fav_${it.id}" }) { entry ->
-                    SongCard(
-                        entry = entry,
-                        coverHeight = metrics.homeCoverHeight.dp,
-                        compact = metrics.isCompactGridCard,
-                        isLoading = state.playback.loadingSongId == entry.id,
-                        isActive = state.currentSong?.id == entry.id,
-                        trackPrefix = "favoriteTrack",
-                        onTap = {
-                            focusManager.clearFocus()
-                            callbacks.onSelectSongFromFavorites(entry, filtered)
-                        },
-                        onToggleFavorite = { callbacks.onToggleFavorite(entry.id) },
-                    )
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Spacer(modifier = Modifier.padding(2.dp))
                 }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Spacer(modifier = Modifier.padding(2.dp))
-            }
+        }
+
+        if (metrics.safeAreaInsets.bottom > 0f) {
+            BottomNavScrim(
+                insetBottomDp = metrics.safeAreaInsets.bottom,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
     }
 }

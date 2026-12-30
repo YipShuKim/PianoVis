@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,8 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -38,11 +37,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -165,27 +169,6 @@ fun SongCard(
                             .border(0.6.dp, Color.White.copy(alpha = 0.16f), CircleShape)
                             .padding(horizontal = if (compact) 5.5.dp else 7.dp, vertical = 2.dp),
                     )
-
-                    if (onDeleteImported != null) {
-                        val deleteDesc = strings.text("native.deleteImportedMIDI")
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.65f))
-                                .clickable(onClick = onDeleteImported)
-                                .semantics { contentDescription = deleteDesc }
-                                .testTag("deleteImported.${entry.id}"),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = null,
-                                tint = Color(0xFFFB7185),
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                    }
                 }
 
                 // Bottom caption strip with chord symbols and excerpt time range
@@ -198,20 +181,19 @@ fun SongCard(
                 }
             }
 
-            // Metadata info section
-            Row(
+            // Metadata info section (heart overlaid above flush bottom-right duration)
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
                         start = if (compact) 9.dp else 12.dp,
-                        end = if (onToggleFavorite != null) 4.dp else if (compact) 9.dp else 12.dp,
+                        end = if (compact) 9.dp else 12.dp,
                         top = if (compact) 7.dp else 9.dp,
                         bottom = if (compact) 7.dp else 9.dp,
                     ),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(if (compact) 2.5.dp else 4.dp),
                 ) {
                     Text(
@@ -220,6 +202,7 @@ fun SongCard(
                         color = theme.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = if (onToggleFavorite != null) Modifier.padding(end = if (compact) 26.dp else 30.dp) else Modifier,
                     )
                     Text(
                         text = entry.composer.ifBlank { strings.text("music.imported.composer") },
@@ -227,6 +210,7 @@ fun SongCard(
                         color = theme.gold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = if (onToggleFavorite != null) Modifier.padding(end = if (compact) 26.dp else 30.dp) else Modifier,
                     )
                     Row(
                         modifier = Modifier
@@ -238,39 +222,34 @@ fun SongCard(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.weight(1f, fill = false),
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.MusicNote,
-                                contentDescription = null,
+                            TuningForkIcon(
                                 tint = theme.textMuted,
-                                modifier = Modifier.size(if (compact) 10.dp else 11.dp),
+                                size = if (compact) 10.dp else 11.dp,
                             )
                             Text(
                                 text = entry.keySignatureLabel,
-                                style = PianoFont.body(if (compact) 9.5.sp else 11.sp, FontWeight.Medium),
+                                style = PianoFont.body(if (compact) 9.sp else 11.sp, FontWeight.Medium),
                                 color = theme.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        if (!compact) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.GraphicEq,
-                                    contentDescription = null,
-                                    tint = theme.textMuted,
-                                    modifier = Modifier.size(11.dp),
-                                )
-                                Text(
-                                    text = "${entry.bpm.toInt()}",
-                                    style = PianoFont.mono(10.5.sp, FontWeight.Medium),
-                                    color = theme.textSecondary,
-                                    maxLines = 1,
-                                )
-                            }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            MetronomeIcon(
+                                tint = theme.textMuted,
+                                size = if (compact) 9.5.dp else 11.dp,
+                            )
+                            Text(
+                                text = "${entry.bpm.toInt()}",
+                                style = PianoFont.mono(if (compact) 9.sp else 10.5.sp, FontWeight.Medium),
+                                color = theme.textSecondary,
+                                maxLines = 1,
+                            )
                         }
                         Spacer(modifier = Modifier.weight(1f))
                         Text(
@@ -287,9 +266,37 @@ fun SongCard(
                         songId = entry.id,
                         isFavorite = entry.isFavorite,
                         onClick = onToggleFavorite,
-                        size = if (compact) 36.dp else 44.dp,
+                        size = if (compact) 28.dp else 32.dp,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(bottom = if (compact) 16.dp else 20.dp),
                     )
                 }
+            }
+        }
+
+        // Imported MIDI delete button overlaid at TopEnd outside the cover badge row
+        if (onDeleteImported != null) {
+            val deleteDesc = strings.text("native.deleteImportedMIDI")
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = if (compact) 4.dp else 6.dp, end = if (compact) 4.dp else 6.dp)
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.72f))
+                    .border(0.7.dp, Color(0xFFFB7185).copy(alpha = 0.5f), CircleShape)
+                    .clickable(onClick = onDeleteImported)
+                    .semantics { contentDescription = deleteDesc }
+                    .testTag("deleteImported.${entry.id}"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = null,
+                    tint = Color(0xFFFB7185),
+                    modifier = Modifier.size(14.dp),
+                )
             }
         }
 
@@ -350,44 +357,113 @@ private fun PreviewCaptionBar(
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalAppStrings.current
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
     val isFull = preview.startSec <= 0.1f && preview.endSec >= preview.totalSec - 0.5f && preview.totalSec > 0f
     val timeTag = if (isFull) {
         strings.text("ui.home.fullSongTag")
     } else {
         "${UiFormatters.formatCompactTime(preview.startSec)}–${UiFormatters.formatCompactTime(preview.endSec)}"
     }
-    val maxChords = if (compact) 2 else 4
-    val chordLabel = remember(preview.chords, maxChords) {
-        preview.chords.take(maxChords).joinToString(" · ") { it.label }
-    }
+    val chordStyle = PianoFont.body(if (compact) 8.5.sp else 9.5.sp, FontWeight.SemiBold)
+    val timeStyle = PianoFont.mono(if (compact) 8.5.sp else 9.5.sp, FontWeight.Medium)
+    val hPad = if (compact) 6.dp else 8.dp
 
-    Row(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(if (compact) 17.dp else 20.dp)
             .background(Color(0xFF040914).copy(alpha = 0.68f))
             .border(width = 0.6.dp, color = Color(0xFFC2D4F3).copy(alpha = 0.14f))
-            .padding(horizontal = if (compact) 6.dp else 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = hPad),
+        contentAlignment = Alignment.Center,
     ) {
-        if (chordLabel.isNotEmpty()) {
-            Text(
-                text = chordLabel,
-                style = PianoFont.body(if (compact) 8.5.sp else 9.5.sp, FontWeight.SemiBold),
-                color = Color(0xFFFFE6A7),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-        } else {
-            Spacer(modifier = Modifier.weight(1f))
+        val totalWidthPx = with(density) { maxWidth.toPx() }
+        val gapPx = with(density) { 8.dp.toPx() }
+        val chordLabel = remember(preview.chords, totalWidthPx, timeTag, chordStyle, timeStyle) {
+            if (preview.chords.isEmpty()) return@remember ""
+            val timeWidthPx = textMeasurer.measure(timeTag, style = timeStyle).size.width.toFloat()
+            val maxChordWidthPx = max(0f, totalWidthPx - timeWidthPx - gapPx)
+            if (maxChordWidthPx <= 16f) return@remember ""
+            val candidates = preview.chords.take(4).map { it.label }
+            val chosen = ArrayList<String>(4)
+            for (chord in candidates) {
+                val next = if (chosen.isEmpty()) chord else "${chosen.joinToString(" · ")} · $chord"
+                val w = textMeasurer.measure(next, style = chordStyle).size.width.toFloat()
+                if (chosen.isEmpty() || w <= maxChordWidthPx) {
+                    chosen.add(chord)
+                } else {
+                    break
+                }
+            }
+            chosen.joinToString(" · ")
         }
-        Text(
-            text = timeTag,
-            style = PianoFont.mono(if (compact) 8.5.sp else 9.5.sp, FontWeight.Medium),
-            color = Color(0xFFC8D6ED),
-            maxLines = 1,
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (chordLabel.isNotEmpty()) {
+                Text(
+                    text = chordLabel,
+                    style = chordStyle,
+                    color = Color(0xFFFFE6A7),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+            Text(
+                text = timeTag,
+                style = timeStyle,
+                color = Color(0xFFC8D6ED),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TuningForkIcon(tint: Color, size: Dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = Stroke(width = max(1f, w * 0.12f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val path = Path().apply {
+            moveTo(w * 0.28f, h * 0.10f)
+            lineTo(w * 0.28f, h * 0.44f)
+            cubicTo(w * 0.28f, h * 0.66f, w * 0.72f, h * 0.66f, w * 0.72f, h * 0.44f)
+            lineTo(w * 0.72f, h * 0.10f)
+            moveTo(w * 0.50f, h * 0.60f)
+            lineTo(w * 0.50f, h * 0.92f)
+        }
+        drawPath(path, color = tint, style = stroke)
+    }
+}
+
+@Composable
+private fun MetronomeIcon(tint: Color, size: Dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = Stroke(width = max(1f, w * 0.11f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val body = Path().apply {
+            moveTo(w * 0.36f, h * 0.12f)
+            lineTo(w * 0.64f, h * 0.12f)
+            lineTo(w * 0.84f, h * 0.90f)
+            lineTo(w * 0.16f, h * 0.90f)
+            close()
+        }
+        drawPath(body, color = tint, style = stroke)
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.50f, h * 0.80f),
+            end = Offset(w * 0.72f, h * 0.28f),
+            strokeWidth = max(1f, w * 0.11f),
+            cap = StrokeCap.Round,
         )
     }
 }

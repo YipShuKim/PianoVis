@@ -84,9 +84,9 @@ class VisualizerAndControlsTest {
                 composeRule.waitForIdle()
             }
 
-            // Toggle A-B loop through OFF -> START -> ACTIVE -> OFF.
+            // Toggle A-B loop through OFF -> START -> ACTIVE -> OFF (now pinned on Waveform row).
             repeat(3) {
-                composeRule.onNodeWithTag("controlBar.practiceLoop").performScrollTo().performClick()
+                composeRule.onNodeWithTag("controlBar.practiceLoop").assertIsDisplayed().performClick()
                 composeRule.waitForIdle()
             }
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -121,13 +123,10 @@ fun ComposerSongsScreen(
                     .padding(start = startPad, end = endPad, bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
                     Box(
                         modifier = Modifier
+                            .align(Alignment.CenterStart)
                             .size(38.dp)
                             .glassCapsule(theme = theme)
                             .clickable {
@@ -147,21 +146,30 @@ fun ComposerSongsScreen(
                     }
                     Text(
                         text = composerName,
-                        style = PianoFont.display(20.sp, FontWeight.Bold),
+                        style = PianoFont.display(18.sp, FontWeight.Bold),
                         color = theme.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 48.dp),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SongSearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        placeholder = strings.text("ui.home.searchComposer"),
+                        testTag = "composer.searchField",
                         modifier = Modifier.weight(1f),
                     )
                     CountChip(UiFormatters.formatSongCount(allEntries.size, strings))
                 }
-
-                SongSearchField(
-                    query = query,
-                    onQueryChange = { query = it },
-                    placeholder = strings.text("ui.home.searchComposer"),
-                    testTag = "composer.searchField",
-                )
             }
 
             LazyVerticalGrid(
@@ -220,23 +228,47 @@ fun ComposerSongsScreen(
             }
         }
 
-        // Persistent mini player strip so switching tracks never interrupts playback
-        state.currentSong?.let { activeSong ->
-            MiniPlayerStrip(
-                song = activeSong,
-                isPlaying = state.playback.isPlaying,
-                onTogglePlay = callbacks.onTogglePlay,
-                onNext = callbacks.onNextTrack,
-                onOpenVisualizer = callbacks.onBack,
+        // Bottom nav scrim + anchored mini player strip (zero transparent peek gap beneath mini player)
+        if (state.currentSong != null) {
+            val activeSong = state.currentSong
+            val baseColor = if (theme.isDark) Color(0xFF07090F) else Color(0xFFF6F1E7)
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                baseColor.copy(alpha = 0f),
+                                baseColor.copy(alpha = 0.90f),
+                                baseColor,
+                                baseColor,
+                            )
+                        )
+                    )
                     .padding(
                         start = startPad,
                         end = endPad,
-                        bottom = (metrics.safeAreaInsets.bottom + 10f).dp,
-                    )
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth(),
+                        top = 18.dp,
+                        bottom = (metrics.safeAreaInsets.bottom + 8f).dp,
+                    ),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                MiniPlayerStrip(
+                    song = activeSong,
+                    isPlaying = state.playback.isPlaying,
+                    onTogglePlay = callbacks.onTogglePlay,
+                    onNext = callbacks.onNextTrack,
+                    onOpenVisualizer = callbacks.onBack,
+                    modifier = Modifier
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth(),
+                )
+            }
+        } else if (metrics.safeAreaInsets.bottom > 0f) {
+            BottomNavScrim(
+                insetBottomDp = metrics.safeAreaInsets.bottom,
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }

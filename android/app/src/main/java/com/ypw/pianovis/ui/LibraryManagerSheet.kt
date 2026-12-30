@@ -177,7 +177,7 @@ fun LibraryManagerSheet(
                     Spacer(modifier = Modifier.weight(1f))
                     if (!libraryInfo?.version.isNullOrBlank()) {
                         Text(
-                            text = libraryInfo!!.version,
+                            text = UiFormatters.formatDisplayVersion(libraryInfo!!.version),
                             style = PianoFont.mono(11.sp, FontWeight.SemiBold),
                             color = theme.textMuted,
                         )
@@ -193,7 +193,10 @@ fun LibraryManagerSheet(
                     )
                     if (!libraryInfo?.builtAt.isNullOrBlank()) {
                         Text(
-                            text = strings.text("native.libraryBuiltAt", mapOf("p0" to libraryInfo!!.builtAt)),
+                            text = strings.text(
+                                "native.libraryBuiltAt",
+                                mapOf("p0" to UiFormatters.formatLibraryDate(libraryInfo!!.builtAt)),
+                            ),
                             style = PianoFont.body(11.sp),
                             color = theme.textMuted,
                         )
@@ -219,6 +222,52 @@ fun LibraryManagerSheet(
                         value = "V${libraryInfo?.schemaVersion ?: 2}",
                         modifier = Modifier.weight(1f),
                     )
+                }
+
+                if (!libraryInfo?.packs.isNullOrEmpty()) {
+                    HorizontalDivider(color = theme.borderSubtle)
+                    Text(
+                        text = strings.text(
+                            "native.installedPacks",
+                            mapOf("p0" to libraryInfo!!.packs.size.toString()),
+                        ),
+                        style = PianoFont.body(11.5.sp, FontWeight.SemiBold),
+                        color = theme.textSecondary,
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        libraryInfo.packs.forEach { pack ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (theme.isDark) Color.White.copy(alpha = 0.035f)
+                                        else Color.Black.copy(alpha = 0.025f),
+                                    )
+                                    .border(0.7.dp, theme.borderSubtle, RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = pack.name,
+                                    style = PianoFont.body(12.5.sp, FontWeight.SemiBold),
+                                    color = theme.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = UiFormatters.formatSongCount(pack.songCount, strings),
+                                    style = PianoFont.mono(10.5.sp, FontWeight.Bold),
+                                    color = theme.goldBright,
+                                    modifier = Modifier
+                                        .background(theme.goldSoft, CircleShape)
+                                        .padding(horizontal = 7.dp, vertical = 2.5.dp),
+                                )
+                            }
+                        }
+                    }
                 }
 
                 if (nonZeroCategories.isNotEmpty()) {
@@ -362,7 +411,7 @@ fun LibraryManagerSheet(
                 AnimatedVisibility(visible = showGuide) {
                     Column(
                         modifier = Modifier.padding(top = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         Text(
                             text = strings.text("native.pianodbFormatGuide"),
@@ -375,6 +424,32 @@ fun LibraryManagerSheet(
                             style = PianoFont.body(11.5.sp),
                             color = theme.textSecondary,
                             lineHeight = 16.sp,
+                        )
+                        HorizontalDivider(color = theme.borderSubtle)
+                        Text(
+                            text = strings.text("native.threeImportWays"),
+                            style = PianoFont.body(10.5.sp, FontWeight.Bold),
+                            color = theme.gold,
+                            letterSpacing = 0.4.sp,
+                        )
+                        Text(
+                            text = strings.text("native.importWayOpen"),
+                            style = PianoFont.body(11.sp),
+                            color = theme.textSecondary,
+                            lineHeight = 15.sp,
+                        )
+                        Text(
+                            text = strings.text("native.importWayPicker"),
+                            style = PianoFont.body(11.sp),
+                            color = theme.textSecondary,
+                            lineHeight = 15.sp,
+                        )
+                        HorizontalDivider(color = theme.borderSubtle)
+                        Text(
+                            text = strings.text("native.importSafety"),
+                            style = PianoFont.body(10.5.sp, FontWeight.Bold),
+                            color = theme.gold,
+                            letterSpacing = 0.4.sp,
                         )
                         Text(
                             text = strings.text("native.resetLibraryGuide"),

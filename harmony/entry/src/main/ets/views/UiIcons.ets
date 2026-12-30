@@ -15,9 +15,16 @@ export type UiIconName =
   | 'chevronRight'
   | 'chevronDown'
   | 'info'
+  | 'book'
   | 'settings'
   | 'library'
   | 'list'
+  | 'grid'
+  | 'sortArrows'
+  | 'bars'
+  | 'minus'
+  | 'plus'
+  | 'video'
   | 'repeat'
   | 'repeatOne'
   | 'shuffle'
@@ -203,6 +210,72 @@ export struct UiIcon {
         c.beginPath();
         c.moveTo(12, 11.4);
         c.lineTo(12, 16.6);
+        c.stroke();
+        break;
+      case 'book':
+        c.beginPath();
+        c.moveTo(6.5, 4.2);
+        c.lineTo(18.5, 4.2);
+        c.lineTo(18.5, 19.2);
+        c.lineTo(6.8, 19.2);
+        c.quadraticCurveTo(5, 19.2, 5, 17.5);
+        c.lineTo(5, 6);
+        c.quadraticCurveTo(5, 4.2, 6.5, 4.2);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(5.2, 16.4);
+        c.lineTo(18.5, 16.4);
+        c.moveTo(8.5, 4.2);
+        c.lineTo(8.5, 16.4);
+        c.stroke();
+        break;
+      case 'grid':
+        c.strokeRect(4.5, 4.5, 6.2, 6.2);
+        c.strokeRect(13.3, 4.5, 6.2, 6.2);
+        c.strokeRect(4.5, 13.3, 6.2, 6.2);
+        c.strokeRect(13.3, 13.3, 6.2, 6.2);
+        break;
+      case 'sortArrows':
+        c.beginPath();
+        c.moveTo(8, 18.5);
+        c.lineTo(8, 5.5);
+        c.moveTo(4.8, 8.8);
+        c.lineTo(8, 5.5);
+        c.lineTo(11.2, 8.8);
+        c.moveTo(16, 5.5);
+        c.lineTo(16, 18.5);
+        c.moveTo(12.8, 15.2);
+        c.lineTo(16, 18.5);
+        c.lineTo(19.2, 15.2);
+        c.stroke();
+        break;
+      case 'bars':
+        c.fillRect(4.5, 12.5, 3.6, 7);
+        c.fillRect(10.2, 8.5, 3.6, 11);
+        c.fillRect(15.9, 4.5, 3.6, 15);
+        break;
+      case 'minus':
+        c.beginPath();
+        c.moveTo(5.5, 12);
+        c.lineTo(18.5, 12);
+        c.stroke();
+        break;
+      case 'plus':
+        c.beginPath();
+        c.moveTo(5.5, 12);
+        c.lineTo(18.5, 12);
+        c.moveTo(12, 5.5);
+        c.lineTo(12, 18.5);
+        c.stroke();
+        break;
+      case 'video':
+        c.strokeRect(3.2, 7.2, 12.4, 9.6);
+        c.beginPath();
+        c.moveTo(15.6, 10.2);
+        c.lineTo(20.8, 7.4);
+        c.lineTo(20.8, 16.6);
+        c.lineTo(15.6, 13.8);
+        c.closePath();
         c.stroke();
         break;
       case 'settings':

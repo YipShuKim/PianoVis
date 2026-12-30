@@ -248,19 +248,66 @@ test('SheetEngravingEngine layout, chords, badges, all 5 form-factor metrics, pa
   assert.equal(SheetPages.enabled(120, 1.25), true); // 150 BPM
   assert.equal(SheetPages.enabled(160, 1.0), true);
 
-  // Metrics across all 5 form factors (incl. ultra-tight compact landscape 852x112)
+  // Metrics across all 5 form factors (incl. ultra-tight compact landscape 852x112..160)
   for (const [w, h] of [
     [360, 220], // compactPortrait sheet pane
+    [394, 260], // typical phone portrait sheet pane (Fur Elise)
     [480, 230], // widePhonePortrait sheet pane
     [852, 112], // compactLandscape minimum sheet pane
+    [852, 128], // compactLandscape chord-lane threshold
+    [852, 140], // compactLandscape mid height
+    [852, 160], // compactLandscape upper tight height
     [740, 320], // squareExpanded
     [1280, 396], // tabletRegular
   ]) {
     const metrics = computeStaffMetrics(w, h, layout, false);
+    const barHalfH = metrics.fontSizeBarNum * 0.55;
+    const chordHalfH = metrics.fontSizeChord * 0.55;
+    const badgeRadius = metrics.fontSizeBadge * 0.72;
     assert.ok(metrics.trebleTop > 0, `${w}x${h} trebleTop > 0`);
     assert.ok(metrics.bassBottom < h, `${w}x${h} bassBottom < h`);
     assert.ok(metrics.lineSpacing >= 3.2, `${w}x${h} lineSpacing readable`);
     assert.ok(metrics.playheadX > metrics.headerWidth && metrics.playheadX < w, `${w}x${h} playhead in bounds`);
+
+    // Strictly separated vertical lanes above treble staff
+    assert.ok(
+      metrics.barNumY - barHalfH >= metrics.legendBottomY + 1.5,
+      `${w}x${h} barNumY below legend pill`
+    );
+    assert.ok(
+      metrics.playheadDotY + 2.8 <= metrics.barNumY - barHalfH - 2.0,
+      `${w}x${h} playhead bead above bar numbers`
+    );
+    assert.ok(
+      metrics.playheadDotY + 2.8 < metrics.fingeringTopY,
+      `${w}x${h} playhead bead strictly above fingering lane`
+    );
+    if (metrics.showChordLane) {
+      assert.ok(
+        metrics.barNumY + barHalfH + 1.5 <= metrics.chordY - chordHalfH,
+        `${w}x${h} measure numbers strictly above chord lane`
+      );
+      assert.ok(
+        metrics.chordY + chordHalfH + 1.5 <= metrics.fingeringTopY,
+        `${w}x${h} chord labels strictly above fingering/shift lane`
+      );
+    } else {
+      assert.ok(
+        metrics.barNumY + barHalfH + 1.5 <= metrics.fingeringTopY,
+        `${w}x${h} measure numbers strictly above fingering lane`
+      );
+    }
+    assert.ok(
+      metrics.fingeringTopY + badgeRadius * 2.0 <= metrics.trebleTop,
+      `${w}x${h} fingering lane fits above treble staff`
+    );
+    // Pedal lane unclipped even at ultra-tight 112vp
+    assert.equal(metrics.showPedalLane, true, `${w}x${h} pedal lane visible`);
+    assert.ok(metrics.pedY + 2.0 < h, `${w}x${h} pedal bracket inside bottom edge`);
+    assert.ok(
+      metrics.bassBottom + badgeRadius * 2.0 + 2.0 < metrics.pedY - metrics.fontSizePedal * 0.5,
+      `${w}x${h} bass shift circle clear above pedal lane`
+    );
   }
 
   // Round-trip beat <-> time & hitTestTime accuracy

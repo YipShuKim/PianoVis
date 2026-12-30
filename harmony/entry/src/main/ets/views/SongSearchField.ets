@@ -66,8 +66,10 @@ export struct SongSearchField {
 
   @State private draftText: string = '';
   private debounceTimerId: number = -1;
+  private isImeComposing: boolean = false;
   private readonly onDismissListener: () => void = () => {
     this.cancelPendingDebounce();
+    this.isImeComposing = false;
     // Preserve confirmed query text when scroll dismisses keyboard.
     this.draftText = this.confirmedQuery;
   };
@@ -143,15 +145,28 @@ export struct SongSearchField {
         .onBlur(() => {
           this.controller.setEditing(false);
           this.cancelPendingDebounce();
+          // Guard against committing raw unfinished IME composition text on blur.
+          if (this.isImeComposing) {
+            this.isImeComposing = false;
+            this.draftText = this.confirmedQuery;
+            return;
+          }
           if (this.draftText !== this.confirmedQuery) {
-            this.onQueryCommit(this.draftText);
+            this.draftText = this.confirmedQuery;
           }
         })
-        .onChange((value: string) => {
+        .onChange((value: string, previewText?: PreviewText) => {
+          const composing = previewText !== undefined && previewText.value.length > 0;
+          this.isImeComposing = composing;
           this.draftText = value;
+          if (composing) {
+            this.cancelPendingDebounce();
+            return;
+          }
           this.scheduleCommit(value);
         })
         .onSubmit((_enterKey: EnterKeyType) => {
+          this.isImeComposing = false;
           this.cancelPendingDebounce();
           this.onQueryCommit(this.draftText);
           this.controller.endEditing();

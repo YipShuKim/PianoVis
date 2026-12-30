@@ -180,51 +180,8 @@ export struct PianoRollCoverCanvas {
         c.fill();
       }
 
-      // Bottom caption strip with chord progression & excerpt time range
-      const capY = h - captionH;
-      c.fillStyle = '#9E040914';
-      c.fillRect(0, capY, w, captionH);
-      c.fillStyle = '#24C2D4F3';
-      c.fillRect(0, capY, w, 0.7);
-
-      const isFull = preview.startSec <= 0.1 && preview.endSec >= preview.totalSec - 0.5;
-      const timeTag = isFull
-        ? this.languageStore.text(this.language, 'ui.home.fullSongTag')
-        : `${formatDurationSec(preview.startSec)}–${formatDurationSec(preview.endSec)}`;
-      c.font = `500 ${h < 70 ? 8.5 : 9.5}vp sans-serif`;
-      c.textAlign = 'right';
-      c.textBaseline = 'middle';
-      c.fillStyle = '#E0EAF8';
-      const timeW = c.measureText(timeTag).width;
-      c.fillText(timeTag, w - 7, capY + captionH * 0.5);
-
-      if (preview.chords.length > 0) {
-        const maxChordW = Math.max(0, w - 14 - timeW - 8);
-        if (maxChordW > 18) {
-          c.font = `600 ${h < 70 ? 8.5 : 9.5}vp sans-serif`;
-          c.textAlign = 'left';
-          c.fillStyle = '#FFE6A7';
-          const chosen: string[] = [];
-          const limit = Math.min(4, preview.chords.length);
-          for (let i = 0; i < limit; i++) {
-            const label = preview.chords[i].label;
-            const candidate = chosen.length === 0 ? label : `${chosen.join(' · ')} · ${label}`;
-            if (chosen.length === 0 || c.measureText(candidate).width <= maxChordW) {
-              chosen.push(label);
-            } else {
-              break;
-            }
-          }
-          if (chosen.length > 0) {
-            c.save();
-            c.beginPath();
-            c.rect(7, capY, maxChordW, captionH);
-            c.clip();
-            c.fillText(chosen.join(' · '), 7, capY + captionH * 0.5);
-            c.restore();
-          }
-        }
-      }
+      // Bottom caption strip is rendered as a crisp ArkUI Text overlay inside SongCardView
+      // (zero Canvas ctx.font vp strings so text stays sharp on every DPI and form factor).
     } else {
       // Elegant minimalist baseline staff when preview notes haven't loaded
       const midY = (top + bottom) * 0.5;
@@ -267,9 +224,11 @@ export struct SongCardView {
   @Prop trackPrefix: string = 'libraryTrack';
   @Prop songId: string = '';
   @Prop song: UiSongItem | undefined = undefined;
+  @Prop showDeleteButton: boolean = false;
   languageStore: AppLanguageStore = new AppLanguageStore();
   onSelect: () => void = () => {};
   onToggleFavorite: () => void = () => {};
+  onDelete: () => void = () => {};
   onRequestPreview: (songId: string) => void = () => {};
 
   aboutToAppear(): void {
@@ -308,11 +267,41 @@ export struct SongCardView {
     );
   }
 
+  private captionChordText(): string {
+    const preview = this.song?.preview;
+    if (preview === undefined || preview.chords.length === 0) {
+      return '';
+    }
+    const labels: string[] = [];
+    const limit = Math.min(4, preview.chords.length);
+    for (let i = 0; i < limit; i++) {
+      if (preview.chords[i].label.length > 0) {
+        labels.push(preview.chords[i].label);
+      }
+    }
+    return labels.join(' · ');
+  }
+
+  private captionTimeText(): string {
+    const preview = this.song?.preview;
+    if (preview === undefined || preview.notes.length === 0) {
+      return '';
+    }
+    const isFull = preview.startSec <= 0.1 && preview.endSec >= preview.totalSec - 0.5;
+    return isFull
+      ? this.languageStore.text(this.language, 'ui.home.fullSongTag')
+      : `${formatDurationSec(preview.startSec)}–${formatDurationSec(preview.endSec)}`;
+  }
+
+  private hasPreviewNotes(): boolean {
+    return this.song?.preview !== undefined && this.song.preview.notes.length > 0;
+  }
+
   build() {
     if (this.song !== undefined) {
       Stack({ alignContent: Alignment.BottomEnd }) {
         Column() {
-          // Cover section with mini waterfall preview and overlay badges
+          // Cover section with mini waterfall preview, top badges, and crisp ArkUI caption bar
           Stack({ alignContent: Alignment.TopStart }) {
             PianoRollCoverCanvas({
               songId: this.song.id,
@@ -346,7 +335,7 @@ export struct SongCardView {
                     iconSize: 8,
                     iconColor: '#FCD34D'
                   })
-                  Text(this.compact ? `${this.song.playCount}` : this.playCountText())
+                  Text(`${this.song.playCount}`)
                     .fontSize(this.compact ? 9 : 9.5)
                     .fontWeight(FontWeight.Medium)
                     .fontColor('#FCD34D')
@@ -365,9 +354,60 @@ export struct SongCardView {
                 .padding({ left: this.compact ? 5.5 : 7, right: this.compact ? 5.5 : 7, top: 2.5, bottom: 2.5 })
                 .backgroundColor('#85000000')
                 .border({ width: 0.6, color: '#24FFFFFF', radius: 999 })
+                .margin({ right: this.showDeleteButton ? 28 : 0 })
             }
             .width('100%')
             .padding(this.compact ? 6 : 8)
+
+            // Crisp ArkUI chord + time-range caption bar (replaces tiny Canvas fillText)
+            if (this.hasPreviewNotes()) {
+              Column() {
+                Blank()
+                Row({ space: 6 }) {
+                  Text(this.captionChordText())
+                    .fontSize(this.coverHeight < 70 ? 8.5 : 9.5)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor('#FFE6A7')
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .layoutWeight(1)
+
+                  Text(this.captionTimeText())
+                    .fontSize(this.coverHeight < 70 ? 8.5 : 9.5)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor('#E0EAF8')
+                    .maxLines(1)
+                }
+                .width('100%')
+                .height(this.coverHeight < 70 ? 17 : 20)
+                .padding({ left: 7, right: 7 })
+                .alignItems(VerticalAlign.Center)
+                .backgroundColor('#A8040914')
+                .border({ width: { top: 0.7 }, color: '#24C2D4F3' })
+              }
+              .width('100%')
+              .height(this.coverHeight)
+              .hitTestBehavior(HitTestMode.None)
+            }
+
+            // Optional top-right delete overlay for imported MIDI cards
+            if (this.showDeleteButton) {
+              Row() {
+                Blank()
+                Button({ type: ButtonType.Normal }) {
+                  UiIcon({ iconName: 'trash', iconSize: 12, iconColor: '#FB7185' })
+                }
+                .width(24)
+                .height(24)
+                .padding(0)
+                .backgroundColor('#A60B0E14')
+                .border({ width: 0.7, color: '#66FB7185', radius: 12 })
+                .id(`home.deleteImported.${this.song.id}`)
+                .onClick(() => this.onDelete())
+              }
+              .width('100%')
+              .padding(this.compact ? 5 : 6)
+            }
           }
           .width('100%')
           .height(this.coverHeight)
@@ -408,20 +448,18 @@ export struct SongCardView {
                   .maxLines(1)
               }
 
-              if (!this.compact) {
-                Row({ space: 2.5 }) {
-                  UiIcon({
-                    iconName: 'metronome',
-                    iconSize: 10,
-                    iconColor: this.theme().textMuted,
-                    strokeWidth: 1.8
-                  })
-                  Text(`${Math.round(this.song.bpm)}`)
-                    .fontSize(11)
-                    .fontWeight(FontWeight.Medium)
-                    .fontColor(this.theme().textSecondary)
-                    .maxLines(1)
-                }
+              Row({ space: 2.5 }) {
+                UiIcon({
+                  iconName: 'metronome',
+                  iconSize: this.compact ? 9 : 10,
+                  iconColor: this.theme().textMuted,
+                  strokeWidth: 1.8
+                })
+                Text(`${Math.round(this.song.bpm)}`)
+                  .fontSize(this.compact ? 9.5 : 11)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.theme().textSecondary)
+                  .maxLines(1)
               }
 
               Blank()

@@ -738,8 +738,9 @@ export struct SheetMusicView {
   ): void {
     const clipX = metrics.headerWidth - 4;
     ctx.font = `600 ${metrics.fontSizeBarNum.toFixed(1)}vp monospace`;
-    ctx.textAlign = 'center';
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
+    let lastBarNumRightX = -9999;
 
     for (let i = firstIdx; i <= lastIdx; i++) {
       if (i < 0 || i >= layout.measures.length) {
@@ -759,8 +760,13 @@ export struct SheetMusicView {
         ctx.lineTo(barInfo.x, botY);
         ctx.stroke();
 
-        ctx.fillStyle = palette.barNumberHex;
-        ctx.fillText(`${measure.index}`, barInfo.x - 2, metrics.barNumY);
+        const barLabel = `${measure.index}`;
+        const labelX = barInfo.x + 3.0;
+        if (labelX >= clipX + 1.0 && labelX < metrics.width - 8 && labelX >= lastBarNumRightX + 4.0) {
+          ctx.fillStyle = palette.barNumberHex;
+          ctx.fillText(barLabel, labelX, metrics.barNumY);
+          lastBarNumRightX = labelX + ctx.measureText(barLabel).width;
+        }
 
         if (measure.showTimeSignature) {
           const tsX = barInfo.x + metrics.lineSpacing * 1.3;
@@ -848,7 +854,7 @@ export struct SheetMusicView {
     const rx = metrics.noteRx;
     const ry = metrics.noteRy;
     const unit = metrics.lineSpacing / 10.0;
-    const bottomLimit = showPedal ? metrics.pedY - 8 : metrics.height - 2;
+    const bottomLimit = showPedal ? metrics.pedY - metrics.fontSizePedal * 0.55 - 2.0 : metrics.height - 2.5;
     const crossLabel = this.overlayState.crossHandLabel ?? '跨手';
 
     for (let idx = firstIdx; idx <= lastIdx; idx++) {
@@ -1103,11 +1109,15 @@ export struct SheetMusicView {
       labelEndMap.set(note.hand, drawX + extent);
 
       const extraCrossOffset = hasCross && (badgeText.length > 0 || hasShift) ? 13 : 0;
+      const verticalExtent = hasCross ? Math.max(radius, extraCrossOffset + 6.25) : radius;
       const rawY = outerY + sign * (radius + (hasShift ? 5 : 3.5));
-      const drawY = Math.max(
-        radius + extraCrossOffset + 1,
-        Math.min(rawY, bottomLimit - radius - extraCrossOffset - 1)
-      );
+      const rhMinCenterY = metrics.fingeringTopY + verticalExtent;
+      const rhMaxCenterY = Math.max(rhMinCenterY, metrics.trebleTop - radius - 1.0);
+      const lhMaxCenterY = bottomLimit - verticalExtent - 1.0;
+      const lhMinCenterY = Math.min(lhMaxCenterY, metrics.bassBottom + radius + 1.0);
+      const drawY = note.hand === 'right'
+        ? Math.max(rhMinCenterY, Math.min(rawY, rhMaxCenterY))
+        : Math.min(lhMaxCenterY, Math.max(rawY, lhMinCenterY));
 
       if (badgeText.length > 0) {
         if (hasShift) {
@@ -1216,8 +1226,12 @@ export struct SheetMusicView {
     metrics: SheetStaffMetrics,
     palette: SheetContrastPalette
   ): void {
-    const haloTop = Math.max(2, metrics.trebleTop - metrics.lineSpacing * 2.0);
-    const haloBottom = Math.min(metrics.height - 2, metrics.bassBottom + metrics.lineSpacing * 2.2);
+    const dotY = metrics.playheadDotY;
+    const haloTop = Math.max(2, dotY - 4.0);
+    const haloBottom = Math.min(
+      metrics.showPedalLane ? metrics.pedY - metrics.fontSizePedal * 0.55 - 2.0 : metrics.height - 2,
+      metrics.bassBottom + metrics.lineSpacing * 2.2
+    );
     const haloGrad = ctx.createLinearGradient(playheadX - 18, 0, playheadX + 18, 0);
     haloGrad.addColorStop(0.0, palette.playheadHaloEdge);
     haloGrad.addColorStop(0.5, palette.playheadHaloMid);
@@ -1228,17 +1242,16 @@ export struct SheetMusicView {
     ctx.strokeStyle = palette.playheadLineColor;
     ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.moveTo(playheadX, haloTop + 4);
+    ctx.moveTo(playheadX, dotY);
     ctx.lineTo(playheadX, haloBottom - 2);
     ctx.stroke();
 
-    const dotY = haloTop + 4;
-    const dotGlow = ctx.createRadialGradient(playheadX, dotY, 0, playheadX, dotY, 6.5);
+    const dotGlow = ctx.createRadialGradient(playheadX, dotY, 0, playheadX, dotY, 6.0);
     dotGlow.addColorStop(0.0, palette.playheadDotGlow);
     dotGlow.addColorStop(1.0, palette.playheadHaloEdge);
     ctx.fillStyle = dotGlow;
     ctx.beginPath();
-    ctx.arc(playheadX, dotY, 6.5, 0, Math.PI * 2);
+    ctx.arc(playheadX, dotY, 6.0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = palette.playheadDotColor;
@@ -1436,7 +1449,7 @@ export struct SheetMusicView {
               .borderWidth(1.4)
               .borderColor(resolveSheetContrastPalette(this.isDark).shiftAccentHex)
             Text(this.overlayState.handShiftLabel ?? '移位')
-              .fontSize(9)
+              .fontSize(this.viewHeight > 0 && this.viewHeight < 170 ? 8 : 9)
               .fontWeight(FontWeight.Medium)
               .fontColor(resolveSheetContrastPalette(this.isDark).legendTextHex)
               .maxLines(1)
@@ -1444,7 +1457,7 @@ export struct SheetMusicView {
           .alignItems(VerticalAlign.Center)
 
           Text('/')
-            .fontSize(9)
+            .fontSize(this.viewHeight > 0 && this.viewHeight < 170 ? 8 : 9)
             .fontColor(resolveSheetContrastPalette(this.isDark).inkMutedHex)
 
           Row({ space: 3 }) {
@@ -1454,14 +1467,19 @@ export struct SheetMusicView {
               .borderRadius(3)
               .backgroundColor(resolveSheetContrastPalette(this.isDark).crossAccentHex)
             Text(this.overlayState.crossHandLabel ?? '跨手')
-              .fontSize(9)
+              .fontSize(this.viewHeight > 0 && this.viewHeight < 170 ? 8 : 9)
               .fontWeight(FontWeight.Medium)
               .fontColor(resolveSheetContrastPalette(this.isDark).legendTextHex)
               .maxLines(1)
           }
           .alignItems(VerticalAlign.Center)
         }
-        .padding({ left: 7, right: 7, top: 2.5, bottom: 2.5 })
+        .padding({
+          left: this.viewHeight > 0 && this.viewHeight < 170 ? 6 : 7,
+          right: this.viewHeight > 0 && this.viewHeight < 170 ? 6 : 7,
+          top: this.viewHeight > 0 && this.viewHeight < 170 ? 1.5 : 2.5,
+          bottom: this.viewHeight > 0 && this.viewHeight < 170 ? 1.5 : 2.5
+        })
         .backgroundColor(resolveSheetContrastPalette(this.isDark).legendBgColor)
         .borderRadius(8)
         .borderWidth(0.7)
@@ -1489,7 +1507,7 @@ export struct SheetMusicView {
         }
       }
       .width('100%')
-      .padding({ left: 8, right: 8, top: 5 })
+      .padding({ left: 8, right: 8, top: this.viewHeight > 0 && this.viewHeight < 170 ? 3 : 5 })
       .hitTestBehavior(HitTestMode.None)
     }
     .width('100%')

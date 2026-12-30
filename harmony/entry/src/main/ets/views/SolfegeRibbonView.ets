@@ -143,6 +143,7 @@ export struct SolfegeRibbonView {
   @Prop pickupBeats: number = 0;
   @Prop solfegeSystem: UiSolfegeSystem = 'fixed';
   @Prop compact: boolean = false;
+  @Prop maxRibbonWidth: number = 0;
   @Prop leadMelodyNotes: UiSolfegeNote[] = [];
   languageStore: AppLanguageStore = new AppLanguageStore();
   onChangeSolfegeSystem: (system: UiSolfegeSystem) => void = () => {};
@@ -344,7 +345,9 @@ export struct SolfegeRibbonView {
         }
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
-        .constraintSize({ maxWidth: this.compact ? 210 : 360 })
+        .constraintSize({
+          maxWidth: this.maxRibbonWidth > 0 ? Math.max(96, this.maxRibbonWidth - (this.compact ? 116 : 138)) : (this.compact ? 210 : 360)
+        })
         .height(this.controlHeight())
 
         // Hide ribbon button

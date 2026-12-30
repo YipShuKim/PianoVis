@@ -78,7 +78,7 @@ export struct PianoVisRoot {
         }
       }
     }
-    return `${this.state.language}|${this.state.isDarkMode ? 1 : 0}|${this.state.isCatalogLoaded ? 1 : 0}|${this.state.previewRevision ?? 0}|${this.state.homeSections.length}|${sectionTotal}|${firstId}|${previewSum}|${this.state.favoriteEntries.length}|${this.state.importedEntries.length}|${f.searchQuery}|${f.selectedCategory}|${f.selectedComposerKey}|${f.sortMode}|${f.groupMode}|${f.keyFilter}|${f.difficultyFilter}|${this.state.loadingSongId}|${this.state.currentSong?.id ?? ''}|${this.state.errorBanner}|${this.state.statusBanner}`;
+    return `${this.state.language}|${this.state.isDarkMode ? 1 : 0}|${this.state.isCatalogLoaded ? 1 : 0}|${this.state.previewRevision ?? 0}|${this.state.homeSections.length}|${sectionTotal}|${firstId}|${previewSum}|${this.state.favoriteEntries.length}|${this.state.importedEntries.length}|${f.searchQuery}|${f.selectedCategory}|${f.selectedComposerKey}|${f.sortMode}|${f.groupMode}|${f.keyFilter}|${f.difficultyFilter}|${f.exactGrade}|${this.state.loadingSongId}|${this.state.currentSong?.id ?? ''}|${this.state.errorBanner}|${this.state.statusBanner}`;
   }
 
   private computeFavoritesFeedKey(): string {
@@ -197,6 +197,12 @@ export struct PianoVisRoot {
               this.closeSheet();
               if (this.callbacks.onSelectSong !== undefined) {
                 this.callbacks.onSelectSong(song, 'visualizer', this.state.playlist.entries);
+              }
+            },
+            onSkipNext: () => {
+              this.closeSheet();
+              if (this.callbacks.onNextTrack !== undefined) {
+                this.callbacks.onNextTrack();
               }
             }
           })
@@ -536,6 +542,11 @@ export struct PianoVisRoot {
           onReturnToPlayer: () => {
             if (this.callbacks.onNavigate !== undefined) {
               this.callbacks.onNavigate('visualizer');
+            }
+          },
+          onNextTrack: () => {
+            if (this.callbacks.onNextTrack !== undefined) {
+              this.callbacks.onNextTrack();
             }
           },
           onRequestPreview: (songId: string) => {

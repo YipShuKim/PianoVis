@@ -109,7 +109,7 @@ struct WaveformScrubberCanvas {
       c.fillRect(bx - 1.5, 0, 1.5, h);
     }
 
-    // Playhead needle
+    // Playhead needle with gold-rimmed white center bead matching iOS
     const needleX = Math.max(0, Math.min(w - 2, playX - 1));
     const needleGrad = c.createLinearGradient(0, 0, 0, h);
     needleGrad.addColorStop(0.0, '#FEF08A');
@@ -117,6 +117,15 @@ struct WaveformScrubberCanvas {
     needleGrad.addColorStop(1.0, '#D97706');
     c.fillStyle = needleGrad;
     c.fillRect(needleX, 0, 2, h);
+
+    const beadX = Math.max(5.5, Math.min(w - 5.5, playX));
+    c.beginPath();
+    c.arc(beadX, h * 0.5, 5, 0, Math.PI * 2);
+    c.fillStyle = '#FFFBEB';
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = '#D97706';
+    c.stroke();
   }
 
   build() {
@@ -220,6 +229,7 @@ export struct ControlBarView {
   onChangeMetronome: (enabled: boolean) => void = () => {};
   onChangeVocalMode: () => void = () => {};
   onChangeCameraPreset: (preset: UiCameraPreset) => void = () => {};
+  onResetCamera: () => void = () => {};
 
   @State private isScrubbing: boolean = false;
   @State private scrubRatio: number = 0;
@@ -455,61 +465,59 @@ export struct ControlBarView {
   }
 
   @Builder
-  private favoriteAndLoopGroup() {
-    Row({ space: 4 }) {
-      // Heart favorite toggle
-      Button({ type: ButtonType.Normal }) {
-        UiIcon({
-          iconName: this.isFavorite ? 'heartFill' : 'heart',
-          iconSize: this.isCompactDensity() ? 12 : 13.5,
-          iconColor: this.isFavorite ? this.theme().rose : this.theme().textSecondary
-        })
-      }
-      .width(this.controlHeight())
-      .height(this.controlHeight())
-      .padding(0)
-      .backgroundColor(this.isFavorite ? '#29FB7185' : this.theme().surfaceHover)
-      .border({
-        width: 0.8,
-        color: this.isFavorite ? '#73FB7185' : this.theme().borderHairline,
-        radius: 7
+  private favoriteButton() {
+    Button({ type: ButtonType.Normal }) {
+      UiIcon({
+        iconName: this.isFavorite ? 'heartFill' : 'heart',
+        iconSize: this.isCompactDensity() ? 12 : 13.5,
+        iconColor: this.isFavorite ? this.theme().rose : this.theme().textSecondary
       })
-      .id('controlBar.favorite')
-      .accessibilityText(
-        this.languageStore.text(
-          this.language,
-          this.isFavorite ? 'ui.home.removeFavorite' : 'ui.home.addFavorite'
-        )
-      )
-      .onClick(() => this.onToggleFavorite())
-
-      // A-B Loop button
-      Button({ type: ButtonType.Normal }) {
-        Row({ space: 2.5 }) {
-          UiIcon({
-            iconName: 'repeat',
-            iconSize: 10.5,
-            iconColor: this.playback.practiceLoopState === 'off' ? this.theme().textSecondary : this.theme().goldBright
-          })
-          Text(this.playback.practiceLoopState === 'start' ? 'A…' : 'A–B')
-            .fontSize(9.5)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(this.playback.practiceLoopState === 'off' ? this.theme().textSecondary : this.theme().goldBright)
-            .maxLines(1)
-        }
-      }
-      .height(this.controlHeight())
-      .padding({ left: 6, right: 6 })
-      .backgroundColor(this.playback.practiceLoopState === 'off' ? this.theme().surfaceHover : this.theme().goldSoft)
-      .border({
-        width: 0.8,
-        color: this.playback.practiceLoopState === 'off' ? this.theme().borderHairline : this.theme().borderGold,
-        radius: 7
-      })
-      .id('controlBar.practiceLoop')
-      .onClick(() => this.onToggleLoop())
     }
-    .alignItems(VerticalAlign.Center)
+    .width(this.controlHeight())
+    .height(this.controlHeight())
+    .padding(0)
+    .backgroundColor(this.isFavorite ? '#29FB7185' : this.theme().surfaceHover)
+    .border({
+      width: 0.8,
+      color: this.isFavorite ? '#73FB7185' : this.theme().borderHairline,
+      radius: 7
+    })
+    .id('controlBar.favorite')
+    .accessibilityText(
+      this.languageStore.text(
+        this.language,
+        this.isFavorite ? 'ui.home.removeFavorite' : 'ui.home.addFavorite'
+      )
+    )
+    .onClick(() => this.onToggleFavorite())
+  }
+
+  @Builder
+  private practiceLoopPill() {
+    Button({ type: ButtonType.Normal }) {
+      Row({ space: 2.5 }) {
+        UiIcon({
+          iconName: 'repeat',
+          iconSize: 10.5,
+          iconColor: this.playback.practiceLoopState === 'off' ? this.theme().textSecondary : this.theme().goldBright
+        })
+        Text(this.playback.practiceLoopState === 'start' ? 'A…' : 'A–B')
+          .fontSize(9.5)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.playback.practiceLoopState === 'off' ? this.theme().textSecondary : this.theme().goldBright)
+          .maxLines(1)
+      }
+    }
+    .height(this.metrics.waveformHeight)
+    .padding({ left: 7, right: 7 })
+    .backgroundColor(this.playback.practiceLoopState === 'off' ? this.theme().surfaceHover : this.theme().goldSoft)
+    .border({
+      width: 0.8,
+      color: this.playback.practiceLoopState === 'off' ? this.theme().borderHairline : this.theme().borderGold,
+      radius: 999
+    })
+    .id('controlBar.practiceLoop')
+    .onClick(() => this.onToggleLoop())
   }
 
   @Builder
@@ -559,29 +567,26 @@ export struct ControlBarView {
 
   @Builder
   private tempoGroup() {
-    Row({ space: 4 }) {
+    Row({ space: this.isCompactDensity() ? 3.5 : 5 }) {
+      // Decrease tempo button [-]
       Button({ type: ButtonType.Normal }) {
-        Text(`${this.settings.tempoScale.toFixed(2)}×`)
-          .fontSize(9.5)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Math.abs(this.settings.tempoScale - 1.0) < 0.01 ? this.theme().textPrimary : this.theme().goldBright)
-          .maxLines(1)
+        UiIcon({ iconName: 'minus', iconSize: this.isCompactDensity() ? 9 : 10.5, iconColor: this.theme().textSecondary, strokeWidth: 2.4 })
       }
-      .height(this.controlHeight())
-      .padding({ left: 6, right: 6 })
-      .backgroundColor(Math.abs(this.settings.tempoScale - 1.0) < 0.01 ? this.theme().surfaceHover : this.theme().goldSoft)
-      .border({
-        width: 0.8,
-        color: Math.abs(this.settings.tempoScale - 1.0) < 0.01 ? this.theme().borderHairline : this.theme().borderGold,
-        radius: 7
+      .width(this.isCompactDensity() ? 19 : 22)
+      .height(this.isCompactDensity() ? 19 : 22)
+      .padding(0)
+      .backgroundColor(this.theme().surfaceHover)
+      .borderRadius(999)
+      .id('controlBar.tempoDown')
+      .onClick(() => {
+        const next = Math.max(0.25, Math.round((this.settings.tempoScale - 0.05) * 20) / 20);
+        this.onChangeTempoScale(next);
       })
-      .id('controlBar.tempoReset')
-      .onClick(() => this.onChangeTempoScale(1.0))
 
       Slider({
-        value: Math.max(0.25, Math.min(2.0, this.settings.tempoScale)),
+        value: Math.max(0.25, Math.min(1.5, this.settings.tempoScale)),
         min: 0.25,
-        max: 2.0,
+        max: 1.5,
         step: 0.05,
         style: SliderStyle.OutSet
       })
@@ -589,29 +594,69 @@ export struct ControlBarView {
         .height(20)
         .trackThickness(3)
         .blockSize({ width: 12, height: 12 })
-        .blockColor(this.theme().goldBright)
+        .blockColor('#FFFBEB')
+        .blockBorderColor('#D97706')
+        .blockBorderWidth(2)
         .selectedColor(this.theme().gold)
         .trackColor(this.theme().isDark ? '#33FFFFFF' : '#26000000')
         .id('controlBar.tempoSlider')
         .onChange((value: number) => {
           const snapped = Math.round(value * 20) / 20;
-          this.onChangeTempoScale(Math.max(0.25, Math.min(2.0, snapped)));
+          this.onChangeTempoScale(Math.max(0.25, Math.min(1.5, snapped)));
         })
 
-      if (!this.isCompactDensity()) {
-        Text(`${this.effectiveBpm()}`)
-          .fontSize(9.5)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.theme().textMuted)
-          .maxLines(1)
+      // Increase tempo button [+]
+      Button({ type: ButtonType.Normal }) {
+        UiIcon({ iconName: 'plus', iconSize: this.isCompactDensity() ? 9 : 10.5, iconColor: this.theme().textSecondary, strokeWidth: 2.4 })
       }
+      .width(this.isCompactDensity() ? 19 : 22)
+      .height(this.isCompactDensity() ? 19 : 22)
+      .padding(0)
+      .backgroundColor(this.theme().surfaceHover)
+      .borderRadius(999)
+      .id('controlBar.tempoUp')
+      .onClick(() => {
+        const next = Math.min(1.5, Math.round((this.settings.tempoScale + 0.05) * 20) / 20);
+        this.onChangeTempoScale(next);
+      })
+
+      // Stacked 1.00x / 60 BPM reset trigger
+      Button({ type: ButtonType.Normal }) {
+        Column({ space: 0 }) {
+          Text(`${this.settings.tempoScale.toFixed(2)}×`)
+            .fontSize(this.isCompactDensity() ? 9 : 10)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Math.abs(this.settings.tempoScale - 1.0) < 0.01 ? this.theme().textPrimary : this.theme().goldBright)
+            .maxLines(1)
+          Text(`${this.effectiveBpm()} BPM`)
+            .fontSize(this.isCompactDensity() ? 7.5 : 8.5)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.theme().textSecondary)
+            .maxLines(1)
+        }
+        .alignItems(HorizontalAlign.Center)
+      }
+      .height(this.controlHeight())
+      .padding({ left: 4, right: 4 })
+      .backgroundColor(Color.Transparent)
+      .constraintSize({ minWidth: this.isCompactDensity() ? 40 : 48 })
+      .id('controlBar.tempoReset')
+      .onClick(() => this.onChangeTempoScale(1.0))
     }
+    .height(this.controlHeight() + 4)
+    .padding({ left: this.isCompactDensity() ? 4 : 6, right: this.isCompactDensity() ? 4 : 6 })
+    .backgroundColor(Math.abs(this.settings.tempoScale - 1.0) < 0.01 ? (this.theme().isDark ? '#8C1E2330' : '#8CECE6D8') : this.theme().goldSoft)
+    .border({
+      width: 0.8,
+      color: Math.abs(this.settings.tempoScale - 1.0) < 0.01 ? this.theme().borderHairline : this.theme().borderGold,
+      radius: 8.5
+    })
     .alignItems(VerticalAlign.Center)
   }
 
   @Builder
   private volumeGroup() {
-    Row({ space: 3 }) {
+    Row({ space: this.isCompactDensity() ? 3 : 4 }) {
       Button({ type: ButtonType.Normal }) {
         UiIcon({
           iconName: this.settings.masterVolume <= 0.01 ? 'volumeMute' : 'volume',
@@ -619,11 +664,11 @@ export struct ControlBarView {
           iconColor: this.settings.masterVolume <= 0.01 ? this.theme().rose : this.theme().textSecondary
         })
       }
-      .width(this.controlHeight())
-      .height(this.controlHeight())
+      .width(this.isCompactDensity() ? 22 : 26)
+      .height(this.isCompactDensity() ? 22 : 26)
       .padding(0)
       .backgroundColor(this.theme().surfaceHover)
-      .border({ width: 0.8, color: this.theme().borderHairline, radius: 7 })
+      .borderRadius(7)
       .id('controlBar.muteBtn')
       .onClick(() => this.toggleMute())
 
@@ -634,11 +679,13 @@ export struct ControlBarView {
         step: 0.02,
         style: SliderStyle.OutSet
       })
-        .width(this.metrics.isWideSingleRowConsole ? 74 : (this.isCompactDensity() ? 52 : 88))
+        .width(this.metrics.isWideSingleRowConsole ? 74 : (this.isCompactDensity() ? 52 : 92))
         .height(20)
         .trackThickness(3)
         .blockSize({ width: 12, height: 12 })
-        .blockColor(this.theme().goldBright)
+        .blockColor('#FFFBEB')
+        .blockBorderColor('#D97706')
+        .blockBorderWidth(2)
         .selectedColor(this.theme().gold)
         .trackColor(this.theme().isDark ? '#33FFFFFF' : '#26000000')
         .id('controlBar.volumeSlider')
@@ -650,6 +697,10 @@ export struct ControlBarView {
           this.onChangeMasterVolume(clamped);
         })
     }
+    .height(this.controlHeight() + 4)
+    .padding({ left: this.isCompactDensity() ? 4 : 5, right: this.isCompactDensity() ? 4 : 5 })
+    .backgroundColor(this.theme().isDark ? '#731E2330' : '#73ECE6D8')
+    .border({ width: 0.8, color: this.theme().borderHairline, radius: 9 })
     .alignItems(VerticalAlign.Center)
   }
 
@@ -735,7 +786,7 @@ export struct ControlBarView {
           UiIcon({
             iconName: 'vocal',
             iconSize: 11.5,
-            iconColor: this.settings.vocalMode === 'off' ? this.theme().textSecondary : this.theme().emerald
+            iconColor: this.settings.vocalMode === 'off' ? this.theme().textSecondary : this.theme().goldBright
           })
           if (!this.isCompactDensity() || this.settings.vocalMode !== 'off') {
             Text(
@@ -745,17 +796,17 @@ export struct ControlBarView {
             )
               .fontSize(9.5)
               .fontWeight(FontWeight.Medium)
-              .fontColor(this.settings.vocalMode === 'off' ? this.theme().textSecondary : this.theme().emerald)
+              .fontColor(this.settings.vocalMode === 'off' ? this.theme().textSecondary : this.theme().goldBright)
               .maxLines(1)
           }
         }
       }
       .height(this.controlHeight())
       .padding({ left: 6, right: 6 })
-      .backgroundColor(this.settings.vocalMode === 'off' ? this.theme().surfaceHover : '#2634D399')
+      .backgroundColor(this.settings.vocalMode === 'off' ? this.theme().surfaceHover : this.theme().goldSoft)
       .border({
         width: 0.8,
-        color: this.settings.vocalMode === 'off' ? this.theme().borderHairline : this.theme().emerald,
+        color: this.settings.vocalMode === 'off' ? this.theme().borderHairline : this.theme().borderGold,
         radius: 7
       })
       .id('controlBar.vocal')
@@ -768,6 +819,22 @@ export struct ControlBarView {
   @Builder
   private cameraGroup() {
     Row({ space: 1.5 }) {
+      Button({ type: ButtonType.Normal }) {
+        UiIcon({
+          iconName: 'video',
+          iconSize: this.isCompactDensity() ? 10 : 11.5,
+          iconColor: this.theme().textMuted,
+          strokeWidth: 1.9
+        })
+      }
+      .width(this.isCompactDensity() ? 19 : 23)
+      .height(this.controlHeight() - 4)
+      .padding(0)
+      .backgroundColor(Color.Transparent)
+      .id('controlBar.camera.reset')
+      .accessibilityText(this.languageStore.text(this.language, 'ui.settingsDrawer.cameraResetBtn'))
+      .onClick(() => this.onResetCamera())
+
       ForEach(['classic', 'performer', 'cinematic'] as UiCameraPreset[], (preset: UiCameraPreset) => {
         Button({ type: ButtonType.Normal }) {
           Text(this.cameraLabel(preset))
@@ -792,9 +859,9 @@ export struct ControlBarView {
 
   @Builder
   private playbackRowContent() {
-    Row({ space: this.metrics.isWideSingleRowConsole ? 10 : (this.isCompactDensity() ? 4.5 : 9) }) {
+    Row({ space: this.metrics.isWideSingleRowConsole ? 10 : (this.isCompactDensity() ? 5 : 9) }) {
       this.transportGroup()
-      this.favoriteAndLoopGroup()
+      this.favoriteButton()
       this.playlistGroup()
       this.tempoGroup()
       this.volumeGroup()
@@ -901,6 +968,9 @@ export struct ControlBarView {
         .padding({ left: 6, right: 6 })
         .backgroundColor(this.theme().surfaceHover)
         .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
+
+      // A-B Loop pill at right end of waveform row matching iOS
+      this.practiceLoopPill()
     }
     .width('100%')
     .alignItems(VerticalAlign.Center)

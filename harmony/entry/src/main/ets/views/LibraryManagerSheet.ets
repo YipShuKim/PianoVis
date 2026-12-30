@@ -4,6 +4,7 @@ import {
   UiCategoryItem,
   UiLibraryImportMode,
   UiLibraryInfo,
+  UiPackRecord,
   UiSongItem,
   formatFileSize,
   makeSingleArgMap
@@ -56,6 +57,38 @@ export struct LibraryManagerSheet {
       }
     }
     return out;
+  }
+
+  private formatVersion(raw: string): string {
+    const trimmed = raw.trim();
+    if (trimmed.length === 0) {
+      return '';
+    }
+    return (trimmed.startsWith('v') || trimmed.startsWith('V')) ? trimmed : `v${trimmed}`;
+  }
+
+  private formatBuiltAtDate(raw: string): string {
+    const trimmed = raw.trim();
+    if (trimmed.length === 0) {
+      return '';
+    }
+    const isoMatch = /^(\d{4}-\d{2}-\d{2})/.exec(trimmed);
+    if (isoMatch !== null) {
+      return isoMatch[1];
+    }
+    const parsed = Date.parse(trimmed);
+    if (Number.isFinite(parsed)) {
+      const d = new Date(parsed);
+      const y = d.getFullYear();
+      const m = `${d.getMonth() + 1}`.padStart(2, '0');
+      const day = `${d.getDate()}`.padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+    return trimmed;
+  }
+
+  private installedPacks(): UiPackRecord[] {
+    return this.libraryInfo?.packs ?? [];
   }
 
   @Builder
@@ -197,7 +230,7 @@ export struct LibraryManagerSheet {
                   })
                 Blank()
                 if (this.libraryInfo !== undefined && this.libraryInfo.version.length > 0) {
-                  Text(this.libraryInfo.version)
+                  Text(this.formatVersion(this.libraryInfo.version))
                     .fontSize(11)
                     .fontColor(this.theme().textMuted)
                 }
@@ -218,7 +251,7 @@ export struct LibraryManagerSheet {
                   this.languageStore.text(
                     this.language,
                     'native.libraryBuiltAt',
-                    makeSingleArgMap('p0', this.libraryInfo.builtAt)
+                    makeSingleArgMap('p0', this.formatBuiltAtDate(this.libraryInfo.builtAt))
                   )
                 )
                   .fontSize(11)
@@ -257,6 +290,40 @@ export struct LibraryManagerSheet {
                     .borderRadius(999)
                   }, (cat: UiCategoryItem) => cat.id)
                 }
+              }
+
+              if (this.installedPacks().length > 0) {
+                Divider().color(this.theme().borderSubtle)
+                Text(
+                  this.languageStore.text(
+                    this.language,
+                    'native.installedPacks',
+                    makeSingleArgMap('p0', `${this.installedPacks().length}`)
+                  )
+                )
+                  .fontSize(11.5)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme().gold)
+
+                Column({ space: 5 }) {
+                  ForEach(this.installedPacks(), (pack: UiPackRecord) => {
+                    Row({ space: 8 }) {
+                      Text(pack.name.length > 0 ? pack.name : pack.packId)
+                        .fontSize(12)
+                        .fontWeight(FontWeight.Medium)
+                        .fontColor(this.theme().textPrimary)
+                        .maxLines(1)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                        .layoutWeight(1)
+                      Text(`${pack.songCount}`)
+                        .fontSize(11)
+                        .fontWeight(FontWeight.Bold)
+                        .fontColor(this.theme().goldBright)
+                    }
+                    .width('100%')
+                  }, (pack: UiPackRecord) => pack.packId)
+                }
+                .width('100%')
               }
             }
             .width('100%')
@@ -367,6 +434,34 @@ export struct LibraryManagerSheet {
                   .lineHeight(18)
                   .fontColor(this.theme().textSecondary)
                 Text(this.languageStore.text(this.language, 'native.midiFormatGuide'))
+                  .fontSize(11.5)
+                  .lineHeight(18)
+                  .fontColor(this.theme().textSecondary)
+
+                Divider().color(this.theme().borderSubtle)
+                Text(this.languageStore.text(this.language, 'native.threeImportWays'))
+                  .fontSize(11.5)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme().gold)
+                Text(this.languageStore.text(this.language, 'native.importWayOpen'))
+                  .fontSize(11.5)
+                  .lineHeight(18)
+                  .fontColor(this.theme().textSecondary)
+                Text(this.languageStore.text(this.language, 'native.importWayPicker'))
+                  .fontSize(11.5)
+                  .lineHeight(18)
+                  .fontColor(this.theme().textSecondary)
+
+                Divider().color(this.theme().borderSubtle)
+                Text(this.languageStore.text(this.language, 'native.importSafety'))
+                  .fontSize(11.5)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme().gold)
+                Text(this.languageStore.text(this.language, 'native.exportLibraryGuide'))
+                  .fontSize(11.5)
+                  .lineHeight(18)
+                  .fontColor(this.theme().textSecondary)
+                Text(this.languageStore.text(this.language, 'native.resetLibraryGuide'))
                   .fontSize(11.5)
                   .lineHeight(18)
                   .fontColor(this.theme().textSecondary)

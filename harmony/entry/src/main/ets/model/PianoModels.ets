@@ -399,7 +399,7 @@ export function isImportedSongId(id: string): boolean {
 function firstNonEmptyText(candidates: ReadonlyArray<string | undefined>): string {
   for (let i = 0; i < candidates.length; i++) {
     const raw = candidates[i];
-    if (raw !== undefined) {
+    if (typeof raw === 'string') {
       const trimmed = raw.trim();
       if (trimmed.length > 0) {
         return trimmed;
@@ -412,12 +412,15 @@ function firstNonEmptyText(candidates: ReadonlyArray<string | undefined>): strin
 function firstNonEmptyList(candidates: ReadonlyArray<ReadonlyArray<string> | undefined>): string[] {
   for (let i = 0; i < candidates.length; i++) {
     const list = candidates[i];
-    if (list !== undefined) {
+    if (list !== undefined && list !== null) {
       const filtered: string[] = [];
       for (let j = 0; j < list.length; j++) {
-        const trimmed = list[j].trim();
-        if (trimmed.length > 0) {
-          filtered.push(trimmed);
+        const item = list[j];
+        if (typeof item === 'string') {
+          const trimmed = item.trim();
+          if (trimmed.length > 0) {
+            filtered.push(trimmed);
+          }
         }
       }
       if (filtered.length > 0) {

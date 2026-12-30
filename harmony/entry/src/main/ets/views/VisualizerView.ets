@@ -43,10 +43,12 @@ struct MetaPillView {
 }
 
 @Component
-struct VelocityMeterView {
+struct WaterfallHudCardView {
   @Prop isDarkMode: boolean = true;
   @Prop language: AppLanguage = AppLanguage.SimplifiedChinese;
   @Prop velocity: number = 0;
+  @Prop showDynamics: boolean = true;
+  @Prop showShiftLegend: boolean = false;
   @Prop compact: boolean = false;
   languageStore: AppLanguageStore = new AppLanguageStore();
 
@@ -61,31 +63,109 @@ struct VelocityMeterView {
     return Math.max(0, Math.min(1, this.velocity / 127.0));
   }
 
-  build() {
-    Row({ space: 5 }) {
-      Text(this.languageStore.text(this.language, 'ui.visualizer.velocityLabel'))
-        .fontSize(this.compact ? 8.5 : 9.5)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.theme().textMuted)
-        .maxLines(1)
+  private barWidthVp(): number {
+    return this.compact ? 76 : 96;
+  }
 
-      Row({ space: 2 }) {
-        ForEach([0.16, 0.34, 0.52, 0.70, 0.86], (threshold: number) => {
+  build() {
+    Column({ space: this.compact ? 5 : 6 }) {
+      Row({ space: this.compact ? 8 : 11 }) {
+        // Left hand dot legend
+        Row({ space: 4 }) {
           Column()
-            .width(this.compact ? 4 : 5)
-            .height(this.compact ? 8 : 10)
-            .borderRadius(2)
-            .backgroundColor(
-              this.normalized() >= threshold
-                ? (threshold >= 0.8 ? this.theme().rose : (threshold >= 0.5 ? this.theme().goldBright : this.theme().emerald))
-                : (this.theme().isDark ? '#1FFFFFFF' : '#1A000000')
-            )
-        }, (t: number) => `${t}`)
+            .width(this.compact ? 6 : 7)
+            .height(this.compact ? 6 : 7)
+            .borderRadius(999)
+            .backgroundColor(this.theme().leftHand)
+            .shadow({ radius: 3, color: '#9938BDF8', offsetX: 0, offsetY: 0 })
+          Text(this.languageStore.text(this.language, 'ui.common.leftHand'))
+            .fontSize(this.compact ? 10 : 11)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.theme().textSecondary)
+            .maxLines(1)
+        }
+
+        // Right hand dot legend
+        Row({ space: 4 }) {
+          Column()
+            .width(this.compact ? 6 : 7)
+            .height(this.compact ? 6 : 7)
+            .borderRadius(999)
+            .backgroundColor(this.theme().rightHand)
+            .shadow({ radius: 3, color: '#99F59E0B', offsetX: 0, offsetY: 0 })
+          Text(this.languageStore.text(this.language, 'ui.common.rightHand'))
+            .fontSize(this.compact ? 10 : 11)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.theme().textSecondary)
+            .maxLines(1)
+        }
+
+        // Conditional hand-shift ring legend
+        if (this.showShiftLegend) {
+          Row({ space: 4 }) {
+            Column()
+              .width(9)
+              .height(9)
+              .borderRadius(999)
+              .border({
+                width: 1.5,
+                color: this.theme().isDark ? '#2DD4BF' : '#0F766E'
+              })
+            Text(this.languageStore.text(this.language, 'ui.common.handShift'))
+              .fontSize(this.compact ? 10 : 11)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.theme().textSecondary)
+              .maxLines(1)
+          }
+        }
+      }
+      .alignItems(VerticalAlign.Center)
+
+      if (this.showDynamics) {
+        Row({ space: 6 }) {
+          Text(this.languageStore.text(this.language, 'ui.visualizer.velocityLabel'))
+            .fontSize(this.compact ? 9.5 : 10.5)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.theme().textMuted)
+            .maxLines(1)
+
+          Stack({ alignContent: Alignment.Start }) {
+            Row()
+              .width(this.barWidthVp())
+              .height(5)
+              .borderRadius(999)
+              .backgroundColor(this.theme().isDark ? '#1AFFFFFF' : '#17000000')
+
+            Row()
+              .width(Math.max(0, this.barWidthVp() * this.normalized()))
+              .height(5)
+              .borderRadius(999)
+              .linearGradient({
+                direction: GradientDirection.Right,
+                colors: [
+                  [this.theme().leftHand, 0.0],
+                  [this.theme().goldBright, 0.5],
+                  [this.theme().rightHand, 1.0]
+                ]
+              })
+          }
+          .width(this.barWidthVp())
+          .height(5)
+        }
+        .alignItems(VerticalAlign.Center)
       }
     }
-    .padding({ left: 7, right: 7, top: 3.5, bottom: 3.5 })
-    .backgroundColor(this.theme().surfaceStrong)
-    .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
+    .alignItems(HorizontalAlign.Start)
+    .padding({
+      left: this.compact ? 9 : 11,
+      right: this.compact ? 9 : 11,
+      top: this.compact ? 6 : 8,
+      bottom: this.compact ? 6 : 8
+    })
+    .backgroundColor(this.theme().isDark ? '#D6090C12' : '#E6FAF7F0')
+    .border({ width: 0.8, color: this.theme().borderHairline, radius: 11 })
+    .shadow({ radius: 8, color: this.theme().isDark ? '#57000000' : '#14000000', offsetX: 0, offsetY: 3 })
+    .hitTestBehavior(HitTestMode.None)
     .id('visualizer.velocityMeter')
   }
 }
@@ -236,36 +316,46 @@ export struct VisualizerView {
     return Math.max(0, Math.min(48, crease.height));
   }
 
-  private upperStageHeight(): number | undefined {
+  private showSheetPane(): boolean {
+    return this.settings.mode === 'sheet' || (this.metrics.isHalfFoldedTabletop && this.metrics.tabletopSplitY !== undefined);
+  }
+
+  private sheetPaneHeightVp(): number {
+    if (!this.showSheetPane()) {
+      return 0;
+    }
+    const gap = this.metrics.isHalfFoldedTabletop ? this.tabletopGapHeight() : 0;
     const splitY = this.metrics.tabletopSplitY;
     if (this.metrics.isHalfFoldedTabletop && splitY !== undefined) {
-      const gap = this.tabletopGapHeight();
-      const maxUpper = this.stageHeightVp - gap - 96;
-      if (maxUpper >= 76) {
+      const maxSheet = this.stageHeightVp - gap - 96;
+      if (maxSheet >= 76) {
         const relative = splitY - this.hudHeightVp;
         if (relative >= 76) {
-          return Math.min(relative, maxUpper);
+          return Math.min(relative, maxSheet);
         }
       }
     }
-    if (this.settings.mode === 'sheet') {
-      const preferredSheet = this.metrics.sheetPaneHeight(this.stageHeightVp);
-      const minUpper = this.metrics.isCompactHeight ? 72 : 112;
-      const minSheet = this.metrics.isCompactHeight ? 112 : 160;
-      const clampedMinSheet = Math.min(minSheet, Math.max(72, this.stageHeightVp - minUpper));
-      const targetUpper = this.stageHeightVp - preferredSheet;
-      return Math.max(minUpper, Math.min(this.stageHeightVp - clampedMinSheet, targetUpper));
-    }
-    return undefined;
+    // Generous height for BOTH treble & bass staves while keeping piano visible on bottom
+    const preferredSheet = this.metrics.sheetPaneHeight(this.stageHeightVp);
+    const minPiano = this.metrics.isCompactHeight ? 96 : 112;
+    const maxSheet = Math.max(100, this.stageHeightVp - gap - minPiano);
+    const minSheet = Math.min(maxSheet, this.metrics.isCompactHeight ? 132 : 160);
+    return Math.max(minSheet, Math.min(maxSheet, preferredSheet));
   }
 
-  private computedSheetHeight(): number {
-    const upper = this.upperStageHeight();
-    if (upper !== undefined) {
-      const gap = this.metrics.isHalfFoldedTabletop ? this.tabletopGapHeight() : 0;
-      return Math.max(72, this.stageHeightVp - upper - gap);
+  private fpsBadgeColor(): string {
+    if (this.playback.fps >= 50) {
+      return this.theme().emerald;
     }
-    return this.metrics.sheetPaneHeight(this.stageHeightVp);
+    if (this.playback.fps >= 30) {
+      return this.theme().goldBright;
+    }
+    return this.theme().rose;
+  }
+
+  private sustainPillColor(): string {
+    const active = this.playback.pedalActive || this.playback.manualPedal;
+    return active ? this.theme().goldBright : this.theme().textMuted;
   }
 
   @Builder
@@ -347,7 +437,7 @@ export struct VisualizerView {
     .height(size)
     .padding(0)
     .backgroundColor(this.theme().surface)
-    .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
+    .border({ width: 0.8, color: this.theme().borderHairline, radius: 8 })
     .id('visualizer.themeToggleBtn')
     .accessibilityText(this.languageStore.text(this.language, 'native.toggleTheme'))
     .onClick(() => this.onToggleTheme())
@@ -391,7 +481,7 @@ export struct VisualizerView {
       .height(30)
       .padding({ left: 7, right: this.metrics.showBackButtonLabel ? 10 : 7 })
       .backgroundColor(this.theme().surface)
-      .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
+      .border({ width: 0.8, color: this.theme().borderHairline, radius: 8 })
       .id('visualizer.backBtn')
       .accessibilityText(this.languageStore.text(this.language, 'native.back'))
       .onClick(() => this.onBack())
@@ -414,13 +504,14 @@ export struct VisualizerView {
         }
       }
       .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
+      .constraintSize({ minWidth: 80, maxWidth: this.metrics.isHudSingleRow ? 220 : 999 })
+      .layoutWeight(this.metrics.isHudSingleRow ? 0 : 1)
       .onClick(() => this.onOpenSongInfo())
 
-      // Song Info button
+      // Song Info button (book icon matching iOS)
       Button({ type: ButtonType.Normal }) {
         Row({ space: 3 }) {
-          UiIcon({ iconName: 'info', iconSize: 14, iconColor: this.theme().goldBright })
+          UiIcon({ iconName: 'book', iconSize: 13.5, iconColor: this.theme().goldBright, strokeWidth: 1.8 })
           if (this.metrics.showInfoButtonLabel) {
             Text(this.languageStore.text(this.language, 'ui.visualizer.songInfo'))
               .fontSize(11)
@@ -431,30 +522,60 @@ export struct VisualizerView {
         }
       }
       .height(30)
-      .padding({ left: 7, right: this.metrics.showInfoButtonLabel ? 9 : 7 })
+      .padding({ left: 8, right: this.metrics.showInfoButtonLabel ? 9 : 8 })
       .backgroundColor(this.theme().surface)
-      .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
+      .border({ width: 0.8, color: this.theme().borderHairline, radius: 8 })
       .id('visualizer.songInfoBtn')
       .accessibilityText(this.languageStore.text(this.language, 'ui.visualizer.songInfo'))
       .onClick(() => this.onOpenSongInfo())
 
-      // Inline badges for single-row wide HUD
+      // Scrollable theory badges for single-row wide/landscape HUD with right fade mask
       if (this.metrics.isHudSingleRow && this.song !== undefined) {
-        MetaPillView({ isDarkMode: this.isDarkMode, text: this.song.keySignatureLabel, accent: this.theme().textSecondary })
-        MetaPillView({ isDarkMode: this.isDarkMode, text: this.song.timeSignatureLabel, accent: this.theme().textSecondary })
-        MetaPillView({ isDarkMode: this.isDarkMode, text: `${Math.round(this.song.bpm * this.settings.tempoScale)} BPM`, accent: this.theme().goldBright })
-        if (!this.metrics.isTightSingleRowHud) {
-          MetaPillView({ isDarkMode: this.isDarkMode, text: this.measureBadgeText(), accent: this.theme().goldBright })
+        Stack({ alignContent: Alignment.End }) {
+          Scroll() {
+            Row({ space: 5 }) {
+              MetaPillView({ isDarkMode: this.isDarkMode, text: this.song.keySignatureLabel, accent: this.theme().textSecondary })
+              MetaPillView({ isDarkMode: this.isDarkMode, text: this.song.timeSignatureLabel, accent: this.theme().textSecondary })
+              MetaPillView({ isDarkMode: this.isDarkMode, text: `${Math.round(this.song.bpm * this.settings.tempoScale)} BPM`, accent: this.theme().goldBright })
+              MetaPillView({ isDarkMode: this.isDarkMode, text: this.measureBadgeText(), accent: this.theme().goldBright })
+              if (this.playback.dynamicLabel.length > 0) {
+                MetaPillView({ isDarkMode: this.isDarkMode, text: this.playback.dynamicLabel, accent: this.theme().rightHandBright })
+              }
+              if (this.settings.showPedal) {
+                MetaPillView({
+                  isDarkMode: this.isDarkMode,
+                  text: this.languageStore.text(this.language, 'ui.visualizer.sustainShort'),
+                  accent: this.sustainPillColor()
+                })
+              }
+            }
+            .padding({ right: 16 })
+          }
+          .scrollable(ScrollDirection.Horizontal)
+          .scrollBar(BarState.Off)
+          .align(Alignment.Start)
+          .width('100%')
+
+          Row()
+            .width(16)
+            .height(22)
+            .linearGradient({
+              direction: GradientDirection.Right,
+              colors: [
+                [this.theme().isDark ? '#0010141E' : '#00FAF6EE', 0.0],
+                [this.theme().surfaceStrong, 1.0]
+              ]
+            })
+            .hitTestBehavior(HitTestMode.None)
         }
-        if (this.playback.dynamicLabel.length > 0 && !this.metrics.isTightSingleRowHud) {
-          MetaPillView({ isDarkMode: this.isDarkMode, text: this.playback.dynamicLabel, accent: this.theme().rightHandBright })
-        }
+        .layoutWeight(1)
+        .constraintSize({ minWidth: 64 })
       }
 
       this.modeToggle()
 
       if (this.playback.showFpsBadge && this.metrics.widthVp >= 520) {
-        MetaPillView({ isDarkMode: this.isDarkMode, text: `${Math.round(this.playback.fps)} FPS`, accent: this.theme().emerald, pillId: 'visualizer.fpsBadge' })
+        MetaPillView({ isDarkMode: this.isDarkMode, text: `${Math.round(this.playback.fps)} FPS`, accent: this.fpsBadgeColor(), pillId: 'visualizer.fpsBadge' })
       }
 
       if (this.metrics.isHudSingleRow) {
@@ -477,7 +598,7 @@ export struct VisualizerView {
       .height(30)
       .padding(0)
       .backgroundColor(this.theme().surface)
-      .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
+      .border({ width: 0.8, color: this.theme().borderHairline, radius: 8 })
       .id('visualizer.settingsBtn')
       .accessibilityText(this.languageStore.text(this.language, 'ui.visualizer.settings'))
       .onClick(() => this.onOpenSettings())
@@ -489,33 +610,50 @@ export struct VisualizerView {
   @Builder
   private topHudSecondaryRow() {
     Row({ space: 5 }) {
-      Scroll() {
-        Row({ space: 5 }) {
-          if (this.song !== undefined) {
-            MetaPillView({ isDarkMode: this.isDarkMode, text: this.song.keySignatureLabel, accent: this.theme().textSecondary })
-            MetaPillView({ isDarkMode: this.isDarkMode, text: this.song.timeSignatureLabel, accent: this.theme().textSecondary })
-            MetaPillView({ isDarkMode: this.isDarkMode, text: `${Math.round(this.song.bpm * this.settings.tempoScale)} BPM`, accent: this.theme().goldBright })
+      Stack({ alignContent: Alignment.End }) {
+        Scroll() {
+          Row({ space: 5 }) {
+            if (this.song !== undefined) {
+              MetaPillView({ isDarkMode: this.isDarkMode, text: this.song.keySignatureLabel, accent: this.theme().textSecondary })
+              MetaPillView({ isDarkMode: this.isDarkMode, text: this.song.timeSignatureLabel, accent: this.theme().textSecondary })
+              MetaPillView({ isDarkMode: this.isDarkMode, text: `${Math.round(this.song.bpm * this.settings.tempoScale)} BPM`, accent: this.theme().goldBright })
+            }
+            MetaPillView({ isDarkMode: this.isDarkMode, text: this.measureBadgeText(), accent: this.theme().goldBright })
+            if (this.playback.dynamicLabel.length > 0) {
+              MetaPillView({ isDarkMode: this.isDarkMode, text: this.playback.dynamicLabel, accent: this.theme().rightHandBright })
+            }
+            if (this.settings.showPedal) {
+              MetaPillView({
+                isDarkMode: this.isDarkMode,
+                text: this.languageStore.text(this.language, 'ui.visualizer.sustainShort'),
+                accent: this.sustainPillColor()
+              })
+            }
           }
-          MetaPillView({ isDarkMode: this.isDarkMode, text: this.measureBadgeText(), accent: this.theme().goldBright })
-          if (this.playback.dynamicLabel.length > 0) {
-            MetaPillView({ isDarkMode: this.isDarkMode, text: this.playback.dynamicLabel, accent: this.theme().rightHandBright })
-          }
-          if (this.playback.pedalActive || this.playback.manualPedal) {
-            MetaPillView({
-              isDarkMode: this.isDarkMode,
-              text: this.languageStore.text(this.language, 'ui.visualizer.sustainShort'),
-              accent: this.theme().goldBright
-            })
-          }
-          if (this.playback.showFpsBadge && this.metrics.widthVp < 520) {
-            MetaPillView({ isDarkMode: this.isDarkMode, text: `${Math.round(this.playback.fps)} FPS`, accent: this.theme().emerald, pillId: 'visualizer.fpsBadge' })
-          }
+          .padding({ right: 16 })
         }
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
+        .align(Alignment.Start)
+        .width('100%')
+
+        Row()
+          .width(16)
+          .height(22)
+          .linearGradient({
+            direction: GradientDirection.Right,
+            colors: [
+              [this.theme().isDark ? '#0010141E' : '#00FAF6EE', 0.0],
+              [this.theme().surfaceStrong, 1.0]
+            ]
+          })
+          .hitTestBehavior(HitTestMode.None)
       }
-      .scrollable(ScrollDirection.Horizontal)
-      .scrollBar(BarState.Off)
-      .align(Alignment.Start)
       .layoutWeight(1)
+
+      if (this.playback.showFpsBadge && this.metrics.widthVp < 520) {
+        MetaPillView({ isDarkMode: this.isDarkMode, text: `${Math.round(this.playback.fps)} FPS`, accent: this.fpsBadgeColor(), pillId: 'visualizer.fpsBadge' })
+      }
 
       LanguageMenu({
         isDarkMode: this.isDarkMode,
@@ -534,32 +672,18 @@ export struct VisualizerView {
 
   @Builder
   private stageOverlays() {
-    Column({ space: 6 }) {
-      // Top floating row: Solfège ribbon + Velocity meter / Reset Camera pill
+    Column({ space: 7 }) {
+      // STRICT mode gate matching iOS VisualizerView.swift:1203-1260:
+      // Sheet Mode hides BOTH SolfegeRibbon (incl. restore pill) AND Waterfall Legend/Velocity card.
       if (this.metrics.stageOverlayUsesSeparateRows) {
-        if (this.settings.showLyricsBar && this.playback.leadMelodyNotes.length > 0 && this.song !== undefined) {
-          SolfegeRibbonView({
-            isDarkMode: this.isDarkMode,
-            language: this.language,
-            songId: this.song.id,
-            currentBeat: this.playback.currentBeat,
-            beatsPerMeasure: this.playback.beatsPerMeasure,
-            pickupBeats: this.song.pickupBeats,
-            solfegeSystem: this.settings.solfegeSystem,
-            compact: true,
-            leadMelodyNotes: this.playback.leadMelodyNotes,
-            languageStore: this.languageStore,
-            onChangeSolfegeSystem: (s: UiSolfegeSystem) => this.onChangeSolfegeSystem(s),
-            onHideBar: () => this.onChangeShowLyricsBar(false)
-          })
-        }
-
-        Row({ space: 6 }) {
-          if (this.settings.showDynamics) {
-            VelocityMeterView({
+        Row({ space: 8 }) {
+          if (this.settings.mode === 'waterfall') {
+            WaterfallHudCardView({
               isDarkMode: this.isDarkMode,
               language: this.language,
               velocity: this.playback.activeVelocity,
+              showDynamics: this.settings.showDynamics,
+              showShiftLegend: this.settings.noteBadgeMode === 'finger' && this.playback.hasHandShifts,
               compact: true,
               languageStore: this.languageStore
             })
@@ -567,7 +691,46 @@ export struct VisualizerView {
 
           Blank()
 
-          if (!this.settings.showLyricsBar && this.playback.leadMelodyNotes.length > 0) {
+          if (this.playback.cameraAdjusted) {
+            this.resetCameraPill(true)
+          }
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Top)
+
+        if (
+          this.settings.mode === 'waterfall' &&
+          this.settings.showLyricsBar &&
+          this.playback.leadMelodyNotes.length > 0 &&
+          this.song !== undefined
+        ) {
+          Row() {
+            Blank()
+            SolfegeRibbonView({
+              isDarkMode: this.isDarkMode,
+              language: this.language,
+              songId: this.song.id,
+              currentBeat: this.playback.currentBeat,
+              beatsPerMeasure: this.playback.beatsPerMeasure,
+              pickupBeats: this.song.pickupBeats,
+              solfegeSystem: this.settings.solfegeSystem,
+              compact: true,
+              maxRibbonWidth: Math.max(220, this.metrics.widthVp - 28),
+              leadMelodyNotes: this.playback.leadMelodyNotes,
+              languageStore: this.languageStore,
+              onChangeSolfegeSystem: (s: UiSolfegeSystem) => this.onChangeSolfegeSystem(s),
+              onHideBar: () => this.onChangeShowLyricsBar(false)
+            })
+            Blank()
+          }
+          .width('100%')
+        } else if (
+          this.settings.mode === 'waterfall' &&
+          !this.settings.showLyricsBar &&
+          this.playback.leadMelodyNotes.length > 0
+        ) {
+          Row() {
+            Blank()
             Button({ type: ButtonType.Normal }) {
               Text(this.languageStore.text(this.language, 'ui.lyricsBar.showBarBtn'))
                 .fontSize(9.5)
@@ -579,28 +742,42 @@ export struct VisualizerView {
             .backgroundColor(this.theme().surfaceStrong)
             .border({ width: 0.8, color: this.theme().borderGold, radius: 999 })
             .onClick(() => this.onChangeShowLyricsBar(true))
+            Blank()
           }
-
-          if (this.playback.cameraAdjusted) {
-            this.resetCameraPill(true)
-          }
+          .width('100%')
         }
-        .width('100%')
       } else {
-        Row({ space: 8 }) {
-          if (this.settings.showDynamics && !(this.metrics.isCompactHeight && this.settings.mode === 'sheet')) {
-            VelocityMeterView({
-              isDarkMode: this.isDarkMode,
-              language: this.language,
-              velocity: this.playback.activeVelocity,
-              compact: this.metrics.isCompactHeight,
-              languageStore: this.languageStore
-            })
+        Stack({ alignContent: Alignment.Top }) {
+          Row() {
+            Column({ space: 7 }) {
+              if (this.settings.mode === 'waterfall') {
+                WaterfallHudCardView({
+                  isDarkMode: this.isDarkMode,
+                  language: this.language,
+                  velocity: this.playback.activeVelocity,
+                  showDynamics: this.settings.showDynamics,
+                  showShiftLegend: this.settings.noteBadgeMode === 'finger' && this.playback.hasHandShifts,
+                  compact: this.metrics.isCompactHeight,
+                  languageStore: this.languageStore
+                })
+              }
+
+              if (this.playback.cameraAdjusted) {
+                this.resetCameraPill(this.metrics.isCompactHeight)
+              }
+            }
+            .alignItems(HorizontalAlign.Start)
+
+            Blank()
           }
+          .width('100%')
 
-          Blank()
-
-          if (this.settings.showLyricsBar && this.playback.leadMelodyNotes.length > 0 && this.song !== undefined) {
+          if (
+            this.settings.mode === 'waterfall' &&
+            this.settings.showLyricsBar &&
+            this.playback.leadMelodyNotes.length > 0 &&
+            this.song !== undefined
+          ) {
             SolfegeRibbonView({
               isDarkMode: this.isDarkMode,
               language: this.language,
@@ -609,13 +786,18 @@ export struct VisualizerView {
               beatsPerMeasure: this.playback.beatsPerMeasure,
               pickupBeats: this.song.pickupBeats,
               solfegeSystem: this.settings.solfegeSystem,
-              compact: this.metrics.isCompactHeight,
+              compact: this.metrics.isCompactHeight || this.metrics.widthVp < 840,
+              maxRibbonWidth: Math.max(220, this.metrics.widthVp - 280),
               leadMelodyNotes: this.playback.leadMelodyNotes,
               languageStore: this.languageStore,
               onChangeSolfegeSystem: (s: UiSolfegeSystem) => this.onChangeSolfegeSystem(s),
               onHideBar: () => this.onChangeShowLyricsBar(false)
             })
-          } else if (!this.settings.showLyricsBar && this.playback.leadMelodyNotes.length > 0) {
+          } else if (
+            this.settings.mode === 'waterfall' &&
+            !this.settings.showLyricsBar &&
+            this.playback.leadMelodyNotes.length > 0
+          ) {
             Button({ type: ButtonType.Normal }) {
               Text(this.languageStore.text(this.language, 'ui.lyricsBar.showBarBtn'))
                 .fontSize(10)
@@ -628,22 +810,15 @@ export struct VisualizerView {
             .border({ width: 0.8, color: this.theme().borderGold, radius: 999 })
             .onClick(() => this.onChangeShowLyricsBar(true))
           }
-
-          Blank()
-
-          if (this.playback.cameraAdjusted) {
-            this.resetCameraPill(false)
-          }
         }
         .width('100%')
-        .alignItems(VerticalAlign.Center)
       }
     }
     .width('100%')
     .padding({
       left: this.metrics.safeAreaInsets.left + this.metrics.hudLeadingPadding,
       right: this.metrics.safeAreaInsets.right + this.metrics.hudTrailingPadding,
-      top: this.metrics.isCompactHeight ? 2 : 8
+      top: this.metrics.isCompactHeight ? 6 : 10
     })
   }
 
@@ -670,18 +845,46 @@ export struct VisualizerView {
       })
       .id('visualizer.topHud')
 
-      // 2. Stage Workspace (supports full Waterfall, Sheet split-screen, and Foldable Tabletop hinge split)
+      // 2. Stage Workspace: Sheet Music ON TOP, 3D Piano ON BOTTOM in ALL modes (matching iOS)
       Column({ space: 0 }) {
-        // Upper pane: 3D stage (full screen in Waterfall, upper pane in Sheet split / tabletop)
-        Stack({ alignContent: Alignment.Top }) {
-          this.stage3dBuilder()
-          this.stageOverlays()
+        // Top pane: Sheet music (split-screen Sheet mode & half-folded tabletop)
+        if (this.showSheetPane()) {
+          Stack({ alignContent: Alignment.Top }) {
+            // Subtle warm gold top halo matching iOS .stage-sheet-pane
+            Column()
+              .width('100%')
+              .height('100%')
+              .radialGradient({
+                center: ['50%', '0%'],
+                radius: Math.max(180, this.sheetPaneHeightVp() * 1.1),
+                colors: [
+                  [this.theme().isDark ? '#1AD4AF5A' : '#14D4AF5A', 0.0],
+                  ['#00D4AF5A', 1.0]
+                ]
+              })
+
+            Column() {
+              this.sheetMusicBuilder()
+            }
+            .width('100%')
+            .height('100%')
+            .padding({
+              left: this.metrics.safeAreaInsets.left + (this.metrics.isCompactWidth ? 8 : 14),
+              right: this.metrics.safeAreaInsets.right + (this.metrics.isCompactWidth ? 8 : 14),
+              top: this.metrics.isCompactHeight ? 4 : 8,
+              bottom: this.metrics.isCompactHeight ? 4 : 6
+            })
+          }
+          .width('100%')
+          .height(this.sheetPaneHeightVp())
+          .backgroundColor(this.theme().isDark ? '#080B11' : '#DCE1EB')
+          .border({
+            width: { bottom: 1 },
+            color: '#47D4AF5A'
+          })
+          .clip(true)
+          .id('visualizer.sheetPane')
         }
-        .width('100%')
-        .layoutWeight(this.upperStageHeight() === undefined ? 1 : 0)
-        .height(this.upperStageHeight() === undefined ? undefined : this.upperStageHeight())
-        .clip(true)
-        .id('visualizer.stage3dPane')
 
         // Hinge/crease spacer when device is half-folded in tabletop posture
         if (this.metrics.isHalfFoldedTabletop && this.tabletopGapHeight() > 0) {
@@ -692,21 +895,15 @@ export struct VisualizerView {
             .id('visualizer.tabletopHingeGap')
         }
 
-        // Lower pane: Sheet music (snaps cleanly below tabletop hinge split when half-folded)
-        if (this.settings.mode === 'sheet' || (this.metrics.isHalfFoldedTabletop && this.upperStageHeight() !== undefined)) {
-          Column() {
-            this.sheetMusicBuilder()
-          }
-          .width('100%')
-          .height(this.computedSheetHeight())
-          .backgroundColor(this.theme().isDark ? '#11151E' : this.theme().paperBackground)
-          .border({
-            width: { top: 1 },
-            color: this.theme().isDark ? '#47D4AF5A' : '#57D4AF5A'
-          })
-          .clip(true)
-          .id('visualizer.sheetPane')
+        // Bottom pane: 3D Piano stage (full screen in Waterfall, lower pane in Sheet split / tabletop)
+        Stack({ alignContent: Alignment.Top }) {
+          this.stage3dBuilder()
+          this.stageOverlays()
         }
+        .width('100%')
+        .layoutWeight(1)
+        .clip(true)
+        .id('visualizer.stage3dPane')
       }
       .width('100%')
       .layoutWeight(1)
@@ -742,7 +939,8 @@ export struct VisualizerView {
         onChangeNoteBadgeMode: (mode: UiNoteBadgeMode) => this.onChangeNoteBadgeMode(mode),
         onChangeMetronome: (enabled: boolean) => this.onChangeMetronome(enabled),
         onChangeVocalMode: () => this.onChangeVocalMode(),
-        onChangeCameraPreset: (preset: UiCameraPreset) => this.onChangeCameraPreset(preset)
+        onChangeCameraPreset: (preset: UiCameraPreset) => this.onChangeCameraPreset(preset),
+        onResetCamera: () => this.onResetCamera()
       })
     }
     .width('100%')

@@ -333,20 +333,66 @@ export class CatalogOrdering {
     return out;
   }
 
-  private static compareStrings(a: string, b: string, language: AppLanguage): number {
-    try {
-      return a.localeCompare(b, language, { sensitivity: 'base', numeric: true });
-    } catch {
-      const la = a.toLowerCase();
-      const lb = b.toLowerCase();
-      if (la < lb) {
-        return -1;
-      }
-      if (la > lb) {
-        return 1;
-      }
+  private static compareStrings(a: string, b: string, _language: AppLanguage): number {
+    // Avoid per-call String.prototype.localeCompare inside Array.sort():
+    // on OpenHarmony ICU it parses the locale tag and rebuilds a collator on
+    // every comparison, stalling the main thread (>6s THREAD_BLOCK) on 1,000+ songs.
+    const la = a.toLowerCase();
+    const lb = b.toLowerCase();
+    if (la === lb) {
       return 0;
     }
+    const lenA = la.length;
+    const lenB = lb.length;
+    let i = 0;
+    let j = 0;
+    while (i < lenA && j < lenB) {
+      const ca = la.charCodeAt(i);
+      const cb = lb.charCodeAt(j);
+      const da = ca >= 48 && ca <= 57;
+      const db = cb >= 48 && cb <= 57;
+      if (da && db) {
+        let endA = i;
+        while (endA < lenA) {
+          const c = la.charCodeAt(endA);
+          if (c < 48 || c > 57) break;
+          endA++;
+        }
+        let endB = j;
+        while (endB < lenB) {
+          const c = lb.charCodeAt(endB);
+          if (c < 48 || c > 57) break;
+          endB++;
+        }
+        let nzA = i;
+        while (nzA < endA && la.charCodeAt(nzA) === 48) nzA++;
+        let nzB = j;
+        while (nzB < endB && lb.charCodeAt(nzB) === 48) nzB++;
+        const digitsA = endA - nzA;
+        const digitsB = endB - nzB;
+        if (digitsA !== digitsB) {
+          return digitsA - digitsB;
+        }
+        for (let k = 0; k < digitsA; k++) {
+          const diff = la.charCodeAt(nzA + k) - lb.charCodeAt(nzB + k);
+          if (diff !== 0) {
+            return diff;
+          }
+        }
+        if ((endA - i) !== (endB - j)) {
+          return (endA - i) - (endB - j);
+        }
+        i = endA;
+        j = endB;
+        continue;
+      }
+      if (ca !== cb) {
+        return ca < cb ? -1 : 1;
+      }
+      i++;
+      j++;
+    }
+    return lenA < lenB ? -1 : (lenA > lenB ? 1 : 0);
   }
 
   private static compareTitles(a: SongCatalogEntry, b: SongCatalogEntry, language: AppLanguage): number {

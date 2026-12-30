@@ -21,10 +21,11 @@ import {
   resolveGridColumnCount,
   resolveGridColumnSpacing
 } from './UiContracts';
-import { UiIcon } from './UiIcons';
+import { UiIcon, UiIconName } from './UiIcons';
 
 type HomeFeedItemKind =
   | 'categories'
+  | 'composerStrip'
   | 'filters'
   | 'errorBanner'
   | 'statusBanner'
@@ -43,7 +44,6 @@ interface HomeFeedItem {
   sectionTitle?: string;
   sectionCount?: number;
   entries?: UiSongItem[];
-  importedEntry?: UiSongItem;
 }
 
 @Component
@@ -52,6 +52,8 @@ struct HomeFilterChipView {
   @Prop label: string = '';
   @Prop active: boolean = false;
   @Prop compact: boolean = false;
+  @Prop leadingIcon: UiIconName = 'grid';
+  @Prop showLeadingIcon: boolean = false;
   @Prop controlId: string = '';
 
   private theme(): PianoTheme {
@@ -59,7 +61,15 @@ struct HomeFilterChipView {
   }
 
   build() {
-    Row({ space: 2 }) {
+    Row({ space: 3.5 }) {
+      if (this.showLeadingIcon) {
+        UiIcon({
+          iconName: this.leadingIcon,
+          iconSize: this.compact ? 10 : 11,
+          iconColor: this.active ? this.theme().goldBright : this.theme().textMuted,
+          strokeWidth: 1.9
+        })
+      }
       Text(this.label)
         .fontSize(this.compact ? 10.5 : 11.5)
         .fontWeight(this.active ? FontWeight.Bold : FontWeight.Medium)
@@ -138,7 +148,6 @@ export struct HomeView {
   onDismissBanner: (isError: boolean) => void = () => {};
   onRequestPreview: (songId: string) => void = () => {};
 
-  @State private showExpandedFilters: boolean = false;
   @State private showAllComposers: boolean = false;
   private searchController: SongSearchController = new SongSearchController();
   private feedSource: LazyListDataSource<HomeFeedItem> = new LazyListDataSource<HomeFeedItem>();
@@ -149,8 +158,21 @@ export struct HomeView {
 
   private syncFeed(): void {
     const rows: HomeFeedItem[] = [];
-    rows.push({ key: `cats-${this.language}-${this.isDarkMode}-${this.filter().selectedCategory}-${this.categories().length}`, kind: 'categories' });
-    rows.push({ key: `flts-${this.language}-${this.isDarkMode}-${this.showExpandedFilters}-${this.showAllComposers}-${this.filter().sortMode}-${this.filter().groupMode}-${this.filter().keyFilter}-${this.filter().difficultyFilter}-${this.filter().selectedComposerKey}`, kind: 'filters' });
+    const f = this.filter();
+    rows.push({
+      key: `cats-${this.language}-${this.isDarkMode}-${f.selectedCategory}-${this.categories().length}`,
+      kind: 'categories'
+    });
+    if (this.composerFacets().length > 0) {
+      rows.push({
+        key: `comps-${this.language}-${this.isDarkMode}-${f.selectedCategory}-${f.selectedComposerKey}-${this.showAllComposers}-${this.composerFacets().length}`,
+        kind: 'composerStrip'
+      });
+    }
+    rows.push({
+      key: `flts-${this.language}-${this.isDarkMode}-${f.groupMode}-${f.sortMode}-${f.keyFilter}-${f.difficultyFilter}-${f.exactGrade}-${f.selectedComposerKey}`,
+      kind: 'filters'
+    });
 
     if (this.errorBanner.length > 0) {
       rows.push({ key: `err-${this.errorBanner}`, kind: 'errorBanner' });
@@ -158,18 +180,31 @@ export struct HomeView {
     if (this.statusBanner.length > 0) {
       rows.push({ key: `ok-${this.statusBanner}`, kind: 'statusBanner' });
     }
-    if (this.filter().searchQuery.length === 0) {
-      rows.push({ key: `favs-${this.language}-${this.isDarkMode}-${this.favoriteEntries().length}-${this.selectedSongId}`, kind: 'favorites' });
+    if (f.searchQuery.length === 0) {
+      rows.push({
+        key: `favs-${this.language}-${this.isDarkMode}-${this.favoriteEntries().length}-${this.selectedSongId}`,
+        kind: 'favorites'
+      });
     }
+    const cols = this.columnCount();
     if (this.importedEntries().length > 0) {
-      rows.push({ key: `imp-hdr-${this.importedEntries().length}`, kind: 'importedHeader' });
-      for (let i = 0; i < this.importedEntries().length; i++) {
-        const entry = this.importedEntries()[i];
-        rows.push({ key: `imp-${entry.id}`, kind: 'importedRow', importedEntry: entry });
+      rows.push({ key: `imp-hdr-${this.importedEntries().length}-${this.language}`, kind: 'importedHeader' });
+      for (let i = 0; i < this.importedEntries().length; i += cols) {
+        const slice = this.importedEntries().slice(i, i + cols);
+        let sig = '';
+        for (let j = 0; j < slice.length; j++) {
+          const e = slice[j];
+          sig += `|${e.id}:${e.isFavorite ? 1 : 0}:${this.selectedSongId === e.id ? 1 : 0}`;
+        }
+        rows.push({
+          key: `imp-row-${i}-${cols}-${this.isDarkMode}-${this.language}${sig}`,
+          kind: 'importedRow',
+          entries: slice
+        });
       }
     }
-    if (this.filter().isCrossCategoryFallback) {
-      rows.push({ key: `cross-${this.filter().crossCategoryCount}-${this.language}`, kind: 'crossCategory' });
+    if (f.isCrossCategoryFallback) {
+      rows.push({ key: `cross-${f.crossCategoryCount}-${this.language}`, kind: 'crossCategory' });
     }
 
     if (!this.isCatalogLoaded) {
@@ -177,7 +212,6 @@ export struct HomeView {
     } else if (this.homeSections().length === 0) {
       rows.push({ key: `empty-${this.isDarkMode}-${this.language}`, kind: 'empty' });
     } else {
-      const cols = this.columnCount();
       for (let s = 0; s < this.homeSections().length; s++) {
         const section = this.homeSections()[s];
         if (section.title.length > 0) {
@@ -264,6 +298,29 @@ export struct HomeView {
     return this.languageStore.text(this.language, `ui.home.keyFilters.${keyFilter}`);
   }
 
+  private gradeFilterLabel(): string {
+    const f = this.filter();
+    if (f.exactGrade >= 1 && f.exactGrade <= 10) {
+      return this.languageStore.text(
+        this.language,
+        'ui.home.gradeLabel',
+        makeSingleArgMap('grade', `${f.exactGrade}`)
+      );
+    }
+    return this.languageStore.text(this.language, 'ui.home.allGrades');
+  }
+
+  private isGradeFilterActive(): boolean {
+    const f = this.filter();
+    return f.difficultyFilter !== 'all' || (f.exactGrade >= 1 && f.exactGrade <= 10);
+  }
+
+  private allArtistFilterLabel(): string {
+    return this.filter().selectedCategory === 'pop'
+      ? this.languageStore.text(this.language, 'ui.home.allArtists')
+      : this.languageStore.text(this.language, 'ui.home.allComposers');
+  }
+
   @Builder
   private sortMenu() {
     Menu() {
@@ -284,7 +341,7 @@ export struct HomeView {
   private groupMenu() {
     Menu() {
       ForEach(
-        ['category', 'artist', 'difficulty', 'key', 'none'] as UiGroupMode[],
+        ['none', 'category', 'difficulty', 'key', 'artist'] as UiGroupMode[],
         (mode: UiGroupMode) => {
           MenuItem({ content: this.groupModeLabel(mode), labelInfo: this.filter().groupMode === mode ? '✓' : '' })
             .selected(this.filter().groupMode === mode)
@@ -317,45 +374,58 @@ export struct HomeView {
     Menu() {
       MenuItem({
         content: this.languageStore.text(this.language, 'ui.home.allGrades'),
-        labelInfo: this.filter().difficultyFilter === 'all' ? '✓' : ''
-      }).onClick(() => this.onChangeDifficultyFilter('all', 0))
+        labelInfo: !this.isGradeFilterActive() ? '✓' : ''
+      })
+        .selected(!this.isGradeFilterActive())
+        .onClick(() => this.onChangeDifficultyFilter('all', 0))
+
+      ForEach([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], (grade: number) => {
+        MenuItem({
+          content: this.languageStore.text(
+            this.language,
+            'ui.home.gradeLabel',
+            makeSingleArgMap('grade', `${grade}`)
+          ),
+          labelInfo: this.filter().exactGrade === grade ? '✓' : ''
+        })
+          .selected(this.filter().exactGrade === grade)
+          .onClick(() => this.onChangeDifficultyFilter('exact', grade))
+      }, (grade: number) => `grade-${grade}`)
+    }
+    .backgroundColor(this.theme().backgroundElevated)
+  }
+
+  @Builder
+  private composerMenu() {
+    Menu() {
       MenuItem({
-        content: this.languageStore.text(this.language, 'ui.home.tierBeginner'),
-        labelInfo: this.filter().difficultyFilter === 'beginner' ? '✓' : ''
-      }).onClick(() => this.onChangeDifficultyFilter('beginner', 0))
-      MenuItem({
-        content: this.languageStore.text(this.language, 'ui.home.tierIntermediate'),
-        labelInfo: this.filter().difficultyFilter === 'intermediate' ? '✓' : ''
-      }).onClick(() => this.onChangeDifficultyFilter('intermediate', 0))
-      MenuItem({
-        content: this.languageStore.text(this.language, 'ui.home.tierAdvanced'),
-        labelInfo: this.filter().difficultyFilter === 'advanced' ? '✓' : ''
-      }).onClick(() => this.onChangeDifficultyFilter('advanced', 0))
-      MenuItem({
-        content: this.languageStore.text(this.language, 'ui.home.tierVirtuoso'),
-        labelInfo: this.filter().difficultyFilter === 'virtuoso' ? '✓' : ''
-      }).onClick(() => this.onChangeDifficultyFilter('virtuoso', 0))
+        content: this.allArtistFilterLabel(),
+        labelInfo: this.filter().selectedComposerKey.length === 0 ? '✓' : ''
+      })
+        .selected(this.filter().selectedComposerKey.length === 0)
+        .onClick(() => this.onSelectComposerKey(''))
+
+      ForEach(this.composerFacets(), (facet: UiComposerFacet) => {
+        MenuItem({
+          content: `${facet.displayName} (${facet.count})`,
+          labelInfo: this.filter().selectedComposerKey === facet.key ? '✓' : ''
+        })
+          .selected(this.filter().selectedComposerKey === facet.key)
+          .onClick(() => this.onSelectComposerKey(facet.key))
+      }, (facet: UiComposerFacet) => facet.key)
     }
     .backgroundColor(this.theme().backgroundElevated)
   }
 
   @Builder
   private brandMark(logoSize: number) {
-    Stack({ alignContent: Alignment.Center }) {
-      Row({ space: 2 }) {
-        Column().width(3).height(logoSize * 0.56).backgroundColor('#0A0C12').borderRadius(1.5)
-        Column().width(3).height(logoSize * 0.42).backgroundColor('#0A0C12').borderRadius(1.5)
-        Column().width(3).height(logoSize * 0.62).backgroundColor('#0A0C12').borderRadius(1.5)
-      }
-    }
-    .width(logoSize)
-    .height(logoSize)
-    .linearGradient({
-      direction: GradientDirection.Bottom,
-      colors: [[SELECTION_GRADIENT_START, 0.0], [SELECTION_GRADIENT_END, 1.0]]
-    })
-    .borderRadius(8)
-    .shadow({ radius: 6, color: '#42D4AF5A', offsetX: 0, offsetY: 1.5 })
+    Image($r('app.media.icon'))
+      .width(logoSize)
+      .height(logoSize)
+      .borderRadius(8)
+      .clip(true)
+      .objectFit(ImageFit.Cover)
+      .shadow({ radius: 6, color: '#42D4AF5A', offsetX: 0, offsetY: 1.5 })
   }
 
   @Builder
@@ -406,7 +476,7 @@ export struct HomeView {
         .height(30)
         .padding({ left: this.metrics.widthVp >= 360 ? 10 : 8, right: this.metrics.widthVp >= 360 ? 10 : 8 })
         .backgroundColor(this.theme().surface)
-        .border({ width: 0.8, color: this.theme().borderGold, radius: 999 })
+        .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
         .id('home.libraryManagerBtn')
         .accessibilityText(this.languageStore.text(this.language, 'native.openLibraryManager'))
         .onClick(() => {
@@ -465,16 +535,27 @@ export struct HomeView {
               Text(`${cat.count}`)
                 .fontSize(10.5)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(this.filter().selectedCategory === cat.id ? '#C70A0C12' : this.theme().gold)
+                .fontColor(
+                  this.filter().selectedCategory === cat.id
+                    ? '#C70A0C12'
+                    : (this.theme().isDark ? '#A694A3B8' : '#A6475569')
+                )
                 .maxLines(1)
             }
           }
           .height(30)
           .padding({ left: 10, right: 10 })
-          .backgroundColor(
+          .backgroundColor(Color.Transparent)
+          .linearGradient(
             this.filter().selectedCategory === cat.id
-              ? SELECTION_GRADIENT_START
-              : this.theme().surface
+              ? {
+                direction: GradientDirection.Right,
+                colors: [[SELECTION_GRADIENT_START, 0.0], [SELECTION_GRADIENT_END, 1.0]]
+              }
+              : {
+                direction: GradientDirection.Right,
+                colors: [[this.theme().surface, 0.0], [this.theme().surface, 1.0]]
+              }
           )
           .border({
             width: 0.8,
@@ -497,190 +578,199 @@ export struct HomeView {
   }
 
   @Builder
-  private filterChip(label: string, active: boolean, controlId: string) {
-    HomeFilterChipView({
-      isDarkMode: this.isDarkMode,
-      label: label,
-      active: active,
-      compact: this.metrics.widthVp < 460,
-      controlId: controlId
-    })
+  private composerStripSection() {
+    Row({ space: 6 }) {
+      Scroll() {
+        Row({ space: 6 }) {
+          Button({ type: ButtonType.Normal }) {
+            Text(this.allArtistFilterLabel())
+              .fontSize(11)
+              .fontWeight(this.filter().selectedComposerKey.length === 0 ? FontWeight.Bold : FontWeight.Medium)
+              .fontColor(this.filter().selectedComposerKey.length === 0 ? '#0A0C12' : this.theme().textSecondary)
+          }
+          .height(26)
+          .padding({ left: 9, right: 9 })
+          .backgroundColor(this.filter().selectedComposerKey.length === 0 ? SELECTION_GRADIENT_START : this.theme().surface)
+          .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
+          .onClick(() => this.onSelectComposerKey(''))
+
+          ForEach(
+            this.showAllComposers ? this.composerFacets() : this.composerFacets().slice(0, 14),
+            (facet: UiComposerFacet) => {
+              Button({ type: ButtonType.Normal }) {
+                Text(`${facet.displayName} (${facet.count})`)
+                  .fontSize(11)
+                  .fontWeight(this.filter().selectedComposerKey === facet.key ? FontWeight.Bold : FontWeight.Medium)
+                  .fontColor(this.filter().selectedComposerKey === facet.key ? '#0A0C12' : this.theme().textSecondary)
+                  .maxLines(1)
+              }
+              .height(26)
+              .padding({ left: 9, right: 9 })
+              .backgroundColor(this.filter().selectedComposerKey === facet.key ? SELECTION_GRADIENT_START : this.theme().surface)
+              .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
+              .onClick(() => this.onSelectComposerKey(facet.key))
+            },
+            (facet: UiComposerFacet) => facet.key
+          )
+
+          if (this.composerFacets().length > 14) {
+            Button({ type: ButtonType.Normal }) {
+              Text(
+                this.showAllComposers
+                  ? this.languageStore.text(this.language, 'ui.home.collapseArtists')
+                  : this.languageStore.text(
+                    this.language,
+                    'ui.home.expandAllArtists',
+                    makeSingleArgMap('count', `${this.composerFacets().length}`)
+                  )
+              )
+                .fontSize(11)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.theme().goldBright)
+            }
+            .height(26)
+            .padding({ left: 8, right: 8 })
+            .backgroundColor(this.theme().goldSoft)
+            .border({ width: 0.8, color: this.theme().borderGold, radius: 999 })
+            .onClick(() => {
+              this.showAllComposers = !this.showAllComposers;
+              this.syncFeed();
+            })
+          }
+        }
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .align(Alignment.Start)
+      .layoutWeight(1)
+
+      if (this.composerFacets().length > 3) {
+        Button({ type: ButtonType.Normal }) {
+          UiIcon({
+            iconName: 'filter',
+            iconSize: 12,
+            iconColor: this.filter().selectedComposerKey.length > 0 ? this.theme().goldBright : this.theme().textSecondary
+          })
+        }
+        .width(26)
+        .height(26)
+        .padding(0)
+        .backgroundColor(this.filter().selectedComposerKey.length > 0 ? this.theme().goldSoft : this.theme().surface)
+        .border({
+          width: 0.8,
+          color: this.filter().selectedComposerKey.length > 0 ? this.theme().borderGold : this.theme().borderHairline,
+          radius: 13
+        })
+        .bindMenu(this.composerMenu())
+        .id('home.composer.menu')
+      }
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Center)
   }
 
   @Builder
   private filterControlsSection() {
-    Column({ space: 6 }) {
+    Stack({ alignContent: Alignment.End }) {
       Scroll() {
-        Row({ space: this.metrics.widthVp < 460 ? 4.5 : 6 }) {
-          // Sort menu
-          Row() {
-            HomeFilterChipView({
-              isDarkMode: this.isDarkMode,
-              label: this.sortModeLabel(this.filter().sortMode),
-              active: this.filter().sortMode !== 'popular',
-              compact: this.metrics.widthVp < 460,
-              controlId: 'home.filter.sort'
-            })
-          }
-          .bindMenu(this.sortMenu())
-
-          // Group menu
+        Row({ space: this.metrics.widthVp < 460 ? 5 : 6 }) {
+          // 1. Group menu (leading grid icon)
           Row() {
             HomeFilterChipView({
               isDarkMode: this.isDarkMode,
               label: this.groupModeLabel(this.filter().groupMode),
               active: this.filter().groupMode !== 'none',
               compact: this.metrics.widthVp < 460,
+              leadingIcon: 'grid',
+              showLeadingIcon: true,
               controlId: 'home.filter.group'
             })
           }
           .bindMenu(this.groupMenu())
 
-          // Key menu
+          // 2. Sort menu (leading sortArrows icon)
+          Row() {
+            HomeFilterChipView({
+              isDarkMode: this.isDarkMode,
+              label: this.sortModeLabel(this.filter().sortMode),
+              active: this.filter().sortMode !== 'popular',
+              compact: this.metrics.widthVp < 460,
+              leadingIcon: 'sortArrows',
+              showLeadingIcon: true,
+              controlId: 'home.filter.sort'
+            })
+          }
+          .bindMenu(this.sortMenu())
+
+          // 3. Key menu (leading musicNote icon)
           Row() {
             HomeFilterChipView({
               isDarkMode: this.isDarkMode,
               label: this.keyFilterLabel(this.filter().keyFilter),
               active: this.filter().keyFilter !== 'all',
               compact: this.metrics.widthVp < 460,
+              leadingIcon: 'musicNote',
+              showLeadingIcon: true,
               controlId: 'home.filter.key'
             })
           }
           .bindMenu(this.keyMenu())
 
-          // Difficulty menu
+          // 4. Grade 1-10 menu (leading bars icon)
           Row() {
             HomeFilterChipView({
               isDarkMode: this.isDarkMode,
-              label: this.languageStore.text(this.language, 'ui.home.difficultyLabel'),
-              active: this.filter().difficultyFilter !== 'all',
+              label: this.gradeFilterLabel(),
+              active: this.isGradeFilterActive(),
               compact: this.metrics.widthVp < 460,
+              leadingIcon: 'bars',
+              showLeadingIcon: true,
               controlId: 'home.filter.difficulty'
             })
           }
           .bindMenu(this.difficultyMenu())
 
-          // Composer filter toggle
-          if (this.composerFacets().length > 0) {
-            Button({ type: ButtonType.Normal }) {
-              Row({ space: 3 }) {
-                UiIcon({
-                  iconName: 'filter',
-                  iconSize: 11,
-                  iconColor: this.showExpandedFilters || this.filter().selectedComposerKey.length > 0
-                    ? this.theme().goldBright
-                    : this.theme().textSecondary
-                })
-                Text(this.languageStore.text(this.language, 'ui.home.filterToggle'))
-                  .fontSize(11.5)
-                  .fontWeight(FontWeight.Medium)
-                  .fontColor(this.showExpandedFilters || this.filter().selectedComposerKey.length > 0
-                    ? this.theme().goldBright
-                    : this.theme().textSecondary)
-              }
-            }
-            .height(28)
-            .padding({ left: 9, right: 9 })
-            .backgroundColor(this.showExpandedFilters ? this.theme().goldSoft : this.theme().surface)
-            .border({
-              width: 0.8,
-              color: this.showExpandedFilters ? this.theme().borderGold : this.theme().borderHairline,
-              radius: 999
-            })
-            .id('home.filter.composerToggle')
-            .onClick(() => {
-              this.showExpandedFilters = !this.showExpandedFilters;
-              this.syncFeed();
-            })
-          }
-
+          // Circular 26x26 gold icon-only reset button matching iOS
           if (this.activeFilterBadgeCount() > 0 || this.filter().selectedComposerKey.length > 0) {
             Button({ type: ButtonType.Normal }) {
-              Text(this.languageStore.text(this.language, 'ui.home.clearFiltersShort'))
-                .fontSize(11.5)
-                .fontWeight(FontWeight.Medium)
-                .fontColor(this.theme().rose)
+              UiIcon({
+                iconName: 'restart',
+                iconSize: 11.5,
+                iconColor: this.theme().goldBright,
+                strokeWidth: 2.2
+              })
             }
-            .height(28)
-            .padding({ left: 9, right: 9 })
-            .backgroundColor(Color.Transparent)
+            .width(26)
+            .height(26)
+            .padding(0)
+            .backgroundColor(this.theme().goldSoft)
+            .border({ width: 0.8, color: this.theme().borderGold, radius: 13 })
             .id('home.filter.reset')
+            .accessibilityText(this.languageStore.text(this.language, 'ui.home.clearFiltersShort'))
             .onClick(() => {
               this.onResetFilters();
             })
           }
         }
-        .padding({ right: 4 })
+        .padding({ right: 18 })
       }
       .scrollable(ScrollDirection.Horizontal)
       .scrollBar(BarState.Off)
       .align(Alignment.Start)
       .width('100%')
 
-      if (this.showExpandedFilters && this.composerFacets().length > 0) {
-        Scroll() {
-          Row({ space: 6 }) {
-            Button({ type: ButtonType.Normal }) {
-              Text(this.languageStore.text(this.language, 'ui.home.all'))
-                .fontSize(11)
-                .fontWeight(this.filter().selectedComposerKey.length === 0 ? FontWeight.Bold : FontWeight.Medium)
-                .fontColor(this.filter().selectedComposerKey.length === 0 ? '#0A0C12' : this.theme().textSecondary)
-            }
-            .height(26)
-            .padding({ left: 9, right: 9 })
-            .backgroundColor(this.filter().selectedComposerKey.length === 0 ? SELECTION_GRADIENT_START : this.theme().surface)
-            .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
-            .onClick(() => this.onSelectComposerKey(''))
-
-            ForEach(
-              this.showAllComposers ? this.composerFacets() : this.composerFacets().slice(0, 14),
-              (facet: UiComposerFacet) => {
-                Button({ type: ButtonType.Normal }) {
-                  Text(`${facet.displayName} (${facet.count})`)
-                    .fontSize(11)
-                    .fontWeight(this.filter().selectedComposerKey === facet.key ? FontWeight.Bold : FontWeight.Medium)
-                    .fontColor(this.filter().selectedComposerKey === facet.key ? '#0A0C12' : this.theme().textSecondary)
-                    .maxLines(1)
-                }
-                .height(26)
-                .padding({ left: 9, right: 9 })
-                .backgroundColor(this.filter().selectedComposerKey === facet.key ? SELECTION_GRADIENT_START : this.theme().surface)
-                .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
-                .onClick(() => this.onSelectComposerKey(facet.key))
-              },
-              (facet: UiComposerFacet) => facet.key
-            )
-
-            if (this.composerFacets().length > 14) {
-              Button({ type: ButtonType.Normal }) {
-                Text(
-                  this.showAllComposers
-                    ? this.languageStore.text(this.language, 'ui.home.collapseArtists')
-                    : this.languageStore.text(
-                      this.language,
-                      'ui.home.expandAllArtists',
-                      makeSingleArgMap('count', `${this.composerFacets().length}`)
-                    )
-                )
-                  .fontSize(11)
-                  .fontWeight(FontWeight.Medium)
-                  .fontColor(this.theme().goldBright)
-              }
-              .height(26)
-              .padding({ left: 8, right: 8 })
-              .backgroundColor(this.theme().goldSoft)
-              .border({ width: 0.8, color: this.theme().borderGold, radius: 999 })
-              .onClick(() => {
-                this.showAllComposers = !this.showAllComposers;
-                this.syncFeed();
-              })
-            }
-          }
-        }
-        .scrollable(ScrollDirection.Horizontal)
-        .scrollBar(BarState.Off)
-        .width('100%')
-      }
+      // Right-edge fade mask matching iOS
+      Row()
+        .width(16)
+        .height(28)
+        .linearGradient({
+          direction: GradientDirection.Right,
+          colors: [
+            [this.theme().isDark ? '#000A0C12' : '#00F4F1EA', 0.0],
+            [this.theme().pageGradientTop, 1.0]
+          ]
+        })
+        .hitTestBehavior(HitTestMode.None)
     }
     .width('100%')
   }
@@ -720,60 +810,57 @@ export struct HomeView {
   @Builder
   private favoritesCarouselSection() {
     Column({ space: 8 }) {
-      Row({ space: 6 }) {
+      // Glass card header with rose count badge (including 0) and always-tappable "View all >" matching iOS
+      Row({ space: 7 }) {
         UiIcon({ iconName: 'heartFill', iconSize: 13, iconColor: this.theme().rose })
         Text(this.languageStore.text(this.language, 'ui.home.favorites'))
-          .fontSize(16)
+          .fontSize(15)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.theme().textPrimary)
         Text(`${this.favoriteEntries().length}`)
           .fontSize(11)
           .fontWeight(FontWeight.Bold)
-          .fontColor(this.theme().gold)
-          .padding({ left: 6, right: 6, top: 1.5, bottom: 1.5 })
-          .backgroundColor(this.theme().goldSoft)
-          .borderRadius(999)
+          .fontColor(this.theme().rose)
+          .padding({ left: 6.5, right: 6.5, top: 1.5, bottom: 1.5 })
+          .backgroundColor('#29FB7185')
+          .border({ width: 0.7, color: '#59FB7185', radius: 999 })
         Blank()
-        if (this.favoriteEntries().length > 0) {
-          Button({ type: ButtonType.Normal }) {
-            Row({ space: 2 }) {
-              Text(this.languageStore.text(this.language, 'ui.home.viewAll'))
-                .fontSize(12)
-                .fontWeight(FontWeight.Medium)
-                .fontColor(this.theme().goldBright)
-              UiIcon({ iconName: 'chevronRight', iconSize: 12, iconColor: this.theme().goldBright })
-            }
-          }
-          .height(26)
-          .padding({ left: 8, right: 4 })
-          .backgroundColor(Color.Transparent)
-          .id('home.favorites.viewAll')
-          .onClick(() => {
-            this.searchController.endEditing();
-            this.onOpenAllFavorites();
-          })
+        Row({ space: 2 }) {
+          Text(this.languageStore.text(this.language, 'ui.home.viewAll'))
+            .fontSize(12)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.theme().goldBright)
+          UiIcon({ iconName: 'chevronRight', iconSize: 12, iconColor: this.theme().goldBright })
         }
       }
       .width('100%')
+      .padding({ left: 12, right: 10, top: 9, bottom: 9 })
+      .backgroundColor(this.theme().surface)
+      .border({ width: 0.8, color: this.theme().borderHairline, radius: 12 })
+      .id('home.favorites.viewAll')
+      .onClick(() => {
+        this.searchController.endEditing();
+        this.onOpenAllFavorites();
+      })
 
       if (this.favoriteEntries().length === 0) {
         Text(this.languageStore.text(this.language, 'ui.home.favoritesEmpty'))
           .fontSize(12)
           .fontColor(this.theme().textMuted)
-          .padding({ left: 12, right: 12, top: 12, bottom: 12 })
+          .padding({ left: 12, right: 12, top: 10, bottom: 10 })
           .width('100%')
           .backgroundColor(this.theme().surface)
           .border({ width: 0.8, color: this.theme().borderHairline, radius: 12 })
       } else {
         Scroll() {
           Row({ space: 10 }) {
-            ForEach(this.favoriteEntries().slice(0, 12), (entry: UiSongItem) => {
+            ForEach(this.favoriteEntries(), (entry: UiSongItem) => {
               Column() {
                 SongCardView({
                   isDarkMode: this.isDarkMode,
                   language: this.language,
                   compact: true,
-                  coverHeight: 74,
+                  coverHeight: 60,
                   isLoading: this.loadingSongId === entry.id,
                   isSelected: this.selectedSongId === entry.id,
                   trackPrefix: 'homeFavorite',
@@ -788,7 +875,7 @@ export struct HomeView {
                   onRequestPreview: (songId: string) => this.onRequestPreview(songId)
                 })
               }
-              .width(this.metrics.isWide ? 228 : 196)
+              .width(184)
             }, (entry: UiSongItem) => `fav-${entry.id}-${entry.isFavorite}-${entry.playCount}-${entry.preview !== undefined ? entry.preview.notes.length : 0}`)
           }
           .padding({ bottom: 2 })
@@ -804,62 +891,46 @@ export struct HomeView {
   }
 
   @Builder
-  private importedMidiSection() {
-    Column({ space: 8 }) {
-      Row({ space: 6 }) {
-        UiIcon({ iconName: 'midi', iconSize: 13, iconColor: this.theme().leftHand })
-        Text(this.languageStore.text(this.language, 'ui.home.importedSectionTitle'))
-          .fontSize(16)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.theme().textPrimary)
-        Text(`${this.importedEntries().length}`)
-          .fontSize(11)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.theme().leftHand)
-          .padding({ left: 6, right: 6, top: 1.5, bottom: 1.5 })
-          .backgroundColor(this.theme().leftHandSoft)
-          .borderRadius(999)
-      }
-      .width('100%')
-
-      ForEach(this.importedEntries(), (entry: UiSongItem) => {
-        Row({ space: 10 }) {
-          Column({ space: 2 }) {
-            Text(entry.title)
-              .fontSize(14)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(this.theme().textPrimary)
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-            Text(`${entry.keySignatureLabel} · ${Math.round(entry.bpm)} BPM`)
-              .fontSize(11.5)
-              .fontColor(this.theme().textMuted)
-          }
-          .alignItems(HorizontalAlign.Start)
-          .layoutWeight(1)
-          .onClick(() => {
-            this.searchController.endEditing();
-            this.onSelectSong(entry);
+  private importedCardRow(rowEntries: UiSongItem[], rowCols: number) {
+    Row({ space: resolveGridColumnSpacing(this.metrics) }) {
+      ForEach(rowEntries, (entry: UiSongItem) => {
+        Column() {
+          SongCardView({
+            isDarkMode: this.isDarkMode,
+            language: this.language,
+            compact: this.metrics.isCompactGridCard || rowCols >= 3,
+            coverHeight: this.metrics.homeCoverHeight,
+            isLoading: this.loadingSongId === entry.id,
+            isSelected: this.selectedSongId === entry.id,
+            trackPrefix: 'homeImported',
+            songId: entry.id,
+            song: entry,
+            showDeleteButton: true,
+            languageStore: this.languageStore,
+            onSelect: () => {
+              this.searchController.endEditing();
+              this.onSelectSong(entry);
+            },
+            onToggleFavorite: () => this.onToggleFavorite(entry.id),
+            onDelete: () => this.onDeleteImportedMidi(entry.id),
+            onRequestPreview: (songId: string) => this.onRequestPreview(songId)
           })
-
-          Button({ type: ButtonType.Normal }) {
-            UiIcon({ iconName: 'trash', iconSize: 14, iconColor: this.theme().rose })
-          }
-          .width(34)
-          .height(34)
-          .padding(0)
-          .backgroundColor(this.theme().surfaceHover)
-          .borderRadius(9)
-          .id(`home.deleteImported.${entry.id}`)
-          .onClick(() => this.onDeleteImportedMidi(entry.id))
         }
-        .width('100%')
-        .padding({ left: 12, right: 10, top: 9, bottom: 9 })
-        .backgroundColor(this.theme().cardBackground)
-        .border({ width: 0.8, color: this.theme().borderHairline, radius: 12 })
-      }, (entry: UiSongItem) => entry.id)
+        .layoutWeight(1)
+      }, (entry: UiSongItem) => `imp-${entry.id}-${entry.isFavorite}-${this.language}`)
+
+      if (rowEntries.length < rowCols) {
+        ForEach(
+          Array.from({ length: rowCols - rowEntries.length }, (_v: Object, idx: number) => idx),
+          (idx: number) => {
+            Column().layoutWeight(1)
+          },
+          (idx: number) => `ipad-${idx}`
+        )
+      }
     }
     .width('100%')
+    .alignItems(VerticalAlign.Top)
   }
 
   @Builder
@@ -938,6 +1009,8 @@ export struct HomeView {
           ListItem() {
             if (item.kind === 'categories') {
               this.categoryPillsRow()
+            } else if (item.kind === 'composerStrip') {
+              this.composerStripSection()
             } else if (item.kind === 'filters') {
               this.filterControlsSection()
             } else if (item.kind === 'errorBanner') {
@@ -962,47 +1035,8 @@ export struct HomeView {
                   .borderRadius(999)
               }
               .width('100%')
-            } else if (item.kind === 'importedRow' && item.importedEntry !== undefined) {
-              Row({ space: 10 }) {
-                Column({ space: 2 }) {
-                  Text(item.importedEntry.title)
-                    .fontSize(14)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor(this.theme().textPrimary)
-                    .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
-                  Text(`${item.importedEntry.keySignatureLabel} · ${Math.round(item.importedEntry.bpm)} BPM`)
-                    .fontSize(11.5)
-                    .fontColor(this.theme().textMuted)
-                }
-                .alignItems(HorizontalAlign.Start)
-                .layoutWeight(1)
-                .onClick(() => {
-                  if (item.importedEntry !== undefined) {
-                    this.searchController.endEditing();
-                    this.onSelectSong(item.importedEntry);
-                  }
-                })
-
-                Button({ type: ButtonType.Normal }) {
-                  UiIcon({ iconName: 'trash', iconSize: 14, iconColor: this.theme().rose })
-                }
-                .width(34)
-                .height(34)
-                .padding(0)
-                .backgroundColor(this.theme().surfaceHover)
-                .borderRadius(9)
-                .id(`home.deleteImported.${item.importedEntry.id}`)
-                .onClick(() => {
-                  if (item.importedEntry !== undefined) {
-                    this.onDeleteImportedMidi(item.importedEntry.id);
-                  }
-                })
-              }
-              .width('100%')
-              .padding({ left: 12, right: 10, top: 9, bottom: 9 })
-              .backgroundColor(this.theme().cardBackground)
-              .border({ width: 0.8, color: this.theme().borderHairline, radius: 12 })
+            } else if (item.kind === 'importedRow' && item.entries !== undefined) {
+              this.importedCardRow(item.entries, this.columnCount())
             } else if (item.kind === 'crossCategory') {
               Row({ space: 6 }) {
                 UiIcon({ iconName: 'search', iconSize: 12, iconColor: this.theme().goldBright })

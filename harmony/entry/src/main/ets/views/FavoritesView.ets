@@ -86,9 +86,37 @@ export struct FavoritesView {
     this.rowSource.replaceAll(rows);
   }
 
+  @Builder
+  private composerMenu() {
+    Menu() {
+      MenuItem({
+        content: `${this.languageStore.text(this.language, 'ui.home.allComposers')} (${this.state.favoriteEntries.length})`,
+        labelInfo: this.selectedComposerKey.length === 0 ? '✓' : ''
+      })
+        .selected(this.selectedComposerKey.length === 0)
+        .onClick(() => {
+          this.selectedComposerKey = '';
+          this.syncRows();
+        })
+
+      ForEach(this.state.favoriteComposerFacets, (facet: UiComposerFacet) => {
+        MenuItem({
+          content: `${facet.displayName} (${facet.count})`,
+          labelInfo: this.selectedComposerKey === facet.key ? '✓' : ''
+        })
+          .selected(this.selectedComposerKey === facet.key)
+          .onClick(() => {
+            this.selectedComposerKey = facet.key;
+            this.syncRows();
+          })
+      }, (facet: UiComposerFacet) => facet.key)
+    }
+    .backgroundColor(this.theme().backgroundElevated)
+  }
+
   build() {
     Column({ space: 0 }) {
-      // Top navigation bar
+      // Centered inline navigation bar matching iOS (no header count badge)
       Row({ space: 8 }) {
         Button({ type: ButtonType.Normal }) {
           UiIcon({ iconName: 'back', iconSize: 18, iconColor: this.theme().goldBright, strokeWidth: 2.2 })
@@ -106,19 +134,14 @@ export struct FavoritesView {
         })
 
         Text(this.languageStore.text(this.language, 'ui.home.favorites'))
-          .fontSize(18)
+          .fontSize(17.5)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.theme().textPrimary)
+          .textAlign(TextAlign.Center)
           .layoutWeight(1)
           .maxLines(1)
 
-        Text(`${this.state.favoriteEntries.length}`)
-          .fontSize(12)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.theme().goldBright)
-          .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-          .backgroundColor(this.theme().goldSoft)
-          .borderRadius(999)
+        Row().width(34).height(34)
       }
       .width('100%')
       .constraintSize({ maxWidth: this.metrics.homeMaxContentWidth ?? 9999 })
@@ -147,48 +170,73 @@ export struct FavoritesView {
         })
 
         if (this.state.favoriteComposerFacets.length > 0) {
-          Scroll() {
-            Row({ space: 6 }) {
-              Button({ type: ButtonType.Normal }) {
-                Text(`${this.languageStore.text(this.language, 'ui.home.all')} (${this.state.favoriteEntries.length})`)
-                  .fontSize(11.5)
-                  .fontWeight(this.selectedComposerKey.length === 0 ? FontWeight.Bold : FontWeight.Medium)
-                  .fontColor(this.selectedComposerKey.length === 0 ? '#0A0C12' : this.theme().textSecondary)
-              }
-              .height(28)
-              .padding({ left: 10, right: 10 })
-              .backgroundColor(this.selectedComposerKey.length === 0 ? SELECTION_GRADIENT_START : this.theme().surface)
-              .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
-              .id('favorites.composer.all')
-              .onClick(() => {
-                this.selectedComposerKey = '';
-                this.syncRows();
-              })
-
-              ForEach(this.state.favoriteComposerFacets, (facet: UiComposerFacet) => {
+          Row({ space: 6 }) {
+            Scroll() {
+              Row({ space: 6 }) {
                 Button({ type: ButtonType.Normal }) {
-                  Text(`${facet.displayName} (${facet.count})`)
+                  Text(`${this.languageStore.text(this.language, 'ui.home.allComposers')} (${this.state.favoriteEntries.length})`)
                     .fontSize(11.5)
-                    .fontWeight(this.selectedComposerKey === facet.key ? FontWeight.Bold : FontWeight.Medium)
-                    .fontColor(this.selectedComposerKey === facet.key ? '#0A0C12' : this.theme().textSecondary)
-                    .maxLines(1)
+                    .fontWeight(this.selectedComposerKey.length === 0 ? FontWeight.Bold : FontWeight.Medium)
+                    .fontColor(this.selectedComposerKey.length === 0 ? '#0A0C12' : this.theme().textSecondary)
                 }
                 .height(28)
                 .padding({ left: 10, right: 10 })
-                .backgroundColor(this.selectedComposerKey === facet.key ? SELECTION_GRADIENT_START : this.theme().surface)
+                .backgroundColor(this.selectedComposerKey.length === 0 ? SELECTION_GRADIENT_START : this.theme().surface)
                 .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
-                .id(`favorites.composer.${facet.key}`)
+                .id('favorites.composer.all')
                 .onClick(() => {
-                  this.selectedComposerKey = facet.key;
+                  this.selectedComposerKey = '';
                   this.syncRows();
                 })
-              }, (facet: UiComposerFacet) => facet.key)
+
+                ForEach(this.state.favoriteComposerFacets, (facet: UiComposerFacet) => {
+                  Button({ type: ButtonType.Normal }) {
+                    Text(`${facet.displayName} (${facet.count})`)
+                      .fontSize(11.5)
+                      .fontWeight(this.selectedComposerKey === facet.key ? FontWeight.Bold : FontWeight.Medium)
+                      .fontColor(this.selectedComposerKey === facet.key ? '#0A0C12' : this.theme().textSecondary)
+                      .maxLines(1)
+                  }
+                  .height(28)
+                  .padding({ left: 10, right: 10 })
+                  .backgroundColor(this.selectedComposerKey === facet.key ? SELECTION_GRADIENT_START : this.theme().surface)
+                  .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
+                  .id(`favorites.composer.${facet.key}`)
+                  .onClick(() => {
+                    this.selectedComposerKey = facet.key;
+                    this.syncRows();
+                  })
+                }, (facet: UiComposerFacet) => facet.key)
+              }
+            }
+            .scrollable(ScrollDirection.Horizontal)
+            .scrollBar(BarState.Off)
+            .align(Alignment.Start)
+            .layoutWeight(1)
+
+            if (this.state.favoriteComposerFacets.length > 3) {
+              Button({ type: ButtonType.Normal }) {
+                UiIcon({
+                  iconName: 'filter',
+                  iconSize: 13,
+                  iconColor: this.selectedComposerKey.length > 0 ? this.theme().goldBright : this.theme().textSecondary
+                })
+              }
+              .width(28)
+              .height(28)
+              .padding(0)
+              .backgroundColor(this.selectedComposerKey.length > 0 ? this.theme().goldSoft : this.theme().surface)
+              .border({
+                width: 0.8,
+                color: this.selectedComposerKey.length > 0 ? this.theme().borderGold : this.theme().borderHairline,
+                radius: 14
+              })
+              .bindMenu(this.composerMenu())
+              .id('favorites.composer.menu')
             }
           }
-          .scrollable(ScrollDirection.Horizontal)
-          .scrollBar(BarState.Off)
-          .align(Alignment.Start)
           .width('100%')
+          .alignItems(VerticalAlign.Center)
         }
       }
       .width('100%')

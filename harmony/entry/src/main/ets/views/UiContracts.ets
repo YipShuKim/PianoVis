@@ -405,7 +405,7 @@ export function createDefaultUiFilterState(): UiHomeFilterState {
     selectedCategory: 'all',
     selectedComposerKey: '',
     sortMode: 'popular',
-    groupMode: 'category',
+    groupMode: 'none',
     keyFilter: 'all',
     difficultyFilter: 'all',
     exactGrade: 0,

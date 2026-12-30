@@ -5,6 +5,7 @@ import {
   UiPlayOrderMode,
   UiPlaylistState,
   UiSongItem,
+  categoryBadgeI18nKey,
   formatDurationSec,
   makeSingleArgMap,
   songMatchesQuery
@@ -30,6 +31,7 @@ export struct PlaylistSheet {
   onSetPlayOrderMode: (mode: UiPlayOrderMode) => void = () => {};
   onReshuffle: () => void = () => {};
   onSelectTrack: (song: UiSongItem) => void = () => {};
+  onSkipNext: () => void = () => {};
 
   @State private query: string = '';
   private searchController: SongSearchController = new SongSearchController();
@@ -70,6 +72,53 @@ export struct PlaylistSheet {
       return this.languageStore.text(this.language, 'ui.playlist.modeShuffle');
     }
     return this.languageStore.text(this.language, 'ui.playlist.modeListLoop');
+  }
+
+  private resolveNextEntry(): UiSongItem | undefined {
+    const entries = this.playlist.entries;
+    if (entries.length <= 1) {
+      return undefined;
+    }
+    if (this.playlist.nextTrackTitle.length > 0) {
+      for (let i = 0; i < entries.length; i++) {
+        if (entries[i].title === this.playlist.nextTrackTitle) {
+          return entries[i];
+        }
+      }
+    }
+    if (this.playlist.currentIndex >= 0) {
+      return entries[(this.playlist.currentIndex + 1) % entries.length];
+    }
+    return entries[0];
+  }
+
+  private resolveNextIndex(): number {
+    const next = this.resolveNextEntry();
+    if (next === undefined) {
+      return -1;
+    }
+    for (let i = 0; i < this.playlist.entries.length; i++) {
+      if (this.playlist.entries[i].id === next.id) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  private isCurrentTrack(entry: UiSongItem): boolean {
+    return this.playlist.currentIndex >= 0 && this.playlist.entries[this.playlist.currentIndex]?.id === entry.id;
+  }
+
+  private isNextTrack(entry: UiSongItem): boolean {
+    const nextIdx = this.resolveNextIndex();
+    return nextIdx >= 0 && this.playlist.entries[nextIdx]?.id === entry.id && !this.isCurrentTrack(entry);
+  }
+
+  private entrySubtitle(entry: UiSongItem): string {
+    const badge = entry.isImported
+      ? this.languageStore.text(this.language, 'ui.playlist.importedTag')
+      : this.languageStore.text(this.language, categoryBadgeI18nKey(entry.category));
+    return `${entry.composer} · ${badge}`;
   }
 
   build() {
@@ -173,21 +222,28 @@ export struct PlaylistSheet {
         }
         .width('100%')
 
-        // Up next / single loop banner
-        if (this.playlist.mode === 'single-loop') {
-          Row({ space: 8 }) {
-            UiIcon({ iconName: 'repeatOne', iconSize: 14, iconColor: this.theme().goldBright })
+        // Up next / single loop banner (list-loop, shuffle, and single-loop matching iOS)
+        if (this.playlist.totalCount > 0 && this.playlist.mode === 'single-loop') {
+          Row({ space: 10 }) {
+            Stack({ alignContent: Alignment.Center }) {
+              UiIcon({ iconName: 'repeatOne', iconSize: 13.5, iconColor: this.theme().goldBright })
+            }
+            .width(28)
+            .height(28)
+            .borderRadius(14)
+            .backgroundColor(this.theme().goldSoft)
+
             Column({ space: 2 }) {
               Text(this.languageStore.text(this.language, 'ui.playlist.singleLoopBannerTitle'))
                 .fontSize(12)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(this.theme().goldBright)
-              if (this.playlist.nextTrackTitle.length > 0) {
+                .fontColor(this.theme().textPrimary)
+              if (this.playlist.nextTrackTitle.length > 0 && this.playlist.canStep) {
                 Text(
                   this.languageStore.text(
                     this.language,
-                    'ui.playlist.singleLoopBannerDesc',
-                    makeSingleArgMap('manualNextTitle', this.playlist.nextTrackTitle)
+                    'native.manualNext',
+                    makeSingleArgMap('p0', this.playlist.nextTrackTitle)
                   )
                 )
                   .fontSize(11)
@@ -198,14 +254,91 @@ export struct PlaylistSheet {
             }
             .alignItems(HorizontalAlign.Start)
             .layoutWeight(1)
+
+            if (this.playlist.canStep) {
+              Button({ type: ButtonType.Normal }) {
+                Text(this.languageStore.text(this.language, 'ui.playlist.nextBadge'))
+                  .fontSize(11)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme().goldBright)
+              }
+              .height(26)
+              .padding({ left: 9, right: 9 })
+              .backgroundColor(this.theme().goldSoft)
+              .borderRadius(999)
+              .id('playlist.singleLoopNextBtn')
+              .onClick(() => {
+                const next = this.resolveNextEntry();
+                if (next !== undefined) {
+                  this.onSelectTrack(next);
+                } else {
+                  this.onSkipNext();
+                }
+              })
+            }
           }
           .width('100%')
-          .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-          .backgroundColor(this.theme().goldSoft)
-          .border({ width: 0.8, color: this.theme().borderGold, radius: 10 })
+          .padding(10)
+          .backgroundColor(this.theme().surface)
+          .border({ width: 0.8, color: this.theme().borderGold, radius: 12 })
+        } else if (this.playlist.totalCount > 1 && this.resolveNextEntry() !== undefined) {
+          Row({ space: 10 }) {
+            Stack({ alignContent: Alignment.Center }) {
+              UiIcon({ iconName: 'play', iconSize: 10, iconColor: this.theme().goldBright })
+            }
+            .width(28)
+            .height(28)
+            .borderRadius(14)
+            .backgroundColor(this.theme().goldSoft)
+
+            Column({ space: 2 }) {
+              Row({ space: 5 }) {
+                Text(this.languageStore.text(this.language, 'ui.playlist.upNextLabel'))
+                  .fontSize(10.5)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme().goldBright)
+                Text(this.resolveNextEntry()?.title ?? '')
+                  .fontSize(12.5)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme().textPrimary)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .layoutWeight(1)
+              }
+              .width('100%')
+
+              Row({ space: 6 }) {
+                Text(this.resolveNextEntry()?.composer ?? '')
+                  .fontSize(11)
+                  .fontColor(this.theme().textMuted)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .layoutWeight(1)
+                Text(formatDurationSec(this.resolveNextEntry()?.durationSec ?? 0))
+                  .fontSize(10.5)
+                  .fontColor(this.theme().textMuted)
+              }
+              .width('100%')
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+
+            UiIcon({ iconName: 'chevronRight', iconSize: 13, iconColor: this.theme().textMuted })
+          }
+          .width('100%')
+          .padding(10)
+          .backgroundColor(this.theme().surface)
+          .border({ width: 0.8, color: this.theme().borderHairline, radius: 12 })
+          .id('playlist.upNextCard')
+          .onClick(() => {
+            const next = this.resolveNextEntry();
+            if (next !== undefined) {
+              this.onSelectTrack(next);
+            }
+          })
         }
 
-        // Search + locate current
+        // Search + locate current pill (always visible when totalCount > 0, clears search on tap)
         Row({ space: 8 }) {
           Column() {
             SongSearchField({
@@ -224,18 +357,28 @@ export struct PlaylistSheet {
           }
           .layoutWeight(1)
 
-          if (this.playlist.currentIndex >= 0 && this.query.length === 0) {
+          if (this.playlist.totalCount > 0) {
             Button({ type: ButtonType.Normal }) {
-              UiIcon({ iconName: 'target', iconSize: 15, iconColor: this.theme().goldBright })
+              Row({ space: 4 }) {
+                UiIcon({ iconName: 'target', iconSize: 13, iconColor: this.theme().goldBright })
+                Text(this.languageStore.text(this.language, 'ui.playlist.locateCurrent'))
+                  .fontSize(11.5)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme().goldBright)
+                  .maxLines(1)
+              }
             }
-            .width(36)
             .height(36)
-            .padding(0)
-            .backgroundColor(this.theme().surface)
-            .border({ width: 0.8, color: this.theme().borderHairline, radius: 10 })
+            .padding({ left: 9, right: 10 })
+            .backgroundColor(this.theme().goldSoft)
+            .border({ width: 0.8, color: this.theme().borderGold, radius: 10 })
             .id('playlist.locateCurrentBtn')
             .accessibilityText(this.languageStore.text(this.language, 'ui.playlist.locateCurrent'))
             .onClick(() => {
+              if (this.query.length > 0) {
+                this.query = '';
+                this.searchController.endEditing();
+              }
               this.scroller.scrollToIndex(Math.max(0, this.playlist.currentIndex), true);
             })
           }
@@ -248,7 +391,8 @@ export struct PlaylistSheet {
 
       // Track list
       if (this.filteredEntries().length === 0) {
-        Column({ space: 8 }) {
+        Column({ space: 10 }) {
+          UiIcon({ iconName: 'musicNote', iconSize: 28, iconColor: this.theme().textMuted })
           Text(
             this.playlist.entries.length === 0
               ? this.languageStore.text(this.language, 'ui.playlist.emptyList')
@@ -266,46 +410,43 @@ export struct PlaylistSheet {
           ForEach(this.filteredEntries(), (entry: UiSongItem, idx: number) => {
             ListItem() {
               Row({ space: 10 }) {
-                Text(`${idx + 1}`)
-                  .fontSize(11.5)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor(
-                    this.playlist.currentIndex >= 0 &&
-                      this.playlist.entries[this.playlist.currentIndex]?.id === entry.id
-                      ? this.theme().goldBright
-                      : this.theme().textMuted
-                  )
+                if (this.isCurrentTrack(entry)) {
+                  Stack({ alignContent: Alignment.Center }) {
+                    UiIcon({ iconName: 'volume', iconSize: 13.5, iconColor: this.theme().goldBright })
+                  }
                   .width(26)
-                  .textAlign(TextAlign.Center)
+                } else {
+                  Text(`${idx + 1}`)
+                    .fontSize(11.5)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(this.theme().textMuted)
+                    .width(26)
+                    .textAlign(TextAlign.Center)
+                }
 
                 Column({ space: 2 }) {
                   Row({ space: 6 }) {
                     Text(entry.title)
                       .fontSize(13.5)
-                      .fontWeight(FontWeight.Bold)
-                      .fontColor(
-                        this.playlist.currentIndex >= 0 &&
-                          this.playlist.entries[this.playlist.currentIndex]?.id === entry.id
-                          ? this.theme().goldBright
-                          : this.theme().textPrimary
-                      )
+                      .fontWeight(this.isCurrentTrack(entry) ? FontWeight.Bold : FontWeight.Medium)
+                      .fontColor(this.isCurrentTrack(entry) ? this.theme().goldBright : this.theme().textPrimary)
                       .maxLines(1)
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
                       .layoutWeight(1)
 
-                    if (entry.isImported) {
-                      Text(this.languageStore.text(this.language, 'ui.playlist.importedTag'))
+                    if (this.isNextTrack(entry)) {
+                      Text(this.languageStore.text(this.language, 'ui.playlist.nextBadge'))
                         .fontSize(9.5)
                         .fontWeight(FontWeight.Bold)
-                        .fontColor(this.theme().leftHand)
-                        .padding({ left: 5, right: 5, top: 1.5, bottom: 1.5 })
-                        .backgroundColor(this.theme().leftHandSoft)
+                        .fontColor(this.theme().goldBright)
+                        .padding({ left: 5.5, right: 5.5, top: 1.5, bottom: 1.5 })
+                        .backgroundColor(this.theme().goldSoft)
                         .borderRadius(999)
                     }
                   }
                   .width('100%')
 
-                  Text(`${entry.composer} · ${entry.keySignatureLabel} · ${formatDurationSec(entry.durationSec)}`)
+                  Text(this.entrySubtitle(entry))
                     .fontSize(11.5)
                     .fontColor(this.theme().textMuted)
                     .maxLines(1)
@@ -314,34 +455,18 @@ export struct PlaylistSheet {
                 .alignItems(HorizontalAlign.Start)
                 .layoutWeight(1)
 
-                if (
-                  this.playlist.currentIndex >= 0 &&
-                  this.playlist.entries[this.playlist.currentIndex]?.id === entry.id
-                ) {
-                  Text(this.languageStore.text(this.language, 'ui.playlist.currentBadge'))
-                    .fontSize(10)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor('#0A0C12')
-                    .padding({ left: 7, right: 7, top: 2.5, bottom: 2.5 })
-                    .backgroundColor(SELECTION_GRADIENT_START)
-                    .borderRadius(999)
-                }
+                Text(formatDurationSec(entry.durationSec))
+                  .fontSize(11)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.isCurrentTrack(entry) ? this.theme().goldBright : this.theme().textMuted)
+                  .maxLines(1)
               }
               .width('100%')
               .padding({ left: 10, right: 12, top: 9, bottom: 9 })
-              .backgroundColor(
-                this.playlist.currentIndex >= 0 &&
-                  this.playlist.entries[this.playlist.currentIndex]?.id === entry.id
-                  ? this.theme().goldSoft
-                  : this.theme().surface
-              )
+              .backgroundColor(this.isCurrentTrack(entry) ? this.theme().goldSoft : this.theme().surface)
               .border({
                 width: 0.8,
-                color:
-                  this.playlist.currentIndex >= 0 &&
-                    this.playlist.entries[this.playlist.currentIndex]?.id === entry.id
-                    ? this.theme().borderGold
-                    : this.theme().borderHairline,
+                color: this.isCurrentTrack(entry) ? this.theme().borderGold : this.theme().borderHairline,
                 radius: 12
               })
               .id(`playlist.track.${entry.id}`)

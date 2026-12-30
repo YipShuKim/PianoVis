@@ -220,26 +220,26 @@ export function parseCatalogEntryJson(jsonText: string): SongCatalogEntry | unde
       };
 
     let names: SongNames | undefined = undefined;
-    if (raw.names !== undefined && typeof raw.names === 'object') {
+    if (raw.names !== undefined && raw.names !== null && typeof raw.names === 'object') {
       names = {
         popular: Array.isArray(raw.names.popular) ? raw.names.popular : undefined,
-        officialZh: raw.names.officialZh,
-        officialEn: raw.names.officialEn,
-        original: raw.names.original,
-        originalLang: raw.names.originalLang,
-        originalLangEn: raw.names.originalLangEn,
-        catalogOpus: raw.names.catalogOpus
+        officialZh: typeof raw.names.officialZh === 'string' ? raw.names.officialZh : undefined,
+        officialEn: typeof raw.names.officialEn === 'string' ? raw.names.officialEn : undefined,
+        original: typeof raw.names.original === 'string' ? raw.names.original : undefined,
+        originalLang: typeof raw.names.originalLang === 'string' ? raw.names.originalLang : undefined,
+        originalLangEn: typeof raw.names.originalLangEn === 'string' ? raw.names.originalLangEn : undefined,
+        catalogOpus: typeof raw.names.catalogOpus === 'string' ? raw.names.catalogOpus : undefined
       };
     }
 
     return {
       id: raw.id,
-      slug: raw.slug,
+      slug: typeof raw.slug === 'string' ? raw.slug : undefined,
       titleZh: typeof raw.titleZh === 'string' ? raw.titleZh : raw.id,
       titleEn: typeof raw.titleEn === 'string' ? raw.titleEn : raw.id,
       composer: typeof raw.composer === 'string' ? raw.composer : '',
-      composerEn: raw.composerEn,
-      artistZh: raw.artistZh,
+      composerEn: typeof raw.composerEn === 'string' ? raw.composerEn : undefined,
+      artistZh: typeof raw.artistZh === 'string' ? raw.artistZh : undefined,
       category: parseSongCategory(raw.category),
       difficulty: typeof raw.difficulty === 'number' ? raw.difficulty : 1,
       difficultyLabel: typeof raw.difficultyLabel === 'string' ? raw.difficultyLabel : '1',
@@ -248,23 +248,23 @@ export function parseCatalogEntryJson(jsonText: string): SongCatalogEntry | unde
       timeSignature: ts,
       timeSignatureChanges: tsChanges,
       keySignature: ks,
-      pickupBeats: raw.pickupBeats,
+      pickupBeats: typeof raw.pickupBeats === 'number' ? raw.pickupBeats : undefined,
       totalBeats: typeof raw.totalBeats === 'number' ? raw.totalBeats : 0,
       noteCount: typeof raw.noteCount === 'number' ? raw.noteCount : 0,
       description: typeof raw.description === 'string' ? raw.description : '',
-      descriptionEn: raw.descriptionEn,
+      descriptionEn: typeof raw.descriptionEn === 'string' ? raw.descriptionEn : undefined,
       techniqueFocus: Array.isArray(raw.techniqueFocus) ? raw.techniqueFocus : [],
       techniqueFocusEn: Array.isArray(raw.techniqueFocusEn) ? raw.techniqueFocusEn : undefined,
       accentColor: typeof raw.accentColor === 'string' ? raw.accentColor : '#D4AF5A',
       scoreFile: typeof raw.scoreFile === 'string' ? raw.scoreFile : `${raw.id}.json`,
       popularityRank: typeof raw.popularityRank === 'number' ? raw.popularityRank : 9999,
-      popularityScore: raw.popularityScore,
+      popularityScore: typeof raw.popularityScore === 'number' ? raw.popularityScore : undefined,
       names,
-      year: raw.year,
-      eraOrStyle: raw.eraOrStyle,
-      eraOrStyleEn: raw.eraOrStyleEn,
-      detailedIntro: raw.detailedIntro,
-      detailedIntroEn: raw.detailedIntroEn,
+      year: typeof raw.year === 'string' ? raw.year : undefined,
+      eraOrStyle: typeof raw.eraOrStyle === 'string' ? raw.eraOrStyle : undefined,
+      eraOrStyleEn: typeof raw.eraOrStyleEn === 'string' ? raw.eraOrStyleEn : undefined,
+      detailedIntro: typeof raw.detailedIntro === 'string' ? raw.detailedIntro : undefined,
+      detailedIntroEn: typeof raw.detailedIntroEn === 'string' ? raw.detailedIntroEn : undefined,
       practiceTips: Array.isArray(raw.practiceTips) ? raw.practiceTips : undefined,
       practiceTipsEn: Array.isArray(raw.practiceTipsEn) ? raw.practiceTipsEn : undefined
     };
@@ -950,7 +950,7 @@ export class SongDatabase {
       );
       try {
         while (rs.goToNextRow()) {
-          const urlVal = rs.getString(5);
+          const urlVal = rs.isColumnNull(5) ? '' : rs.getString(5);
           packs.push({
             packId: rs.getString(0),
             edition: rs.getString(1),
@@ -986,7 +986,7 @@ export class SongDatabase {
       );
       try {
         while (rs.goToNextRow()) {
-          const urlVal = rs.getString(1);
+          const urlVal = rs.isColumnNull(1) ? '' : rs.getString(1);
           const starsVal = rs.isColumnNull(2) ? undefined : Number(rs.getLong(2));
           sources.push({
             repoName: rs.getString(0),

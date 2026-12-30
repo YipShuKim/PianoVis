@@ -36,6 +36,7 @@ export struct ComposerSongsView {
   onToggleFavorite: (songId: string) => void = () => {};
   onTogglePlay: () => void = () => {};
   onReturnToPlayer: () => void = () => {};
+  onNextTrack: () => void = () => {};
   onRequestPreview: (songId: string) => void = () => {};
 
   @State private query: string = '';
@@ -87,7 +88,7 @@ export struct ComposerSongsView {
 
   build() {
     Column({ space: 0 }) {
-      // Header bar
+      // Centered inline header matching iOS
       Row({ space: 8 }) {
         Button({ type: ButtonType.Normal }) {
           UiIcon({ iconName: 'back', iconSize: 18, iconColor: this.theme().goldBright, strokeWidth: 2.2 })
@@ -105,26 +106,15 @@ export struct ComposerSongsView {
         })
 
         Text(this.composerName)
-          .fontSize(18)
+          .fontSize(17.5)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.theme().textPrimary)
+          .textAlign(TextAlign.Center)
           .layoutWeight(1)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
 
-        Text(
-          this.languageStore.text(
-            this.language,
-            'ui.home.songCountSuffix',
-            makeSingleArgMap('count', `${this.state.composerEntries.length}`)
-          )
-        )
-          .fontSize(12)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.theme().goldBright)
-          .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-          .backgroundColor(this.theme().goldSoft)
-          .borderRadius(999)
+        Row().width(34).height(34)
       }
       .width('100%')
       .constraintSize({ maxWidth: this.metrics.homeMaxContentWidth ?? 9999 })
@@ -135,24 +125,42 @@ export struct ComposerSongsView {
         bottom: 8
       })
 
-      // Search input
-      Column() {
-        SongSearchField({
-          isDarkMode: this.isDarkMode,
-          language: this.language,
-          confirmedQuery: this.query,
-          placeholderKey: 'ui.home.searchComposer',
-          fieldId: 'composer.searchField',
-          compact: this.metrics.isCompactHeight,
-          languageStore: this.languageStore,
-          controller: this.searchController,
-          onQueryCommit: (next: string) => {
-            this.query = next;
-            this.syncRows();
-          }
-        })
+      // Search input + song count suffix beside search bar matching iOS
+      Row({ space: 8 }) {
+        Column() {
+          SongSearchField({
+            isDarkMode: this.isDarkMode,
+            language: this.language,
+            confirmedQuery: this.query,
+            placeholderKey: 'ui.home.searchComposer',
+            fieldId: 'composer.searchField',
+            compact: this.metrics.isCompactHeight,
+            languageStore: this.languageStore,
+            controller: this.searchController,
+            onQueryCommit: (next: string) => {
+              this.query = next;
+              this.syncRows();
+            }
+          })
+        }
+        .layoutWeight(1)
+
+        Text(
+          this.languageStore.text(
+            this.language,
+            'ui.home.songCountSuffix',
+            makeSingleArgMap('count', `${this.resultCount}`)
+          )
+        )
+          .fontSize(11.5)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.theme().goldBright)
+          .padding({ left: 9, right: 9, top: 5, bottom: 5 })
+          .backgroundColor(this.theme().goldSoft)
+          .border({ width: 0.7, color: this.theme().borderGold, radius: 999 })
       }
       .width('100%')
+      .alignItems(VerticalAlign.Center)
       .constraintSize({ maxWidth: this.metrics.homeMaxContentWidth ?? 9999 })
       .padding({
         left: this.metrics.safeAreaInsets.left + this.metrics.homeLeadingPadding,
@@ -235,49 +243,80 @@ export struct ComposerSongsView {
         })
       }
 
-      // Persistent mini player strip when a song is active
+      // Unified elevated Mini-Player strip (whole-bar tap target, MusicNote + Title/Composer + Play/Pause + SkipNext)
       if (this.currentSong !== undefined) {
-        Row({ space: 10 }) {
-          Column({ space: 2 }) {
-            Text(this.currentSong.title)
-              .fontSize(13.5)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(this.theme().textPrimary)
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-            Text(this.currentSong.composer)
-              .fontSize(11.5)
-              .fontColor(this.theme().gold)
-              .maxLines(1)
-          }
-          .alignItems(HorizontalAlign.Start)
-          .layoutWeight(1)
-          .onClick(() => this.onReturnToPlayer())
+        Column() {
+          Row({ space: 10 }) {
+            Stack({ alignContent: Alignment.Center }) {
+              UiIcon({ iconName: 'musicNote', iconSize: 15, iconColor: this.theme().goldBright })
+            }
+            .width(34)
+            .height(34)
+            .borderRadius(10)
+            .backgroundColor(this.theme().goldSoft)
 
-          Button({ type: ButtonType.Normal }) {
-            UiIcon({
-              iconName: this.isPlaying ? 'pause' : 'play',
-              iconSize: 15,
-              iconColor: '#0A0C12'
-            })
+            Column({ space: 1.5 }) {
+              Text(this.currentSong.title)
+                .fontSize(13.5)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme().textPrimary)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text(this.currentSong.composer)
+                .fontSize(11.5)
+                .fontColor(this.theme().gold)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+
+            Button({ type: ButtonType.Normal }) {
+              UiIcon({
+                iconName: this.isPlaying ? 'pause' : 'play',
+                iconSize: 14,
+                iconColor: '#0A0C12'
+              })
+            }
+            .width(32)
+            .height(32)
+            .padding(0)
+            .backgroundColor(SELECTION_GRADIENT_START)
+            .borderRadius(16)
+            .id('composer.miniPlayer.playPause')
+            .onClick(() => this.onTogglePlay())
+
+            Button({ type: ButtonType.Normal }) {
+              UiIcon({
+                iconName: 'next',
+                iconSize: 14,
+                iconColor: this.theme().textPrimary
+              })
+            }
+            .width(32)
+            .height(32)
+            .padding(0)
+            .backgroundColor(this.theme().surfaceHover)
+            .border({ width: 0.7, color: this.theme().borderHairline, radius: 16 })
+            .id('composer.miniPlayer.next')
+            .onClick(() => this.onNextTrack())
           }
-          .width(34)
-          .height(34)
-          .padding(0)
-          .backgroundColor(SELECTION_GRADIENT_START)
-          .borderRadius(17)
-          .id('composer.miniPlayer.playPause')
-          .onClick(() => this.onTogglePlay())
+          .width('100%')
+          .padding({ left: 10, right: 10, top: 8, bottom: 8 })
+          .backgroundColor(this.theme().backgroundElevated)
+          .border({ width: 0.9, color: this.theme().borderGold, radius: 14 })
+          .shadow({ radius: 12, color: this.theme().isDark ? '#70000000' : '#24000000', offsetX: 0, offsetY: 3 })
+          .onClick(() => this.onReturnToPlayer())
         }
         .width('100%')
+        .constraintSize({ maxWidth: this.metrics.homeMaxContentWidth ?? 9999 })
         .padding({
-          left: this.metrics.safeAreaInsets.left + 14,
-          right: this.metrics.safeAreaInsets.right + 14,
-          top: 9,
+          left: this.metrics.safeAreaInsets.left + this.metrics.homeLeadingPadding,
+          right: this.metrics.safeAreaInsets.right + this.metrics.homeTrailingPadding,
+          top: 6,
           bottom: Math.max(10, this.metrics.safeAreaInsets.bottom)
         })
-        .backgroundColor(this.theme().surfaceStrong)
-        .border({ width: { top: 1 }, color: this.theme().borderGold })
+        .backgroundColor(this.theme().pageGradientBottom)
         .id('composer.miniPlayer')
       }
     }

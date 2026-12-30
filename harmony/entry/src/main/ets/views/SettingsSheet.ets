@@ -12,6 +12,7 @@ import {
   UiSourceRecord,
   UiVisualizerSettings,
   UiVocalMode,
+  formatFileSize,
   makeSingleArgMap,
   makeTwoArgMap
 } from './UiContracts';
@@ -190,7 +191,7 @@ export struct SettingsSheet {
 
       Scroll() {
         Column({ space: 14 }) {
-          // 8-language selector row
+          // Clean inline language row matching iOS
           Row({ space: 10 }) {
             Text(this.languageStore.text(this.language, 'ui.common.langSelectLabel'))
               .fontSize(13.5)
@@ -210,9 +211,7 @@ export struct SettingsSheet {
             })
           }
           .width('100%')
-          .padding(14)
-          .backgroundColor(this.theme().surface)
-          .border({ width: 0.8, color: this.theme().borderHairline, radius: 14 })
+          .padding({ left: 2, right: 2, top: 2, bottom: 2 })
 
           // 3 Presets + Reset defaults
           Column({ space: 8 }) {
@@ -311,20 +310,6 @@ export struct SettingsSheet {
               'settings.showHands',
               (v: boolean) => this.onChangeShowHands(v)
             )
-            this.toggleRow(
-              this.languageStore.text(this.language, 'ui.settingsDrawer.pedalDesc'),
-              '',
-              this.settings.showPedal,
-              'settings.showPedal',
-              (v: boolean) => this.onChangeShowPedal(v)
-            )
-            this.toggleRow(
-              this.languageStore.text(this.language, 'ui.settingsDrawer.dynamicsLabel'),
-              this.languageStore.text(this.language, 'ui.settingsDrawer.dynamicsDesc'),
-              this.settings.showDynamics,
-              'settings.showDynamics',
-              (v: boolean) => this.onChangeShowDynamics(v)
-            )
             this.sliderRow(
               this.languageStore.text(this.language, 'ui.settingsDrawer.fallRate'),
               `${this.settings.fallSpeed.toFixed(1)}×`,
@@ -335,33 +320,67 @@ export struct SettingsSheet {
               'settings.fallSpeed',
               (v: number) => this.onChangeFallSpeed(v)
             )
+
+            // Reset Camera button inside Stage card matching iOS
+            Button({ type: ButtonType.Normal }) {
+              Row({ space: 6 }) {
+                UiIcon({ iconName: 'restart', iconSize: 13, iconColor: this.theme().goldBright })
+                Text(this.languageStore.text(this.language, 'ui.settingsDrawer.cameraResetBtn'))
+                  .fontSize(12.5)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme().goldBright)
+                  .maxLines(1)
+              }
+            }
+            .width('100%')
+            .height(34)
+            .backgroundColor(this.theme().goldSoft)
+            .border({ width: 0.8, color: this.theme().borderGold, radius: 10 })
+            .id('settings.resetCameraBtn')
+            .onClick(() => this.onResetCamera())
           }
           .width('100%')
           .padding(14)
           .backgroundColor(this.theme().surface)
           .border({ width: 0.8, color: this.theme().borderHairline, radius: 14 })
 
-          // Notation & display section
+          // Notation & display section (with single-row segmented badges + Pedal & Dynamics)
           Column({ space: 10 }) {
             this.sectionHeader(this.languageStore.text(this.language, 'ui.settingsDrawer.sectionNotation'))
 
-            Flex({ wrap: FlexWrap.Wrap }) {
+            Row({ space: 3 }) {
               ForEach(['finger', 'solfege', 'note', 'jianpu', 'none'] as UiNoteBadgeMode[], (mode: UiNoteBadgeMode) => {
                 Button({ type: ButtonType.Normal }) {
-                  Text(this.languageStore.text(this.language, `ui.settingsDrawer.badgeChoices.${mode}.label`))
-                    .fontSize(11.5)
+                  Text(
+                    mode === 'finger'
+                      ? this.languageStore.text(this.language, 'ui.controlBar.badgeFinger')
+                      : (mode === 'solfege'
+                        ? this.languageStore.text(this.language, 'ui.controlBar.badgeSolfege')
+                        : (mode === 'note'
+                          ? this.languageStore.text(this.language, 'ui.controlBar.badgeNote')
+                          : (mode === 'jianpu'
+                            ? this.languageStore.text(this.language, 'ui.controlBar.badgeJianpu')
+                            : this.languageStore.text(this.language, 'ui.controlBar.badgeOff'))))
+                  )
+                    .fontSize(11)
                     .fontWeight(this.settings.noteBadgeMode === mode ? FontWeight.Bold : FontWeight.Medium)
                     .fontColor(this.settings.noteBadgeMode === mode ? '#0A0C12' : this.theme().textSecondary)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
                 }
+                .layoutWeight(1)
                 .height(30)
-                .padding({ left: 10, right: 10 })
-                .margin({ right: 6, bottom: 6 })
-                .backgroundColor(this.settings.noteBadgeMode === mode ? SELECTION_GRADIENT_START : this.theme().surfaceHover)
-                .borderRadius(999)
+                .padding({ left: 3, right: 3 })
+                .backgroundColor(this.settings.noteBadgeMode === mode ? SELECTION_GRADIENT_START : Color.Transparent)
+                .borderRadius(8)
                 .id(`settings.badge.${mode}`)
                 .onClick(() => this.onChangeNoteBadgeMode(mode))
               }, (mode: UiNoteBadgeMode) => mode)
             }
+            .width('100%')
+            .padding(3)
+            .backgroundColor(this.theme().isDark ? '#5C000000' : '#0F000000')
+            .border({ width: 0.8, color: this.theme().borderHairline, radius: 10 })
 
             Row({ space: 4 }) {
               ForEach(['note', 'solfege', 'none'] as UiKeyLabelMode[], (mode: UiKeyLabelMode) => {
@@ -384,6 +403,21 @@ export struct SettingsSheet {
             .padding(3)
             .backgroundColor(this.theme().isDark ? '#5C000000' : '#0F000000')
             .border({ width: 0.8, color: this.theme().borderHairline, radius: 10 })
+
+            this.toggleRow(
+              this.languageStore.text(this.language, 'ui.common.sustainPedal'),
+              this.languageStore.text(this.language, 'ui.settingsDrawer.pedalDesc'),
+              this.settings.showPedal,
+              'settings.showPedal',
+              (v: boolean) => this.onChangeShowPedal(v)
+            )
+            this.toggleRow(
+              this.languageStore.text(this.language, 'ui.settingsDrawer.dynamicsLabel'),
+              this.languageStore.text(this.language, 'ui.settingsDrawer.dynamicsDesc'),
+              this.settings.showDynamics,
+              'settings.showDynamics',
+              (v: boolean) => this.onChangeShowDynamics(v)
+            )
           }
           .width('100%')
           .padding(14)
@@ -452,16 +486,18 @@ export struct SettingsSheet {
             .backgroundColor(this.theme().isDark ? '#5C000000' : '#0F000000')
             .border({ width: 0.8, color: this.theme().borderHairline, radius: 10 })
 
-            this.sliderRow(
-              this.languageStore.text(this.language, 'ui.settingsDrawer.vocalVolumeLabel'),
-              `${Math.round(this.settings.vocalVolume * 100)}%`,
-              this.settings.vocalVolume,
-              0,
-              1,
-              0.05,
-              'settings.vocalVolume',
-              (v: number) => this.onChangeVocalVolume(v)
-            )
+            if (this.settings.vocalMode !== 'off') {
+              this.sliderRow(
+                this.languageStore.text(this.language, 'ui.settingsDrawer.vocalVolumeLabel'),
+                `${Math.round(this.settings.vocalVolume * 100)}%`,
+                this.settings.vocalVolume,
+                0,
+                1,
+                0.05,
+                'settings.vocalVolume',
+                (v: number) => this.onChangeVocalVolume(v)
+              )
+            }
           }
           .width('100%')
           .padding(14)
@@ -516,37 +552,85 @@ export struct SettingsSheet {
           .backgroundColor(this.theme().surface)
           .border({ width: 0.8, color: this.theme().borderHairline, radius: 14 })
 
-          // Library Manager entry
-          Button({ type: ButtonType.Normal }) {
-            Row({ space: 10 }) {
-              UiIcon({ iconName: 'library', iconSize: 16, iconColor: this.theme().goldBright })
-              Column({ space: 2 }) {
-                Text(this.languageStore.text(this.language, 'native.manageLibrary'))
-                  .fontSize(13.5)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor(this.theme().textPrimary)
-                Text(
-                  this.languageStore.text(
-                    this.language,
-                    'ui.home.songCountSuffix',
-                    makeSingleArgMap('count', `${this.displaySongCount()}`)
-                  )
-                )
-                  .fontSize(11)
-                  .fontColor(this.theme().textMuted)
-              }
-              .alignItems(HorizontalAlign.Start)
-              .layoutWeight(1)
-              UiIcon({ iconName: 'chevronRight', iconSize: 14, iconColor: this.theme().goldBright })
+          // Library Manager card with live badge / name / size matching iOS
+          Column({ space: 10 }) {
+            Row({ space: 8 }) {
+              Text(
+                (this.libraryInfo?.isExternalLibrary ?? false)
+                  ? this.languageStore.text(this.language, 'native.externalLibrary')
+                  : this.languageStore.text(this.language, 'native.builtInLibrary')
+              )
+                .fontSize(10.5)
+                .fontWeight(FontWeight.Bold)
+                .fontColor((this.libraryInfo?.isExternalLibrary ?? false) ? this.theme().goldBright : this.theme().emerald)
+                .padding({ left: 8, right: 8, top: 2.5, bottom: 2.5 })
+                .backgroundColor((this.libraryInfo?.isExternalLibrary ?? false) ? this.theme().goldSoft : '#2434D399')
+                .border({
+                  width: 0.7,
+                  color: (this.libraryInfo?.isExternalLibrary ?? false) ? this.theme().borderGold : this.theme().emerald,
+                  radius: 999
+                })
+
+              Text(
+                this.libraryInfo !== undefined && this.libraryInfo.name.length > 0
+                  ? this.libraryInfo.name
+                  : this.languageStore.text(this.language, 'native.builtInLibrary')
+              )
+                .fontSize(13.5)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme().textPrimary)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .layoutWeight(1)
             }
             .width('100%')
+            .alignItems(VerticalAlign.Center)
+
+            Row({ space: 8 }) {
+              Text(
+                this.languageStore.text(
+                  this.language,
+                  'ui.home.songCountSuffix',
+                  makeSingleArgMap('count', `${this.displaySongCount()}`)
+                )
+              )
+                .fontSize(11.5)
+                .fontColor(this.theme().textSecondary)
+
+              if (this.libraryInfo !== undefined && this.libraryInfo.fileSizeBytes > 0) {
+                Text('·').fontSize(11.5).fontColor(this.theme().textMuted)
+                Text(formatFileSize(this.libraryInfo.fileSizeBytes))
+                  .fontSize(11.5)
+                  .fontColor(this.theme().textMuted)
+              }
+              Blank()
+            }
+            .width('100%')
+
+            Button({ type: ButtonType.Normal }) {
+              Row({ space: 6 }) {
+                UiIcon({ iconName: 'library', iconSize: 14, iconColor: this.theme().goldBright })
+                Text(this.languageStore.text(this.language, 'native.manageLibrary'))
+                  .fontSize(13)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme().goldBright)
+                  .layoutWeight(1)
+                UiIcon({ iconName: 'chevronRight', iconSize: 13, iconColor: this.theme().goldBright })
+              }
+              .width('100%')
+            }
+            .width('100%')
+            .height(36)
+            .padding({ left: 12, right: 12 })
+            .backgroundColor(this.theme().goldSoft)
+            .border({ width: 0.8, color: this.theme().borderGold, radius: 10 })
+            .id('settings.openLibraryManagerBtn')
+            .onClick(() => this.onOpenLibraryManager())
           }
           .width('100%')
           .padding(14)
           .backgroundColor(this.theme().surface)
-          .border({ width: 0.9, color: this.theme().borderGold, radius: 14 })
-          .id('settings.openLibraryManagerBtn')
-          .onClick(() => this.onOpenLibraryManager())
+          .border({ width: 0.8, color: this.theme().borderHairline, radius: 14 })
 
           // Collapsible open-source & attribution credits (dynamic from active library sources table)
           Column({ space: 10 }) {
@@ -640,17 +724,6 @@ export struct SettingsSheet {
                     .fontSize(11.5)
                     .fontColor(this.theme().textMuted)
                 }
-
-                Divider().color(this.theme().borderHairline)
-                Text(
-                  this.languageStore.text(
-                    this.language,
-                    'ui.common.versionTitle',
-                    makeSingleArgMap('version', this.appVersion)
-                  )
-                )
-                  .fontSize(11)
-                  .fontColor(this.theme().textMuted)
               }
               .width('100%')
               .alignItems(HorizontalAlign.Start)
@@ -660,6 +733,20 @@ export struct SettingsSheet {
           .padding(14)
           .backgroundColor(this.theme().surface)
           .border({ width: 0.8, color: this.theme().borderHairline, radius: 14 })
+
+          // App version always visible outside collapsed credits
+          Text(
+            this.languageStore.text(
+              this.language,
+              'ui.common.versionTitle',
+              makeSingleArgMap('version', this.appVersion.startsWith('v') ? this.appVersion : `v${this.appVersion}`)
+            )
+          )
+            .fontSize(11)
+            .fontColor(this.theme().textMuted)
+            .width('100%')
+            .textAlign(TextAlign.Center)
+            .padding({ top: 2 })
         }
         .width('100%')
         .padding({ left: 16, right: 16, top: 14, bottom: 28 })

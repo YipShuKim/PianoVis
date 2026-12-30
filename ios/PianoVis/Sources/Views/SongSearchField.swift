@@ -105,8 +105,12 @@ struct SongSearchField: UIViewRepresentable {
 
     func updateUIView(_ field: UITextField, context: Context) {
         input.query = $query
-        if field.placeholder != placeholder { field.placeholder = placeholder }
+        field.tintColor = UIColor(theme.goldBright)
         field.textColor = UIColor(theme.textPrimary)
+        field.attributedPlaceholder = NSAttributedString(
+            string: placeholder,
+            attributes: [.foregroundColor: UIColor(theme.textMuted)]
+        )
     }
 
     static func dismantleUIView(_ field: UITextField, coordinator: ()) {

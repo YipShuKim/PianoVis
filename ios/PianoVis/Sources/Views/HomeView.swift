@@ -161,6 +161,8 @@ struct HomeView: View {
     private func headerSection(metrics: AdaptiveLayoutMetrics) -> some View {
         let logoSize: CGFloat = metrics.isCompactHeight ? 28 : 30
         let showSubtitle = !metrics.isCompactHeight || metrics.size.height >= 420
+        let isCJKLocale = [.simplifiedChinese, .traditionalChinese, .japanese, .korean].contains(language)
+        let showLibraryLabel = !(metrics.size.width < 380 && !isCJKLocale)
 
         return HStack(alignment: .center, spacing: 10) {
             HStack(spacing: 9) {
@@ -175,6 +177,8 @@ struct HomeView: View {
                     Text("PianoVis")
                         .font(PianoFont.display(metrics.isCompactHeight ? 19 : 20.5, weight: .bold))
                         .foregroundColor(theme.gold)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                     if showSubtitle {
                         Text(language.text("ui.home.subtitle"))
                             .font(.system(size: 10.5, weight: .medium))
@@ -192,18 +196,26 @@ struct HomeView: View {
                     search.endEditing()
                     appVM.showLibraryManager = true
                 } label: {
-                    HStack(spacing: 4) {
+                    if showLibraryLabel {
+                        HStack(spacing: 4) {
+                            Image(systemName: "books.vertical")
+                                .font(.system(size: 11.5, weight: .semibold))
+                            Text(language.text("native.library"))
+                                .font(.system(size: 11.5, weight: .bold))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                        .foregroundColor(theme.goldBright)
+                        .padding(.horizontal, 10)
+                        .frame(height: 30)
+                        .glassCapsule(theme: theme)
+                    } else {
                         Image(systemName: "books.vertical")
-                            .font(.system(size: 11.5, weight: .semibold))
-                        Text(language.text("native.library"))
-                            .font(.system(size: 11.5, weight: .bold))
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundColor(theme.goldBright)
+                            .frame(width: 30, height: 30)
+                            .glassCapsule(theme: theme)
                     }
-                    .foregroundColor(theme.goldBright)
-                    .padding(.horizontal, 10)
-                    .frame(height: 30)
-                    .glassCapsule(theme: theme)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(language.text("native.openLibraryManager"))
@@ -301,7 +313,13 @@ struct HomeView: View {
             LazyVGrid(columns: columns, spacing: metrics.homeGridSpacing) {
                 ForEach(appVM.importedEntries) { entry in
                     ZStack(alignment: .topTrailing) {
-                        CatalogSongCard(appVM: appVM, entry: entry, metrics: metrics, trackPrefix: "importedTrack") {
+                        CatalogSongCard(
+                            appVM: appVM,
+                            entry: entry,
+                            metrics: metrics,
+                            trackPrefix: "importedTrack",
+                            trailingBadgeInset: 30
+                        ) {
                             appVM.selectSong(entry, isImportedList: true)
                         }
 
@@ -315,7 +333,7 @@ struct HomeView: View {
                                 .background(Circle().fill(Color.black.opacity(0.6)))
                         }
                         .buttonStyle(.plain)
-                        .padding(6)
+                        .padding(metrics.isCompactGridCard ? 5 : 6)
                         .accessibilityLabel(language.text("native.deleteImportedMIDI"))
                     }
                 }
@@ -338,7 +356,11 @@ struct HomeView: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(theme.textMuted)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(language.text("ui.common.dismiss"))
         }
         .padding(12)
         .glassCard(theme: theme, cornerRadius: 12)
@@ -358,7 +380,11 @@ struct HomeView: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(theme.textMuted)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(language.text("ui.common.dismiss"))
         }
         .padding(12)
         .glassCard(theme: theme, cornerRadius: 12, goldBorder: true)
@@ -411,6 +437,7 @@ struct CompactSongCardView: View {
     var isFavorite = false
     var onToggleFavorite: (() -> Void)? = nil
     var trackPrefix = "libraryTrack"
+    var trailingBadgeInset: CGFloat = 0
     let onTap: () -> Void
 
     var body: some View {
@@ -443,7 +470,7 @@ struct CompactSongCardView: View {
         .accessibilityIdentifier("\(trackPrefix).\(entry.id)")
         .overlay(alignment: .bottomTrailing) {
             FavoriteButton(songId: entry.id, isFavorite: isFavorite, language: language, action: onToggleFavorite)
-                .padding(.bottom, 18)
+                .padding(.bottom, 21)
         }
     }
 
@@ -483,6 +510,7 @@ struct CompactSongCardView: View {
                     .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
             }
             .padding(coverHeight <= 66 ? 4 : 5)
+            .padding(.trailing, trailingBadgeInset)
         }
         .clipped()
     }

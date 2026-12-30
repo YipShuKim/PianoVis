@@ -35,6 +35,7 @@ struct CatalogSongCard: View {
     let entry: SongCatalogEntry
     let metrics: AdaptiveLayoutMetrics
     let trackPrefix: String
+    var trailingBadgeInset: CGFloat = 0
     let onTap: () -> Void
 
     var body: some View {
@@ -43,14 +44,14 @@ struct CatalogSongCard: View {
                 entry: entry, language: appVM.language, isLoading: appVM.loadingSongId == entry.id,
                 playCount: appVM.playCount(for: entry.id), coverHeight: metrics.homeCoverHeight,
                 isFavorite: appVM.isFavorite(entry.id), onToggleFavorite: { appVM.toggleFavorite(entry.id) },
-                trackPrefix: trackPrefix, onTap: onTap
+                trackPrefix: trackPrefix, trailingBadgeInset: trailingBadgeInset, onTap: onTap
             )
         } else {
             SongCardView(
                 entry: entry, language: appVM.language, isLoading: appVM.loadingSongId == entry.id,
                 playCount: appVM.playCount(for: entry.id), coverHeight: metrics.homeCoverHeight,
                 isFavorite: appVM.isFavorite(entry.id), onToggleFavorite: { appVM.toggleFavorite(entry.id) },
-                trackPrefix: trackPrefix, onTap: onTap
+                trackPrefix: trackPrefix, trailingBadgeInset: trailingBadgeInset, onTap: onTap
             )
         }
     }
@@ -66,6 +67,7 @@ struct SongCardView: View {
     var isFavorite = false
     var onToggleFavorite: (() -> Void)? = nil
     var trackPrefix = "libraryTrack"
+    var trailingBadgeInset: CGFloat = 0
     let onTap: () -> Void
 
     var body: some View {
@@ -124,6 +126,8 @@ struct SongCardView: View {
                             .font(PianoFont.mono(10, weight: .semibold))
                     }
                     .foregroundColor(Color(hex: 0xFCD34D))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(Capsule().fill(Color.black.opacity(0.55)))
@@ -131,12 +135,15 @@ struct SongCardView: View {
                 Text(categoryShortLabel(entry.category))
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundColor(Color(hex: 0xE6ECF7))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(Capsule().fill(Color.black.opacity(0.52)))
                     .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.6))
             }
             .padding(8)
+            .padding(.trailing, trailingBadgeInset)
         }
         .clipped()
     }
@@ -146,6 +153,8 @@ struct SongCardView: View {
         return Text(language.text("ui.home.gradeLabel", ["grade": String(entry.difficulty)]))
             .font(.system(size: 10, weight: .bold))
             .foregroundColor(color)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
             .background(Capsule().fill(Color.black.opacity(0.58)))
@@ -290,17 +299,21 @@ struct PianoRollPreviewCanvas: View {
             }
 
             // Measure lines
-            let bar = Double(preview?.beatsPerMeasure ?? Float(MusicTheory.beatsPerMeasure(entry.timeSignature)))
+            let bar = max(1.0, Double(preview?.beatsPerMeasure ?? Float(MusicTheory.beatsPerMeasure(entry.timeSignature))))
             let pickup = Double(preview?.pickupBeats ?? Float(entry.pickupBeats ?? 0))
             let startBeat = Double(preview?.startBeat ?? 0)
             let endBeat = Double(preview?.endBeat ?? Float(max(1, entry.totalBeats)))
             let beatSpan = max(1.0, endBeat - startBeat)
-            let firstBar = max(0, Int(ceil((startBeat - pickup) / max(1.0, bar) - 0.0001)))
+            let barWidthPx = (bar / beatSpan) * Double(span)
+            let barStride = barWidthPx >= 12 ? 1 : (barWidthPx >= 6 ? 2 : 4)
+            let firstBar = max(0, Int(ceil((startBeat - pickup) / bar - 0.0001)))
             var barIdx = firstBar
             while pickup + Double(barIdx) * bar < endBeat {
-                let bx = left + span * CGFloat((pickup + Double(barIdx) * bar - startBeat) / beatSpan)
-                let alpha: Double = (barIdx % 4 == 0) ? 0.18 : 0.08
-                ctx.fill(Path(CGRect(x: bx, y: top - 2, width: 0.8, height: bottom - top + 4)), with: .color(Color(hex: 0xD9E7FF, opacity: alpha)))
+                if barIdx % barStride == 0 {
+                    let bx = left + span * CGFloat((pickup + Double(barIdx) * bar - startBeat) / beatSpan)
+                    let alpha: Double = (barIdx % 4 == 0) ? 0.18 : 0.08
+                    ctx.fill(Path(CGRect(x: bx, y: top - 2, width: 0.8, height: bottom - top + 4)), with: .color(Color(hex: 0xD9E7FF, opacity: alpha)))
+                }
                 barIdx += 1
             }
 

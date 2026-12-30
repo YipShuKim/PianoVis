@@ -599,6 +599,7 @@ private struct StaffMetrics: Equatable, Sendable {
     let bassTop: CGFloat
     let bassBottom: CGFloat
     let barNumY: CGFloat
+    let barNumBottomLimit: CGFloat
     let pedY: CGFloat
     let dynY: CGFloat
     let noteRx: CGFloat
@@ -614,19 +615,23 @@ private struct StaffMetrics: Equatable, Sendable {
         let beatScale = paged ? min(normalScale, max(50, compactScale)) : normalScale
         let upper = layout.trebleExtension
         let lower = layout.bassExtension
+        let topLanePad: CGFloat = isTight ? 24 : 28
+        let bottomPad: CGFloat = 17
         let pedalSpace: CGFloat = layout.pedalEvents.isEmpty ? 0 : 13
-        let available = size.height - 34 - pedalSpace
+        let available = max(40, size.height - topLanePad - bottomPad - pedalSpace)
         let normalSpacing = min(max(size.height * (isTight ? 0.035 : 0.037), 6.6), 12.2)
         let lineSpacing = min(normalSpacing, max(3.0, available / (11.8 + upper + lower)))
         let staffHeight = lineSpacing * 4
         let gapLimit = available - lineSpacing * (8 + upper + lower)
         let gapBetweenStaves = max(lineSpacing * 3.8, min(size.height * (isTight ? 0.135 : 0.145), gapLimit, lineSpacing * 6))
         let totalHeight = staffHeight * 2 + gapBetweenStaves
-        let trebleTop = max(17 + upper * lineSpacing, min((size.height - totalHeight) * 0.48,
-                                size.height - totalHeight - lower * lineSpacing - 17 - pedalSpace))
+        let trebleTop = max(topLanePad + upper * lineSpacing, min((size.height - totalHeight) * 0.48,
+                                size.height - totalHeight - lower * lineSpacing - bottomPad - pedalSpace))
         let trebleBottom = trebleTop + staffHeight
         let bassTop = trebleBottom + gapBetweenStaves
         let bassBottom = bassTop + staffHeight
+        let fingeringLaneH: CGFloat = max(isTight ? 16.0 : 19.0, lineSpacing * 2.35)
+        let barNumY = max(isTight ? 7.5 : 9.0, min(trebleTop - upper * lineSpacing - fingeringLaneH, isTight ? 10.5 : 13.0))
 
         self.isTight = isTight
         self.beatScale = beatScale
@@ -640,7 +645,8 @@ private struct StaffMetrics: Equatable, Sendable {
         self.trebleBottom = trebleBottom
         self.bassTop = bassTop
         self.bassBottom = bassBottom
-        self.barNumY = max(9.5, min(trebleTop - lineSpacing * 3.25, 16.0))
+        self.barNumY = barNumY
+        self.barNumBottomLimit = barNumY + (isTight ? 6.5 : 8.0)
         self.pedY = size.height - 7
         self.dynY = (trebleBottom + bassTop) * 0.5
         self.noteRx = lineSpacing * 0.60
@@ -854,8 +860,12 @@ private enum SheetTileRenderer {
         let x = max(center, min(center + extent + 4, (labelEnd[hand] ?? -.infinity) + extent + 1.5))
         labelEnd[hand] = x + extent
         let extra: CGFloat = cross && !badge.isEmpty ? 14 : 0
+        let outerExtent: CGFloat = cross ? (badge.isEmpty ? 6 : extra + 6) : radius
         let rawY = outerY + sign * (radius + (shift ? 6 : 4))
-        let y = max(radius + extra + 1, min(rawY, bottomLimit - radius - extra - 1))
+        // Reserve the top measure-number lane so high-note fingering and crossover tags never collide with bar numbers.
+        let topFloor: CGFloat = hand == .right ? (config.metrics.barNumBottomLimit + outerExtent) : (radius + extra + 1)
+        let bottomCeil: CGFloat = bottomLimit - outerExtent - 1
+        let y = max(topFloor, min(rawY, max(topFloor, bottomCeil)))
         if !badge.isEmpty {
             if shift {
                 let rect = CGRect(x: x - half, y: y - radius, width: 2 * half, height: 2 * radius)
@@ -949,7 +959,7 @@ private enum SheetTileRenderer {
         let stripWidth: CGFloat = 40
         let stripSize = CGSize(width: stripWidth, height: metrics.size.height)
         let centerX: CGFloat = stripWidth * 0.5
-        let haloTop = max(2, metrics.trebleTop - metrics.lineSpacing * 2.2)
+        let haloTop = max(2, min(metrics.barNumY - 5, metrics.trebleTop - metrics.lineSpacing * 3.0))
         let haloBottom = min(metrics.size.height - 2, metrics.bassBottom + metrics.lineSpacing * 2.4)
         let haloRect = CGRect(x: centerX - 18, y: haloTop, width: 36, height: max(10, haloBottom - haloTop))
 
@@ -972,15 +982,15 @@ private enum SheetTileRenderer {
                 cg.restoreGState()
             }
 
+            // Place the amber cursor bead cleanly above the fingering lane.
+            let dotCenter = CGPoint(x: centerX, y: max(3.2, min(metrics.barNumY - 5.0, metrics.trebleTop - metrics.lineSpacing * 3.0)))
             cg.setStrokeColor(SheetPalette.playheadLine)
             cg.setLineWidth(2.0)
-            cg.move(to: CGPoint(x: centerX, y: haloTop + 4))
+            cg.move(to: dotCenter)
             cg.addLine(to: CGPoint(x: centerX, y: haloBottom - 2))
             cg.strokePath()
 
-            // Subtle amber-gold cursor bead at top of playhead line
-            let dotCenter = CGPoint(x: centerX, y: haloTop + 4)
-            let dotGlowR: CGFloat = 6.5
+            let dotGlowR: CGFloat = 5.0
             if let dotGradient = CGGradient(
                 colorsSpace: SheetPalette.colorSpace,
                 colors: [SheetPalette.playheadDotGlow, SheetPalette.playheadHaloEdge] as CFArray,
@@ -995,7 +1005,7 @@ private enum SheetTileRenderer {
                     options: []
                 )
             }
-            let dotR: CGFloat = 2.8
+            let dotR: CGFloat = 2.4
             cg.setFillColor(SheetPalette.playheadDot)
             cg.fillEllipse(in: CGRect(x: dotCenter.x - dotR, y: dotCenter.y - dotR, width: dotR * 2, height: dotR * 2))
         }
@@ -1290,12 +1300,12 @@ private enum SheetTileRenderer {
                         barsPath.move(to: CGPoint(x: x, y: crowded ? metrics.trebleBottom : metrics.trebleTop))
                         barsPath.addLine(to: CGPoint(x: x, y: crowded ? metrics.bassTop : metrics.bassBottom))
                     }
-                    if x >= -36 && x <= tileWidth + 8 {
+                    if x >= -24 && x <= tileWidth + 24 {
                         drawText(
                             "\(cached.measureBarNumbers[barIdx])",
                             font: barNumFont,
                             color: SheetPalette.barNumberInk,
-                            at: CGPoint(x: x - 4, y: metrics.barNumY),
+                            at: CGPoint(x: x, y: metrics.barNumY),
                             anchor: .center,
                             in: cg
                         )

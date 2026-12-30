@@ -12,3 +12,32 @@ public/previews/song-previews.v1.bin
 # Native iOS exported bundle and build artifacts
 ios/PianoVis/Resources/NativeData/
 ios/build/
+
+# Native Android exported bundle, local config, signing keys, and build artifacts
+android/local.properties
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/app/src/main/assets/NativeData/
+*.jks
+*.keystore
+*.apk
+*.aab
+
+# Native HarmonyOS exported bundle, local config, signing keys, and build artifacts
+harmony/.hvigor/
+harmony/local.properties
+harmony/oh_modules/
+harmony/entry/oh_modules/
+harmony/build/
+harmony/entry/build/
+harmony/entry/.cxx/
+harmony/entry/src/main/resources/rawfile/NativeData/
+harmony/build-profile.local.json5
+*.hap
+*.app
+*.p12
+*.cer
+*.csr
+*.p7b

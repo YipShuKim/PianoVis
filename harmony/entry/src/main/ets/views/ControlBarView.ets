@@ -1,0 +1,1013 @@
+import { AdaptiveLayoutMetrics } from '../app/AdaptiveLayoutMetrics';
+import { AppLanguage, AppLanguageStore } from '../app/AppLanguage';
+import { PianoTheme, resolvePianoTheme, SELECTION_GRADIENT_END, SELECTION_GRADIENT_START } from '../app/Theme';
+import { PedalLyreView } from './PedalLyreView';
+import {
+  UiCameraPreset,
+  UiHandMode,
+  UiNoteBadgeMode,
+  UiPlayOrderMode,
+  UiPlaybackState,
+  UiPlaylistState,
+  UiVisualizerSettings,
+  formatDurationSec,
+  makeSingleArgMap
+} from './UiContracts';
+import { UiIcon, UiIconName } from './UiIcons';
+
+@Component
+struct WaveformScrubberCanvas {
+  @Prop @Watch('onStateChanged') isDarkMode: boolean = true;
+  @Prop @Watch('onStateChanged') progressRatio: number = 0;
+  @Prop @Watch('onStateChanged') showPedal: boolean = true;
+  @Prop @Watch('onStateChanged') loopState: string = 'off';
+  @Prop @Watch('onStateChanged') loopStartRatio: number = 0;
+  @Prop @Watch('onStateChanged') loopEndRatio: number = 0;
+  @Prop @Watch('onStateChanged') waveformHeight: number = 24;
+  @Prop @Watch('onStateChanged') barCountKey: number = 0;
+  @Prop @Watch('onStateChanged') waveformBars: number[] = [];
+  @Prop @Watch('onStateChanged') waveformPedal: number[] = [];
+
+  private settings: RenderingContextSettings = new RenderingContextSettings(true);
+  private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
+  private canvasW: number = 240;
+  private canvasH: number = 24;
+
+  private onStateChanged(): void {
+    this.redraw();
+  }
+
+  private redraw(): void {
+    const w = this.canvasW;
+    const h = this.canvasH;
+    if (w <= 4 || h <= 4) {
+      return;
+    }
+    const c = this.ctx;
+    c.clearRect(0, 0, w, h);
+
+    // Track background
+    const bg = c.createLinearGradient(0, 0, 0, h);
+    if (this.isDarkMode) {
+      bg.addColorStop(0.0, '#E606080E');
+      bg.addColorStop(1.0, '#F00D111B');
+    } else {
+      bg.addColorStop(0.0, '#E6E6DFD0');
+      bg.addColorStop(1.0, '#F5EFE9DC');
+    }
+    c.fillStyle = bg;
+    c.fillRect(0, 0, w, h);
+
+    // Optional sustain pedal strip along bottom edge
+    if (this.showPedal && this.waveformPedal.length > 0) {
+      const segW = w / this.waveformPedal.length;
+      c.fillStyle = this.isDarkMode ? '#40F59E0B' : '#38C69322';
+      for (let i = 0; i < this.waveformPedal.length; i++) {
+        if (this.waveformPedal[i] > 0.25) {
+          c.fillRect(i * segW, h - 2.5, Math.max(1, segW), 2.5);
+        }
+      }
+    }
+
+    // Center bar waveform
+    const bars = this.waveformBars;
+    const playX = Math.max(0, Math.min(w, this.progressRatio * w));
+    if (bars.length > 0) {
+      const step = Math.max(2, w / bars.length);
+      const barW = Math.max(1.2, step * 0.56);
+      const midY = h * 0.5;
+      for (let i = 0; i < bars.length; i++) {
+        const amp = Math.max(0.12, Math.min(1.0, bars[i]));
+        const bh = amp * (h - 6);
+        const x = i * step;
+        const played = x + barW * 0.5 <= playX;
+        c.fillStyle = played
+          ? (this.isDarkMode ? '#F5C85B' : '#B87E14')
+          : (this.isDarkMode ? '#4794A3B8' : '#5964748B');
+        c.fillRect(x, midY - bh * 0.5, barW, bh);
+      }
+    } else {
+      // Minimalist hairline progress track fallback when waveform profile is absent
+      c.fillStyle = this.isDarkMode ? '#33FFFFFF' : '#26000000';
+      c.fillRect(0, h * 0.5 - 1.5, w, 3);
+      c.fillStyle = this.isDarkMode ? '#F5C85B' : '#B87E14';
+      c.fillRect(0, h * 0.5 - 1.5, playX, 3);
+    }
+
+    // A-B loop range highlight
+    if (this.loopState === 'start') {
+      const ax = Math.max(0, Math.min(w - 2, this.loopStartRatio * w));
+      c.fillStyle = '#7DD3FC';
+      c.fillRect(ax, 0, 2, h);
+    } else if (this.loopState === 'active') {
+      const ax = Math.max(0, Math.min(w, this.loopStartRatio * w));
+      const bx = Math.max(ax + 2, Math.min(w, this.loopEndRatio * w));
+      c.fillStyle = '#3338BDF8';
+      c.fillRect(ax, 0, bx - ax, h);
+      c.fillStyle = '#7DD3FC';
+      c.fillRect(ax, 0, 1.5, h);
+      c.fillRect(bx - 1.5, 0, 1.5, h);
+    }
+
+    // Playhead needle
+    const needleX = Math.max(0, Math.min(w - 2, playX - 1));
+    const needleGrad = c.createLinearGradient(0, 0, 0, h);
+    needleGrad.addColorStop(0.0, '#FEF08A');
+    needleGrad.addColorStop(0.5, '#F59E0B');
+    needleGrad.addColorStop(1.0, '#D97706');
+    c.fillStyle = needleGrad;
+    c.fillRect(needleX, 0, 2, h);
+  }
+
+  build() {
+    Canvas(this.ctx)
+      .width('100%')
+      .height(this.waveformHeight)
+      .onReady(() => {
+        this.redraw();
+      })
+      .onAreaChange((_oldVal, newVal) => {
+        this.canvasW = Number(newVal.width);
+        this.canvasH = Number(newVal.height);
+        this.redraw();
+      })
+  }
+}
+
+@Component
+export struct ControlBarView {
+  @Prop isDarkMode: boolean = true;
+  @Prop language: AppLanguage = AppLanguage.SimplifiedChinese;
+  @Prop baseBpm: number = 120;
+  @Prop isFavorite: boolean = false;
+  @Prop metrics: AdaptiveLayoutMetrics = new AdaptiveLayoutMetrics(390, 844);
+  languageStore: AppLanguageStore = new AppLanguageStore();
+  @Prop playback: UiPlaybackState = {
+    isPlaying: false,
+    isLoading: false,
+    currentBeat: 0,
+    totalBeats: 16,
+    currentTimeSec: 0,
+    totalTimeSec: 0,
+    measureNumber: 1,
+    beatInMeasure: 1,
+    beatsPerMeasure: 4,
+    isPickup: false,
+    dynamicLabel: '',
+    activeVelocity: 0,
+    pedalActive: false,
+    manualPedal: false,
+    practiceLoopState: 'off',
+    loopStartBeat: 0,
+    loopEndBeat: 0,
+    hasHandShifts: false,
+    cameraAdjusted: false,
+    fps: 60,
+    showFpsBadge: true,
+    audioEngineReady: true,
+    samplesLoaded: 30,
+    samplesTotal: 30,
+    waveformBars: [],
+    waveformPedal: [],
+    leadMelodyNotes: []
+  };
+  @Prop settings: UiVisualizerSettings = {
+    mode: 'waterfall',
+    handMode: 'both',
+    noteBadgeMode: 'finger',
+    keyLabelMode: 'note',
+    cameraPreset: 'classic',
+    solfegeSystem: 'fixed',
+    vocalMode: 'off',
+    showHands: true,
+    showPedal: true,
+    showDynamics: true,
+    showLyricsBar: true,
+    metronomeEnabled: false,
+    fallSpeed: 1.0,
+    tempoScale: 1.0,
+    masterVolume: 0.85,
+    vocalVolume: 0.72,
+    frameRateMode: 'native',
+    activePreset: 'practice',
+    canResetDefaults: false
+  };
+  @Prop playlist: UiPlaylistState = {
+    sourceLabel: '',
+    mode: 'list-loop',
+    currentIndex: -1,
+    totalCount: 0,
+    nextTrackTitle: '',
+    prevTrackTitle: '',
+    canStep: false,
+    entries: []
+  };
+
+  onTogglePlay: () => void = () => {};
+  onRestart: () => void = () => {};
+  onSeekBeat: (beat: number) => void = () => {};
+  onToggleLoop: () => void = () => {};
+  onToggleFavorite: () => void = () => {};
+  onPrevTrack: () => void = () => {};
+  onNextTrack: () => void = () => {};
+  onCyclePlayOrderMode: () => void = () => {};
+  onOpenPlaylist: () => void = () => {};
+  onManualPedalChange: (active: boolean) => void = () => {};
+  onChangeTempoScale: (scale: number) => void = () => {};
+  onChangeMasterVolume: (vol: number) => void = () => {};
+  onChangeHandMode: (mode: UiHandMode) => void = () => {};
+  onChangeNoteBadgeMode: (mode: UiNoteBadgeMode) => void = () => {};
+  onChangeMetronome: (enabled: boolean) => void = () => {};
+  onChangeVocalMode: () => void = () => {};
+  onChangeCameraPreset: (preset: UiCameraPreset) => void = () => {};
+
+  @State private isScrubbing: boolean = false;
+  @State private scrubRatio: number = 0;
+  @State private scrubTrackWidth: number = 240;
+  @State private lastNonZeroVolume: number = 0.85;
+  @State private barWidthVp: number = 390;
+
+  private useSingleRowLayout(): boolean {
+    return this.metrics.isWideSingleRowConsole && this.barWidthVp >= 1360;
+  }
+
+  private theme(): PianoTheme {
+    return resolvePianoTheme(this.isDarkMode);
+  }
+
+  private safeTotalBeats(): number {
+    return Math.max(1.0, this.playback.totalBeats);
+  }
+
+  private activeRatio(): number {
+    if (this.isScrubbing) {
+      return Math.max(0, Math.min(1, this.scrubRatio));
+    }
+    return Math.max(0, Math.min(1, this.playback.currentBeat / this.safeTotalBeats()));
+  }
+
+  private activeTimeSec(): number {
+    if (this.playback.totalTimeSec > 0) {
+      return this.activeRatio() * this.playback.totalTimeSec;
+    }
+    return this.playback.currentTimeSec;
+  }
+
+  private effectiveBpm(): number {
+    return Math.max(1, Math.round(this.baseBpm * this.settings.tempoScale));
+  }
+
+  private playOrderIcon(): UiIconName {
+    switch (this.playlist.mode) {
+      case 'single-loop':
+        return 'repeatOne';
+      case 'shuffle':
+        return 'shuffle';
+      default:
+        return 'repeat';
+    }
+  }
+
+  private isCompactDensity(): boolean {
+    return this.metrics.isCompactWidth || this.metrics.isCompactHeight;
+  }
+
+  private controlHeight(): number {
+    return this.metrics.isWideSingleRowConsole ? 28 : (this.isCompactDensity() ? 23 : 26);
+  }
+
+  private playButtonSize(): number {
+    return this.metrics.isWideSingleRowConsole ? 36 : (this.isCompactDensity() ? 27 : 31);
+  }
+
+  private transportIconBtnSize(): number {
+    return this.metrics.isWideSingleRowConsole ? 30 : (this.isCompactDensity() ? 23 : 27);
+  }
+
+  private toggleMute(): void {
+    if (this.settings.masterVolume > 0.01) {
+      this.lastNonZeroVolume = this.settings.masterVolume;
+      this.onChangeMasterVolume(0);
+    } else {
+      this.onChangeMasterVolume(Math.max(0.2, this.lastNonZeroVolume));
+    }
+  }
+
+  private handAccent(mode: UiHandMode): string {
+    if (mode === 'right') {
+      return this.theme().rightHandBright;
+    }
+    if (mode === 'left') {
+      return this.theme().leftHandBright;
+    }
+    return this.theme().goldBright;
+  }
+
+  private handBg(mode: UiHandMode): string {
+    if (mode === 'right') {
+      return this.theme().rightHandSoft;
+    }
+    if (mode === 'left') {
+      return this.theme().leftHandSoft;
+    }
+    return this.theme().goldSoft;
+  }
+
+  private noteBadgeLabel(mode: UiNoteBadgeMode): string {
+    switch (mode) {
+      case 'finger':
+        return this.languageStore.text(this.language, 'ui.controlBar.badgeFinger');
+      case 'solfege':
+        return this.languageStore.text(this.language, 'ui.controlBar.badgeSolfege');
+      case 'note':
+        return this.languageStore.text(this.language, 'ui.controlBar.badgeNote');
+      case 'jianpu':
+        return this.languageStore.text(this.language, 'ui.controlBar.badgeJianpu');
+      case 'none':
+        return this.languageStore.text(this.language, 'ui.controlBar.badgeOff');
+    }
+  }
+
+  private cameraLabel(preset: UiCameraPreset): string {
+    switch (preset) {
+      case 'classic':
+        return this.languageStore.text(this.language, 'ui.controlBar.cameraClassic');
+      case 'performer':
+        return this.languageStore.text(this.language, 'ui.controlBar.cameraPerformer');
+      case 'cinematic':
+        return this.languageStore.text(this.language, 'ui.controlBar.cameraCinematic');
+    }
+  }
+
+  private handLabel(mode: UiHandMode): string {
+    switch (mode) {
+      case 'left':
+        return this.languageStore.text(this.language, 'native.controlBar.hand.left');
+      case 'both':
+        return this.languageStore.text(this.language, 'native.controlBar.hand.both');
+      case 'right':
+        return this.languageStore.text(this.language, 'native.controlBar.hand.right');
+    }
+  }
+
+  private handleScrubTouch(event: TouchEvent): void {
+    if (event.touches.length === 0) {
+      return;
+    }
+    const localX = event.touches[0].x;
+    const ratio = Math.max(0, Math.min(1, localX / Math.max(1, this.scrubTrackWidth)));
+    const targetBeat = ratio * this.safeTotalBeats();
+    if (event.type === TouchType.Down || event.type === TouchType.Move) {
+      this.isScrubbing = true;
+      this.scrubRatio = ratio;
+      this.onSeekBeat(targetBeat);
+    } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+      this.onSeekBeat(targetBeat);
+      this.isScrubbing = false;
+    }
+  }
+
+  @Builder
+  private transportGroup() {
+    Row({ space: this.isCompactDensity() ? 3.5 : 5 }) {
+      // Previous track
+      Button({ type: ButtonType.Normal }) {
+        UiIcon({
+          iconName: 'prev',
+          iconSize: this.transportIconBtnSize() * 0.48,
+          iconColor: this.playlist.canStep ? this.theme().textPrimary : this.theme().textMuted
+        })
+      }
+      .width(this.transportIconBtnSize())
+      .height(this.transportIconBtnSize())
+      .padding(0)
+      .backgroundColor(this.theme().surfaceHover)
+      .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
+      .enabled(this.playlist.canStep)
+      .opacity(this.playlist.canStep ? 1.0 : 0.45)
+      .id('controlBar.prev')
+      .accessibilityText(this.languageStore.text(this.language, 'ui.controlBar.prevTrack'))
+      .onClick(() => this.onPrevTrack())
+
+      // Play / Pause
+      Button({ type: ButtonType.Normal }) {
+        UiIcon({
+          iconName: this.playback.isPlaying ? 'pause' : 'play',
+          iconSize: this.playButtonSize() * 0.46,
+          iconColor: '#0B0D14'
+        })
+      }
+      .width(this.playButtonSize())
+      .height(this.playButtonSize())
+      .padding(0)
+      .linearGradient({
+        direction: GradientDirection.Bottom,
+        colors: [['#FBE08C', 0.0], [SELECTION_GRADIENT_START, 0.5], [SELECTION_GRADIENT_END, 1.0]]
+      })
+      .border({ width: 1, color: '#6BFFF0BE', radius: 999 })
+      .shadow({ radius: 8, color: '#5CD4AF5A', offsetX: 0, offsetY: 2 })
+      .id('controlBar.playPause')
+      .accessibilityText(
+        this.languageStore.text(
+          this.language,
+          this.playback.isPlaying ? 'ui.controlBar.pause' : 'ui.controlBar.play'
+        )
+      )
+      .onClick(() => this.onTogglePlay())
+
+      // Next track
+      Button({ type: ButtonType.Normal }) {
+        UiIcon({
+          iconName: 'next',
+          iconSize: this.transportIconBtnSize() * 0.48,
+          iconColor: this.playlist.canStep ? this.theme().textPrimary : this.theme().textMuted
+        })
+      }
+      .width(this.transportIconBtnSize())
+      .height(this.transportIconBtnSize())
+      .padding(0)
+      .backgroundColor(this.theme().surfaceHover)
+      .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
+      .enabled(this.playlist.canStep)
+      .opacity(this.playlist.canStep ? 1.0 : 0.45)
+      .id('controlBar.next')
+      .accessibilityText(this.languageStore.text(this.language, 'ui.controlBar.nextTrack'))
+      .onClick(() => this.onNextTrack())
+
+      // Restart
+      Button({ type: ButtonType.Normal }) {
+        UiIcon({
+          iconName: 'restart',
+          iconSize: this.transportIconBtnSize() * 0.48,
+          iconColor: this.theme().textSecondary
+        })
+      }
+      .width(this.transportIconBtnSize())
+      .height(this.transportIconBtnSize())
+      .padding(0)
+      .backgroundColor(this.theme().surfaceHover)
+      .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
+      .id('controlBar.restart')
+      .accessibilityText(this.languageStore.text(this.language, 'ui.controlBar.restart'))
+      .onClick(() => this.onRestart())
+    }
+    .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  private favoriteAndLoopGroup() {
+    Row({ space: 4 }) {
+      // Heart favorite toggle
+      Button({ type: ButtonType.Normal }) {
+        UiIcon({
+          iconName: this.isFavorite ? 'heartFill' : 'heart',
+          iconSize: this.isCompactDensity() ? 12 : 13.5,
+          iconColor: this.isFavorite ? this.theme().rose : this.theme().textSecondary
+        })
+      }
+      .width(this.controlHeight())
+      .height(this.controlHeight())
+      .padding(0)
+      .backgroundColor(this.isFavorite ? '#29FB7185' : this.theme().surfaceHover)
+      .border({
+        width: 0.8,
+        color: this.isFavorite ? '#73FB7185' : this.theme().borderHairline,
+        radius: 7
+      })
+      .id('controlBar.favorite')
+      .accessibilityText(
+        this.languageStore.text(
+          this.language,
+          this.isFavorite ? 'ui.home.removeFavorite' : 'ui.home.addFavorite'
+        )
+      )
+      .onClick(() => this.onToggleFavorite())
+
+      // A-B Loop button
+      Button({ type: ButtonType.Normal }) {
+        Row({ space: 2.5 }) {
+          UiIcon({
+            iconName: 'repeat',
+            iconSize: 10.5,
+            iconColor: this.playback.practiceLoopState === 'off' ? this.theme().textSecondary : this.theme().goldBright
+          })
+          Text(this.playback.practiceLoopState === 'start' ? 'A…' : 'A–B')
+            .fontSize(9.5)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.playback.practiceLoopState === 'off' ? this.theme().textSecondary : this.theme().goldBright)
+            .maxLines(1)
+        }
+      }
+      .height(this.controlHeight())
+      .padding({ left: 6, right: 6 })
+      .backgroundColor(this.playback.practiceLoopState === 'off' ? this.theme().surfaceHover : this.theme().goldSoft)
+      .border({
+        width: 0.8,
+        color: this.playback.practiceLoopState === 'off' ? this.theme().borderHairline : this.theme().borderGold,
+        radius: 7
+      })
+      .id('controlBar.practiceLoop')
+      .onClick(() => this.onToggleLoop())
+    }
+    .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  private playlistGroup() {
+    Row({ space: 3.5 }) {
+      Button({ type: ButtonType.Normal }) {
+        UiIcon({
+          iconName: this.playOrderIcon(),
+          iconSize: 12,
+          iconColor: this.playlist.mode === 'list-loop' ? this.theme().textSecondary : this.theme().goldBright
+        })
+      }
+      .width(this.controlHeight())
+      .height(this.controlHeight())
+      .padding(0)
+      .backgroundColor(this.playlist.mode === 'list-loop' ? this.theme().surfaceHover : this.theme().goldSoft)
+      .border({
+        width: 0.8,
+        color: this.playlist.mode === 'list-loop' ? this.theme().borderHairline : this.theme().borderGold,
+        radius: 7
+      })
+      .id('controlBar.playOrderMode')
+      .onClick(() => this.onCyclePlayOrderMode())
+
+      Button({ type: ButtonType.Normal }) {
+        Row({ space: 3 }) {
+          UiIcon({ iconName: 'list', iconSize: 11.5, iconColor: this.theme().textPrimary })
+          if (this.playlist.totalCount > 0) {
+            Text(`${Math.max(1, this.playlist.currentIndex + 1)}/${this.playlist.totalCount}`)
+              .fontSize(9.5)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.theme().textPrimary)
+              .maxLines(1)
+          }
+        }
+      }
+      .height(this.controlHeight())
+      .padding({ left: 6.5, right: 6.5 })
+      .backgroundColor(this.theme().surfaceHover)
+      .border({ width: 0.8, color: this.theme().borderHairline, radius: 7 })
+      .id('controlBar.playlistBtn')
+      .accessibilityText(this.languageStore.text(this.language, 'ui.controlBar.playlistToggle'))
+      .onClick(() => this.onOpenPlaylist())
+    }
+    .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  private tempoGroup() {
+    Row({ space: 4 }) {
+      Button({ type: ButtonType.Normal }) {
+        Text(`${this.settings.tempoScale.toFixed(2)}×`)
+          .fontSize(9.5)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(Math.abs(this.settings.tempoScale - 1.0) < 0.01 ? this.theme().textPrimary : this.theme().goldBright)
+          .maxLines(1)
+      }
+      .height(this.controlHeight())
+      .padding({ left: 6, right: 6 })
+      .backgroundColor(Math.abs(this.settings.tempoScale - 1.0) < 0.01 ? this.theme().surfaceHover : this.theme().goldSoft)
+      .border({
+        width: 0.8,
+        color: Math.abs(this.settings.tempoScale - 1.0) < 0.01 ? this.theme().borderHairline : this.theme().borderGold,
+        radius: 7
+      })
+      .id('controlBar.tempoReset')
+      .onClick(() => this.onChangeTempoScale(1.0))
+
+      Slider({
+        value: Math.max(0.25, Math.min(2.0, this.settings.tempoScale)),
+        min: 0.25,
+        max: 2.0,
+        step: 0.05,
+        style: SliderStyle.OutSet
+      })
+        .width(this.metrics.isWideSingleRowConsole ? 78 : (this.isCompactDensity() ? 56 : 96))
+        .height(20)
+        .trackThickness(3)
+        .blockSize({ width: 12, height: 12 })
+        .blockColor(this.theme().goldBright)
+        .selectedColor(this.theme().gold)
+        .trackColor(this.theme().isDark ? '#33FFFFFF' : '#26000000')
+        .id('controlBar.tempoSlider')
+        .onChange((value: number) => {
+          const snapped = Math.round(value * 20) / 20;
+          this.onChangeTempoScale(Math.max(0.25, Math.min(2.0, snapped)));
+        })
+
+      if (!this.isCompactDensity()) {
+        Text(`${this.effectiveBpm()}`)
+          .fontSize(9.5)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.theme().textMuted)
+          .maxLines(1)
+      }
+    }
+    .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  private volumeGroup() {
+    Row({ space: 3 }) {
+      Button({ type: ButtonType.Normal }) {
+        UiIcon({
+          iconName: this.settings.masterVolume <= 0.01 ? 'volumeMute' : 'volume',
+          iconSize: 12.5,
+          iconColor: this.settings.masterVolume <= 0.01 ? this.theme().rose : this.theme().textSecondary
+        })
+      }
+      .width(this.controlHeight())
+      .height(this.controlHeight())
+      .padding(0)
+      .backgroundColor(this.theme().surfaceHover)
+      .border({ width: 0.8, color: this.theme().borderHairline, radius: 7 })
+      .id('controlBar.muteBtn')
+      .onClick(() => this.toggleMute())
+
+      Slider({
+        value: Math.max(0, Math.min(1, this.settings.masterVolume)),
+        min: 0,
+        max: 1,
+        step: 0.02,
+        style: SliderStyle.OutSet
+      })
+        .width(this.metrics.isWideSingleRowConsole ? 74 : (this.isCompactDensity() ? 52 : 88))
+        .height(20)
+        .trackThickness(3)
+        .blockSize({ width: 12, height: 12 })
+        .blockColor(this.theme().goldBright)
+        .selectedColor(this.theme().gold)
+        .trackColor(this.theme().isDark ? '#33FFFFFF' : '#26000000')
+        .id('controlBar.volumeSlider')
+        .onChange((value: number) => {
+          const clamped = Math.max(0, Math.min(1, value));
+          if (clamped > 0.02) {
+            this.lastNonZeroVolume = clamped;
+          }
+          this.onChangeMasterVolume(clamped);
+        })
+    }
+    .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  private handModeGroup() {
+    Row({ space: 1.5 }) {
+      ForEach(['left', 'both', 'right'] as UiHandMode[], (mode: UiHandMode) => {
+        Button({ type: ButtonType.Normal }) {
+          Text(this.handLabel(mode))
+            .fontSize(this.isCompactDensity() ? 9 : 10.5)
+            .fontWeight(this.settings.handMode === mode ? FontWeight.Bold : FontWeight.Medium)
+            .fontColor(this.settings.handMode === mode ? this.handAccent(mode) : this.theme().textSecondary)
+            .maxLines(1)
+        }
+        .height(this.controlHeight() - 4)
+        .padding({ left: this.isCompactDensity() ? 4.5 : 8, right: this.isCompactDensity() ? 4.5 : 8 })
+        .backgroundColor(this.settings.handMode === mode ? this.handBg(mode) : Color.Transparent)
+        .border({
+          width: this.settings.handMode === mode ? 0.8 : 0,
+          color: this.handAccent(mode),
+          radius: 6
+        })
+        .id(`controlBar.hand.${mode}`)
+        .onClick(() => this.onChangeHandMode(mode))
+      }, (mode: UiHandMode) => mode)
+    }
+    .padding(2)
+    .height(this.controlHeight())
+    .backgroundColor(this.theme().isDark ? '#5C000000' : '#0D000000')
+    .border({ width: 0.8, color: this.theme().borderHairline, radius: 8 })
+  }
+
+  @Builder
+  private noteBadgeGroup() {
+    Row({ space: 1.5 }) {
+      ForEach(['finger', 'solfege', 'note', 'jianpu', 'none'] as UiNoteBadgeMode[], (mode: UiNoteBadgeMode) => {
+        Button({ type: ButtonType.Normal }) {
+          Text(this.noteBadgeLabel(mode))
+            .fontSize(this.isCompactDensity() ? 9 : 10.5)
+            .fontWeight(this.settings.noteBadgeMode === mode ? FontWeight.Bold : FontWeight.Medium)
+            .fontColor(this.settings.noteBadgeMode === mode ? '#0A0C12' : this.theme().textSecondary)
+            .maxLines(1)
+        }
+        .height(this.controlHeight() - 4)
+        .padding({ left: this.isCompactDensity() ? 4 : 7, right: this.isCompactDensity() ? 4 : 7 })
+        .backgroundColor(this.settings.noteBadgeMode === mode ? SELECTION_GRADIENT_START : Color.Transparent)
+        .borderRadius(6)
+        .id(`controlBar.badge.${mode}`)
+        .onClick(() => this.onChangeNoteBadgeMode(mode))
+      }, (mode: UiNoteBadgeMode) => mode)
+    }
+    .padding(2)
+    .height(this.controlHeight())
+    .backgroundColor(this.theme().isDark ? '#5C000000' : '#0D000000')
+    .border({ width: 0.8, color: this.theme().borderHairline, radius: 8 })
+  }
+
+  @Builder
+  private metronomeAndVocalGroup() {
+    Row({ space: 4 }) {
+      Button({ type: ButtonType.Normal }) {
+        UiIcon({
+          iconName: 'metronome',
+          iconSize: 12.5,
+          iconColor: this.settings.metronomeEnabled ? this.theme().goldBright : this.theme().textSecondary
+        })
+      }
+      .width(this.controlHeight())
+      .height(this.controlHeight())
+      .padding(0)
+      .backgroundColor(this.settings.metronomeEnabled ? this.theme().goldSoft : this.theme().surfaceHover)
+      .border({
+        width: 0.8,
+        color: this.settings.metronomeEnabled ? this.theme().borderGold : this.theme().borderHairline,
+        radius: 7
+      })
+      .id('controlBar.metronome')
+      .accessibilityText(this.languageStore.text(this.language, 'ui.controlBar.metronomeAria'))
+      .onClick(() => this.onChangeMetronome(!this.settings.metronomeEnabled))
+
+      Button({ type: ButtonType.Normal }) {
+        Row({ space: 2.5 }) {
+          UiIcon({
+            iconName: 'vocal',
+            iconSize: 11.5,
+            iconColor: this.settings.vocalMode === 'off' ? this.theme().textSecondary : this.theme().emerald
+          })
+          if (!this.isCompactDensity() || this.settings.vocalMode !== 'off') {
+            Text(
+              this.settings.vocalMode === 'movable'
+                ? this.languageStore.text(this.language, 'ui.settingsDrawer.movableDoOption')
+                : this.languageStore.text(this.language, 'native.controlBar.vocal')
+            )
+              .fontSize(9.5)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.settings.vocalMode === 'off' ? this.theme().textSecondary : this.theme().emerald)
+              .maxLines(1)
+          }
+        }
+      }
+      .height(this.controlHeight())
+      .padding({ left: 6, right: 6 })
+      .backgroundColor(this.settings.vocalMode === 'off' ? this.theme().surfaceHover : '#2634D399')
+      .border({
+        width: 0.8,
+        color: this.settings.vocalMode === 'off' ? this.theme().borderHairline : this.theme().emerald,
+        radius: 7
+      })
+      .id('controlBar.vocal')
+      .accessibilityText(this.languageStore.text(this.language, 'ui.controlBar.vocalSolfege'))
+      .onClick(() => this.onChangeVocalMode())
+    }
+    .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  private cameraGroup() {
+    Row({ space: 1.5 }) {
+      ForEach(['classic', 'performer', 'cinematic'] as UiCameraPreset[], (preset: UiCameraPreset) => {
+        Button({ type: ButtonType.Normal }) {
+          Text(this.cameraLabel(preset))
+            .fontSize(this.isCompactDensity() ? 9 : 10.5)
+            .fontWeight(this.settings.cameraPreset === preset ? FontWeight.Bold : FontWeight.Medium)
+            .fontColor(this.settings.cameraPreset === preset ? '#0A0C12' : this.theme().textSecondary)
+            .maxLines(1)
+        }
+        .height(this.controlHeight() - 4)
+        .padding({ left: this.isCompactDensity() ? 4.5 : 7.5, right: this.isCompactDensity() ? 4.5 : 7.5 })
+        .backgroundColor(this.settings.cameraPreset === preset ? SELECTION_GRADIENT_START : Color.Transparent)
+        .borderRadius(6)
+        .id(`controlBar.camera.${preset}`)
+        .onClick(() => this.onChangeCameraPreset(preset))
+      }, (preset: UiCameraPreset) => preset)
+    }
+    .padding(2)
+    .height(this.controlHeight())
+    .backgroundColor(this.theme().isDark ? '#5C000000' : '#0D000000')
+    .border({ width: 0.8, color: this.theme().borderHairline, radius: 8 })
+  }
+
+  @Builder
+  private playbackRowContent() {
+    Row({ space: this.metrics.isWideSingleRowConsole ? 10 : (this.isCompactDensity() ? 4.5 : 9) }) {
+      this.transportGroup()
+      this.favoriteAndLoopGroup()
+      this.playlistGroup()
+      this.tempoGroup()
+      this.volumeGroup()
+    }
+    .alignItems(VerticalAlign.Center)
+    .padding({ left: 2, right: this.barWidthVp < 560 ? 22 : 4 })
+  }
+
+  @Builder
+  private practiceRowContent() {
+    Row({ space: this.metrics.isWideSingleRowConsole ? 10 : (this.isCompactDensity() ? 4.5 : 9) }) {
+      this.handModeGroup()
+      this.noteBadgeGroup()
+      this.metronomeAndVocalGroup()
+      this.cameraGroup()
+      if (this.settings.showPedal) {
+        PedalLyreView({
+          isDarkMode: this.isDarkMode,
+          language: this.language,
+          pedalActive: this.playback.pedalActive,
+          manualPedal: this.playback.manualPedal,
+          compact: this.isCompactDensity() || !this.metrics.isWideSingleRowConsole,
+          languageStore: this.languageStore,
+          onManualPedalChange: (active: boolean) => this.onManualPedalChange(active)
+        })
+      }
+    }
+    .alignItems(VerticalAlign.Center)
+    .padding({ left: 2, right: this.barWidthVp < 560 ? 22 : 4 })
+  }
+
+  @Builder
+  private waveformRow() {
+    Row({ space: 8 }) {
+      // Current time pill
+      Text(formatDurationSec(this.activeTimeSec()))
+        .fontSize(this.metrics.isCompactHeight ? 9.5 : 10.5)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.theme().goldBright)
+        .maxLines(1)
+        .constraintSize({ minWidth: 38 })
+        .textAlign(TextAlign.Center)
+        .height(this.metrics.isCompactHeight ? 20 : 22)
+        .padding({ left: 6, right: 6 })
+        .backgroundColor(this.theme().goldSoft)
+        .border({ width: 0.8, color: this.theme().borderGold, radius: 999 })
+
+      // Interactive waveform scrubber
+      Stack({ alignContent: Alignment.Top }) {
+        WaveformScrubberCanvas({
+          isDarkMode: this.isDarkMode,
+          progressRatio: this.activeRatio(),
+          showPedal: this.settings.showPedal,
+          loopState: this.playback.practiceLoopState,
+          loopStartRatio: Math.max(0, Math.min(1, this.playback.loopStartBeat / this.safeTotalBeats())),
+          loopEndRatio: Math.max(0, Math.min(1, this.playback.loopEndBeat / this.safeTotalBeats())),
+          waveformHeight: this.metrics.waveformHeight,
+          barCountKey: this.playback.waveformBars.length,
+          waveformBars: this.playback.waveformBars,
+          waveformPedal: this.playback.waveformPedal
+        })
+          .border({
+            width: 1,
+            color: this.isScrubbing ? this.theme().borderGold : this.theme().borderHairline,
+            radius: 8
+          })
+          .clip(true)
+
+        if (this.isScrubbing) {
+          Text(
+            `${this.languageStore.text(
+              this.language,
+              'ui.visualizer.measureOnly',
+              makeSingleArgMap('measure', `${this.playback.measureNumber}`)
+            )} · ${formatDurationSec(this.activeTimeSec())}`
+          )
+            .fontSize(10)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#FDE68A')
+            .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+            .backgroundColor('#F50C1018')
+            .border({ width: 1, color: '#85D4AF5A', radius: 999 })
+            .translate({ y: -24 })
+        }
+      }
+      .layoutWeight(1)
+      .height(this.metrics.waveformHeight)
+      .onAreaChange((_oldVal, newVal) => {
+        this.scrubTrackWidth = Math.max(1, Number(newVal.width));
+      })
+      .id('controlBar.waveform')
+      .accessibilityText(this.languageStore.text(this.language, 'ui.controlBar.progressAria'))
+      .onTouch((event: TouchEvent) => this.handleScrubTouch(event))
+
+      // Total duration pill
+      Text(formatDurationSec(this.playback.totalTimeSec))
+        .fontSize(this.metrics.isCompactHeight ? 9.5 : 10.5)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.theme().textMuted)
+        .maxLines(1)
+        .constraintSize({ minWidth: 38 })
+        .textAlign(TextAlign.Center)
+        .height(this.metrics.isCompactHeight ? 20 : 22)
+        .padding({ left: 6, right: 6 })
+        .backgroundColor(this.theme().surfaceHover)
+        .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Center)
+  }
+
+  build() {
+    Column({ space: this.metrics.isCompactHeight ? 4 : 6 }) {
+      if (this.useSingleRowLayout()) {
+        // Wide tablet / tri-fold single centered console row
+        Scroll() {
+          Row({ space: 8 }) {
+            this.playbackRowContent()
+            Row()
+              .width(1)
+              .height(20)
+              .backgroundColor(this.theme().borderHairline)
+            this.practiceRowContent()
+          }
+          .alignItems(VerticalAlign.Center)
+          .justifyContent(FlexAlign.Center)
+        }
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
+        .width('100%')
+        .align(Alignment.Center)
+      } else {
+        // Exact iOS centered 2-row balanced console (zero clipping across all 8 languages)
+        Column({ space: this.metrics.isCompactHeight ? 3 : 6 }) {
+          Stack({ alignContent: Alignment.End }) {
+            Scroll() {
+              this.playbackRowContent()
+            }
+            .scrollable(ScrollDirection.Horizontal)
+            .scrollBar(BarState.Off)
+            .width('100%')
+            .align(this.barWidthVp < 560 ? Alignment.Start : Alignment.Center)
+
+            if (this.barWidthVp < 560) {
+              Row()
+                .width(18)
+                .height(this.controlHeight() + 6)
+                .linearGradient({
+                  direction: GradientDirection.Right,
+                  colors: [
+                    [this.theme().isDark ? '#0010141E' : '#00FAF6EE', 0.0],
+                    [this.theme().isDark ? '#F510141E' : '#F5FAF6EE', 1.0]
+                  ]
+                })
+                .hitTestBehavior(HitTestMode.None)
+            }
+          }
+          .width('100%')
+
+          Stack({ alignContent: Alignment.End }) {
+            Scroll() {
+              this.practiceRowContent()
+            }
+            .scrollable(ScrollDirection.Horizontal)
+            .scrollBar(BarState.Off)
+            .width('100%')
+            .align(this.barWidthVp < 560 ? Alignment.Start : Alignment.Center)
+
+            if (this.barWidthVp < 560) {
+              Row()
+                .width(18)
+                .height(this.controlHeight() + 8)
+                .linearGradient({
+                  direction: GradientDirection.Right,
+                  colors: [
+                    [this.theme().isDark ? '#00090C12' : '#00EFE8DA', 0.0],
+                    [this.theme().isDark ? '#FC090C12' : '#FCEFE8DA', 1.0]
+                  ]
+                })
+                .hitTestBehavior(HitTestMode.None)
+            }
+          }
+          .width('100%')
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Center)
+      }
+
+      this.waveformRow()
+    }
+    .width('100%')
+    .onAreaChange((_oldVal, newVal) => {
+      const nextW = Number(newVal.width);
+      if (nextW > 0 && Math.abs(nextW - this.barWidthVp) > 1) {
+        this.barWidthVp = nextW;
+      }
+    })
+    .padding({
+      left: this.metrics.safeAreaInsets.left + this.metrics.controlBarLeadingPadding,
+      right: this.metrics.safeAreaInsets.right + this.metrics.controlBarTrailingPadding,
+      top: this.metrics.controlBarTopPadding,
+      bottom: this.metrics.controlBarBottomPadding
+    })
+    .linearGradient({
+      direction: GradientDirection.Bottom,
+      colors: this.theme().isDark
+        ? [['#FF10141E', 0.0], ['#FF090C12', 1.0]]
+        : [['#FFFAF6EE', 0.0], ['#FFEFE8DA', 1.0]]
+    })
+    .border({
+      width: { top: 1 },
+      color: this.theme().isDark ? '#47D4AF5A' : '#57D4AF5A'
+    })
+    .id('controlBar')
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "UniformDataTypeDeclarations": [
+    {
+      "TypeId": "com.ypw.pianovis.library",
+      "BelongingToTypes": [
+        "general.database"
+      ],
+      "FilenameExtensions": [
+        ".pianodb"
+      ],
+      "MIMETypes": [
+        "application/vnd.ypw.pianovis.library"
+      ],
+      "Description": "PianoVis Score Library Database"
+    },
+    {
+      "TypeId": "com.ypw.pianovis.midi",
+      "BelongingToTypes": [
+        "general.audio"
+      ],
+      "FilenameExtensions": [
+        ".mid",
+        ".midi"
+      ],
+      "MIMETypes": [
+        "audio/midi",
+        "audio/x-midi"
+      ],
+      "Description": "Standard MIDI File"
+    }
+  ]
+}

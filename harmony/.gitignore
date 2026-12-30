@@ -1,0 +1,26 @@
+# Local build and IDE outputs
+build/
+.hvigor/
+.idea/
+.cxx/
+oh_modules/
+entry/build/
+entry/.cxx/
+entry/oh_modules/
+local.properties
+build-profile.local.json5
+
+# Exported large assets
+entry/src/main/resources/rawfile/NativeData/
+
+# Packages and signing materials
+*.hap
+*.app
+*.hsp
+*.har
+*.p12
+*.cer
+*.csr
+*.p7b
+*.jks
+*.keystore

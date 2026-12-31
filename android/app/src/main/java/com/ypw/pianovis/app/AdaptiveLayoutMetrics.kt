@@ -190,7 +190,7 @@ data class AdaptiveLayoutMetrics(
         get() = when (layoutClass) {
             ViewportLayoutClass.COMPACT_PORTRAIT,
             ViewportLayoutClass.WIDE_PHONE_PORTRAIT -> 0.43f
-            ViewportLayoutClass.COMPACT_LANDSCAPE -> 0.44f
+            ViewportLayoutClass.COMPACT_LANDSCAPE -> 0.37f
             ViewportLayoutClass.SQUARE_EXPANDED -> 0.45f
             ViewportLayoutClass.TABLET_REGULAR -> if (widthDp >= 1020f) 0.46f else 0.45f
         }
@@ -199,7 +199,7 @@ data class AdaptiveLayoutMetrics(
         get() = when (layoutClass) {
             ViewportLayoutClass.COMPACT_PORTRAIT,
             ViewportLayoutClass.WIDE_PHONE_PORTRAIT -> 210f
-            ViewportLayoutClass.COMPACT_LANDSCAPE -> 112f
+            ViewportLayoutClass.COMPACT_LANDSCAPE -> 92f
             ViewportLayoutClass.SQUARE_EXPANDED -> 220f
             ViewportLayoutClass.TABLET_REGULAR -> if (widthDp >= 1020f) 250f else 220f
         }
@@ -213,12 +213,12 @@ data class AdaptiveLayoutMetrics(
             ViewportLayoutClass.TABLET_REGULAR -> if (widthDp >= 1020f) 396f else 370f
         }
 
-    fun sheetPaneHeight(stageHeightDp: Float): Float {
-        val safeStage = max(120f, stageHeightDp)
+    fun sheetPaneHeight(stageHeightDp: Float, stageTopDp: Float = 0f): Float {
+        val safeStage = max(0f, stageHeightDp)
         val hinge = hingeBounds
         if (foldState.posture == FoldPosture.HALF_OPENED_HORIZONTAL && hinge != null) {
-            val hingeTop = hinge.top
-            if (hingeTop in (safeStage * 0.25f)..(safeStage * 0.70f)) {
+            val hingeTop = hinge.top - stageTopDp
+            if (hingeTop in (safeStage * 0.25f)..(safeStage * 0.70f) && hinge.bottom - stageTopDp < safeStage) {
                 return hingeTop
             }
         }
@@ -401,17 +401,11 @@ data class AdaptiveLayoutMetrics(
         }
 
     val controlBarBottomPadding: Float
-        get() {
-            val basePad = when {
-                isInnerExpandedLandscape -> if (safeAreaInsets.bottom >= 20f) 18f else 8f
-                isInnerExpanded && !isLandscape -> if (safeAreaInsets.bottom >= 24f) 20f else 10f
-                layoutClass == ViewportLayoutClass.COMPACT_LANDSCAPE -> if (safeAreaInsets.bottom > 1f) 18f else 6f
-                layoutClass == ViewportLayoutClass.TABLET_REGULAR -> if (safeAreaInsets.bottom > 1f) 18f else 8f
-                isPortraitPhone -> if (safeAreaInsets.bottom >= 24f) 22f else max(8f, safeAreaInsets.bottom + 4f)
-                else -> if (safeAreaInsets.bottom > 1f) 18f else 8f
-            }
-            // Android 3-button navigation bars (>= 40dp) need full clearance; iOS-style gesture bars (<= 36dp) keep exact parity.
-            return if (safeAreaInsets.bottom > 36f) max(safeAreaInsets.bottom + 4f, basePad) else basePad
+        // System clearance belongs to the root; this is only the gap above that boundary.
+        get() = when {
+            isCompactHeight -> 4f
+            isInnerExpanded && !isLandscape -> 10f
+            else -> 8f
         }
 
     val waveformHeight: Float

@@ -12,8 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -104,12 +103,12 @@ fun LibraryManagerSheet(
         sheetState = sheetState,
         containerColor = theme.background,
         contentColor = theme.textPrimary,
+        contentWindowInsets = { pianoContentInsets() },
     ) {
         SyncSheetSystemBars(isDarkTheme = theme.isDark, navBarColor = theme.background)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp),
@@ -336,10 +335,11 @@ fun LibraryManagerSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(42.dp)
+                        .heightIn(min = 42.dp)
                         .clip(RoundedCornerShape(11.dp))
                         .background(Brush.linearGradient(listOf(Color(0xFFF5C85B), Color(0xFFD4AF5A))))
                         .clickable(enabled = !isBusy) { callbacks.onImportLibraryFile(selectedMode) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                         .testTag("library.importFile"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
@@ -354,8 +354,6 @@ fun LibraryManagerSheet(
                         text = strings.text("native.chooseLibrary"),
                         style = PianoFont.body(12.5.sp, FontWeight.Bold),
                         color = Color(0xFF141008),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
 
@@ -363,11 +361,12 @@ fun LibraryManagerSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(40.dp)
+                        .heightIn(min = 40.dp)
                         .clip(RoundedCornerShape(11.dp))
                         .background(theme.goldSoft)
                         .border(0.9.dp, theme.borderGold, RoundedCornerShape(11.dp))
                         .clickable(enabled = !isBusy, onClick = callbacks.onExportLibraryFile)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                         .testTag("library.exportFile"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
@@ -382,8 +381,6 @@ fun LibraryManagerSheet(
                         text = strings.text("native.exportLibrary"),
                         style = PianoFont.body(12.5.sp, FontWeight.SemiBold),
                         color = theme.goldBright,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -472,11 +469,12 @@ fun LibraryManagerSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(40.dp)
+                        .heightIn(min = 40.dp)
                         .clip(RoundedCornerShape(11.dp))
                         .background(theme.surfaceHover)
                         .border(0.8.dp, theme.borderHairline, RoundedCornerShape(11.dp))
                         .clickable(enabled = !isBusy, onClick = callbacks.onImportMidiFile)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                         .testTag("library.importMidi"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
@@ -544,11 +542,12 @@ fun LibraryManagerSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(42.dp)
+                        .heightIn(min = 42.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(theme.rose.copy(alpha = 0.12f))
                         .border(0.9.dp, theme.rose.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                         .clickable { callbacks.onSetShowResetLibraryDialog(true) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                         .testTag("library.resetBuiltIn"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
@@ -639,14 +638,11 @@ private fun LibraryStatTile(
             text = label,
             style = PianoFont.body(10.sp, FontWeight.Medium),
             color = theme.textMuted,
-            maxLines = 1,
         )
         Text(
             text = value,
             style = PianoFont.mono(13.sp, FontWeight.Bold),
             color = theme.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

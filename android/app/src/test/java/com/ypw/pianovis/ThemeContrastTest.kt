@@ -110,6 +110,26 @@ class ThemeContrastTest {
     }
 
     @Test
+    fun unplayedWaveformRemainsVisibleAcrossBothConsoleGradients() {
+        for (theme in listOf(PianoTheme.Dark, PianoTheme.Light)) {
+            val backgrounds = if (theme.isDark) {
+                listOf(Color(0xFF10141E), Color(0xFF090C12))
+            } else {
+                listOf(Color(0xFFFAF6EE), Color(0xFFEFE8DA))
+            }
+            val overlay = if (theme.isDark) Color.White.copy(alpha = 0.04f) else Color.Black.copy(alpha = 0.045f)
+            for (background in backgrounds) {
+                assertContrastAtLeast(
+                    "Unplayed waveform dark=${theme.isDark}",
+                    theme.textMuted,
+                    compositeOver(overlay, background),
+                    minRatio = 3.0,
+                )
+            }
+        }
+    }
+
+    @Test
     fun sheetMusicLightParchmentAndDarkSlatePalettesMeetWcagAA() {
         // Theme sheet paper tokens (both Dark and Light themes default to warm parchment).
         for (t in listOf(PianoTheme.Dark, PianoTheme.Light)) {

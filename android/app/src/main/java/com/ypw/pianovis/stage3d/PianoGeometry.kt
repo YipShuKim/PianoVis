@@ -100,7 +100,7 @@ internal object PianoGeometry {
             // Deep rear concert case (top at +0.40, safely under waterfall runway y >= 0.422)
             BoxSpec(fullBodyW - 0.16f, 0.78f, 1.32f, 0.016f, 0f, 0.01f, -1.60f),
             // Tiered keybed surround (front at +0.92, tucked behind cheek front +0.96)
-            BoxSpec(fullBodyW + 0.06f, 0.25f, 3.16f, 0.016f, 0f, -0.235f, -0.66f),
+            BoxSpec(fullBodyW - 0.02f, 0.25f, 3.16f, 0.016f, 0f, -0.235f, -0.66f),
             // Recessed shadow reveal band
             BoxSpec(fullBodyW - 0.06f, 0.06f, 3.06f, 0.008f, 0f, -0.39f, -0.66f),
             // Lower concert belly rail (front at +0.89, lowest y = -0.59 >= -0.60)
@@ -532,8 +532,14 @@ internal object PianoGeometry {
         val bevelSize = 0.020f
 
         val pts = ArrayList<Pair<Float, Float>>(28)
-        pts.add(czBack to -0.36f)
-        pts.add(czFront to -0.36f)
+        val bottomRadius = 0.04f
+        pts.add((czBack + bottomRadius) to -0.36f)
+        pts.add((czFront - bottomRadius) to -0.36f)
+        for (s in 1..4) {
+            val angle = -PI.toFloat() * 0.5f + s * PI.toFloat() / 8f
+            pts.add((czFront - bottomRadius + cos(angle) * bottomRadius) to
+                (-0.36f + bottomRadius + sin(angle) * bottomRadius))
+        }
         pts.add(czFront to 0.32f)
         // Front bullnose scroll: (czFront, 0.32) ctrl (czFront - 0.10, 0.44) -> (czFront - 0.42, 0.44)
         for (s in 1..10) {
@@ -560,6 +566,13 @@ internal object PianoGeometry {
             val z = omt * omt * (czBack + 0.18f) + 2f * omt * t * czBack + t * t * czBack
             val y = omt * omt * 0.40f + 2f * omt * t * 0.40f + t * t * 0.26f
             pts.add(z to y)
+        }
+
+        pts.add(czBack to (-0.36f + bottomRadius))
+        for (s in 1..3) {
+            val angle = PI.toFloat() + s * PI.toFloat() / 8f
+            pts.add((czBack + bottomRadius + cos(angle) * bottomRadius) to
+                (-0.36f + bottomRadius + sin(angle) * bottomRadius))
         }
 
         val n = pts.size

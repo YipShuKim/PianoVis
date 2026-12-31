@@ -95,10 +95,10 @@ fun ComposerSongsScreen(
         }
     }
 
-    val topPad = (metrics.safeAreaInsets.top + metrics.homeTopPadding).dp
-    val bottomPad = (metrics.safeAreaInsets.bottom + if (state.currentSong != null) 88f else 24f).dp
-    val startPad = (metrics.safeAreaInsets.start + metrics.homeStartPadding).dp
-    val endPad = (metrics.safeAreaInsets.end + metrics.homeEndPadding).dp
+    val topPad = metrics.homeTopPadding.dp
+    val bottomPad = (if (state.currentSong != null) 88f else 24f).dp
+    val startPad = metrics.homeStartPadding.dp
+    val endPad = metrics.homeEndPadding.dp
     val maxContentWidth = metrics.homeMaxContentWidth?.dp
     val widthConstraint = if (maxContentWidth != null) {
         Modifier.widthIn(max = maxContentWidth).fillMaxWidth()
@@ -228,7 +228,7 @@ fun ComposerSongsScreen(
             }
         }
 
-        // Bottom nav scrim + anchored mini player strip (zero transparent peek gap beneath mini player)
+        // Keep the mini player above the root system bar protection.
         if (state.currentSong != null) {
             val activeSong = state.currentSong
             val baseColor = if (theme.isDark) Color(0xFF07090F) else Color(0xFFF6F1E7)
@@ -250,7 +250,7 @@ fun ComposerSongsScreen(
                         start = startPad,
                         end = endPad,
                         top = 18.dp,
-                        bottom = (metrics.safeAreaInsets.bottom + 8f).dp,
+                        bottom = 8.dp,
                     ),
                 contentAlignment = Alignment.BottomCenter,
             ) {
@@ -265,11 +265,6 @@ fun ComposerSongsScreen(
                         .fillMaxWidth(),
                 )
             }
-        } else if (metrics.safeAreaInsets.bottom > 0f) {
-            BottomNavScrim(
-                insetBottomDp = metrics.safeAreaInsets.bottom,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
         }
     }
 }

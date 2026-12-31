@@ -109,11 +109,11 @@ fun FavoritesScreen(
         }
     }
 
-    val topPad = (metrics.safeAreaInsets.top + metrics.homeTopPadding).dp
-    val bottomPad = (metrics.safeAreaInsets.bottom + 24f).dp
+    val topPad = metrics.homeTopPadding.dp
+    val bottomPad = 24.dp
     val creaseExtraPad = if (metrics.isBookMode) (metrics.hingeBounds?.width?.coerceIn(0f, 32f) ?: 0f) * 0.5f else 0f
-    val startPad = (metrics.safeAreaInsets.start + metrics.homeStartPadding).dp
-    val endPad = (metrics.safeAreaInsets.end + metrics.homeEndPadding).dp
+    val startPad = metrics.homeStartPadding.dp
+    val endPad = metrics.homeEndPadding.dp
     val maxContentWidth = metrics.homeMaxContentWidth?.dp
     val widthConstraint = if (maxContentWidth != null) {
         Modifier.widthIn(max = maxContentWidth).fillMaxWidth()
@@ -251,13 +251,6 @@ fun FavoritesScreen(
                     Spacer(modifier = Modifier.padding(2.dp))
                 }
             }
-        }
-
-        if (metrics.safeAreaInsets.bottom > 0f) {
-            BottomNavScrim(
-                insetBottomDp = metrics.safeAreaInsets.bottom,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
         }
     }
 }

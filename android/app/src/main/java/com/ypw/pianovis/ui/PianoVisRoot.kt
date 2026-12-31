@@ -5,20 +5,28 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.waterfall
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.ypw.pianovis.app.AdaptiveLayoutMetrics
 import com.ypw.pianovis.app.FoldState
 import com.ypw.pianovis.app.LayoutInsets
+import com.ypw.pianovis.app.LocalPianoTheme
 
 /**
  * Top-level standalone UI entry point for `com.ypw.pianovis.ui`.
@@ -37,21 +45,41 @@ fun PianoVisRoot(
     modifier: Modifier = Modifier,
 ) {
     val layoutDirection = LocalLayoutDirection.current
-    val safePadding = WindowInsets.safeDrawing.asPaddingValues()
+    val contentInsets = pianoContentInsets()
+    val contentPadding = contentInsets.asPaddingValues()
+    val safePadding = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        .union(WindowInsets.waterfall).union(WindowInsets.tappableElement).asPaddingValues()
+    val theme = LocalPianoTheme.current
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    // Apply and consume once, during layout, before any screen or native rendering surface.
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize()
+            .background(theme.background)
+            .windowInsetsPadding(contentInsets)
+            .clipToBounds(),
+    ) {
         val insets = LayoutInsets(
             top = safePadding.calculateTopPadding().value,
             bottom = safePadding.calculateBottomPadding().value,
             start = safePadding.calculateStartPadding(layoutDirection).value,
             end = safePadding.calculateEndPadding(layoutDirection).value,
         )
-        val metrics = remember(maxWidth, maxHeight, insets, foldState) {
+        // Keyboard animation resizes content, but must not change the device layout class.
+        val keyboardHeight = (contentPadding.calculateBottomPadding() - safePadding.calculateBottomPadding()).value.coerceAtLeast(0f)
+        val leftInset = safePadding.calculateLeftPadding(layoutDirection).value
+        val metrics = remember(maxWidth, maxHeight, keyboardHeight, insets, foldState) {
             AdaptiveLayoutMetrics(
                 widthDp = maxWidth.value,
-                heightDp = maxHeight.value,
+                heightDp = maxHeight.value + keyboardHeight,
                 safeAreaInsets = insets,
-                foldState = foldState,
+                foldState = foldState.copy(hingeBounds = foldState.hingeBounds?.let {
+                    it.copy(
+                        left = it.left - leftInset,
+                        right = it.right - leftInset,
+                        top = it.top - insets.top,
+                        bottom = it.bottom - insets.top,
+                    )
+                }),
             )
         }
 

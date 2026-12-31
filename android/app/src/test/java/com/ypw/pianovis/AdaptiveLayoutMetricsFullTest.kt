@@ -65,7 +65,7 @@ class AdaptiveLayoutMetricsFullTest {
             heightDp = 852f,
             safeAreaInsets = LayoutInsets(top = 59f, bottom = 34f),
         )
-        assertEquals(22f, m393.controlBarBottomPadding, 0.01f)
+        assertEquals(8f, m393.controlBarBottomPadding, 0.01f)
 
         val m360 = AdaptiveLayoutMetrics(
             widthDp = 360f,
@@ -79,7 +79,7 @@ class AdaptiveLayoutMetricsFullTest {
             heightDp = 915f,
             safeAreaInsets = LayoutInsets(top = 32f, bottom = 16f),
         )
-        assertEquals(20f, m412.controlBarBottomPadding, 0.01f)
+        assertEquals(8f, m412.controlBarBottomPadding, 0.01f)
     }
 
     // endregion
@@ -175,13 +175,13 @@ class AdaptiveLayoutMetricsFullTest {
             assertFalse("$label isWideSingleRowConsole", m.isWideSingleRowConsole)
             assertEquals("$label homeColumnCount", 3, m.homeColumnCount)
             assertEquals("$label topHudExtraPadding", 12f, m.topHudExtraPadding, 0.01f)
-            assertEquals("$label controlBarBottomPadding", 18f, m.controlBarBottomPadding, 0.01f)
+            assertEquals("$label controlBarBottomPadding", 4f, m.controlBarBottomPadding, 0.01f)
             assertEquals("$label waveformHeight", 20f, m.waveformHeight, 0.01f)
             assertFalse("$label stageOverlayUsesSeparateRows", m.stageOverlayUsesSeparateRows)
 
             val sheetH = m.sheetPaneHeight(m.heightDp)
-            assertTrue("$label sheetH=$sheetH in [112, 220]", sheetH in 112f..220f)
-            assertEquals("$label sheetH=44%", m.heightDp * 0.44f, sheetH, 0.1f)
+            assertTrue("$label sheetH=$sheetH in [96, 220]", sheetH in 96f..220f)
+            assertEquals("$label sheetH=37%", m.heightDp * 0.37f, sheetH, 0.1f)
         }
     }
 
@@ -356,7 +356,7 @@ class AdaptiveLayoutMetricsFullTest {
             assertEquals("$label homeMaxContentWidth", 1320f, m.homeMaxContentWidth)
             assertEquals("$label homeCoverHeight", 116f, m.homeCoverHeight, 0.01f)
             assertEquals("$label sheetPaneFraction", 0.46f, m.sheetPaneFraction, 0.001f)
-            assertEquals("$label controlBarBottomPadding", 18f, m.controlBarBottomPadding, 0.01f)
+            assertEquals("$label controlBarBottomPadding", 8f, m.controlBarBottomPadding, 0.01f)
         }
 
         // Console breakpoint boundary: 1359 vs 1360 (prevents 1280dp tablet clipping)

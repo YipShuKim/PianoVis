@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -21,6 +21,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,12 +60,13 @@ fun PedalLyreView(
     val strings = LocalAppStrings.current
     var isPressed by remember { mutableStateOf(false) }
     val effectiveActive = pedalActive || isPressed
+    val currentOnManualPedalChange by rememberUpdatedState(onManualPedalChange)
 
     DisposableEffect(Unit) {
         onDispose {
             if (isPressed) {
                 isPressed = false
-                onManualPedalChange(false)
+                currentOnManualPedalChange(false)
             }
         }
     }
@@ -87,11 +89,11 @@ fun PedalLyreView(
 
     Row(
         modifier = modifier
-            .height(if (compact) 30.dp else 34.dp)
+            .heightIn(min = if (compact) 26.dp else 34.dp)
             .clip(shape)
             .background(bgBrush, shape)
             .border(if (effectiveActive) 1.dp else 0.8.dp, borderColor, shape)
-            .padding(horizontal = if (compact) 5.dp else 6.dp, vertical = 2.dp)
+            .padding(horizontal = if (compact) 5.dp else 6.dp, vertical = if (compact) 1.dp else 2.dp)
             .semantics { contentDescription = lyreAria }
             .testTag("pedalLyre"),
         verticalAlignment = Alignment.CenterVertically,
@@ -116,7 +118,7 @@ fun PedalLyreView(
             onPressChanged = { pressed ->
                 if (isPressed != pressed) {
                     isPressed = pressed
-                    onManualPedalChange(pressed)
+                    currentOnManualPedalChange(pressed)
                 }
             },
         )
@@ -156,6 +158,7 @@ private fun SustainPedalSlot(
     accessibilityLabel: String,
     onPressChanged: (Boolean) -> Unit,
 ) {
+    val currentOnPressChanged by rememberUpdatedState(onPressChanged)
     val slotShape = RoundedCornerShape(6.dp)
     val bg = if (active) {
         Color(if (isDark) 0xFFF59E0B else 0xFFD4AF5A).copy(alpha = 0.22f)
@@ -180,15 +183,15 @@ private fun SustainPedalSlot(
             .clip(slotShape)
             .background(bg, slotShape)
             .border(0.8.dp, stroke, slotShape)
-            .padding(horizontal = 3.dp, vertical = 1.dp)
+            .padding(horizontal = 3.dp, vertical = if (compact) 0.dp else 1.dp)
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
-                        onPressChanged(true)
+                        currentOnPressChanged(true)
                         try {
                             awaitRelease()
                         } finally {
-                            onPressChanged(false)
+                            currentOnPressChanged(false)
                         }
                     }
                 )

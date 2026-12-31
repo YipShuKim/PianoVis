@@ -38,6 +38,8 @@ import com.ypw.pianovis.app.PendingDocumentImport
 import com.ypw.pianovis.app.PianoVisIntentExtras
 import com.ypw.pianovis.app.PianoVisRuntimeConfig
 import com.ypw.pianovis.app.PianoVisTheme
+import com.ypw.pianovis.app.PianoTheme
+import androidx.compose.ui.graphics.toArgb
 import com.ypw.pianovis.app.toFoldState
 import com.ypw.pianovis.audio.PianoAudioEngine
 import com.ypw.pianovis.data.CatalogOrdering
@@ -122,6 +124,7 @@ class MainActivity : ComponentActivity() {
 
             val isDark by store.isDarkTheme.collectAsState()
             LaunchedEffect(isDark) {
+                val barBackground = PianoTheme.forDarkMode(isDark).background.toArgb()
                 enableEdgeToEdge(
                     statusBarStyle = if (isDark) {
                         SystemBarStyle.dark(AndroidColor.TRANSPARENT)
@@ -129,12 +132,13 @@ class MainActivity : ComponentActivity() {
                         SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
                     },
                     navigationBarStyle = if (isDark) {
-                        SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                        SystemBarStyle.dark(barBackground)
                     } else {
-                        SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                        SystemBarStyle.light(barBackground, barBackground)
                     },
                 )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    // The root paints an opaque background behind bars on edge-to-edge windows.
                     window.isNavigationBarContrastEnforced = false
                 }
                 val controller = WindowCompat.getInsetsController(window, window.decorView)
@@ -502,7 +506,7 @@ private fun PianoVisConnectedApp(
         currentSec = currentSec,
         totalSec = totalSec,
         currentMeasure = hudState.currentMeasure,
-        currentBeatInMeasure = hudState.currentBeatInMeasure.toInt().coerceAtLeast(1),
+        currentBeatInMeasure = (hudState.currentBeatInMeasure.toInt() + 1).coerceAtLeast(1),
         beatsPerMeasure = ts.numerator,
         timeSignatureNumerator = ts.numerator,
         timeSignatureDenominator = ts.denominator,

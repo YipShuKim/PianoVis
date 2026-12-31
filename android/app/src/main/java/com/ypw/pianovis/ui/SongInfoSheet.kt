@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -64,12 +63,12 @@ fun SongInfoSheet(
         sheetState = sheetState,
         containerColor = theme.background,
         contentColor = theme.textPrimary,
+        contentWindowInsets = { pianoContentInsets() },
     ) {
         SyncSheetSystemBars(isDarkTheme = theme.isDark, navBarColor = theme.background)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp),
@@ -183,8 +182,9 @@ fun SongInfoSheet(
                             text = song.composer,
                             style = PianoFont.body(13.5.sp, FontWeight.SemiBold),
                             color = theme.goldBright,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                         if (composerSongCount > 0) {
                             Text(
@@ -241,15 +241,11 @@ fun SongInfoSheet(
                                     text = label,
                                     style = PianoFont.body(10.sp, FontWeight.Medium),
                                     color = theme.textMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = value,
                                     style = PianoFont.body(12.5.sp, FontWeight.SemiBold),
                                     color = theme.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }

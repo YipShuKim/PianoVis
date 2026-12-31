@@ -100,10 +100,10 @@ fun HomeScreen(
     val gridSpacing = metrics.homeGridSpacing.dp
     val coverHeight = metrics.homeCoverHeight.dp
     val compactCard = metrics.isCompactGridCard
-    val horizontalStart = (metrics.safeAreaInsets.start + metrics.homeStartPadding).dp
-    val horizontalEnd = (metrics.safeAreaInsets.end + metrics.homeEndPadding).dp
-    val topPad = (metrics.safeAreaInsets.top + metrics.homeTopPadding).dp
-    val bottomPad = (metrics.safeAreaInsets.bottom + 24f).dp
+    val horizontalStart = metrics.homeStartPadding.dp
+    val horizontalEnd = metrics.homeEndPadding.dp
+    val topPad = metrics.homeTopPadding.dp
+    val bottomPad = 24.dp
     val maxContentWidth = metrics.homeMaxContentWidth?.dp
 
     val nonZeroCategories = remember(state.categoryCounts) {
@@ -396,38 +396,7 @@ fun HomeScreen(
                 }
             }
         }
-
-        // Bottom gradient scrim so scrolled card metadata never collides behind transparent nav buttons
-        if (metrics.safeAreaInsets.bottom > 0f) {
-            BottomNavScrim(
-                insetBottomDp = metrics.safeAreaInsets.bottom,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
-        }
     }
-}
-
-@Composable
-internal fun BottomNavScrim(
-    insetBottomDp: Float,
-    modifier: Modifier = Modifier,
-) {
-    val theme = LocalPianoTheme.current
-    val baseColor = if (theme.isDark) Color(0xFF07090F) else Color(0xFFF6F1E7)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height((insetBottomDp + 20f).dp)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        baseColor.copy(alpha = 0f),
-                        baseColor.copy(alpha = 0.86f),
-                        baseColor,
-                    )
-                )
-            )
-    )
 }
 
 @Composable

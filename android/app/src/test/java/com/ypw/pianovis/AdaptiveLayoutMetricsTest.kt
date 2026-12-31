@@ -32,7 +32,7 @@ class AdaptiveLayoutMetricsTest {
         assertTrue(metrics.isCompactWidth)
         assertFalse(metrics.isCompactHeight)
         assertEquals(104f, metrics.homeCoverHeight, 0.01f)
-        assertEquals(22f, metrics.controlBarBottomPadding, 0.01f)
+        assertEquals(8f, metrics.controlBarBottomPadding, 0.01f)
         assertEquals(0f, metrics.topHudExtraPadding, 0.01f)
         assertEquals(350f, metrics.sheetPaneHeight(844f), 0.01f)
     }
@@ -81,9 +81,9 @@ class AdaptiveLayoutMetricsTest {
         assertFalse(metrics.isWideSingleRowConsole)
         assertEquals(3, metrics.homeColumnCount)
         assertEquals(12f, metrics.topHudExtraPadding, 0.01f)
-        assertEquals(18f, metrics.controlBarBottomPadding, 0.01f)
+        assertEquals(4f, metrics.controlBarBottomPadding, 0.01f)
         assertEquals(20f, metrics.waveformHeight, 0.01f)
-        assertEquals(171.6f, metrics.sheetPaneHeight(390f), 0.1f)
+        assertEquals(144.3f, metrics.sheetPaneHeight(390f), 0.1f)
 
         val narrowLandscape = AdaptiveLayoutMetrics(widthDp = 540f, heightDp = 360f)
         assertEquals(ViewportLayoutClass.COMPACT_LANDSCAPE, narrowLandscape.layoutClass)
@@ -125,6 +125,7 @@ class AdaptiveLayoutMetricsTest {
         assertEquals(346f, tabletopInner.topPaneHeightDp)
         assertEquals(347f, tabletopInner.bottomPaneHeightDp)
         assertEquals(346f, tabletopInner.sheetPaneHeight(717f), 0.01f)
+        assertEquals(298f, tabletopInner.sheetPaneHeight(600f, stageTopDp = 48f), 0.01f)
 
         val bookInner = AdaptiveLayoutMetrics(
             widthDp = 760f,

@@ -3,6 +3,7 @@ package com.ypw.pianovis.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,15 +12,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -119,18 +122,21 @@ fun PlaylistSheet(
         sheetState = sheetState,
         containerColor = theme.background,
         contentColor = theme.textPrimary,
+        contentWindowInsets = { pianoContentInsets() },
     ) {
         SyncSheetSystemBars(isDarkTheme = theme.isDark, navBarColor = theme.background)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .heightIn(max = 620.dp),
         ) {
-            // Top controls section
+            // Keep the header reachable when the keyboard leaves little vertical space.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .nestedScroll(scrollDismissConnection)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -203,6 +209,7 @@ fun PlaylistSheet(
                             .clip(RoundedCornerShape(10.dp))
                             .background(theme.surface)
                             .border(0.8.dp, theme.borderHairline, RoundedCornerShape(10.dp))
+                            .horizontalScroll(rememberScrollState())
                             .padding(3.dp),
                         horizontalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
@@ -215,8 +222,8 @@ fun PlaylistSheet(
                             }
                             Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .height(32.dp)
+                                    .widthIn(min = 80.dp)
+                                    .heightIn(min = 32.dp)
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(
                                         if (selected) {
@@ -226,7 +233,7 @@ fun PlaylistSheet(
                                         }
                                     )
                                     .clickable { onSetMode(mode) }
-                                    .padding(horizontal = 4.dp)
+                                    .padding(horizontal = 8.dp, vertical = 5.dp)
                                     .testTag("playlist.mode.${mode.name.lowercase()}"),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
@@ -242,7 +249,6 @@ fun PlaylistSheet(
                                     style = PianoFont.body(11.sp, if (selected) FontWeight.Bold else FontWeight.Medium),
                                     color = if (selected) Color(0xFF141008) else theme.textSecondary,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -369,6 +375,9 @@ fun PlaylistSheet(
                     SongSearchField(
                         query = searchQuery,
                         onQueryChange = { searchQuery = it },
+                        onFocusChanged = { focused ->
+                            if (focused) scope.launch { sheetState.expand() }
+                        },
                         placeholder = strings.text("ui.playlist.searchPlaceholder"),
                         height = 36.dp,
                         testTag = "playlist.searchField",

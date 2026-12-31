@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,9 +14,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -87,12 +89,12 @@ fun SettingsSheet(
         sheetState = sheetState,
         containerColor = theme.background,
         contentColor = theme.textPrimary,
+        contentWindowInsets = { pianoContentInsets() },
     ) {
         SyncSheetSystemBars(isDarkTheme = theme.isDark, navBarColor = theme.background)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp),
@@ -223,11 +225,12 @@ fun SettingsSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(34.dp)
+                        .heightIn(min = 34.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(theme.goldSoft)
                         .border(0.8.dp, theme.borderGold, RoundedCornerShape(8.dp))
                         .clickable(onClick = callbacks.onResetCamera)
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
                         .testTag("settings.resetCamera"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
@@ -719,7 +722,7 @@ private fun SettingsToggleRow(
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color(0xFF141008),
-                checkedTrackColor = theme.goldBright,
+                checkedTrackColor = Color(0xFFF5C85B),
                 uncheckedThumbColor = theme.textMuted,
                 uncheckedTrackColor = theme.surfaceHover,
             ),
@@ -777,6 +780,7 @@ internal fun <T> SegmentedOptionRow(
             .clip(RoundedCornerShape(10.dp))
             .background(if (theme.isDark) Color.Black.copy(alpha = 0.34f) else Color.Black.copy(alpha = 0.055f))
             .border(0.8.dp, theme.borderHairline, RoundedCornerShape(10.dp))
+            .horizontalScroll(rememberScrollState())
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
@@ -784,8 +788,8 @@ internal fun <T> SegmentedOptionRow(
             val isSelected = item == selected
             Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .height(32.dp)
+                    .widthIn(min = 64.dp)
+                    .heightIn(min = 32.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(
                         if (isSelected) {
@@ -795,7 +799,7 @@ internal fun <T> SegmentedOptionRow(
                         }
                     )
                     .clickable { onSelect(item) }
-                    .padding(horizontal = 4.dp)
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
                     .testTag("$tagPrefix.${item.toString().lowercase()}"),
                 contentAlignment = Alignment.Center,
             ) {
@@ -804,7 +808,6 @@ internal fun <T> SegmentedOptionRow(
                     style = PianoFont.body(11.5.sp, if (isSelected) FontWeight.Bold else FontWeight.Medium),
                     color = if (isSelected) Color(0xFF141008) else theme.textSecondary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

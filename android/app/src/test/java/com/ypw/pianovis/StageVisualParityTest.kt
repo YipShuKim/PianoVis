@@ -7,6 +7,7 @@ import com.ypw.pianovis.stage3d.StageCameraPreset
 import com.ypw.pianovis.stage3d.StageMetrics
 import com.ypw.pianovis.stage3d.StageVisualMode
 import com.ypw.pianovis.stage3d.Vec3
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
@@ -69,6 +70,10 @@ class StageVisualParityTest {
             Case("phonePortraitWaterfall", 1080, 1800, StageVisualMode.WATERFALL, StageCameraPreset.CLASSIC),
             Case("phonePortraitSheet", 1080, 900, StageVisualMode.SHEET, StageCameraPreset.CLASSIC),
             Case("phoneLandscapeSheet", 2400, 400, StageVisualMode.SHEET, StageCameraPreset.CLASSIC),
+            Case("phoneLandscapeShortSheet", 2400, 280, StageVisualMode.SHEET, StageCameraPreset.CLASSIC),
+            Case("phoneLandscapeTallNavigationSheet", 2400, 282, StageVisualMode.SHEET, StageCameraPreset.CLASSIC),
+            Case("phoneLandscapeWithCutoutSheet", 2268, 340, StageVisualMode.SHEET, StageCameraPreset.CLASSIC),
+            Case("foldableSquareSheet", 2160, 900, StageVisualMode.SHEET, StageCameraPreset.CLASSIC),
             Case("tabletLightSheet", 2560, 568, StageVisualMode.SHEET, StageCameraPreset.CLASSIC),
             Case("ultraWideSheet", 2832, 380, StageVisualMode.SHEET, StageCameraPreset.CLASSIC),
             Case("squareWaterfall", 2160, 1856, StageVisualMode.WATERFALL, StageCameraPreset.CLASSIC),
@@ -93,7 +98,7 @@ class StageVisualParityTest {
             )
             val aspect = c.w.toFloat() / c.h.toFloat()
             val hFovDeg = 2f * atan(tan(target.effectiveVFovDeg * PI.toFloat() / 360f) * aspect) * 180f / PI.toFloat()
-            val maxAllowedH = if (c.mode == StageVisualMode.SHEET) 64.5f else 72.5f
+            val maxAllowedH = if (c.mode == StageVisualMode.SHEET) 64.001f else 72.001f
             assertTrue("${c.label} hFov=$hFovDeg must be <= $maxAllowedH", hFovDeg <= maxAllowedH)
 
             if (c.mode == StageVisualMode.SHEET && aspect >= 1.8f) {
@@ -112,7 +117,7 @@ class StageVisualParityTest {
                 val keyWpx = abs(keyR.first - keyL.first) * 0.5f * c.w
                 val keyHpx = abs(keyB.second - keyF.second) * 0.5f * c.h
                 val hwRatio = keyHpx / max(1e-3f, keyWpx)
-                assertTrue("${c.label} keyH/W=$hwRatio must be in [4.2, 6.4]", hwRatio in 4.2f..6.4f)
+                assertTrue("${c.label} keyH/W=$hwRatio must be in [5.3, 5.7]", hwRatio in 5.3f..5.7f)
 
                 val yTop = projectNdc(Vec3(0f, 0.42f, -0.92f), target.pos, target.lookAt, target.effectiveVFovDeg, aspect).second
                 val yBot = projectNdc(Vec3(0f, -0.36f, 0.96f), target.pos, target.lookAt, target.effectiveVFovDeg, aspect).second
@@ -125,6 +130,17 @@ class StageVisualParityTest {
                 assertTrue("${c.label} widthPct=$widthPct must be in [75, 98]", widthPct in 75f..98f)
             }
         }
+    }
+
+    @Test
+    fun upgradesTwoSampleSurfaceWhenFourSampleRenderbufferIsSupported() {
+        assertEquals(4, PianoStageRenderer.offscreenSampleCount(0, 4))
+        assertEquals(4, PianoStageRenderer.offscreenSampleCount(2, 4))
+        assertEquals(4, PianoStageRenderer.offscreenSampleCount(2, 8))
+        assertEquals(0, PianoStageRenderer.offscreenSampleCount(4, 8))
+        assertEquals(0, PianoStageRenderer.offscreenSampleCount(2, 2))
+        assertEquals(2, PianoStageRenderer.offscreenSampleCount(0, 2))
+        assertEquals(0, PianoStageRenderer.offscreenSampleCount(0, 1))
     }
 
     @Test
@@ -141,8 +157,16 @@ class StageVisualParityTest {
             val ny = cab.vertexData[i + 4]
             val nz = cab.vertexData[i + 5]
             assertTrue("cabinet vertex finite", px.isFinite() && py.isFinite() && pz.isFinite())
+            val cheekOuterX = StageMetrics.KEYBOARD_TOTAL_WIDTH * 0.5f + 0.64f + 0.04f + 0.025f
+            assertTrue("cabinet must not protrude beyond side cheeks x=$px", abs(px) <= cheekOuterX + 0.0001f)
             val nLen = sqrt(nx * nx + ny * ny + nz * nz)
             assertTrue("cabinet normal unit length=$nLen", nLen in 0.98f..1.02f)
+            if (pz > 0.955f) {
+                assertTrue("front cheek bottom must be rounded at z=$pz, y=$py", py > -0.34f)
+            }
+            if (pz < -2.255f && py < -0.30f && py >= -0.36f) {
+                assertTrue("rear cheek bottom must be rounded at z=$pz, y=$py", py > -0.34f)
+            }
             minY = min(minY, py)
             maxZ = max(maxZ, pz)
             i += 6

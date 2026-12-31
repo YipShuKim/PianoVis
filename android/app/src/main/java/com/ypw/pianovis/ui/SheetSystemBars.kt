@@ -1,5 +1,6 @@
 package com.ypw.pianovis.ui
 
+import android.os.Build
 import android.view.Window
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -27,6 +28,9 @@ internal fun SyncSheetSystemBars(
             controller.isAppearanceLightNavigationBars = !isDarkTheme
             @Suppress("DEPRECATION")
             window.navigationBarColor = navBarColor.toArgb()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
+            }
         }
     }
 }

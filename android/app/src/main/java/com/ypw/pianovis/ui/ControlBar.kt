@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -140,17 +141,13 @@ fun ControlBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    start = (metrics.safeAreaInsets.start + metrics.controlBarStartPadding).dp,
-                    end = (metrics.safeAreaInsets.end + metrics.controlBarEndPadding).dp,
-                    top = if (metrics.isCompactHeight) 2.dp else metrics.controlBarTopPadding.dp,
-                    bottom = if (metrics.isCompactHeight) {
-                        max(metrics.safeAreaInsets.bottom + 2f, 5f).dp
-                    } else {
-                        max(metrics.safeAreaInsets.bottom + 6f, metrics.controlBarBottomPadding).dp
-                    },
+                    start = metrics.controlBarStartPadding.dp,
+                    end = metrics.controlBarEndPadding.dp,
+                    top = if (metrics.isCompactHeight) 1.dp else metrics.controlBarTopPadding.dp,
+                    bottom = metrics.controlBarBottomPadding.dp,
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (metrics.isCompactHeight) 2.dp else 6.dp),
+            verticalArrangement = Arrangement.spacedBy(if (metrics.isCompactHeight) 1.dp else 6.dp),
         ) {
             if (metrics.isWideSingleRowConsole) {
                 val wideScroll = rememberScrollState()
@@ -257,7 +254,7 @@ private fun PlaybackControlsRowContent(
     val theme = LocalPianoTheme.current
     val strings = LocalAppStrings.current
     val btnHeight = if (compact) 26.dp else 32.dp
-    val playSize = if (compact) 32.dp else 38.dp
+    val playSize = if (compact) 27.dp else 38.dp
     val iconBtnSize = if (compact) 26.dp else 30.dp
 
     // Transport group: Prev / Play-Pause / Next / Restart
@@ -419,7 +416,7 @@ private fun PlaybackControlsRowContent(
     val stepperSize = if (compact) 18.dp else 24.dp
     Row(
         modifier = Modifier
-            .height(if (compact) 31.dp else 38.dp)
+            .height(if (compact) 27.dp else 31.dp)
             .clip(RoundedCornerShape(9.dp))
             .background(if (isDefaultSpeed) theme.surfaceHover else theme.goldSoft.copy(alpha = 0.45f))
             .border(
@@ -616,7 +613,7 @@ private fun PracticeControlsRowContent(
                 activeColor = theme.goldBright,
                 activeBg = theme.goldSoft,
                 compact = compact,
-                onClick = { callbacks.onUpdateSettings { it.copy(noteBadgeMode = mode) } },
+                onClick = { callbacks.onUpdateSettings { it.copy(noteBadgeMode = mode, showLyricsBar = mode != UiNoteBadgeMode.NONE) } },
                 testTag = "controlBar.badge.${mode.name.lowercase()}",
             )
         }
@@ -748,6 +745,9 @@ private fun PracticeControlsRowContent(
     }
 }
 
+internal fun consoleSliderFraction(positionPx: Float, widthPx: Float, thumbRadiusPx: Float): Float =
+    ((positionPx - thumbRadiusPx) / (widthPx - 2f * thumbRadiusPx).coerceAtLeast(1f)).coerceIn(0f, 1f)
+
 @Composable
 internal fun SlimConsoleSlider(
     value: Float,
@@ -760,22 +760,21 @@ internal fun SlimConsoleSlider(
 ) {
     val span = (range.endInclusive - range.start).coerceAtLeast(0.0001f)
     val fraction = ((value - range.start) / span).coerceIn(0f, 1f)
-    var widthPx by remember { mutableFloatStateOf(1f) }
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
 
     Box(
         modifier = modifier
-            .onSizeChanged { widthPx = max(1f, it.width.toFloat()) }
             .pointerInput(range) {
                 detectTapGestures { offset ->
-                    val frac = (offset.x / max(1f, size.width.toFloat())).coerceIn(0f, 1f)
-                    onValueChange(range.start + frac * span)
+                    val frac = consoleSliderFraction(offset.x, size.width.toFloat(), 5.5.dp.toPx())
+                    currentOnValueChange(range.start + frac * span)
                 }
             }
             .pointerInput(range) {
                 detectHorizontalDragGestures { change, _ ->
                     change.consume()
-                    val frac = (change.position.x / widthPx).coerceIn(0f, 1f)
-                    onValueChange(range.start + frac * span)
+                    val frac = consoleSliderFraction(change.position.x, size.width.toFloat(), 5.5.dp.toPx())
+                    currentOnValueChange(range.start + frac * span)
                 }
             },
         contentAlignment = Alignment.Center,
@@ -901,7 +900,7 @@ private fun SegmentedConsoleItem(
                 shape = RoundedCornerShape(7.dp),
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = if (compact) 5.dp else 8.dp, vertical = 4.dp)
+            .padding(horizontal = if (compact) 5.dp else 8.dp, vertical = 2.dp)
             .testTag(testTag),
         contentAlignment = Alignment.Center,
     ) {
@@ -929,6 +928,7 @@ private fun WaveformScrubberRow(
     val theme = LocalPianoTheme.current
     val strings = LocalAppStrings.current
     val safeTotalBeats = max(1.0, if (playback.totalBeats > 0.0) playback.totalBeats else song.totalBeats)
+    val currentOnSeekBeat by rememberUpdatedState(onSeekBeat)
     val safeTotalSec = max(1.0, if (playback.totalSec > 0.0) playback.totalSec else song.durationSec)
 
     var isScrubbing by remember { mutableStateOf(false) }
@@ -982,7 +982,7 @@ private fun WaveformScrubberRow(
                 .pointerInput(safeTotalBeats) {
                     detectTapGestures { offset ->
                         val ratio = (offset.x / max(1f, size.width.toFloat())).coerceIn(0f, 1f)
-                        onSeekBeat(ratio * safeTotalBeats)
+                        currentOnSeekBeat(ratio * safeTotalBeats)
                     }
                 }
                 .pointerInput(safeTotalBeats) {
@@ -993,7 +993,7 @@ private fun WaveformScrubberRow(
                         },
                         onDragEnd = {
                             isScrubbing = false
-                            onSeekBeat(scrubRatio * safeTotalBeats)
+                            currentOnSeekBeat(scrubRatio * safeTotalBeats)
                         },
                         onDragCancel = {
                             isScrubbing = false
@@ -1045,7 +1045,7 @@ private fun WaveformScrubberRow(
                     val color = if (x <= playedX) {
                         theme.goldBright
                     } else {
-                        if (theme.isDark) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.28f)
+                        theme.textMuted
                     }
                     drawRoundRect(
                         color = color,

@@ -497,7 +497,7 @@ class SheetEngravingLayout internal constructor(
         val isUltraTight = safeH < 155f
         val hasLegend = hasVisibleShiftMarker || hasVisibleCrossMarker
         val showChordLane = showChords && chords.isNotEmpty() && safeH >= 132f
-        val hasPedal = showPedal && pedalSpans.isNotEmpty() && safeH >= 140f
+        val hasPedal = showPedal && pedalSpans.isNotEmpty()
 
         // Strict non-overlapping vertical lanes above treble staff:
         //   1. legendLane (top-left Shift/Cross pill)
@@ -588,7 +588,9 @@ class SheetEngravingLayout internal constructor(
             isTightHeight -> 12.5f
             else -> 14.5f
         }
-        val pedalReserve = if (hasPedal) (if (isUltraTight) 10.5f else if (isTightHeight) 12.0f else 14.5f) else if (isExtremeTight) 2.5f else 3.5f
+        val pedalReserve = if (hasPedal) {
+            if (isExtremeTight) 15f else if (isUltraTight) 13f else if (isTightHeight) 12f else 14.5f
+        } else if (isExtremeTight) 2.5f else 3.5f
         val bottomReserve = bassFingeringReserve + pedalReserve
 
         val upperExt = min(

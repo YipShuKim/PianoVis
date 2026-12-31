@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -38,6 +40,10 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +53,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -59,10 +68,8 @@ import com.ypw.pianovis.app.AdaptiveLayoutMetrics
 import com.ypw.pianovis.app.LocalAppStrings
 import com.ypw.pianovis.app.LocalPianoTheme
 import com.ypw.pianovis.app.PianoFont
-import com.ypw.pianovis.app.ViewportLayoutClass
 import com.ypw.pianovis.app.glassCapsule
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -86,6 +93,8 @@ fun VisualizerScreen(
     val strings = LocalAppStrings.current
     val settings = state.settings
     val playback = state.playback
+    val density = LocalDensity.current.density
+    var stageTopDp by remember { mutableFloatStateOf(0f) }
 
     val stageBackdrop = if (theme.isDark) Color(0xFF090C14) else Color(0xFFE6EAF2)
 
@@ -107,17 +116,16 @@ fun VisualizerScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .onGloballyPositioned { stageTopDp = it.positionInParent().y / density }
                 .background(stageBackdrop),
         ) {
             val stageHeightDp = maxHeight.value
-            val baseSheetHeightDp = metrics.sheetPaneHeight(stageHeightDp)
-            val sheetHeightDp = if (metrics.layoutClass == ViewportLayoutClass.COMPACT_LANDSCAPE && !metrics.isTabletopMode) {
-                max(baseSheetHeightDp, min(124f, stageHeightDp * 0.56f))
-            } else {
-                baseSheetHeightDp
-            }
-            val hingeGapDp = if (metrics.isTabletopMode) {
-                metrics.hingeBounds?.height?.coerceIn(0f, 36f) ?: 0f
+            val sheetHeightDp = metrics.sheetPaneHeight(stageHeightDp, stageTopDp)
+            val hinge = metrics.hingeBounds
+            val hingeGapDp = if (metrics.isTabletopMode && hinge != null &&
+                hinge.bottom - stageTopDp < stageHeightDp && sheetHeightDp == hinge.top - stageTopDp
+            ) {
+                hinge.height.coerceAtMost((stageHeightDp - sheetHeightDp).coerceAtLeast(0f))
             } else {
                 0f
             }
@@ -157,8 +165,8 @@ fun VisualizerScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(
-                                    start = metrics.safeAreaInsets.start.dp + sheetPadH,
-                                    end = metrics.safeAreaInsets.end.dp + sheetPadH,
+                                    start = sheetPadH,
+                                    end = sheetPadH,
                                     top = sheetPadTop,
                                     bottom = sheetPadBottom,
                                 ),
@@ -227,13 +235,13 @@ private fun VisualizerTopHud(
     val theme = LocalPianoTheme.current
     val strings = LocalAppStrings.current
     val topPad = if (metrics.isCompactHeight) {
-        (metrics.safeAreaInsets.top + 2f).dp
+        2.dp
     } else {
-        (metrics.safeAreaInsets.top + metrics.hudTopPadding).dp
+        metrics.hudTopPadding.dp
     }
     val bottomPad = if (metrics.isCompactHeight) 2.dp else metrics.hudVerticalPadding.dp
-    val startPad = (metrics.safeAreaInsets.start + metrics.hudStartPadding).dp
-    val endPad = (metrics.safeAreaInsets.end + metrics.hudEndPadding).dp
+    val startPad = metrics.hudStartPadding.dp
+    val endPad = metrics.hudEndPadding.dp
     val iconSize = if (metrics.isCompactHeight) 28.dp else 32.dp
 
     val hudBrush = Brush.verticalGradient(
@@ -756,6 +764,7 @@ private fun HudIconButton(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StageOverlays(
     settings: UiVisualizerSettings,
@@ -768,78 +777,66 @@ private fun StageOverlays(
     val strings = LocalAppStrings.current
     val showWaterfallHud = settings.mode == UiVisualizerMode.WATERFALL
     val compact = metrics.isCompactHeight || metrics.stageOverlayUsesSeparateRows
-    val showRibbon = showWaterfallHud &&
-        settings.showLyricsBar &&
-        playback.solfegePhrases.isNotEmpty()
-    val useSeparateRows = metrics.stageOverlayUsesSeparateRows ||
-        (showWaterfallHud && showRibbon && metrics.widthDp < 900f)
+    val hasRibbon = showWaterfallHud && playback.solfegePhrases.isNotEmpty()
     val showHandShiftLegend = settings.noteBadgeMode == UiNoteBadgeMode.FINGER && playback.hasHandShifts
 
-    Box(
+    Column(
         modifier = modifier.padding(
-            start = (metrics.safeAreaInsets.start + max(10f, metrics.hudStartPadding)).dp,
-            end = (metrics.safeAreaInsets.end + max(10f, metrics.hudEndPadding)).dp,
+            start = max(10f, metrics.hudStartPadding).dp,
+            end = max(10f, metrics.hudEndPadding).dp,
             top = if (metrics.isCompactHeight) 8.dp else 10.dp,
             bottom = 8.dp,
-        )
+        ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        if (useSeparateRows) {
-            // Narrow portrait & bi-fold layout: legend on TopStart, Reset Camera & Loading Samples on TopEnd
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             if (showWaterfallHud) {
                 WaterfallStageHudCard(
                     leftVelocity = playback.leftVelocity,
                     rightVelocity = playback.rightVelocity,
                     showDynamics = settings.showDynamics,
                     showHandShift = showHandShiftLegend,
-                    compact = true,
-                    modifier = Modifier.align(Alignment.TopStart),
+                    compact = compact,
                 )
             }
-
-            Column(
-                modifier = Modifier.align(Alignment.TopEnd),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                ResetCameraPill(
-                    visible = playback.cameraAdjusted,
-                    onClick = callbacks.onResetCamera,
-                )
-                if (playback.isLoadingSamples) {
-                    LoadingSamplesPill()
-                }
-            }
-        } else {
-            // Wide / Expanded / Landscape layout: legend + Reset Camera stacked at TopStart (matching iOS)
-            Column(
-                modifier = Modifier.align(Alignment.TopStart),
-                horizontalAlignment = Alignment.Start,
-                verticalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                if (showWaterfallHud) {
-                    WaterfallStageHudCard(
-                        leftVelocity = playback.leftVelocity,
-                        rightVelocity = playback.rightVelocity,
-                        showDynamics = settings.showDynamics,
-                        showHandShift = showHandShiftLegend,
-                        compact = metrics.isCompactHeight,
+            if (hasRibbon && !settings.showLyricsBar) {
+                Row(
+                    modifier = Modifier
+                        .glassCapsule(theme = theme)
+                        .clickable { callbacks.onUpdateSettings { it.copy(showLyricsBar = true) } }
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                        .testTag("visualizer.showSolfegeBar"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MusicNote,
+                        contentDescription = null,
+                        tint = theme.gold,
+                        modifier = Modifier.size(12.dp),
+                    )
+                    Text(
+                        text = strings.text("ui.lyricsBar.showBarBtn"),
+                        style = PianoFont.body(10.5.sp, FontWeight.SemiBold),
+                        color = theme.textSecondary,
+                        maxLines = 1,
                     )
                 }
-                ResetCameraPill(
-                    visible = playback.cameraAdjusted,
-                    onClick = callbacks.onResetCamera,
-                )
             }
-
+            ResetCameraPill(
+                visible = playback.cameraAdjusted,
+                onClick = callbacks.onResetCamera,
+            )
             if (playback.isLoadingSamples) {
-                LoadingSamplesPill(modifier = Modifier.align(Alignment.TopEnd))
+                LoadingSamplesPill()
             }
         }
-
-        // Top-center / bottom-center: Solfège Ribbon (Waterfall mode only, matching iOS)
-        if (showRibbon) {
-            val ribbonAtBottom = compact && metrics.isPortraitPhone
-            val ribbonTopOffset = if (!ribbonAtBottom && useSeparateRows) 54.dp else 0.dp
+        if (hasRibbon && settings.showLyricsBar) {
             SolfegeRibbon(
                 phrases = playback.solfegePhrases,
                 activeIndex = playback.activeSolfegeIndex,
@@ -852,35 +849,8 @@ private fun StageOverlays(
                 onHideBar = {
                     callbacks.onUpdateSettings { it.copy(showLyricsBar = false) }
                 },
-                modifier = Modifier
-                    .align(if (ribbonAtBottom) Alignment.BottomCenter else Alignment.TopCenter)
-                    .padding(top = ribbonTopOffset)
-                    .widthIn(max = 680.dp),
+                modifier = Modifier.widthIn(max = 680.dp),
             )
-        } else if (showWaterfallHud && !settings.showLyricsBar && playback.solfegePhrases.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .glassCapsule(theme = theme)
-                    .clickable { callbacks.onUpdateSettings { it.copy(showLyricsBar = true) } }
-                    .padding(horizontal = 9.dp, vertical = 4.dp)
-                    .testTag("visualizer.showSolfegeBar"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.MusicNote,
-                    contentDescription = null,
-                    tint = theme.gold,
-                    modifier = Modifier.size(12.dp),
-                )
-                Text(
-                    text = strings.text("ui.lyricsBar.showBarBtn"),
-                    style = PianoFont.body(10.5.sp, FontWeight.SemiBold),
-                    color = theme.textSecondary,
-                    maxLines = 1,
-                )
-            }
         }
     }
 }

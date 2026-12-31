@@ -61,6 +61,11 @@ class PianoStageRenderer(
         private const val MAX_RIPPLES = 36
         private const val MAX_LED_STRIPS = 88
 
+        internal fun offscreenSampleCount(defaultSamples: Int, maxSamples: Int): Int {
+            val samples = min(4, maxSamples)
+            return if (samples >= 2 && samples > defaultSamples) samples else 0
+        }
+
         internal data class BaseCameraTarget(
             val pos: Vec3,
             val lookAt: Vec3,
@@ -996,13 +1001,13 @@ class PianoStageRenderer(
             GLES30.glGetIntegerv(GLES30.GL_SAMPLES, intBuf, 0)
             defaultFbSamples = intBuf[0]
         }
-        if (defaultFbSamples >= 2) return false
+        if (defaultFbSamples >= 4) return false
         if (msaaFbo != 0 && msaaW == w && msaaH == h) return true
 
         releaseMsaaFbo()
         GLES30.glGetIntegerv(GLES30.GL_MAX_SAMPLES, intBuf, 0)
-        val samples = min(4, intBuf[0])
-        if (samples < 2) return false
+        val samples = offscreenSampleCount(defaultFbSamples, intBuf[0])
+        if (samples == 0) return false
 
         val fbIds = IntArray(1)
         val rbIds = IntArray(2)

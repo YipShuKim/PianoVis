@@ -16,6 +16,9 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import javax.microedition.khronos.egl.EGL10
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.egl.EGLDisplay
 import kotlin.math.hypot
 
 /**
@@ -200,15 +203,103 @@ internal class InteractivePianoGLSurfaceView(
 
     init {
         setEGLContextClientVersion(3)
-        try {
-            setEGLConfigChooser(8, 8, 8, 8, 24, 0)
-        } catch (t: Throwable) {
-            Log.w("PianoStage3DView", "24-bit depth config unavailable, falling back to 16-bit: ${t.message}")
-            setEGLConfigChooser(8, 8, 8, 8, 16, 0)
-        }
+        setEGLConfigChooser(MultisampleConfigChooser())
         preserveEGLContextOnPause = true
         setRenderer(stageRenderer)
         renderMode = RENDERMODE_CONTINUOUSLY
+    }
+
+    /**
+     * Requests 4x MSAA with 24-bit depth, falling back gracefully to 2x MSAA -> 0x MSAA (24-bit)
+     * -> 0x MSAA (16-bit) so hardware GPUs and emulators both obtain the sharpest supported config.
+     */
+    private class MultisampleConfigChooser : EGLConfigChooser {
+        override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
+            val tiers = arrayOf(
+                intArrayOf(
+                    EGL10.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+                    EGL10.EGL_RED_SIZE, 8,
+                    EGL10.EGL_GREEN_SIZE, 8,
+                    EGL10.EGL_BLUE_SIZE, 8,
+                    EGL10.EGL_ALPHA_SIZE, 8,
+                    EGL10.EGL_DEPTH_SIZE, 24,
+                    EGL10.EGL_SAMPLE_BUFFERS, 1,
+                    EGL10.EGL_SAMPLES, 4,
+                    EGL10.EGL_NONE
+                ),
+                intArrayOf(
+                    EGL10.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+                    EGL10.EGL_RED_SIZE, 8,
+                    EGL10.EGL_GREEN_SIZE, 8,
+                    EGL10.EGL_BLUE_SIZE, 8,
+                    EGL10.EGL_ALPHA_SIZE, 8,
+                    EGL10.EGL_DEPTH_SIZE, 24,
+                    EGL10.EGL_SAMPLE_BUFFERS, 1,
+                    EGL10.EGL_SAMPLES, 2,
+                    EGL10.EGL_NONE
+                ),
+                intArrayOf(
+                    EGL10.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+                    EGL10.EGL_RED_SIZE, 8,
+                    EGL10.EGL_GREEN_SIZE, 8,
+                    EGL10.EGL_BLUE_SIZE, 8,
+                    EGL10.EGL_ALPHA_SIZE, 8,
+                    EGL10.EGL_DEPTH_SIZE, 24,
+                    EGL10.EGL_NONE
+                ),
+                intArrayOf(
+                    EGL10.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+                    EGL10.EGL_RED_SIZE, 8,
+                    EGL10.EGL_GREEN_SIZE, 8,
+                    EGL10.EGL_BLUE_SIZE, 8,
+                    EGL10.EGL_ALPHA_SIZE, 8,
+                    EGL10.EGL_DEPTH_SIZE, 16,
+                    EGL10.EGL_NONE
+                )
+            )
+            val numConfig = IntArray(1)
+            val valArr = IntArray(1)
+            fun attr(cfg: EGLConfig, key: Int): Int {
+                return if (egl.eglGetConfigAttrib(display, cfg, key, valArr)) valArr[0] else 0
+            }
+
+            for (spec in tiers) {
+                if (!egl.eglChooseConfig(display, spec, null, 0, numConfig) || numConfig[0] <= 0) {
+                    continue
+                }
+                val configs = arrayOfNulls<EGLConfig>(numConfig[0])
+                if (!egl.eglChooseConfig(display, spec, configs, configs.size, numConfig) || numConfig[0] <= 0) {
+                    continue
+                }
+                val best = configs.filterNotNull()
+                    .filter {
+                        attr(it, EGL10.EGL_RED_SIZE) >= 8 &&
+                            attr(it, EGL10.EGL_GREEN_SIZE) >= 8 &&
+                            attr(it, EGL10.EGL_BLUE_SIZE) >= 8 &&
+                            attr(it, EGL10.EGL_DEPTH_SIZE) >= 16
+                    }
+                    .maxWithOrNull(
+                        compareBy<EGLConfig> { attr(it, EGL10.EGL_SAMPLES) }
+                            .thenBy { attr(it, EGL10.EGL_DEPTH_SIZE) }
+                            .thenBy { attr(it, EGL10.EGL_ALPHA_SIZE) }
+                    )
+                if (best != null) {
+                    val chosenSamples = attr(best, EGL10.EGL_SAMPLES)
+                    val chosenDepth = attr(best, EGL10.EGL_DEPTH_SIZE)
+                    val chosenBufs = attr(best, EGL10.EGL_SAMPLE_BUFFERS)
+                    Log.i(
+                        "PianoStage3DView",
+                        "EGL config selected: sampleBuffers=$chosenBufs samples=$chosenSamples depth=$chosenDepth"
+                    )
+                    return best
+                }
+            }
+            throw IllegalArgumentException("No suitable EGLConfig found for PianoStage3DView")
+        }
+
+        private companion object {
+            const val EGL_OPENGL_ES2_BIT = 4
+        }
     }
 
     fun cancelActiveGestures() {

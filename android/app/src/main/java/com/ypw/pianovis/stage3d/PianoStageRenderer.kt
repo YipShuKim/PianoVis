@@ -58,6 +58,173 @@ class PianoStageRenderer(
         private const val MAX_SPARKS = 64
         private const val MAX_RIPPLES = 36
         private const val MAX_LED_STRIPS = 88
+
+        internal data class BaseCameraTarget(
+            val pos: Vec3,
+            val lookAt: Vec3,
+            val baseYaw: Float,
+            val basePitch: Float,
+            val baseDist: Float
+        )
+
+        /**
+         * Exact iOS `PianoStage3DView.computeBaseCameraTarget` framing math for unified 38° vFov
+         * across phone portrait, foldable square, tablet split-pane, and wide landscape viewports.
+         */
+        internal fun computeBaseCameraTarget(
+            width: Int,
+            height: Int,
+            mode: StageVisualMode,
+            cameraPreset: StageCameraPreset,
+            songCenterX: Float,
+            songSpanWidth: Float,
+            elapsedPlayTime: Float = 0f
+        ): BaseCameraTarget {
+            val aspect = max(0.35f, width.toFloat() / max(1, height).toFloat())
+            val vFovRad = UNIFIED_VFOV_DEG * PI.toFloat() / 180f
+            val hFovRad = 2f * atan(tan(vFovRad * 0.5f) * aspect)
+
+            val songPaddedSpan = min(
+                StageMetrics.KEYBOARD_TOTAL_WIDTH + 0.22f,
+                max(4.6f, songSpanWidth + 1.4f)
+            )
+            val isWide = aspect >= 1.4f
+            val paddedSpan = if (isWide) {
+                max(songPaddedSpan, StageMetrics.KEYBOARD_TOTAL_WIDTH + 1.15f)
+            } else {
+                songPaddedSpan
+            }
+            val halfSpan = paddedSpan * 0.5f
+            val fillRatio = if (mode == StageVisualMode.SHEET) 0.94f else 0.96f
+            val ultraWide = if (mode == StageVisualMode.SHEET) {
+                ((aspect - 3.0f) / 3.0f).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            val minBaseDist = 4.4f - ultraWide * 1.45f
+            val baseDist = max(
+                minBaseDist,
+                min(18.5f, halfSpan / max(0.28f, tan(hFovRad * 0.5f) * fillRatio))
+            )
+
+            val keyFrontZ = StageMetrics.KEY_FRONT_Z
+            val keyTopY = StageMetrics.WHITE_KEY_TOP_Y
+            val wideFactor = ((aspect - 1.35f) / 0.45f).coerceIn(0f, 1f)
+
+            var cx = if (isWide) 0f else songCenterX
+            var bPos: Vec3
+            var bLook: Vec3
+
+            if (mode == StageVisualMode.SHEET) {
+                val narrow = ((1.65f - aspect) / 0.65f).coerceIn(0f, 1f)
+                val d = baseDist * (0.92f - narrow * 0.13f)
+                val refPos = Vec3(
+                    0f,
+                    1.25f + d * (0.78f + narrow * 0.14f - ultraWide * 0.06f),
+                    keyFrontZ + 0.32f + d * (0.44f - narrow * 0.08f)
+                )
+                val refLook = Vec3(
+                    0f,
+                    keyTopY + 0.06f,
+                    -0.06f + narrow * 0.50f + ultraWide * 0.10f
+                )
+                val refForward = (refLook - refPos).normalized()
+                val kbVec = Vec3(0f, keyTopY, 0.25f) - refPos
+                val kbDepth = kbVec.dot(refForward)
+                if (kbDepth > 1e-3f) {
+                    val visHalfW = kbDepth * tan(vFovRad * 0.5f) * aspect
+                    val halfBoard = StageMetrics.KEYBOARD_TOTAL_WIDTH * 0.5f + 0.35f
+                    val maxCx = max(0f, halfBoard - visHalfW * 0.98f)
+                    cx = songCenterX.coerceIn(-maxCx, maxCx)
+                }
+                bPos = Vec3(cx, refPos.y, refPos.z)
+                bLook = Vec3(cx, refLook.y, refLook.z)
+
+                val centerBlend = ((1.75f - aspect) / 0.35f).coerceIn(0f, 1f)
+                if (centerBlend > 0.001f) {
+                    val fVec = bLook - bPos
+                    val fLen = max(1e-6f, fVec.length())
+                    val fx = fVec.x / fLen; val fy = fVec.y / fLen; val fz = fVec.z / fLen
+                    val rLen = max(1e-6f, hypot(fz, fx))
+                    val rx = -fz / rLen; val rz = fx / rLen
+                    val ux = -rz * fy; val uy = rz * fx - rx * fz; val uz = rx * fy
+
+                    val midY = 0.5f * (0.44f + keyTopY + 0.32f)
+                    val midZ = 0.5f * ((StageMetrics.KEY_BACK_Z - 0.18f) + (keyFrontZ + 1.55f))
+                    val vx = cx - bPos.x; val vy = midY - bPos.y; val vz = midZ - bPos.z
+                    val depth = vx * fx + vy * fy + vz * fz
+                    if (depth > 1e-3f) {
+                        val upProj = vx * ux + vy * uy + vz * uz
+                        val tanHalfV = tan(vFovRad * 0.5f)
+                        val curMidNdcY = upProj / (depth * tanHalfV)
+                        val targetMidNdcY = 0.03f * centerBlend + curMidNdcY * (1f - centerBlend)
+                        val denom = targetMidNdcY * tanHalfV * fz - uz
+                        if (kotlin.math.abs(denom) > 1e-4f) {
+                            val shiftZ = ((targetMidNdcY * tanHalfV * depth - upProj) / denom).coerceIn(-4f, 4f)
+                            bPos = Vec3(bPos.x, bPos.y, bPos.z + shiftZ)
+                            bLook = Vec3(bLook.x, bLook.y, bLook.z + shiftZ)
+                        }
+                    }
+                }
+            } else {
+                when (cameraPreset) {
+                    StageCameraPreset.PERFORMER -> {
+                        val d = baseDist * 1.01f
+                        val shiftZ = 0.088f * wideFactor * baseDist
+                        bPos = Vec3(cx, 1.45f + d * 0.72f, keyFrontZ + 0.5f + d * 0.5f)
+                        bLook = Vec3(cx, keyTopY + 0.06f, -0.95f - shiftZ)
+                    }
+                    StageCameraPreset.CINEMATIC -> {
+                        val driftX = sin(elapsedPlayTime * 0.18f) * 1.15f
+                        val driftY = cos(elapsedPlayTime * 0.14f) * 0.16f
+                        val d = baseDist * 1.02f
+                        val shiftZ = 0.115f * wideFactor * baseDist
+                        bPos = Vec3(cx - 2.1f + driftX, 1.35f + d * 0.58f + driftY, keyFrontZ + 0.6f + d * 0.64f)
+                        bLook = Vec3(cx + 0.1f, keyTopY + 0.16f, -1.25f - shiftZ)
+                    }
+                    StageCameraPreset.CLASSIC -> {
+                        val d = baseDist * 0.875f
+                        bPos = Vec3(cx, 1.55f + d * 0.92f, keyFrontZ + 0.25f + d * 0.42f)
+                        bLook = Vec3(cx, keyTopY + 0.08f, -1.55f)
+                    }
+                }
+
+                // Closed-form pure-Z shift eliminating bottom dark void while preserving 38° perspective
+                val fVec = bLook - bPos
+                val fLen = max(1e-6f, fVec.length())
+                val fx = fVec.x / fLen; val fy = fVec.y / fLen; val fz = fVec.z / fLen
+                val rLen = max(1e-6f, hypot(fz, fx))
+                val rx = -fz / rLen; val rz = fx / rLen
+                val ux = -rz * fy; val uy = rz * fx - rx * fz; val uz = rx * fy
+                val vx = cx - bPos.x; val vy = keyTopY + 0.32f - bPos.y; val vz = keyFrontZ + 1.55f - bPos.z
+                val depth = vx * fx + vy * fy + vz * fz
+                if (depth > 1e-3f) {
+                    val upProj = vx * ux + vy * uy + vz * uz
+                    val tanHalfV = tan(vFovRad * 0.5f)
+                    val curNdcY = upProj / (depth * tanHalfV)
+                    val sqBoost = when {
+                        aspect in 0.65f..1.25f -> 1f
+                        aspect < 0.65f -> ((aspect - 0.45f) / 0.20f).coerceIn(0.5f, 1f)
+                        else -> ((1.45f - aspect) / 0.20f).coerceIn(0f, 1f)
+                    }
+                    val targetNdcY = -0.84f - 0.05f * sqBoost
+                    if (curNdcY > targetNdcY) {
+                        val denom = uz - targetNdcY * tanHalfV * fz
+                        if (kotlin.math.abs(denom) > 1e-4f) {
+                            val shiftZ = ((targetNdcY * tanHalfV * depth - upProj) / denom).coerceIn(0f, 12f)
+                            bPos = Vec3(bPos.x, bPos.y, bPos.z - shiftZ)
+                            bLook = Vec3(bLook.x, bLook.y, bLook.z - shiftZ)
+                        }
+                    }
+                }
+            }
+
+            val off = bPos - bLook
+            val baseR = max(0.001f, off.length())
+            val baseYaw = atan2(off.x, off.z)
+            val basePitch = asin((off.y / baseR).coerceIn(-0.999f, 0.999f))
+            return BaseCameraTarget(bPos, bLook, baseYaw, basePitch, baseDist)
+        }
     }
 
     // Thread-safe shared state between UI/touch thread and GL thread
@@ -230,38 +397,44 @@ class PianoStageRenderer(
         intArrayOf(4, 5, 1, 0), intArrayOf(1, 5, 6, 2), intArrayOf(4, 0, 3, 7)
     )
 
-    // Pre-allocated constant shader color/direction arrays
+    // Pre-allocated constant shader color/direction arrays (linearized sRGB matching HarmonyOS & iOS)
+    private fun scaledLin(r: Float, g: Float, b: Float, scale: Float): FloatArray {
+        val c = StageMetrics.srgbToLinear(r, g, b)
+        return floatArrayOf(c[0] * scale, c[1] * scale, c[2] * scale)
+    }
+
     private val keyDirLight = floatArrayOf(0.21f, 0.79f, 0.58f)
-    private val fogDarkCol = floatArrayOf(6f / 255f, 8f / 255f, 14f / 255f)
-    private val fogLightCol = floatArrayOf(0.937f, 0.918f, 0.878f) // #EFEAE0 warm parchment studio
-    private val ambDarkCol = floatArrayOf(0.32f, 0.35f, 0.42f)
-    private val ambLightCol = floatArrayOf(0.58f, 0.56f, 0.53f)
-    private val keyDarkCol = floatArrayOf(0.96f, 0.91f, 0.80f)
-    private val keyLightCol = floatArrayOf(0.88f, 0.83f, 0.74f)
-    private val rimDarkCol = floatArrayOf(0.45f, 0.62f, 0.86f)
-    private val rimLightCol = floatArrayOf(0.52f, 0.51f, 0.50f)
-    private val innerDarkCol = floatArrayOf(0.086f, 0.114f, 0.169f)
-    private val innerLightCol = floatArrayOf(0.110f, 0.141f, 0.204f)
-    private val innerSpecCol = floatArrayOf(0.15f, 0.15f, 0.18f)
+    private val fogDarkCol = StageMetrics.srgbToLinear(0.024f, 0.031f, 0.055f)     // #06080E
+    private val fogLightCol = StageMetrics.srgbToLinear(0.902f, 0.918f, 0.949f)    // #E6EAF2 silver-slate studio
+    private val ambDarkCol = scaledLin(0.831f, 0.890f, 0.973f, 0.34f)
+    private val ambLightCol = floatArrayOf(0.52f, 0.54f, 0.58f)
+    private val keyDarkCol = scaledLin(1.0f, 0.953f, 0.863f, 0.98f)
+    private val keyLightCol = scaledLin(1.0f, 0.973f, 0.922f, 0.82f)
+    private val rimDarkCol = scaledLin(0.576f, 0.773f, 0.992f, 0.78f)
+    private val rimLightCol = scaledLin(0.859f, 0.918f, 0.996f, 0.45f)
+    private val innerDarkCol = StageMetrics.srgbToLinear(0.086f, 0.114f, 0.169f)
+    private val innerLightCol = StageMetrics.srgbToLinear(0.110f, 0.141f, 0.204f)
+    private val innerSpecCol = StageMetrics.srgbToLinear(0.15f, 0.15f, 0.18f)
     private val zeroVec3 = floatArrayOf(0f, 0f, 0f)
     private val whiteVec3 = floatArrayOf(1f, 1f, 1f)
-    private val ebonyDarkCol = floatArrayOf(0.145f, 0.180f, 0.251f)
-    private val ebonyLightCol = floatArrayOf(0.165f, 0.200f, 0.271f)
-    private val ebonySpecCol = floatArrayOf(0.65f, 0.73f, 0.87f)
-    private val ebonyEmitCol = floatArrayOf(0.043f, 0.063f, 0.114f)
-    private val goldCol = floatArrayOf(0.898f, 0.757f, 0.408f)
-    private val goldSpecCol = floatArrayOf(1f, 0.961f, 0.800f)
-    private val goldEmitCol = floatArrayOf(0.361f, 0.259f, 0.071f)
-    private val feltCol = floatArrayOf(0.561f, 0.094f, 0.141f)
-    private val feltSpecCol = floatArrayOf(0.12f, 0.04f, 0.05f)
-    private val feltEmitCol = floatArrayOf(0.231f, 0.031f, 0.055f)
-    private val damperCol = floatArrayOf(0.902f, 0.745f, 0.388f)
-    private val damperSpecCol = floatArrayOf(1f, 0.953f, 0.769f)
-    private val damperEmitCol = floatArrayOf(0.706f, 0.482f, 0.094f)
-    private val damperGlowCol = floatArrayOf(0.992f, 0.902f, 0.541f)
-    private val damperGlowEmitCol = floatArrayOf(1f, 0.9f, 0.5f)
-    private val blackKeySpecCol = floatArrayOf(0.561f, 0.659f, 0.816f)
-    private val whiteKeySpecCol = floatArrayOf(0.333f, 0.322f, 0.290f)
+    private val ebonyDarkCol = StageMetrics.srgbToLinear(0.145f, 0.180f, 0.251f)
+    private val ebonyLightCol = StageMetrics.srgbToLinear(0.165f, 0.200f, 0.271f)
+    private val ebonySpecCol = StageMetrics.srgbToLinear(0.651f, 0.737f, 0.878f)
+    private val ebonyEmitDarkCol = StageMetrics.srgbToLinear(0.043f, 0.063f, 0.114f)
+    private val ebonyEmitLightCol = StageMetrics.srgbToLinear(0.071f, 0.094f, 0.149f)
+    private val goldCol = StageMetrics.srgbToLinear(0.898f, 0.757f, 0.408f)
+    private val goldSpecCol = StageMetrics.srgbToLinear(1f, 0.961f, 0.800f)
+    private val goldEmitCol = StageMetrics.srgbToLinear(0.361f, 0.259f, 0.071f)
+    private val feltCol = StageMetrics.srgbToLinear(0.561f, 0.094f, 0.141f)
+    private val feltSpecCol = StageMetrics.srgbToLinear(0.12f, 0.04f, 0.05f)
+    private val feltEmitCol = StageMetrics.srgbToLinear(0.231f, 0.031f, 0.055f)
+    private val damperCol = StageMetrics.srgbToLinear(0.902f, 0.745f, 0.388f)
+    private val damperSpecCol = StageMetrics.srgbToLinear(1f, 0.953f, 0.769f)
+    private val damperEmitCol = StageMetrics.srgbToLinear(0.706f, 0.482f, 0.094f)
+    private val damperGlowCol = StageMetrics.srgbToLinear(0.992f, 0.902f, 0.541f)
+    private val damperGlowEmitCol = StageMetrics.srgbToLinear(1f, 0.9f, 0.5f)
+    private val blackKeySpecCol = StageMetrics.srgbToLinear(0.561f, 0.659f, 0.816f)
+    private val whiteKeySpecCol = StageMetrics.srgbToLinear(0.333f, 0.322f, 0.290f)
     private val measDarkCol = floatArrayOf(0.996f, 0.953f, 0.780f)
     private val measLightCol = floatArrayOf(0.580f, 0.639f, 0.722f)
     private val beatDarkCol = floatArrayOf(0.580f, 0.639f, 0.722f)
@@ -396,6 +569,15 @@ class PianoStageRenderer(
     private var rightHandGl: HandGlBuffers? = null
     private var glReady = false
 
+    // Offscreen 4x MSAA FBO fallback for EGL configs without native multisampling (e.g. SwiftShader)
+    private var msaaFbo = 0
+    private var msaaColorRb = 0
+    private var msaaDepthRb = 0
+    private var msaaW = 0
+    private var msaaH = 0
+    private var msaaSamples = 0
+    private var defaultFbSamples = -1
+
     // Theme palettes (linearized sRGB)
     private val rhBarBaseLin = StageMetrics.srgbToLinear(0.984f, 0.749f, 0.141f)    // #FBBF24 warm amber-gold
     private val rhBarBrightLin = StageMetrics.srgbToLinear(0.992f, 0.902f, 0.541f)  // #FDE68A
@@ -403,13 +585,13 @@ class PianoStageRenderer(
     private val lhBarBrightLin = StageMetrics.srgbToLinear(0.490f, 0.827f, 0.988f)  // #7DD3FC
 
     private val darkHorizonLin = StageMetrics.srgbToLinear(0.024f, 0.031f, 0.055f)
-    private val lightHorizonLin = StageMetrics.srgbToLinear(0.929f, 0.906f, 0.855f) // #EDE7DA
+    private val lightHorizonLin = StageMetrics.srgbToLinear(0.902f, 0.918f, 0.949f) // #E6EAF2
     private val whiteKeyBaseLin = StageMetrics.srgbToLinear(0.969f, 0.957f, 0.925f)
     private val blackKeyBaseLin = StageMetrics.srgbToLinear(0.102f, 0.122f, 0.169f)
     private val darkFloorBaseLin = StageMetrics.srgbToLinear(0.036f, 0.048f, 0.082f)
     private val darkFloorSpecLin = StageMetrics.srgbToLinear(0.141f, 0.188f, 0.271f)
-    private val lightFloorBaseLin = StageMetrics.srgbToLinear(0.894f, 0.867f, 0.816f) // #E4DDD0 warm parchment
-    private val lightFloorSpecLin = StageMetrics.srgbToLinear(0.988f, 0.976f, 0.949f) // #FCF9F2
+    private val lightFloorBaseLin = StageMetrics.srgbToLinear(0.863f, 0.886f, 0.925f) // #DCE2EC (matches iOS)
+    private val lightFloorSpecLin = StageMetrics.srgbToLinear(0.973f, 0.980f, 0.988f) // #F8FAFC (matches iOS)
 
     // Public control API (safe from main/UI thread)
     fun updateSnapshot(next: StageFrameSnapshot) {
@@ -624,6 +806,9 @@ class PianoStageRenderer(
 
             lastAppliedThemeDark = null
             lastFrameNanos = 0L
+            msaaFbo = 0; msaaColorRb = 0; msaaDepthRb = 0
+            msaaW = 0; msaaH = 0; msaaSamples = 0
+            defaultFbSamples = -1
             glReady = true
         } catch (t: Throwable) {
             Log.e(TAG, "Failed to initialize GL stage resources safely", t)
@@ -685,11 +870,15 @@ class PianoStageRenderer(
             dynamicBadgeAtlas.reset()
         }
 
-        // Clear color synced to dark/light studio (warm alabaster parchment in light mode)
+        val useMsaaFbo = ensureMsaaFbo(viewWidth, viewHeight)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, if (useMsaaFbo) msaaFbo else 0)
+        GLES30.glViewport(0, 0, viewWidth, viewHeight)
+
+        // Clear color synced to dark/light studio (#E6EAF2 silver-slate matches iOS)
         if (dark) {
-            GLES30.glClearColor(9f / 255f, 12f / 255f, 20f / 255f, 1f)
+            GLES30.glClearColor(6f / 255f, 8f / 255f, 14f / 255f, 1f)
         } else {
-            GLES30.glClearColor(239f / 255f, 234f / 255f, 224f / 255f, 1f)
+            GLES30.glClearColor(230f / 255f, 234f / 255f, 242f / 255f, 1f)
         }
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
 
@@ -734,12 +923,111 @@ class PianoStageRenderer(
         // 8. Dual-pass Fresnel translucent 25-bone crystal hands
         drawHands(dt, snap, dark)
 
+        if (useMsaaFbo) {
+            GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, msaaFbo)
+            GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, 0)
+            GLES30.glBlitFramebuffer(
+                0, 0, viewWidth, viewHeight,
+                0, 0, viewWidth, viewHeight,
+                GLES30.GL_COLOR_BUFFER_BIT,
+                GLES30.GL_NEAREST
+            )
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        }
+
         lastAppliedThemeDark = dark
+    }
+
+    private fun releaseMsaaFbo() {
+        if (msaaFbo != 0) {
+            GLES30.glDeleteFramebuffers(1, intArrayOf(msaaFbo), 0)
+            msaaFbo = 0
+        }
+        if (msaaColorRb != 0) {
+            GLES30.glDeleteRenderbuffers(1, intArrayOf(msaaColorRb), 0)
+            msaaColorRb = 0
+        }
+        if (msaaDepthRb != 0) {
+            GLES30.glDeleteRenderbuffers(1, intArrayOf(msaaDepthRb), 0)
+            msaaDepthRb = 0
+        }
+        msaaW = 0
+        msaaH = 0
+        msaaSamples = 0
+    }
+
+    private fun ensureMsaaFbo(w: Int, h: Int): Boolean {
+        if (w <= 0 || h <= 0) return false
+        val intBuf = IntArray(1)
+        if (defaultFbSamples < 0) {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            GLES30.glGetIntegerv(GLES30.GL_SAMPLES, intBuf, 0)
+            defaultFbSamples = intBuf[0]
+        }
+        if (defaultFbSamples >= 2) return false
+        if (msaaFbo != 0 && msaaW == w && msaaH == h) return true
+
+        releaseMsaaFbo()
+        GLES30.glGetIntegerv(GLES30.GL_MAX_SAMPLES, intBuf, 0)
+        val samples = min(4, intBuf[0])
+        if (samples < 2) return false
+
+        val fbIds = IntArray(1)
+        val rbIds = IntArray(2)
+        GLES30.glGenFramebuffers(1, fbIds, 0)
+        GLES30.glGenRenderbuffers(2, rbIds, 0)
+        val fbo = fbIds[0]
+        val colorRb = rbIds[0]
+        val depthRb = rbIds[1]
+        if (fbo == 0 || colorRb == 0 || depthRb == 0) {
+            if (fbo != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(fbo), 0)
+            if (colorRb != 0) GLES30.glDeleteRenderbuffers(1, intArrayOf(colorRb), 0)
+            if (depthRb != 0) GLES30.glDeleteRenderbuffers(1, intArrayOf(depthRb), 0)
+            return false
+        }
+
+        while (GLES30.glGetError() != GLES30.GL_NO_ERROR) {}
+        GLES30.glBindRenderbuffer(GLES30.GL_RENDERBUFFER, colorRb)
+        GLES30.glRenderbufferStorageMultisample(GLES30.GL_RENDERBUFFER, samples, GLES30.GL_RGBA8, w, h)
+        if (GLES30.glGetError() != GLES30.GL_NO_ERROR) {
+            GLES30.glDeleteFramebuffers(1, intArrayOf(fbo), 0)
+            GLES30.glDeleteRenderbuffers(2, rbIds, 0)
+            return false
+        }
+
+        GLES30.glBindRenderbuffer(GLES30.GL_RENDERBUFFER, depthRb)
+        GLES30.glRenderbufferStorageMultisample(GLES30.GL_RENDERBUFFER, samples, GLES30.GL_DEPTH_COMPONENT24, w, h)
+        if (GLES30.glGetError() != GLES30.GL_NO_ERROR) {
+            GLES30.glRenderbufferStorageMultisample(GLES30.GL_RENDERBUFFER, samples, GLES30.GL_DEPTH_COMPONENT16, w, h)
+        }
+        GLES30.glBindRenderbuffer(GLES30.GL_RENDERBUFFER, 0)
+
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
+        GLES30.glFramebufferRenderbuffer(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_RENDERBUFFER, colorRb)
+        GLES30.glFramebufferRenderbuffer(GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT, GLES30.GL_RENDERBUFFER, depthRb)
+        val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        if (status != GLES30.GL_FRAMEBUFFER_COMPLETE) {
+            GLES30.glDeleteFramebuffers(1, intArrayOf(fbo), 0)
+            GLES30.glDeleteRenderbuffers(2, rbIds, 0)
+            Log.w(TAG, "Offscreen MSAA FBO incomplete: 0x${status.toString(16)} (${w}x${h} ${samples}x)")
+            return false
+        }
+
+        msaaFbo = fbo
+        msaaColorRb = colorRb
+        msaaDepthRb = depthRb
+        msaaW = w
+        msaaH = h
+        msaaSamples = samples
+        Log.i(TAG, "Offscreen MSAA FBO ready: ${w}x${h} ${samples}x")
+        return true
     }
 
     fun release() {
         glReady = false
         try {
+            releaseMsaaFbo()
             val programs = intArrayOf(
                 progChassis, progFloor, progKeys, progColorAlpha,
                 progTextured, progWaterfallBar, progBillboard, progHandDepth, progHandCrystal
@@ -1096,7 +1384,7 @@ class PianoStageRenderer(
             w = viewWidth
             h = viewHeight
         }
-        val aspect = max(0.45f, w.toFloat() / max(1, h).toFloat())
+        val aspect = max(0.35f, w.toFloat() / max(1, h).toFloat())
 
         if (doReset) {
             curYawDelta = atan2(sin(curYawDelta), cos(curYawDelta))
@@ -1108,92 +1396,20 @@ class PianoStageRenderer(
         curYawDelta += (tYaw - curYawDelta) * userRate
         curPitchDelta += (tPitch - curPitchDelta) * userRate
 
-        val vFovRad = UNIFIED_VFOV_DEG * PI.toFloat() / 180f
-        val hFovRad = 2f * atan(tan(vFovRad * 0.5f) * aspect)
-
-        // Frame full 88-key keyboard (A0–C8) cleanly edge-to-edge across portrait, foldable, tablet & landscape
-        val fullBoardSpan = StageMetrics.KEYBOARD_TOTAL_WIDTH + 0.22f
-        val paddedSpan = fullBoardSpan
-        val halfSpan = paddedSpan * 0.5f
-        val fillRatio = if (snap.settings.mode == StageVisualMode.SHEET) 0.96f else 0.97f
-        val ultraWide = if (snap.settings.mode == StageVisualMode.SHEET) ((aspect - 3.0f) / 3.0f).coerceIn(0f, 1f) else 0f
-        val minDist = 4.4f - ultraWide * 1.45f
-        val baseDist = max(minDist, min(36.0f, halfSpan / max(0.16f, tan(hFovRad * 0.5f) * fillRatio)))
-
-        val keyFrontZ = StageMetrics.KEY_FRONT_Z
-        val keyTopY = StageMetrics.WHITE_KEY_TOP_Y
-        val wideFactor = ((aspect - 1.35f) / 0.45f).coerceIn(0f, 1f)
-        var cx = 0f
-        var bPos: Vec3
-        var bLook: Vec3
-
-        if (snap.settings.mode == StageVisualMode.SHEET) {
-            val narrow = ((1.65f - aspect) / 0.65f).coerceIn(0f, 1f)
-            val d = baseDist * (0.94f - narrow * 0.04f)
-            val refPos = Vec3(0f, 1.25f + d * (0.78f + narrow * 0.14f - ultraWide * 0.06f), keyFrontZ + 0.32f + d * (0.44f - narrow * 0.08f))
-            val refLook = Vec3(0f, keyTopY + 0.06f, -0.06f + narrow * 0.35f + ultraWide * 0.10f)
-            bPos = Vec3(cx, refPos.y, refPos.z)
-            bLook = Vec3(cx, refLook.y, refLook.z)
-        } else {
-            when (snap.settings.cameraPreset) {
-                StageCameraPreset.PERFORMER -> {
-                    val d = baseDist * 1.01f
-                    val shiftZ = 0.088f * wideFactor * baseDist
-                    bPos = Vec3(cx, 1.45f + d * 0.72f, keyFrontZ + 0.5f + d * 0.5f)
-                    bLook = Vec3(cx, keyTopY + 0.06f, -0.95f - shiftZ)
-                }
-                StageCameraPreset.CINEMATIC -> {
-                    val driftX = sin(elapsedPlayTime * 0.18f) * 1.15f
-                    val driftY = cos(elapsedPlayTime * 0.14f) * 0.16f
-                    val d = baseDist * 1.02f
-                    val shiftZ = 0.115f * wideFactor * baseDist
-                    bPos = Vec3(cx - 2.1f + driftX, 1.35f + d * 0.58f + driftY, keyFrontZ + 0.6f + d * 0.64f)
-                    bLook = Vec3(cx + 0.1f, keyTopY + 0.16f, -1.25f - shiftZ)
-                }
-                StageCameraPreset.CLASSIC -> {
-                    val d = baseDist * 0.94f
-                    bPos = Vec3(cx, 1.55f + d * 0.92f, keyFrontZ + 0.25f + d * 0.42f)
-                    bLook = Vec3(cx, keyTopY + 0.08f, -1.55f)
-                }
-            }
-
-            // Closed-form pure-Z shift for portrait/foldable/narrow viewports so no dead dark void sits under wrists
-            val fVec = bLook - bPos
-            val fLen = max(1e-6f, fVec.length())
-            val fx = fVec.x / fLen; val fy = fVec.y / fLen; val fz = fVec.z / fLen
-            val rLen = max(1e-6f, hypot(fz, fx))
-            val rx = -fz / rLen; val rz = fx / rLen
-            val ux = -rz * fy; val uy = rz * fx - rx * fz; val uz = rx * fy
-            val vx = cx - bPos.x; val vy = keyTopY + 0.32f - bPos.y; val vz = keyFrontZ + 1.55f - bPos.z
-            val depth = vx * fx + vy * fy + vz * fz
-            if (depth > 1e-3f) {
-                val upProj = vx * ux + vy * uy + vz * uz
-                val tanHalfV = tan(vFovRad * 0.5f)
-                val curNdcY = upProj / (depth * tanHalfV)
-                val sqBoost = when {
-                    aspect in 0.65f..1.25f -> 1f
-                    aspect < 0.65f -> ((aspect - 0.45f) / 0.20f).coerceIn(0.5f, 1f)
-                    else -> ((1.45f - aspect) / 0.20f).coerceIn(0f, 1f)
-                }
-                val targetNdcY = -0.84f - 0.05f * sqBoost
-                if (curNdcY > targetNdcY) {
-                    val denom = uz - targetNdcY * tanHalfV * fz
-                    if (kotlin.math.abs(denom) > 1e-4f) {
-                        val shiftZ = ((targetNdcY * tanHalfV * depth - upProj) / denom).coerceIn(0f, 12f)
-                        bPos = Vec3(bPos.x, bPos.y, bPos.z - shiftZ)
-                        bLook = Vec3(bLook.x, bLook.y, bLook.z - shiftZ)
-                    }
-                }
-            }
-        }
-
-        val off = bPos - bLook
-        val baseR = max(0.001f, off.length())
-        val baseYaw = atan2(off.x, off.z)
-        val basePitch = asin((off.y / baseR).coerceIn(-0.999f, 0.999f))
+        val target = computeBaseCameraTarget(
+            width = w,
+            height = h,
+            mode = snap.settings.mode,
+            cameraPreset = snap.settings.cameraPreset,
+            songCenterX = snap.songCenterX,
+            songSpanWidth = snap.songSpanWidth,
+            elapsedPlayTime = elapsedPlayTime
+        )
+        val bPos = target.pos
+        val bLook = target.lookAt
         synchronized(lock) {
-            baseYawHint = baseYaw
-            basePitchHint = basePitch
+            baseYawHint = target.baseYaw
+            basePitchHint = target.basePitch
         }
 
         val vpChanged = w != lastViewportW || h != lastViewportH
@@ -1541,7 +1757,7 @@ class PianoStageRenderer(
         }
 
         drawOne(meshKeybed, identityMat, if (dark) innerDarkCol else innerLightCol, innerSpecCol, zeroVec3, 0f, 18f)
-        drawOne(meshEbony, identityMat, if (dark) ebonyDarkCol else ebonyLightCol, ebonySpecCol, ebonyEmitCol, if (dark) 0.14f else 0.24f, if (dark) 62f else 40f)
+        drawOne(meshEbony, identityMat, if (dark) ebonyDarkCol else ebonyLightCol, ebonySpecCol, if (dark) ebonyEmitDarkCol else ebonyEmitLightCol, if (dark) 0.14f else 0.30f, if (dark) 62f else 40f)
         drawOne(meshGold, identityMat, goldCol, goldSpecCol, goldEmitCol, 0.46f, 112f)
         drawOne(meshFelt, identityMat, feltCol, feltSpecCol, feltEmitCol, 0.50f, 8f)
 

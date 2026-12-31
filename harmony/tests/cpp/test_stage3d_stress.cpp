@@ -469,6 +469,41 @@ int main(int argc, char** argv) {
         waitFrames(2);
     }
 
+    // -----------------------------------------------------------------------
+    // 1b. Camera framing invariants (iOS parity: baseDist <= 18.5 across all form factors)
+    // -----------------------------------------------------------------------
+    {
+        struct CamCase { const char* name; float w; float h; VisualMode mode; CameraPreset preset; };
+        const CamCase camCases[] = {
+            {"phonePortraitWaterfall", 1080.0f, 1800.0f, VisualMode::Waterfall, CameraPreset::Classic},
+            {"phonePortraitSheet", 1080.0f, 900.0f, VisualMode::Sheet, CameraPreset::Classic},
+            {"phoneLandscapeSheet", 2400.0f, 450.0f, VisualMode::Sheet, CameraPreset::Classic},
+            {"tabletSheet", 2560.0f, 700.0f, VisualMode::Sheet, CameraPreset::Classic},
+            {"squareExpandedWaterfall", 2160.0f, 1856.0f, VisualMode::Waterfall, CameraPreset::Classic},
+            {"landscapePerformer", 2400.0f, 900.0f, VisualMode::Waterfall, CameraPreset::Performer},
+            {"landscapeCinematic", 2400.0f, 900.0f, VisualMode::Waterfall, CameraPreset::Cinematic},
+        };
+        StageSnapshot csnap;
+        csnap.songCenterX = 0.0f;
+        csnap.songSpanWidth = 7.2f;
+        for (const auto& cc : camCases) {
+            StageSettings cst;
+            cst.mode = cc.mode;
+            cst.cameraPreset = cc.preset;
+            auto target = PianoRenderer::ComputeBaseCameraTarget(csnap, cst, cc.w, cc.h, 0.0f);
+            Check(std::isfinite(target.pos.x) && std::isfinite(target.pos.y) && std::isfinite(target.pos.z),
+                  "camera pos finite");
+            Check(std::isfinite(target.lookAt.x) && std::isfinite(target.lookAt.y) && std::isfinite(target.lookAt.z),
+                  "camera lookAt finite");
+            Check(target.baseDist >= 2.9f && target.baseDist <= 18.501f,
+                  "camera baseDist clamped within iOS [2.9, 18.5] range");
+            std::printf("[stage3d] cam %-24s aspect=%.2f baseDist=%.2f pos=(%.2f,%.2f,%.2f) look=(%.2f,%.2f,%.2f)\n",
+                        cc.name, cc.w / cc.h, target.baseDist,
+                        target.pos.x, target.pos.y, target.pos.z,
+                        target.lookAt.x, target.lookAt.y, target.lookAt.z);
+        }
+    }
+
     int nonFinite = pianovis_test_gl::gNonFiniteUniforms.load();
     int swaps = pianovis_test_egl::gSwapCount.load();
     int draws = pianovis_test_gl::gDrawCalls.load();

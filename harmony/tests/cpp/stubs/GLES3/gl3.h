@@ -52,8 +52,22 @@ using GLchar = char;
 #define GL_TEXTURE_WRAP_S 0x2802
 #define GL_TEXTURE_WRAP_T 0x2803
 #define GL_LINEAR 0x2601
+#define GL_LINEAR_MIPMAP_LINEAR 0x2703
+#define GL_NEAREST 0x2600
 #define GL_CLAMP_TO_EDGE 0x812F
 #define GL_REPEAT 0x2901
+#define GL_FRAMEBUFFER 0x8D40
+#define GL_READ_FRAMEBUFFER 0x8CA8
+#define GL_DRAW_FRAMEBUFFER 0x8CA9
+#define GL_RENDERBUFFER 0x8D41
+#define GL_RGBA8 0x8058
+#define GL_DEPTH_COMPONENT24 0x81A6
+#define GL_DEPTH_COMPONENT16 0x81A5
+#define GL_COLOR_ATTACHMENT0 0x8CE0
+#define GL_DEPTH_ATTACHMENT 0x8D00
+#define GL_FRAMEBUFFER_COMPLETE 0x8CD5
+#define GL_SAMPLES 0x80A9
+#define GL_MAX_SAMPLES 0x8D57
 
 namespace pianovis_test_gl {
 inline std::atomic<GLuint> gNextId{1};
@@ -140,7 +154,25 @@ inline void glDeleteTextures(GLsizei, const GLuint*) {}
 inline void glActiveTexture(GLenum) {}
 inline void glBindTexture(GLenum, GLuint) {}
 inline void glTexImage2D(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*) {}
+inline void glGenerateMipmap(GLenum) {}
 inline void glTexParameteri(GLenum, GLenum, GLint) {}
+inline void glGetIntegerv(GLenum pname, GLint* data) {
+    if (!data) return;
+    if (pname == GL_SAMPLES) *data = 0;
+    else if (pname == GL_MAX_SAMPLES) *data = 4;
+    else *data = 0;
+}
+inline GLenum glGetError() { return 0; }
+inline void glGenFramebuffers(GLsizei n, GLuint* fbs) { for (GLsizei i = 0; i < n; ++i) fbs[i] = pianovis_test_gl::gNextId.fetch_add(1); }
+inline void glDeleteFramebuffers(GLsizei, const GLuint*) {}
+inline void glBindFramebuffer(GLenum, GLuint) {}
+inline void glGenRenderbuffers(GLsizei n, GLuint* rbs) { for (GLsizei i = 0; i < n; ++i) rbs[i] = pianovis_test_gl::gNextId.fetch_add(1); }
+inline void glDeleteRenderbuffers(GLsizei, const GLuint*) {}
+inline void glBindRenderbuffer(GLenum, GLuint) {}
+inline void glRenderbufferStorageMultisample(GLenum, GLsizei, GLenum, GLsizei, GLsizei) {}
+inline void glFramebufferRenderbuffer(GLenum, GLenum, GLenum, GLuint) {}
+inline GLenum glCheckFramebufferStatus(GLenum) { return GL_FRAMEBUFFER_COMPLETE; }
+inline void glBlitFramebuffer(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum) {}
 inline void glViewport(GLint, GLint, GLsizei w, GLsizei h) {
     pianovis_test_gl::gViewportW.store(w);
     pianovis_test_gl::gViewportH.store(h);

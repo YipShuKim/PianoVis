@@ -28,6 +28,8 @@ using EGLBoolean = unsigned int;
 #define EGL_BLUE_SIZE 0x3022
 #define EGL_ALPHA_SIZE 0x3021
 #define EGL_DEPTH_SIZE 0x3025
+#define EGL_SAMPLE_BUFFERS 0x3032
+#define EGL_SAMPLES 0x3031
 #define EGL_CONTEXT_CLIENT_VERSION 0x3098
 #define EGL_WIDTH 0x3057
 #define EGL_HEIGHT 0x3056
@@ -51,6 +53,15 @@ inline EGLBoolean eglInitialize(EGLDisplay, EGLint* maj, EGLint* min) { if (maj)
 inline EGLBoolean eglChooseConfig(EGLDisplay, const EGLint*, EGLConfig* configs, EGLint, EGLint* numConfig) {
     if (configs) configs[0] = &pianovis_test_egl::gDummyConfig;
     if (numConfig) *numConfig = 1;
+    return EGL_TRUE;
+}
+inline EGLBoolean eglGetConfigAttrib(EGLDisplay, EGLConfig, EGLint attr, EGLint* val) {
+    if (val) {
+        if (attr == EGL_SAMPLES) *val = 4;
+        else if (attr == EGL_SAMPLE_BUFFERS) *val = 1;
+        else if (attr == EGL_DEPTH_SIZE) *val = 24;
+        else *val = 0;
+    }
     return EGL_TRUE;
 }
 inline EGLContext eglCreateContext(EGLDisplay, EGLConfig, EGLContext, const EGLint*) { return &pianovis_test_egl::gDummyContext; }

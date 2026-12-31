@@ -280,11 +280,13 @@ export struct VisualizerView {
   }
 
   private measureBadgeText(): string {
+    const beatDen = Math.max(1, Math.ceil(this.playback.beatsPerMeasure));
+    const beatNum = Math.max(1, Math.min(beatDen, Math.round(this.playback.beatInMeasure)));
     if (this.playback.isPickup) {
       return this.languageStore.text(
         this.language,
         'native.pickupBeat',
-        makeThreeArgMap('p0', `${this.playback.beatInMeasure}`, 'p1', `${this.playback.beatsPerMeasure}`, 'p2', '')
+        makeThreeArgMap('p0', `${beatNum}`, 'p1', `${beatDen}`, 'p2', '')
       );
     }
     return this.languageStore.text(
@@ -294,9 +296,9 @@ export struct VisualizerView {
         'p0',
         `${this.playback.measureNumber}`,
         'p1',
-        `${this.playback.beatInMeasure}`,
+        `${beatNum}`,
         'p2',
-        `${this.playback.beatsPerMeasure}`
+        `${beatDen}`
       )
     );
   }

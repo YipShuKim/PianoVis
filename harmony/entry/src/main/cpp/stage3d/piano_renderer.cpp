@@ -1,6 +1,7 @@
 #include "piano_renderer.h"
 
 #include <hilog/log.h>
+#include <native_window/external_window.h>
 
 #include <algorithm>
 #include <chrono>
@@ -846,39 +847,74 @@ bool PianoRenderer::initEGL(void* window) {
     EGLint major = 0, minor = 0;
     if (!eglInitialize(eglDisplay_, &major, &minor)) return false;
 
-    const EGLint attribs24[] = {
-        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
-        EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
-        EGL_RED_SIZE, 8,
-        EGL_GREEN_SIZE, 8,
-        EGL_BLUE_SIZE, 8,
-        EGL_ALPHA_SIZE, 8,
-        EGL_DEPTH_SIZE, 24,
-        EGL_NONE
-    };
-    const EGLint attribs16[] = {
-        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
-        EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
-        EGL_RED_SIZE, 8,
-        EGL_GREEN_SIZE, 8,
-        EGL_BLUE_SIZE, 8,
-        EGL_ALPHA_SIZE, 8,
-        EGL_DEPTH_SIZE, 16,
-        EGL_NONE
+    const EGLint tiers[4][19] = {
+        {
+            EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+            EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+            EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+            EGL_DEPTH_SIZE, 24,
+            EGL_SAMPLE_BUFFERS, 1, EGL_SAMPLES, 4,
+            EGL_NONE
+        },
+        {
+            EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+            EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+            EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+            EGL_DEPTH_SIZE, 24,
+            EGL_SAMPLE_BUFFERS, 1, EGL_SAMPLES, 2,
+            EGL_NONE
+        },
+        {
+            EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+            EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+            EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+            EGL_DEPTH_SIZE, 24,
+            EGL_NONE, EGL_NONE, EGL_NONE, EGL_NONE, EGL_NONE
+        },
+        {
+            EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+            EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+            EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+            EGL_DEPTH_SIZE, 16,
+            EGL_NONE, EGL_NONE, EGL_NONE, EGL_NONE, EGL_NONE
+        }
     };
     EGLint numConfigs = 0;
-    if (!eglChooseConfig(eglDisplay_, attribs24, &eglConfig_, 1, &numConfigs) || numConfigs < 1) {
-        if (!eglChooseConfig(eglDisplay_, attribs16, &eglConfig_, 1, &numConfigs) || numConfigs < 1) {
-            OH_LOG_ERROR(LOG_APP, "eglChooseConfig failed");
-            return false;
+    bool chosen = false;
+    for (int i = 0; i < 4; ++i) {
+        if (eglChooseConfig(eglDisplay_, tiers[i], &eglConfig_, 1, &numConfigs) && numConfigs >= 1) {
+            chosen = true;
+            break;
         }
     }
+    if (!chosen) {
+        OH_LOG_ERROR(LOG_APP, "eglChooseConfig failed");
+        return false;
+    }
+
+    EGLint cfgSamples = 0, cfgSampleBufs = 0, cfgDepth = 0;
+    eglGetConfigAttrib(eglDisplay_, eglConfig_, EGL_SAMPLES, &cfgSamples);
+    eglGetConfigAttrib(eglDisplay_, eglConfig_, EGL_SAMPLE_BUFFERS, &cfgSampleBufs);
+    eglGetConfigAttrib(eglDisplay_, eglConfig_, EGL_DEPTH_SIZE, &cfgDepth);
+    OH_LOG_INFO(LOG_APP, "EGL config selected: sampleBuffers=%{public}d samples=%{public}d depth=%{public}d",
+                cfgSampleBufs, cfgSamples, cfgDepth);
 
     const EGLint ctxAttribs[] = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE };
     eglContext_ = eglCreateContext(eglDisplay_, eglConfig_, EGL_NO_CONTEXT, ctxAttribs);
     if (eglContext_ == EGL_NO_CONTEXT) {
         OH_LOG_ERROR(LOG_APP, "eglCreateContext failed: 0x%x", eglGetError());
         return false;
+    }
+
+    int initW = 0, initH = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        initW = surfaceWidth_;
+        initH = surfaceHeight_;
+    }
+    if (initW > 0 && initH > 0) {
+        OH_NativeWindow_NativeWindowHandleOpt(
+            static_cast<OHNativeWindow*>(window), SET_BUFFER_GEOMETRY, initW, initH);
     }
 
     eglSurface_ = eglCreateWindowSurface(
@@ -896,6 +932,122 @@ bool PianoRenderer::initEGL(void* window) {
     }
 
     eglSwapInterval(eglDisplay_, 1);
+    defaultFbSamples_ = -1;
+    return true;
+}
+
+bool PianoRenderer::recreateWindowSurface(void* window, int targetW, int targetH) {
+    if (!window || eglDisplay_ == EGL_NO_DISPLAY || eglContext_ == EGL_NO_CONTEXT || !eglConfig_) {
+        return false;
+    }
+    destroyMsaaFbo();
+    if (targetW > 0 && targetH > 0) {
+        OH_NativeWindow_NativeWindowHandleOpt(
+            static_cast<OHNativeWindow*>(window), SET_BUFFER_GEOMETRY, targetW, targetH);
+    }
+    eglMakeCurrent(eglDisplay_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    if (eglSurface_ != EGL_NO_SURFACE) {
+        eglDestroySurface(eglDisplay_, eglSurface_);
+        eglSurface_ = EGL_NO_SURFACE;
+    }
+    eglSurface_ = eglCreateWindowSurface(
+        eglDisplay_, eglConfig_, reinterpret_cast<EGLNativeWindowType>(window), nullptr);
+    if (eglSurface_ == EGL_NO_SURFACE) {
+        OH_LOG_ERROR(LOG_APP, "recreateWindowSurface failed: 0x%x", eglGetError());
+        return false;
+    }
+    if (!eglMakeCurrent(eglDisplay_, eglSurface_, eglSurface_, eglContext_)) {
+        OH_LOG_ERROR(LOG_APP, "recreateWindowSurface eglMakeCurrent failed: 0x%x", eglGetError());
+        return false;
+    }
+    eglSwapInterval(eglDisplay_, 1);
+    defaultFbSamples_ = -1;
+    return true;
+}
+
+void PianoRenderer::destroyMsaaFbo() {
+    if (msaaFbo_) {
+        glDeleteFramebuffers(1, &msaaFbo_);
+        msaaFbo_ = 0;
+    }
+    if (msaaColorRb_) {
+        glDeleteRenderbuffers(1, &msaaColorRb_);
+        msaaColorRb_ = 0;
+    }
+    if (msaaDepthRb_) {
+        glDeleteRenderbuffers(1, &msaaDepthRb_);
+        msaaDepthRb_ = 0;
+    }
+    msaaW_ = 0;
+    msaaH_ = 0;
+    msaaSamples_ = 0;
+}
+
+bool PianoRenderer::ensureMsaaFbo(int w, int h) {
+    if (w <= 0 || h <= 0) return false;
+    if (defaultFbSamples_ < 0) {
+        GLint fbSamples = 0;
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glGetIntegerv(GL_SAMPLES, &fbSamples);
+        defaultFbSamples_ = static_cast<int>(fbSamples);
+    }
+    if (defaultFbSamples_ >= 2) return false;
+    if (msaaFbo_ && msaaW_ == w && msaaH_ == h) return true;
+
+    destroyMsaaFbo();
+    GLint maxSamples = 0;
+    glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
+    int samples = std::min(4, static_cast<int>(maxSamples));
+    if (samples < 2) return false;
+
+    GLuint fbo = 0, colorRb = 0, depthRb = 0;
+    glGenFramebuffers(1, &fbo);
+    glGenRenderbuffers(1, &colorRb);
+    glGenRenderbuffers(1, &depthRb);
+    if (!fbo || !colorRb || !depthRb) {
+        if (fbo) glDeleteFramebuffers(1, &fbo);
+        if (colorRb) glDeleteRenderbuffers(1, &colorRb);
+        if (depthRb) glDeleteRenderbuffers(1, &depthRb);
+        return false;
+    }
+
+    while (glGetError() != 0) {}
+    glBindRenderbuffer(GL_RENDERBUFFER, colorRb);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA8, w, h);
+    if (glGetError() != 0) {
+        glDeleteFramebuffers(1, &fbo);
+        glDeleteRenderbuffers(1, &colorRb);
+        glDeleteRenderbuffers(1, &depthRb);
+        return false;
+    }
+
+    glBindRenderbuffer(GL_RENDERBUFFER, depthRb);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH_COMPONENT24, w, h);
+    if (glGetError() != 0) {
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH_COMPONENT16, w, h);
+    }
+    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, colorRb);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRb);
+    GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (status != GL_FRAMEBUFFER_COMPLETE) {
+        glDeleteFramebuffers(1, &fbo);
+        glDeleteRenderbuffers(1, &colorRb);
+        glDeleteRenderbuffers(1, &depthRb);
+        OH_LOG_WARN(LOG_APP, "Offscreen MSAA FBO incomplete: 0x%x (%dx%d %dx)", status, w, h, samples);
+        return false;
+    }
+
+    msaaFbo_ = fbo;
+    msaaColorRb_ = colorRb;
+    msaaDepthRb_ = depthRb;
+    msaaW_ = w;
+    msaaH_ = h;
+    msaaSamples_ = samples;
+    OH_LOG_INFO(LOG_APP, "Offscreen MSAA FBO ready: %{public}dx%{public}d %{public}dx", w, h, samples);
     return true;
 }
 
@@ -958,22 +1110,30 @@ GLuint PianoRenderer::linkProgram(const char* vs, const char* fs) {
     return p;
 }
 
-GLuint PianoRenderer::createTextureRGBA(int w, int h, const uint8_t* rgba, bool clampToEdge) {
+GLuint PianoRenderer::createTextureRGBA(int w, int h, const uint8_t* rgba, bool clampToEdge, bool generateMipmaps) {
     GLuint tex = 0;
     glGenTextures(1, &tex);
     glBindTexture(GL_TEXTURE_2D, tex);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, generateMipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, clampToEdge ? GL_CLAMP_TO_EDGE : GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, clampToEdge ? GL_CLAMP_TO_EDGE : GL_REPEAT);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    if (generateMipmaps) {
+        glGenerateMipmap(GL_TEXTURE_2D);
+    }
     return tex;
 }
 
-void PianoRenderer::updateTextureRGBA(GLuint tex, int w, int h, const uint8_t* rgba) {
+void PianoRenderer::updateTextureRGBA(GLuint tex, int w, int h, const uint8_t* rgba, bool generateMipmaps) {
     if (!tex) return;
     glBindTexture(GL_TEXTURE_2D, tex);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, generateMipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    if (generateMipmaps) {
+        glGenerateMipmap(GL_TEXTURE_2D);
+    }
 }
 
 bool PianoRenderer::initGLResources() {
@@ -1125,24 +1285,25 @@ bool PianoRenderer::initGLResources() {
 
     std::vector<uint8_t> tmp;
     PianoGeometry::BuildNameplateRGBA(512, 96, tmp);
-    texNameplate_ = createTextureRGBA(512, 96, tmp.data());
+    texNameplate_ = createTextureRGBA(512, 96, tmp.data(), true, true);
 
     PianoGeometry::BuildKeyLabelAtlasRGBA(false, 8, 64, tmp);
-    texKeyLabelsNote_ = createTextureRGBA(512, 512, tmp.data());
+    texKeyLabelsNote_ = createTextureRGBA(512, 512, tmp.data(), true, true);
 
     PianoGeometry::BuildKeyLabelAtlasRGBA(true, 8, 64, tmp);
-    texKeyLabelsSolfege_ = createTextureRGBA(512, 512, tmp.data());
+    texKeyLabelsSolfege_ = createTextureRGBA(512, 512, tmp.data(), true, true);
 
     PianoGeometry::BuildFingerBadgeAtlasRGBA(5, 4, 64, tmp);
-    texFingerBadges_ = createTextureRGBA(320, 256, tmp.data());
+    texFingerBadges_ = createTextureRGBA(320, 256, tmp.data(), true, true);
 
     PianoGeometry::BuildDynamicBadgeAtlasRGBA(NoteBadgeMode::Note, 0, false, 16, 12, 48, 32, tmp);
-    texDynamicBadges_ = createTextureRGBA(16 * 48, 12 * 32, tmp.data());
+    texDynamicBadges_ = createTextureRGBA(16 * 48, 12 * 32, tmp.data(), true, true);
     lastDynamicBadgeMode_ = NoteBadgeMode::Note;
     lastDynamicRootPc_ = 0;
     lastDynamicPreferFlats_ = false;
     lastSolfegeLabelRootPc_ = 0;
     lastSolfegeLabelPreferFlats_ = false;
+    customSolfegeAtlasUploaded_ = false;
 
     PianoGeometry::BuildRippleRGBA(128, tmp);
     texRipple_ = createTextureRGBA(128, 128, tmp.data());
@@ -1166,6 +1327,7 @@ bool PianoRenderer::initGLResources() {
 
 void PianoRenderer::destroyGLResources() {
     if (eglDisplay_ == EGL_NO_DISPLAY || eglContext_ == EGL_NO_CONTEXT) return;
+    destroyMsaaFbo();
     auto delMesh = [](GLMesh& m) {
         if (m.vao) glDeleteVertexArrays(1, &m.vao);
         if (m.vbo) glDeleteBuffers(1, &m.vbo);
@@ -1221,13 +1383,16 @@ void PianoRenderer::applyPendingAtlases() {
     }
     for (const auto& up : uploads) {
         if (up.kind == "keyLabelsNote") {
-            updateTextureRGBA(texKeyLabelsNote_, up.width, up.height, up.pixels.data());
+            updateTextureRGBA(texKeyLabelsNote_, up.width, up.height, up.pixels.data(), true);
         } else if (up.kind == "keyLabelsSolfege") {
-            updateTextureRGBA(texKeyLabelsSolfege_, up.width, up.height, up.pixels.data());
+            updateTextureRGBA(texKeyLabelsSolfege_, up.width, up.height, up.pixels.data(), true);
+            customSolfegeAtlasUploaded_ = true;
+            lastSolfegeLabelRootPc_ = 0;
+            lastSolfegeLabelPreferFlats_ = false;
         } else if (up.kind == "nameplate") {
-            updateTextureRGBA(texNameplate_, up.width, up.height, up.pixels.data());
+            updateTextureRGBA(texNameplate_, up.width, up.height, up.pixels.data(), true);
         } else if (up.kind == "fingerBadges") {
-            updateTextureRGBA(texFingerBadges_, up.width, up.height, up.pixels.data());
+            updateTextureRGBA(texFingerBadges_, up.width, up.height, up.pixels.data(), true);
         }
     }
 }
@@ -1235,6 +1400,8 @@ void PianoRenderer::applyPendingAtlases() {
 void PianoRenderer::renderFrame(float dt) {
     StageSettings settings;
     bool isDark = true;
+    int reqW = 0, reqH = 0;
+    void* winPtr = nullptr;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (hasPendingSnapshot_) {
@@ -1243,21 +1410,46 @@ void PianoRenderer::renderFrame(float dt) {
         }
         settings = settings_;
         isDark = isDarkTheme_;
+        reqW = surfaceWidth_;
+        reqH = surfaceHeight_;
+        winPtr = nativeWindow_;
     }
 
     EGLint surfW = 0, surfH = 0;
     eglQuerySurface(eglDisplay_, eglSurface_, EGL_WIDTH, &surfW);
     eglQuerySurface(eglDisplay_, eglSurface_, EGL_HEIGHT, &surfH);
+    if (winPtr && reqW > 0 && reqH > 0 && (surfW != reqW || surfH != reqH)) {
+        OH_NativeWindow_NativeWindowHandleOpt(
+            static_cast<OHNativeWindow*>(winPtr), SET_BUFFER_GEOMETRY, reqW, reqH);
+        eglQuerySurface(eglDisplay_, eglSurface_, EGL_WIDTH, &surfW);
+        eglQuerySurface(eglDisplay_, eglSurface_, EGL_HEIGHT, &surfH);
+        if (surfW != reqW || surfH != reqH) {
+            if (recreateWindowSurface(winPtr, reqW, reqH)) {
+                eglQuerySurface(eglDisplay_, eglSurface_, EGL_WIDTH, &surfW);
+                eglQuerySurface(eglDisplay_, eglSurface_, EGL_HEIGHT, &surfH);
+            } else {
+                return;
+            }
+        }
+    }
     if (surfW <= 0 || surfH <= 0) {
-        surfW = std::max(1, surfaceWidth_);
-        surfH = std::max(1, surfaceHeight_);
+        surfW = std::max(1, reqW);
+        surfH = std::max(1, reqH);
+    }
+    if (surfW != lastLoggedSurfW_ || surfH != lastLoggedSurfH_) {
+        lastLoggedSurfW_ = surfW;
+        lastLoggedSurfH_ = surfH;
+        OH_LOG_INFO(LOG_APP, "Stage3D surface active=%{public}dx%{public}d req=%{public}dx%{public}d aspect=%{public}.3f",
+                    surfW, surfH, reqW, reqH, static_cast<float>(surfW) / std::max(1, surfH));
     }
 
+    bool useMsaaFbo = ensureMsaaFbo(surfW, surfH);
+    glBindFramebuffer(GL_FRAMEBUFFER, useMsaaFbo ? msaaFbo_ : 0);
     glViewport(0, 0, surfW, surfH);
     if (isDark) {
         glClearColor(6.0f / 255.0f, 8.0f / 255.0f, 14.0f / 255.0f, 1.0f);
     } else {
-        glClearColor(239.0f / 255.0f, 234.0f / 255.0f, 224.0f / 255.0f, 1.0f); // #EFEAE0 warm parchment studio
+        glClearColor(230.0f / 255.0f, 234.0f / 255.0f, 242.0f / 255.0f, 1.0f); // #E6EAF2 silver-slate studio (matches iOS)
     }
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -1266,7 +1458,7 @@ void PianoRenderer::renderFrame(float dt) {
         pulsePhase_ += dt * 7.5f;
     }
 
-    updateCamera(dt, activeSnapshot_, settings);
+    updateCamera(dt, activeSnapshot_, settings, surfW, surfH);
     float aspect = static_cast<float>(surfW) / static_cast<float>(std::max(1, surfH));
     projMatrix_ = Mat4::Perspective(kUnifiedVerticalFovDeg, aspect, 0.1f, 160.0f);
     viewMatrix_ = Mat4::LookAt(currentCamPos_, currentLookAt_, {0.0f, 1.0f, 0.0f});
@@ -1295,9 +1487,9 @@ void PianoRenderer::renderFrame(float dt) {
     glUseProgram(floorProg_);
     glUniformMatrix4fv(glGetUniformLocation(floorProg_, "uViewProj"), 1, GL_FALSE, vp.m.data());
     glUniform3f(glGetUniformLocation(floorProg_, "uCamPos"), currentCamPos_.x, currentCamPos_.y, currentCamPos_.z);
-    Vec3 floorBase = isDark ? SrgbToLinear({0.036f, 0.048f, 0.082f}) : SrgbToLinear({0.918f, 0.898f, 0.859f});
-    Vec3 floorSpec = isDark ? SrgbToLinear({0.141f, 0.188f, 0.271f}) : SrgbToLinear({0.984f, 0.973f, 0.945f});
-    Vec3 fogCol = isDark ? SrgbToLinear({0.024f, 0.031f, 0.055f}) : SrgbToLinear({0.937f, 0.918f, 0.878f});
+    Vec3 floorBase = isDark ? SrgbToLinear({0.036f, 0.048f, 0.082f}) : SrgbToLinear({0.863f, 0.886f, 0.925f}); // #DCE2EC
+    Vec3 floorSpec = isDark ? SrgbToLinear({0.141f, 0.188f, 0.271f}) : SrgbToLinear({0.973f, 0.980f, 0.988f}); // #F8FAFC
+    Vec3 fogCol = isDark ? SrgbToLinear({0.024f, 0.031f, 0.055f}) : SrgbToLinear({0.902f, 0.918f, 0.949f});    // #E6EAF2
     glUniform3f(glGetUniformLocation(floorProg_, "uFloorBase"), floorBase.x, floorBase.y, floorBase.z);
     glUniform3f(glGetUniformLocation(floorProg_, "uFloorSpec"), floorSpec.x, floorSpec.y, floorSpec.z);
     glUniform1f(glGetUniformLocation(floorProg_, "uShininess"), isDark ? 44.0f : 26.0f);
@@ -1371,6 +1563,13 @@ void PianoRenderer::renderFrame(float dt) {
     // 8. Translucent skinned 3D crystal hands (shared depth prepass + Fresnel translucent pass)
     drawHandsPair(isDark);
 
+    if (useMsaaFbo) {
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, msaaFbo_);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+        glBlitFramebuffer(0, 0, surfW, surfH, 0, 0, surfW, surfH, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
+
     glBindVertexArray(0);
 }
 
@@ -1386,7 +1585,7 @@ void PianoRenderer::refreshDynamicBadgeAtlasIfNeeded(const StageSnapshot& snap, 
             lastDynamicPreferFlats_ != preferFlats) {
             std::vector<uint8_t> tmp;
             PianoGeometry::BuildDynamicBadgeAtlasRGBA(settings.noteBadgeMode, rootPc, preferFlats, 16, 12, 48, 32, tmp);
-            updateTextureRGBA(texDynamicBadges_, 16 * 48, 12 * 32, tmp.data());
+            updateTextureRGBA(texDynamicBadges_, 16 * 48, 12 * 32, tmp.data(), true);
             lastDynamicBadgeMode_ = settings.noteBadgeMode;
             lastDynamicRootPc_ = rootPc;
             lastDynamicPreferFlats_ = preferFlats;
@@ -1394,10 +1593,11 @@ void PianoRenderer::refreshDynamicBadgeAtlasIfNeeded(const StageSnapshot& snap, 
     }
 
     if (settings.keyLabelMode == KeyLabelMode::Solfege &&
+        !(customSolfegeAtlasUploaded_ && rootPc == 0 && !preferFlats) &&
         (lastSolfegeLabelRootPc_ != rootPc || lastSolfegeLabelPreferFlats_ != preferFlats)) {
         std::vector<uint8_t> tmp;
         PianoGeometry::BuildKeyLabelAtlasRGBA(true, 8, 64, tmp, rootPc, preferFlats);
-        updateTextureRGBA(texKeyLabelsSolfege_, 512, 512, tmp.data());
+        updateTextureRGBA(texKeyLabelsSolfege_, 512, 512, tmp.data(), true);
         lastSolfegeLabelRootPc_ = rootPc;
         lastSolfegeLabelPreferFlats_ = preferFlats;
     }
@@ -1429,7 +1629,7 @@ void PianoRenderer::drawLitMesh(
     Vec3 keyCol = isDark ? SrgbToLinear({1.0f, 0.953f, 0.863f}) * 0.98f : SrgbToLinear({1.0f, 0.973f, 0.922f}) * 0.82f;
     Vec3 rimDir = Normalize({-0.55f, 0.52f, -0.65f});
     Vec3 rimCol = isDark ? SrgbToLinear({0.576f, 0.773f, 0.992f}) * 0.78f : SrgbToLinear({0.859f, 0.918f, 0.996f}) * 0.45f;
-    Vec3 fogCol = isDark ? SrgbToLinear({0.024f, 0.031f, 0.055f}) : SrgbToLinear({0.937f, 0.918f, 0.878f});
+    Vec3 fogCol = isDark ? SrgbToLinear({0.024f, 0.031f, 0.055f}) : SrgbToLinear({0.902f, 0.918f, 0.949f}); // #E6EAF2
 
     glUniform3f(glGetUniformLocation(litProg_, "uAmbientColor"), amb.x, amb.y, amb.z);
     glUniform3f(glGetUniformLocation(litProg_, "uKeyLightDir"), keyDir.x, keyDir.y, keyDir.z);
@@ -1601,7 +1801,7 @@ void PianoRenderer::drawWaterfall(float dt, const StageSnapshot& snap, const Sta
         Vec3 rhBr = SrgbToLinear({0.988f, 0.827f, 0.302f});
         Vec3 lhB = SrgbToLinear({0.220f, 0.741f, 0.973f});
         Vec3 lhBr = SrgbToLinear({0.490f, 0.827f, 0.988f});
-        Vec3 hz = isDark ? SrgbToLinear({0.024f, 0.031f, 0.055f}) : SrgbToLinear({0.937f, 0.918f, 0.878f});
+        Vec3 hz = isDark ? SrgbToLinear({0.024f, 0.031f, 0.055f}) : SrgbToLinear({0.902f, 0.918f, 0.949f}); // #E6EAF2
         glUniform3f(glGetUniformLocation(barProg_, "uRhBase"), rhB.x, rhB.y, rhB.z);
         glUniform3f(glGetUniformLocation(barProg_, "uRhBright"), rhBr.x, rhBr.y, rhBr.z);
         glUniform3f(glGetUniformLocation(barProg_, "uLhBase"), lhB.x, lhB.y, lhB.z);
@@ -1757,63 +1957,102 @@ void PianoRenderer::drawTexturedQuads(
 // Camera Framing (exact 38° vFov + all 5 form factors auto-fit)
 // ---------------------------------------------------------------------------
 
-PianoRenderer::BaseCameraTarget PianoRenderer::computeBaseCamera(
-    const StageSnapshot& snap, const StageSettings& settings, float width, float height
+PianoRenderer::BaseCameraTarget PianoRenderer::ComputeBaseCameraTarget(
+    const StageSnapshot& snap, const StageSettings& settings, float width, float height, float elapsedPlayTime
 ) {
     float aspect = std::max(0.35f, width / std::max(1.0f, height));
     float vFovRad = kUnifiedVerticalFovDeg * kPi / 180.0f;
     float hFovRad = 2.0f * std::atan(std::tan(vFovRad * 0.5f) * aspect);
 
-    // Ensure portrait / narrow / square viewports show the entire 88-key cabinet edge-to-edge
-    bool isNarrowOrPortrait = (aspect < 1.15f);
-    float fullBoardWidth = PianoMetrics::kKeyboardTotalWidth + (settings.mode == VisualMode::Waterfall && isNarrowOrPortrait ? 1.55f : 0.95f);
-    float paddedSpan = isNarrowOrPortrait
-        ? fullBoardWidth
-        : std::min(PianoMetrics::kKeyboardTotalWidth + 0.22f, std::max(4.6f, snap.songSpanWidth + 1.4f));
+    // Frame full 88-key cabinet + cheeks on tablet/landscape (aspect >= 1.4), tight readable view on portrait
+    float songPaddedSpan = std::min(
+        PianoMetrics::kKeyboardTotalWidth + 0.22f,
+        std::max(4.6f, snap.songSpanWidth + 1.4f));
+    bool isWide = (aspect >= 1.4f);
+    float paddedSpan = isWide
+        ? std::max(songPaddedSpan, PianoMetrics::kKeyboardTotalWidth + 1.15f)
+        : songPaddedSpan;
     float halfSpan = paddedSpan * 0.5f;
-    float fillRatio = (settings.mode == VisualMode::Sheet) ? 0.94f : (isNarrowOrPortrait ? 0.92f : 0.95f);
+    float fillRatio = (settings.mode == VisualMode::Sheet) ? 0.94f : 0.96f;
     float ultraWideSheet = (settings.mode == VisualMode::Sheet)
         ? Clamp((aspect - 3.0f) / 3.0f, 0.0f, 1.0f) : 0.0f;
     float minBaseDist = 4.4f - ultraWideSheet * 1.45f;
-    float maxBaseDist = isNarrowOrPortrait ? 44.0f : 22.0f;
-    float baseDist = std::max(minBaseDist, std::min(maxBaseDist, halfSpan / std::max(0.14f, std::tan(hFovRad * 0.5f) * fillRatio)));
+    float baseDist = std::max(
+        minBaseDist,
+        std::min(18.5f, halfSpan / std::max(0.28f, std::tan(hFovRad * 0.5f) * fillRatio)));
 
     float keyFrontZ = PianoMetrics::kKeyFrontZ;
     float keyTopY = PianoMetrics::kWhiteKeyTopY;
     float wideFactor = Clamp((aspect - 1.35f) / 0.45f, 0.0f, 1.0f);
-    float cx = isNarrowOrPortrait ? 0.0f : snap.songCenterX;
+    float cx = isWide ? 0.0f : snap.songCenterX;
     Vec3 basePos, baseLook;
 
     if (settings.mode == VisualMode::Sheet) {
         float narrow = Clamp((1.65f - aspect) / 0.65f, 0.0f, 1.0f);
-        float d = baseDist * (0.92f - narrow * 0.08f);
-        basePos = {cx, 1.25f + d * (0.78f + narrow * 0.14f - ultraWideSheet * 0.06f),
-                   keyFrontZ + 0.32f + d * (0.44f - narrow * 0.08f)};
-        baseLook = {cx, keyTopY + 0.06f, -0.06f + narrow * 0.50f + ultraWideSheet * 0.10f};
+        float d = baseDist * (0.92f - narrow * 0.13f);
+        Vec3 refPos{0.0f, 1.25f + d * (0.78f + narrow * 0.14f - ultraWideSheet * 0.06f),
+                    keyFrontZ + 0.32f + d * (0.44f - narrow * 0.08f)};
+        Vec3 refLook{0.0f, keyTopY + 0.06f, -0.06f + narrow * 0.50f + ultraWideSheet * 0.10f};
+        Vec3 refForward = Normalize(refLook - refPos);
+        float kbDepth = Dot(Vec3{0.0f, keyTopY, 0.25f} - refPos, refForward);
+        if (kbDepth > 1e-3f) {
+            float visHalfW = kbDepth * std::tan(vFovRad * 0.5f) * aspect;
+            float halfBoard = PianoMetrics::kKeyboardTotalWidth * 0.5f + 0.35f;
+            float maxCx = std::max(0.0f, halfBoard - visHalfW * 0.98f);
+            cx = Clamp(snap.songCenterX, -maxCx, maxCx);
+        }
+        basePos = {cx, refPos.y, refPos.z};
+        baseLook = {cx, refLook.y, refLook.z};
+
+        float centerBlend = Clamp((1.75f - aspect) / 0.35f, 0.0f, 1.0f);
+        if (centerBlend > 0.001f) {
+            Vec3 f = baseLook - basePos;
+            float fLen = std::max(1e-6f, Length(f));
+            float fx = f.x / fLen, fy = f.y / fLen, fz = f.z / fLen;
+            float rLen = std::max(1e-6f, std::hypot(fz, fx));
+            float rx = -fz / rLen, rz = fx / rLen;
+            float ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+
+            float midY = 0.5f * (0.44f + keyTopY + 0.32f);
+            float midZ = 0.5f * ((PianoMetrics::kKeyBackZ - 0.18f) + (keyFrontZ + 1.55f));
+            float vx = cx - basePos.x, vy = midY - basePos.y, vz = midZ - basePos.z;
+            float depth = vx * fx + vy * fy + vz * fz;
+            if (depth > 1e-3f) {
+                float upProj = vx * ux + vy * uy + vz * uz;
+                float tanHalfV = std::tan(vFovRad * 0.5f);
+                float curMidNdcY = upProj / (depth * tanHalfV);
+                float targetMidNdcY = 0.03f * centerBlend + curMidNdcY * (1.0f - centerBlend);
+                float denom = targetMidNdcY * tanHalfV * fz - uz;
+                if (std::fabs(denom) > 1e-4f) {
+                    float shiftZ = Clamp((targetMidNdcY * tanHalfV * depth - upProj) / denom, -4.0f, 4.0f);
+                    basePos.z += shiftZ;
+                    baseLook.z += shiftZ;
+                }
+            }
+        }
     } else {
         switch (settings.cameraPreset) {
             case CameraPreset::Performer: {
-                float d = baseDist * (isNarrowOrPortrait ? 0.95f : 1.01f);
+                float d = baseDist * 1.01f;
                 float shiftZ = 0.088f * wideFactor * baseDist;
                 basePos = {cx, 1.45f + d * 0.72f, keyFrontZ + 0.5f + d * 0.5f};
                 baseLook = {cx, keyTopY + 0.06f, -0.95f - shiftZ};
                 break;
             }
             case CameraPreset::Cinematic: {
-                float driftX = std::sin(elapsedPlayTime_ * 0.18f) * 1.15f;
-                float driftY = std::cos(elapsedPlayTime_ * 0.14f) * 0.16f;
-                float d = baseDist * (isNarrowOrPortrait ? 0.96f : 1.02f);
+                float driftX = std::sin(elapsedPlayTime * 0.18f) * 1.15f;
+                float driftY = std::cos(elapsedPlayTime * 0.14f) * 0.16f;
+                float d = baseDist * 1.02f;
                 float shiftZ = 0.115f * wideFactor * baseDist;
-                basePos = {cx - (isNarrowOrPortrait ? 0.6f : 2.1f) + driftX, 1.35f + d * 0.58f + driftY, keyFrontZ + 0.6f + d * 0.64f};
+                basePos = {cx - 2.1f + driftX, 1.35f + d * 0.58f + driftY, keyFrontZ + 0.6f + d * 0.64f};
                 baseLook = {cx + 0.1f, keyTopY + 0.16f, -1.25f - shiftZ};
                 break;
             }
             case CameraPreset::Classic:
             default: {
-                float d = baseDist * (isNarrowOrPortrait ? 1.02f : 0.875f);
-                float elev = isNarrowOrPortrait ? 0.82f : 0.92f;
-                basePos = {cx, 1.55f + d * elev, keyFrontZ + 0.25f + d * (isNarrowOrPortrait ? 0.48f : 0.42f)};
-                baseLook = {cx, keyTopY + 0.08f, isNarrowOrPortrait ? -0.85f : -1.55f};
+                float d = baseDist * 0.875f;
+                basePos = {cx, 1.55f + d * 0.92f, keyFrontZ + 0.25f + d * 0.42f};
+                baseLook = {cx, keyTopY + 0.08f, -1.55f};
                 break;
             }
         }
@@ -1838,7 +2077,7 @@ PianoRenderer::BaseCameraTarget PianoRenderer::computeBaseCamera(
             if (curNdcY > targetNdcY) {
                 float denom = u.z - targetNdcY * tanHalfV * f.z;
                 if (std::fabs(denom) > 1e-4f) {
-                    float shiftZ = Clamp((targetNdcY * tanHalfV * depth - upProj) / denom, 0.0f, 28.0f);
+                    float shiftZ = Clamp((targetNdcY * tanHalfV * depth - upProj) / denom, 0.0f, 12.0f);
                     basePos.z -= shiftZ;
                     baseLook.z -= shiftZ;
                 }
@@ -1850,7 +2089,13 @@ PianoRenderer::BaseCameraTarget PianoRenderer::computeBaseCamera(
     float baseR = std::max(0.001f, Length(off));
     float baseYaw = std::atan2(off.x, off.z);
     float basePitch = std::asin(Clamp(off.y / baseR, -0.999f, 0.999f));
-    return {basePos, baseLook, baseYaw, basePitch};
+    return {basePos, baseLook, baseYaw, basePitch, baseDist};
+}
+
+PianoRenderer::BaseCameraTarget PianoRenderer::computeBaseCamera(
+    const StageSnapshot& snap, const StageSettings& settings, float width, float height
+) {
+    return ComputeBaseCameraTarget(snap, settings, width, height, elapsedPlayTime_);
 }
 
 void PianoRenderer::computeFinalCamera(const Vec3& basePos, const Vec3& baseLook, Vec3& outPos, Vec3& outLook) {
@@ -1872,12 +2117,11 @@ void PianoRenderer::computeFinalCamera(const Vec3& basePos, const Vec3& baseLook
     };
 }
 
-void PianoRenderer::updateCamera(float dt, const StageSnapshot& snap, const StageSettings& settings) {
+void PianoRenderer::updateCamera(float dt, const StageSnapshot& snap, const StageSettings& settings, int surfW, int surfH) {
     float tZoom, tPanX, tPanZ, tYaw, tPitch;
     bool gestureActive, resetFlag;
     int resetGen;
     uint64_t vpCount;
-    float w, h;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         tZoom = targetUserZoom_;
@@ -1890,9 +2134,9 @@ void PianoRenderer::updateCamera(float dt, const StageSnapshot& snap, const Stag
         resetRequested_ = false;
         resetGen = resetGeneration_;
         vpCount = viewportChangeCount_;
-        w = static_cast<float>(std::max(1, surfaceWidth_));
-        h = static_cast<float>(std::max(1, surfaceHeight_));
     }
+    float w = static_cast<float>(std::max(1, surfW));
+    float h = static_cast<float>(std::max(1, surfH));
 
     if (resetFlag || resetGen != lastHandledResetGen_) {
         lastHandledResetGen_ = resetGen;

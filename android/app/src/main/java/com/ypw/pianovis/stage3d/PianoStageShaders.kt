@@ -101,6 +101,9 @@ uniform float uFogStart;
 uniform float uFogEnd;
 uniform float uAlpha;
 out vec4 fragColor;
+vec3 linearToSrgb(vec3 c) {
+    return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+}
 void main() {
     vec3 N = normalize(vNormal);
     vec3 V = normalize(uCamPos - vWorldPos);
@@ -115,7 +118,7 @@ void main() {
     lit += uEmissionColor * uEmissionIntensity;
     float fogT = clamp((vCamDist - uFogStart) / max(0.01, uFogEnd - uFogStart), 0.0, 1.0);
     vec3 col = mix(lit, uFogColor, fogT * fogT);
-    fragColor = vec4(clamp(col, 0.0, 1.0), uAlpha);
+    fragColor = vec4(linearToSrgb(col), uAlpha);
 }
 """
 
@@ -150,6 +153,9 @@ uniform vec3 uFogColor;
 uniform float uFogStart;
 uniform float uFogEnd;
 out vec4 fragColor;
+vec3 linearToSrgb(vec3 c) {
+    return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+}
 void main() {
     vec3 N = vec3(0.0, 1.0, 0.0);
     vec3 V = normalize(uCamPos - vWorldPos);
@@ -161,7 +167,7 @@ void main() {
     vec3 col = uFloorBase + uFloorSpec * spec * (0.45 + 0.55 * pool);
     float fogT = clamp((vCamDist - uFogStart) / max(0.01, uFogEnd - uFogStart), 0.0, 1.0);
     col = mix(col, uFogColor, fogT * fogT);
-    fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    fragColor = vec4(linearToSrgb(col), 1.0);
 }
 """
 
@@ -204,6 +210,9 @@ uniform vec3 uFogColor;
 uniform float uFogStart;
 uniform float uFogEnd;
 out vec4 fragColor;
+vec3 linearToSrgb(vec3 c) {
+    return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+}
 void main() {
     vec3 N = normalize(vNormal);
     vec3 V = normalize(uCamPos - vWorldPos);
@@ -218,7 +227,7 @@ void main() {
     lit += baseCol * emitAmt;
     float fogT = clamp((vCamDist - uFogStart) / max(0.01, uFogEnd - uFogStart), 0.0, 1.0);
     lit = mix(lit, uFogColor, fogT * 0.45);
-    fragColor = vec4(clamp(lit, 0.0, 1.0), 1.0);
+    fragColor = vec4(linearToSrgb(lit), 1.0);
 }
 """
 
@@ -335,6 +344,9 @@ uniform vec3 uHorizonCol;
 uniform float uVisAlpha;
 uniform float uExposure;
 out vec4 fragColor;
+vec3 linearToSrgb(vec3 c) {
+    return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+}
 vec3 acesLite(vec3 x) {
     vec3 c = max(x, vec3(0.0)) * uExposure;
     return clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);
@@ -369,7 +381,7 @@ void main() {
 
     vec3 mapped = acesLite(lit);
     vec3 dissolved = mix(uHorizonCol, mapped, clamp(baseAlpha * hFade, 0.0, 1.0));
-    fragColor = vec4(dissolved, uVisAlpha * clamp(hFade * 1.15, 0.0, 1.0));
+    fragColor = vec4(linearToSrgb(dissolved), uVisAlpha * clamp(hFade * 1.15, 0.0, 1.0));
 }
 """
 

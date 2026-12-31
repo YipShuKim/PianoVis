@@ -164,10 +164,10 @@ internal object StageLabelAtlas {
             )
         } else {
             intArrayOf(
-                Color.rgb(239, 234, 224), // #EFEAE0 warm alabaster parchment
-                Color.rgb(234, 227, 213), // #EAE3D5
-                Color.rgb(228, 221, 208), // #E4DDD0
-                Color.rgb(222, 213, 198)  // #DED5C6
+                Color.rgb(230, 234, 242), // #E6EAF2 cool silver-slate studio (matches iOS)
+                Color.rgb(226, 231, 240), // #E2E7F0
+                Color.rgb(221, 227, 238), // #DDE3EE
+                Color.rgb(216, 223, 235)  // #D8DFEB
             )
         }
         val bgPaint = Paint().apply {
@@ -185,7 +185,7 @@ internal object StageLabelAtlas {
         fun toPxX(worldX: Float): Float = ((worldX + halfW) / runwayW) * w
 
         val lanePaint = Paint().apply {
-            color = if (isDark) Color.argb(96, 3, 5, 10) else Color.argb(148, 209, 201, 186)
+            color = if (isDark) Color.argb(96, 3, 5, 10) else Color.argb(158, 197, 206, 221)
             style = Paint.Style.FILL
         }
         for (spec in StageMetrics.allKeySpecs) {
@@ -197,7 +197,7 @@ internal object StageLabelAtlas {
         }
 
         val dividerPaint = Paint().apply {
-            color = if (isDark) Color.argb(42, 148, 163, 184) else Color.argb(104, 181, 170, 150)
+            color = if (isDark) Color.argb(42, 148, 163, 184) else Color.argb(104, 148, 163, 184)
             style = Paint.Style.FILL
         }
         for (spec in StageMetrics.allKeySpecs) {

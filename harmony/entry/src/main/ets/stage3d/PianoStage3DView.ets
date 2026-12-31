@@ -141,7 +141,7 @@ export struct PianoStage3DView {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.isDark ? '#06080E' : '#EFEAE0')
+    .backgroundColor(this.isDark ? '#06080E' : '#E6EAF2')
     .onAreaChange((_oldArea: Area, newArea: Area) => {
       const w = Number(newArea.width);
       const h = Number(newArea.height);

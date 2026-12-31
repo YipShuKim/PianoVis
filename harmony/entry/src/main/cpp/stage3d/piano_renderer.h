@@ -58,6 +58,17 @@ public:
     void onSurfaceDestroyed(OH_NativeXComponent* component, void* window);
     void dispatchTouchEvent(OH_NativeXComponent* component, void* window);
 
+    // Camera math (public static so native unit tests can verify exact framing invariants)
+    struct BaseCameraTarget {
+        Vec3 pos;
+        Vec3 lookAt;
+        float baseYaw = 0.0f;
+        float basePitch = 0.85f;
+        float baseDist = 0.0f;
+    };
+    static BaseCameraTarget ComputeBaseCameraTarget(
+        const StageSnapshot& snap, const StageSettings& settings, float width, float height, float elapsedPlayTime = 0.0f);
+
 private:
     PianoRenderer();
     ~PianoRenderer();
@@ -70,6 +81,9 @@ private:
 
     // EGL management
     bool initEGL(void* window);
+    bool recreateWindowSurface(void* window, int targetW, int targetH);
+    bool ensureMsaaFbo(int w, int h);
+    void destroyMsaaFbo();
     void destroyEGL();
     bool initGLResources();
     void destroyGLResources();
@@ -78,12 +92,12 @@ private:
     // Shaders & GL helpers
     static GLuint compileShader(GLenum type, const char* src);
     static GLuint linkProgram(const char* vs, const char* fs);
-    GLuint createTextureRGBA(int w, int h, const uint8_t* rgba, bool clampToEdge = true);
-    void updateTextureRGBA(GLuint tex, int w, int h, const uint8_t* rgba);
+    GLuint createTextureRGBA(int w, int h, const uint8_t* rgba, bool clampToEdge = true, bool generateMipmaps = false);
+    void updateTextureRGBA(GLuint tex, int w, int h, const uint8_t* rgba, bool generateMipmaps = false);
 
     // Rendering passes
     void renderFrame(float dt);
-    void updateCamera(float dt, const StageSnapshot& snap, const StageSettings& settings);
+    void updateCamera(float dt, const StageSnapshot& snap, const StageSettings& settings, int surfW, int surfH);
     void drawLitMesh(GLuint vao, GLsizei indexCount, const Mat4& model,
                      const Vec3& baseColor, const Vec3& specColor, float shininess,
                      const Vec3& emission, float emissionIntensity, bool useVertexColor, bool isDark);
@@ -96,12 +110,6 @@ private:
                            const Mat4& model, float globalAlpha);
 
     // Camera math
-    struct BaseCameraTarget {
-        Vec3 pos;
-        Vec3 lookAt;
-        float baseYaw = 0.0f;
-        float basePitch = 0.85f;
-    };
     BaseCameraTarget computeBaseCamera(const StageSnapshot& snap, const StageSettings& settings, float width, float height);
     void computeFinalCamera(const Vec3& basePos, const Vec3& baseLook, Vec3& outPos, Vec3& outLook);
 
@@ -192,6 +200,13 @@ private:
     EGLSurface eglSurface_ = EGL_NO_SURFACE;
     EGLConfig eglConfig_ = nullptr;
     bool glReady_ = false;
+    GLuint msaaFbo_ = 0;
+    GLuint msaaColorRb_ = 0;
+    GLuint msaaDepthRb_ = 0;
+    int msaaW_ = 0;
+    int msaaH_ = 0;
+    int msaaSamples_ = 0;
+    int defaultFbSamples_ = -1;
 
     // GL Programs
     GLuint litProg_ = 0;
@@ -248,6 +263,9 @@ private:
     bool lastDynamicPreferFlats_ = false;
     int lastSolfegeLabelRootPc_ = -1;
     bool lastSolfegeLabelPreferFlats_ = false;
+    bool customSolfegeAtlasUploaded_ = false;
+    int lastLoggedSurfW_ = -1;
+    int lastLoggedSurfH_ = -1;
 
     // Touch gesture state (accessed on UI thread from XComponent DispatchTouchEvent)
     struct TouchPt {

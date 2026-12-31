@@ -966,9 +966,9 @@ void PianoGeometry::BuildBackdropRGBA(bool isDark, int w, int h, std::vector<uin
             g = static_cast<uint8_t>(8 + (22 - 8) * (1.0f - t));
             b = static_cast<uint8_t>(14 + (38 - 14) * (1.0f - t));
         } else {
-            r = static_cast<uint8_t>(236 + (222 - 236) * (1.0f - t));
-            g = static_cast<uint8_t>(230 + (214 - 230) * (1.0f - t));
-            b = static_cast<uint8_t>(218 + (200 - 218) * (1.0f - t));
+            r = static_cast<uint8_t>(230 + (216 - 230) * (1.0f - t));
+            g = static_cast<uint8_t>(234 + (223 - 234) * (1.0f - t));
+            b = static_cast<uint8_t>(242 + (235 - 242) * (1.0f - t));
         }
         for (int x = 0; x < w; ++x) {
             // Subtle vertical lane markers for black key gaps

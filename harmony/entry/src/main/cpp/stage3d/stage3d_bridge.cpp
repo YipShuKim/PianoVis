@@ -486,13 +486,14 @@ napi_value Stage3DSetAtlasPixels(napi_env env, napi_callback_info info) {
     napi_value args[4] = {nullptr};
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
     bool ok = false;
+    std::string kind;
+    int32_t w = 0, h = 0;
+    size_t byteLen = 0;
     if (argc >= 4) {
-        std::string kind = ReadStringArg(env, args[0]);
-        int32_t w = 0, h = 0;
+        kind = ReadStringArg(env, args[0]);
         napi_get_value_int32(env, args[1], &w);
         napi_get_value_int32(env, args[2], &h);
         void* data = nullptr;
-        size_t byteLen = 0;
         bool isArrayBuf = false;
         napi_is_arraybuffer(env, args[3], &isArrayBuf);
         if (isArrayBuf && napi_get_arraybuffer_info(env, args[3], &data, &byteLen) == napi_ok) {
@@ -506,12 +507,19 @@ napi_value Stage3DSetAtlasPixels(napi_env env, napi_callback_info info) {
                 size_t len = 0, byteOffset = 0;
                 napi_value ab = nullptr;
                 if (napi_get_typedarray_info(env, args[3], &type, &len, &data, &ab, &byteOffset) == napi_ok) {
+                    size_t elemSize = 1;
+                    if (type == napi_int16_array || type == napi_uint16_array) elemSize = 2;
+                    else if (type == napi_int32_array || type == napi_uint32_array || type == napi_float32_array) elemSize = 4;
+                    else if (type == napi_float64_array) elemSize = 8;
+                    byteLen = len * elemSize;
                     ok = PianoRenderer::Instance().uploadAtlasPixels(
-                        kind, w, h, static_cast<const uint8_t*>(data), len);
+                        kind, w, h, static_cast<const uint8_t*>(data), byteLen);
                 }
             }
         }
     }
+    OH_LOG_INFO(LOG_APP, "Stage3DSetAtlasPixels kind=%{public}s %dx%d bytes=%zu ok=%d",
+                kind.c_str(), w, h, byteLen, ok ? 1 : 0);
     napi_value res = nullptr;
     napi_get_boolean(env, ok, &res);
     return res;

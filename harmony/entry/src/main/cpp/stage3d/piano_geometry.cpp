@@ -70,58 +70,131 @@ void AppendBox(
     }
 }
 
-// Slightly chamfered key prism (flat faces + subtle top bevel strip for specular rim glints!)
-void AppendKeySlice(
+// Clean low-poly chamfered white key matching Web `PianoKeyboard3D.ts`:
+// exact outer bounds, crisp 45° front-top catchlight chamfer, watertight 360° silhouette.
+void AppendWhiteKeySlice(
     KeyMeshSlice& slice,
     std::vector<uint32_t>& outIndices,
     size_t vertexStart,
-    const Vec3& center,
-    float w,
-    float h,
-    float d,
-    float bevel
+    float ox,
+    float oy,
+    float oz
 ) {
-    float hw = w * 0.5f;
-    float hh = h * 0.5f;
-    float hd = d * 0.5f;
-    float b = std::min(bevel, std::min(hw, std::min(hh, hd)) * 0.35f);
+    const float hw = PianoMetrics::kWhiteKeyWidth * 0.5f;
+    const float d = PianoMetrics::kWhiteKeyDepth;
+    const float h = PianoMetrics::kWhiteKeyHeight;
+    const float ch = 0.014f;
+    const float c45 = 0.7071068f;
 
-    auto pushQuad = [&](const Vec3& p0, const Vec3& p1, const Vec3& p2, const Vec3& p3, const Vec3& n) {
-        uint32_t base = static_cast<uint32_t>(vertexStart + slice.positions.size() / 3);
-        const Vec3 pts[4] = {p0, p1, p2, p3};
-        for (int k = 0; k < 4; ++k) {
-            slice.positions.push_back(pts[k].x);
-            slice.positions.push_back(pts[k].y);
-            slice.positions.push_back(pts[k].z);
-            slice.normals.push_back(n.x);
-            slice.normals.push_back(n.y);
-            slice.normals.push_back(n.z);
-        }
-        outIndices.push_back(base + 0); outIndices.push_back(base + 1); outIndices.push_back(base + 2);
-        outIndices.push_back(base + 0); outIndices.push_back(base + 2); outIndices.push_back(base + 3);
+    auto emitV = [&](float x, float y, float z, float nx, float ny, float nz) -> uint32_t {
+        uint32_t idx = static_cast<uint32_t>(vertexStart + slice.positions.size() / 3);
+        slice.positions.push_back(x + ox);
+        slice.positions.push_back(y + oy);
+        slice.positions.push_back(z + oz);
+        slice.normals.push_back(nx);
+        slice.normals.push_back(ny);
+        slice.normals.push_back(nz);
+        return idx;
     };
 
-    float x0 = center.x - hw, x1 = center.x + hw;
-    float ix0 = x0 + b, ix1 = x1 - b;
-    float y0 = center.y - hh, y1 = center.y + hh;
-    float ty = y1 - b;
-    float z0 = center.z - hd, z1 = center.z + hd;
-    float iz0 = z0 + b, iz1 = z1 - b;
+    auto pushTri = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 n) {
+        uint32_t v0 = emitV(a.x, a.y, a.z, n.x, n.y, n.z);
+        uint32_t v1 = emitV(b.x, b.y, b.z, n.x, n.y, n.z);
+        uint32_t v2 = emitV(c.x, c.y, c.z, n.x, n.y, n.z);
+        Vec3 u = b - a;
+        Vec3 v = c - a;
+        if (Dot(Cross(u, v), n) < 0.0f) {
+            outIndices.push_back(v0); outIndices.push_back(v2); outIndices.push_back(v1);
+        } else {
+            outIndices.push_back(v0); outIndices.push_back(v1); outIndices.push_back(v2);
+        }
+    };
 
-    // Top flat
-    pushQuad({ix0, y1, iz1}, {ix1, y1, iz1}, {ix1, y1, iz0}, {ix0, y1, iz0}, {0, 1, 0});
-    // Top bevel skirts
-    pushQuad({x0, ty, z1}, {x1, ty, z1}, {ix1, y1, iz1}, {ix0, y1, iz1}, Normalize({0, 1, 1}));
-    pushQuad({x1, ty, z0}, {x0, ty, z0}, {ix0, y1, iz0}, {ix1, y1, iz0}, Normalize({0, 1, -1}));
-    pushQuad({x1, ty, z1}, {x1, ty, z0}, {ix1, y1, iz0}, {ix1, y1, iz1}, Normalize({1, 1, 0}));
-    pushQuad({x0, ty, z0}, {x0, ty, z1}, {ix0, y1, iz1}, {ix0, y1, iz0}, Normalize({-1, 1, 0}));
-    // Side walls
-    pushQuad({x0, y0, z1}, {x1, y0, z1}, {x1, ty, z1}, {x0, ty, z1}, {0, 0, 1});
-    pushQuad({x1, y0, z0}, {x0, y0, z0}, {x0, ty, z0}, {x1, ty, z0}, {0, 0, -1});
-    pushQuad({x1, y0, z1}, {x1, y0, z0}, {x1, ty, z0}, {x1, ty, z1}, {1, 0, 0});
-    pushQuad({x0, y0, z0}, {x0, y0, z1}, {x0, ty, z1}, {x0, ty, z0}, {-1, 0, 0});
-    // Bottom
-    pushQuad({x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1}, {0, -1, 0});
+    auto pushQuad = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 dPt, Vec3 n) {
+        pushTri(a, b, c, n);
+        pushTri(a, c, dPt, n);
+    };
+
+    // Top face (+Y)
+    pushQuad({-hw, 0.0f, 0.0f}, {-hw, 0.0f, d - ch}, {hw, 0.0f, d - ch}, {hw, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f});
+    // Front-top 45° catchlight chamfer (+Y/+Z)
+    pushQuad({-hw, 0.0f, d - ch}, {-hw, -ch, d}, {hw, -ch, d}, {hw, 0.0f, d - ch}, {0.0f, c45, c45});
+    // Front face (+Z)
+    pushQuad({-hw, -ch, d}, {-hw, -h, d}, {hw, -h, d}, {hw, -ch, d}, {0.0f, 0.0f, 1.0f});
+    // Left vertical face (-X) + upper chamfer corner fill
+    pushQuad({-hw, 0.0f, 0.0f}, {-hw, -h, 0.0f}, {-hw, -h, d}, {-hw, -ch, d}, {-1.0f, 0.0f, 0.0f});
+    pushTri({-hw, 0.0f, 0.0f}, {-hw, -ch, d}, {-hw, 0.0f, d - ch}, {-1.0f, 0.0f, 0.0f});
+    // Right vertical face (+X) + upper chamfer corner fill
+    pushQuad({hw, -ch, d}, {hw, -h, d}, {hw, -h, 0.0f}, {hw, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f});
+    pushTri({hw, 0.0f, d - ch}, {hw, -ch, d}, {hw, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f});
+    // Back (-Z) & bottom (-Y)
+    pushQuad({hw, 0.0f, 0.0f}, {hw, -h, 0.0f}, {-hw, -h, 0.0f}, {-hw, 0.0f, 0.0f}, {0.0f, 0.0f, -1.0f});
+    pushQuad({-hw, -h, d}, {-hw, -h, 0.0f}, {hw, -h, 0.0f}, {hw, -h, d}, {0.0f, -1.0f, 0.0f});
+}
+
+// Steinway tapered black key matching Web `PianoKeyboard3D.ts`:
+// 11% upward taper, 0.13 front slope, and 34.6° upper-front silver catchlight bevel.
+void AppendBlackKeySlice(
+    KeyMeshSlice& slice,
+    std::vector<uint32_t>& outIndices,
+    size_t vertexStart,
+    float ox,
+    float oy,
+    float oz
+) {
+    const float hw = PianoMetrics::kBlackKeyWidth * 0.5f;
+    const float tw = hw * 0.89f;
+    const float d = PianoMetrics::kBlackKeyDepth;
+    const float h = PianoMetrics::kBlackKeyHeight + 0.04f;
+    const float frontSlope = 0.13f;
+    const float midY = -0.04095f;
+    const float midZ = d - frontSlope * 0.5442f;
+    const float midW = hw * (1.0f - ((midY + h) / h) * 0.11f);
+
+    auto emitV = [&](Vec3 p, Vec3 n) -> uint32_t {
+        uint32_t idx = static_cast<uint32_t>(vertexStart + slice.positions.size() / 3);
+        slice.positions.push_back(p.x + ox);
+        slice.positions.push_back(p.y + oy);
+        slice.positions.push_back(p.z + oz);
+        slice.normals.push_back(n.x);
+        slice.normals.push_back(n.y);
+        slice.normals.push_back(n.z);
+        return idx;
+    };
+
+    auto pushTri = [&](Vec3 a, Vec3 b, Vec3 c) {
+        Vec3 n = Normalize(Cross(b - a, c - a));
+        uint32_t v0 = emitV(a, n);
+        uint32_t v1 = emitV(b, n);
+        uint32_t v2 = emitV(c, n);
+        outIndices.push_back(v0); outIndices.push_back(v1); outIndices.push_back(v2);
+    };
+
+    auto pushQuad = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 dPt) {
+        Vec3 n = Normalize(Cross(b - a, c - a));
+        uint32_t v0 = emitV(a, n);
+        uint32_t v1 = emitV(b, n);
+        uint32_t v2 = emitV(c, n);
+        uint32_t v3 = emitV(dPt, n);
+        outIndices.push_back(v0); outIndices.push_back(v1); outIndices.push_back(v2);
+        outIndices.push_back(v0); outIndices.push_back(v2); outIndices.push_back(v3);
+    };
+
+    // Top face (+Y)
+    pushQuad({-tw, 0.0f, 0.0f}, {-tw, 0.0f, d - frontSlope}, {tw, 0.0f, d - frontSlope}, {tw, 0.0f, 0.0f});
+    // Upper-front 34.6° silver catchlight bevel
+    pushQuad({-tw, 0.0f, d - frontSlope}, {-midW, midY, midZ}, {midW, midY, midZ}, {tw, 0.0f, d - frontSlope});
+    // Sloped front face
+    pushQuad({-midW, midY, midZ}, {-hw, -h, d}, {hw, -h, d}, {midW, midY, midZ});
+    // Left tapered side (-X) + upper corner tri
+    pushQuad({-tw, 0.0f, 0.0f}, {-hw, -h, 0.0f}, {-hw, -h, d}, {-midW, midY, midZ});
+    pushTri({-tw, 0.0f, 0.0f}, {-midW, midY, midZ}, {-tw, 0.0f, d - frontSlope});
+    // Right tapered side (+X) + upper corner tri
+    pushQuad({midW, midY, midZ}, {hw, -h, d}, {hw, -h, 0.0f}, {tw, 0.0f, 0.0f});
+    pushTri({tw, 0.0f, d - frontSlope}, {midW, midY, midZ}, {tw, 0.0f, 0.0f});
+    // Back (-Z) & bottom (-Y)
+    pushQuad({tw, 0.0f, 0.0f}, {hw, -h, 0.0f}, {-hw, -h, 0.0f}, {-tw, 0.0f, 0.0f});
+    pushQuad({-hw, -h, d}, {-hw, -h, 0.0f}, {hw, -h, 0.0f}, {hw, -h, d});
 }
 
 // Compact 5x7 uppercase/symbol bitmap glyphs for zero-dependency texture baking
@@ -275,26 +348,37 @@ PianoGeometry::PianoGeometry() {
 
 void PianoGeometry::buildCabinet() {
     const float totalW = PianoMetrics::kKeyboardTotalWidth;
-    const float cheekW = 0.56f;
+    const float cheekW = 0.64f;
     const float fullBodyW = totalW + cheekW * 2.0f + 0.08f;
     const float keyBackZ = PianoMetrics::kKeyBackZ;
     const float keyFrontZ = PianoMetrics::kKeyFrontZ;
 
-    // 1. Keybed base underneath keys (tabletop chassis — NO legs, NO pedal lyre!)
-    AppendBox(keybedMesh_, {0.0f, -0.14f, 0.04f}, fullBodyW, 0.26f, PianoMetrics::kWhiteKeyDepth + 0.62f);
+    // 1. Inner keybed base underneath keys (matching Web `PianoKeyboard3D.ts`)
+    AppendBox(keybedMesh_, {0.0f, -0.145f, -0.66f}, fullBodyW - 0.08f, 0.27f, 3.04f);
 
-    // 2. Satin ebony cabinet: apron + front keyslip + rear fallboard
-    AppendBox(ebonyCabinetMesh_, {0.0f, -0.42f, 0.06f}, fullBodyW + 0.08f, 0.34f, PianoMetrics::kWhiteKeyDepth + 0.72f);
-    AppendBox(ebonyCabinetMesh_, {0.0f, 0.005f, keyFrontZ + 0.08f}, totalW + 0.08f, 0.22f, 0.14f);
-    AppendBox(ebonyCabinetMesh_, {0.0f, 0.31f, keyBackZ - 0.10f}, totalW + 0.10f, 0.22f, 0.16f);
+    // 2. Satin ebony concert cabinet (all lower tiers tucked behind cheek front +0.96, lowest y = -0.59 >= -0.60)
+    // Front keyslip (front at +0.91)
+    AppendBox(ebonyCabinetMesh_, {0.0f, -0.01f, keyFrontZ + 0.09f}, totalW + 0.12f, 0.25f, 0.16f);
+    // Full-height sealed fallboard wall
+    AppendBox(ebonyCabinetMesh_, {0.0f, 0.14f, -0.85f}, totalW + 0.12f, 0.56f, 0.18f);
+    // Deep rear concert case (top at +0.40, safely under waterfall runway y >= 0.422)
+    AppendBox(ebonyCabinetMesh_, {0.0f, 0.01f, -1.60f}, fullBodyW - 0.16f, 0.78f, 1.32f);
+    // Tiered keybed surround (front at +0.92, tucked behind cheek front +0.96)
+    AppendBox(ebonyCabinetMesh_, {0.0f, -0.235f, -0.66f}, fullBodyW + 0.06f, 0.25f, 3.16f);
+    // Recessed shadow reveal band
+    AppendBox(ebonyCabinetMesh_, {0.0f, -0.39f, -0.66f}, fullBodyW - 0.06f, 0.06f, 3.06f);
+    // Lower concert belly rail (front at +0.89, bottom at -0.59)
+    AppendBox(ebonyCabinetMesh_, {0.0f, -0.505f, -0.66f}, fullBodyW, 0.17f, 3.10f);
+    // Rear upper architectural molding
+    AppendBox(ebonyCabinetMesh_, {0.0f, 0.38f, -2.24f}, fullBodyW + 0.04f, 0.06f, 0.12f);
 
-    // 3. Sculpted curved grand-piano cheek blocks (left & right)
+    // 3. Sculpted full-depth rounded & beveled cheek blocks (left & right)
     float cheekOffsetX = totalW * 0.5f + cheekW * 0.5f + 0.04f;
     buildCheekBlock(ebonyCabinetMesh_, -cheekOffsetX, cheekW, false);
     buildCheekBlock(ebonyCabinetMesh_, cheekOffsetX, cheekW, true);
 
     // 4. Champagne-gold front & rear trim inlays
-    AppendBox(goldTrimMesh_, {0.0f, 0.115f, keyFrontZ + 0.145f}, totalW + 0.08f, 0.016f, 0.018f);
+    AppendBox(goldTrimMesh_, {0.0f, 0.115f, keyFrontZ + 0.165f}, totalW + 0.08f, 0.016f, 0.018f);
     AppendBox(goldTrimMesh_, {0.0f, 0.414f, keyBackZ - 0.016f}, totalW + 0.08f, 0.012f, 0.016f);
 
     // 5. Deep crimson velvet felt strip along keyBackZ
@@ -314,65 +398,173 @@ void PianoGeometry::buildCabinet() {
 }
 
 void PianoGeometry::buildCheekBlock(MeshDataLit& mesh, float xCenter, float cheekWidth, bool /*isRight*/) {
-    // Extrude a smooth curved side silhouette matching iOS SCNShape profile
-    const float czBack = PianoMetrics::kKeyBackZ - 0.32f;
-    const float czFront = PianoMetrics::kKeyFrontZ + 0.16f;
-    const float yBot = -0.26f;
+    // Sculpted full-depth rounded & beveled cheek matching Web `PianoKeyboard3D.ts`:
+    // 10-seg front bullnose scroll, 6-seg rear crown, 4-seg rear drop,
+    // smooth averaged curve normals, and 2-segment rounded side bevels.
+    const float czBack = -2.26f;
+    const float czFront = PianoMetrics::kKeyFrontZ + 0.22f;
+    const float keyBackZ = PianoMetrics::kKeyBackZ;
+    const float hx = cheekWidth * 0.5f;
+    const float bevelThickness = 0.025f;
+    const float bevelSize = 0.020f;
 
-    struct Pt { float z; float yTop; };
-    std::vector<Pt> profile;
-    const int segs = 12;
-    for (int i = 0; i <= segs; ++i) {
-        float t = static_cast<float>(i) / static_cast<float>(segs);
-        float z = czBack + (czFront - czBack) * t;
-        float yTop;
-        if (t < 0.36f) {
-            float u = t / 0.36f;
-            yTop = 0.64f - 0.08f * (u * u);
-        } else if (t < 0.78f) {
-            float u = (t - 0.36f) / 0.42f;
-            yTop = 0.56f - 0.14f * u;
-        } else {
-            float u = (t - 0.78f) / 0.22f;
-            yTop = 0.42f - 0.14f * (u * u);
-        }
-        profile.push_back({z, yTop});
+    struct Pt2 { float z; float y; };
+    std::vector<Pt2> pts;
+    pts.reserve(28);
+    pts.push_back({czBack, -0.36f});
+    pts.push_back({czFront, -0.36f});
+    pts.push_back({czFront, 0.32f});
+    // Front bullnose scroll: (czFront, 0.32) ctrl (czFront - 0.10, 0.44) -> (czFront - 0.42, 0.44)
+    for (int s = 1; s <= 10; ++s) {
+        float t = static_cast<float>(s) / 10.0f;
+        float omt = 1.0f - t;
+        pts.push_back({
+            omt * omt * czFront + 2.0f * omt * t * (czFront - 0.10f) + t * t * (czFront - 0.42f),
+            omt * omt * 0.32f + 2.0f * omt * t * 0.44f + t * t * 0.44f
+        });
+    }
+    pts.push_back({keyBackZ - 0.08f, 0.56f});
+    // Rear crown curve: ctrl (keyBackZ - 0.42, 0.58) -> (keyBackZ - 0.72, 0.46)
+    for (int s = 1; s <= 6; ++s) {
+        float t = static_cast<float>(s) / 6.0f;
+        float omt = 1.0f - t;
+        pts.push_back({
+            omt * omt * (keyBackZ - 0.08f) + 2.0f * omt * t * (keyBackZ - 0.42f) + t * t * (keyBackZ - 0.72f),
+            omt * omt * 0.56f + 2.0f * omt * t * 0.58f + t * t * 0.46f
+        });
+    }
+    pts.push_back({czBack + 0.18f, 0.40f});
+    // Rear drop curve: ctrl (czBack, 0.40) -> (czBack, 0.26)
+    for (int s = 1; s <= 4; ++s) {
+        float t = static_cast<float>(s) / 4.0f;
+        float omt = 1.0f - t;
+        pts.push_back({
+            omt * omt * (czBack + 0.18f) + 2.0f * omt * t * czBack + t * t * czBack,
+            omt * omt * 0.40f + 2.0f * omt * t * 0.40f + t * t * 0.26f
+        });
     }
 
-    float hx = cheekWidth * 0.5f;
-    float xl = xCenter - hx;
-    float xr = xCenter + hx;
+    const size_t n = pts.size();
+    std::vector<float> edgeNy(n), edgeNz(n);
+    for (size_t k = 0; k < n; ++k) {
+        const auto& a = pts[k];
+        const auto& b = pts[(k + 1) % n];
+        float dz = b.z - a.z;
+        float dy = b.y - a.y;
+        float len = std::max(1e-6f, std::hypot(dz, dy));
+        edgeNy[k] = -dz / len;
+        edgeNz[k] = dy / len;
+    }
 
-    auto pushQuad = [&](const Vec3& p0, const Vec3& p1, const Vec3& p2, const Vec3& p3, const Vec3& n) {
-        uint32_t base = static_cast<uint32_t>(mesh.vertices.size());
-        const Vec3 pts[4] = {p0, p1, p2, p3};
-        for (int k = 0; k < 4; ++k) {
-            mesh.vertices.push_back({pts[k].x, pts[k].y, pts[k].z, n.x, n.y, n.z, 1.0f, 1.0f, 1.0f, 0.0f});
+    std::vector<float> insetY(n), insetZ(n);
+    for (size_t k = 0; k < n; ++k) {
+        size_t prev = (k + n - 1) % n;
+        float ay = edgeNy[prev] + edgeNy[k];
+        float az = edgeNz[prev] + edgeNz[k];
+        float aLen = std::max(1e-6f, std::hypot(ay, az));
+        ay /= aLen; az /= aLen;
+        float dotN = std::max(0.55f, ay * edgeNy[k] + az * edgeNz[k]);
+        float miter = std::min(1.4f, 1.0f / dotN);
+        insetY[k] = -ay * miter;
+        insetZ[k] = -az * miter;
+    }
+
+    auto cornerNormal = [&](size_t k, size_t edgeIdx) -> std::pair<float, float> {
+        size_t prev = (k + n - 1) % n;
+        size_t other = (edgeIdx == k) ? prev : k;
+        float dot = edgeNy[edgeIdx] * edgeNy[other] + edgeNz[edgeIdx] * edgeNz[other];
+        if (dot > 0.55f) {
+            float sy = edgeNy[prev] + edgeNy[k];
+            float sz = edgeNz[prev] + edgeNz[k];
+            float sLen = std::max(1e-6f, std::hypot(sy, sz));
+            return {sy / sLen, sz / sLen};
         }
-        mesh.indices.push_back(base + 0); mesh.indices.push_back(base + 1); mesh.indices.push_back(base + 2);
-        mesh.indices.push_back(base + 0); mesh.indices.push_back(base + 2); mesh.indices.push_back(base + 3);
+        return {edgeNy[edgeIdx], edgeNz[edgeIdx]};
     };
 
-    for (size_t i = 0; i + 1 < profile.size(); ++i) {
-        float z0 = profile[i].z, y0 = profile[i].yTop;
-        float z1 = profile[i + 1].z, y1 = profile[i + 1].yTop;
-        // Top curved slope
-        Vec3 tang{0.0f, y1 - y0, z1 - z0};
-        Vec3 topN = Normalize({0.0f, tang.z, -tang.y});
-        pushQuad({xl, y0, z0}, {xl, y1, z1}, {xr, y1, z1}, {xr, y0, z0}, topN);
-        // Bottom
-        pushQuad({xr, yBot, z0}, {xr, yBot, z1}, {xl, yBot, z1}, {xl, yBot, z0}, {0, -1, 0});
-        // Left side face
-        pushQuad({xl, yBot, z0}, {xl, yBot, z1}, {xl, y1, z1}, {xl, y0, z0}, {-1, 0, 0});
-        // Right side face
-        pushQuad({xr, yBot, z1}, {xr, yBot, z0}, {xr, y0, z0}, {xr, y1, z1}, {1, 0, 0});
+    auto emitV = [&](const Vec3& p, const Vec3& norm) -> uint32_t {
+        Vec3 nn = Normalize(norm);
+        uint32_t idx = static_cast<uint32_t>(mesh.vertices.size());
+        mesh.vertices.push_back({p.x, p.y, p.z, nn.x, nn.y, nn.z, 1.0f, 1.0f, 1.0f, 0.0f});
+        return idx;
+    };
+
+    auto emitTri = [&](const Vec3& p0, const Vec3& n0,
+                       const Vec3& p1, const Vec3& n1,
+                       const Vec3& p2, const Vec3& n2) {
+        Vec3 cr = Cross(p1 - p0, p2 - p0);
+        if (Dot(cr, cr) < 1e-16f) return;
+        Vec3 outward = n0 + n1 + n2;
+        uint32_t v0 = emitV(p0, n0);
+        uint32_t v1 = emitV(p1, n1);
+        uint32_t v2 = emitV(p2, n2);
+        if (Dot(cr, outward) < 0.0f) {
+            mesh.indices.push_back(v0); mesh.indices.push_back(v2); mesh.indices.push_back(v1);
+        } else {
+            mesh.indices.push_back(v0); mesh.indices.push_back(v1); mesh.indices.push_back(v2);
+        }
+    };
+
+    auto emitQuad = [&](const Vec3& p0, const Vec3& n0,
+                        const Vec3& p1, const Vec3& n1,
+                        const Vec3& p2, const Vec3& n2,
+                        const Vec3& p3, const Vec3& n3) {
+        emitTri(p0, n0, p1, n1, p2, n2);
+        emitTri(p0, n0, p2, n2, p3, n3);
+    };
+
+    struct Ring { float x; float inset; float nX; float nYZ; };
+    const Ring rings[6] = {
+        {xCenter - hx - bevelThickness, bevelSize, -0.90f, 0.4359f},
+        {xCenter - hx - bevelThickness * 0.6f, bevelSize * 0.30f, -0.55f, 0.8352f},
+        {xCenter - hx, 0.0f, 0.0f, 1.0f},
+        {xCenter + hx, 0.0f, 0.0f, 1.0f},
+        {xCenter + hx + bevelThickness * 0.6f, bevelSize * 0.30f, 0.55f, 0.8352f},
+        {xCenter + hx + bevelThickness, bevelSize, 0.90f, 0.4359f},
+    };
+
+    for (int r = 0; r < 5; ++r) {
+        const auto& r0 = rings[r];
+        const auto& r1 = rings[r + 1];
+        for (size_t k = 0; k < n; ++k) {
+            size_t nk = (k + 1) % n;
+            auto aN = cornerNormal(k, k);
+            auto bN = cornerNormal(nk, k);
+            Vec3 a0{r0.x, pts[k].y + insetY[k] * r0.inset, pts[k].z + insetZ[k] * r0.inset};
+            Vec3 b0{r0.x, pts[nk].y + insetY[nk] * r0.inset, pts[nk].z + insetZ[nk] * r0.inset};
+            Vec3 b1{r1.x, pts[nk].y + insetY[nk] * r1.inset, pts[nk].z + insetZ[nk] * r1.inset};
+            Vec3 a1{r1.x, pts[k].y + insetY[k] * r1.inset, pts[k].z + insetZ[k] * r1.inset};
+            Vec3 na0 = Normalize({r0.nX, aN.first * r0.nYZ, aN.second * r0.nYZ});
+            Vec3 nb0 = Normalize({r0.nX, bN.first * r0.nYZ, bN.second * r0.nYZ});
+            Vec3 nb1 = Normalize({r1.nX, bN.first * r1.nYZ, bN.second * r1.nYZ});
+            Vec3 na1 = Normalize({r1.nX, aN.first * r1.nYZ, aN.second * r1.nYZ});
+            emitQuad(a0, na0, b0, nb0, b1, nb1, a1, na1);
+        }
     }
-    // Back cap
-    pushQuad({xr, yBot, profile.front().z}, {xl, yBot, profile.front().z},
-             {xl, profile.front().yTop, profile.front().z}, {xr, profile.front().yTop, profile.front().z}, {0, 0, -1});
-    // Front cap
-    pushQuad({xl, yBot, profile.back().z}, {xr, yBot, profile.back().z},
-             {xr, profile.back().yTop, profile.back().z}, {xl, profile.back().yTop, profile.back().z}, {0, 0, 1});
+
+    float czMean = 0.0f, cyMean = 0.0f;
+    for (size_t k = 0; k < n; ++k) {
+        czMean += pts[k].z + insetZ[k] * bevelSize;
+        cyMean += pts[k].y + insetY[k] * bevelSize;
+    }
+    czMean /= static_cast<float>(n);
+    cyMean /= static_cast<float>(n);
+
+    float xL = xCenter - hx - bevelThickness;
+    float xR = xCenter + hx + bevelThickness;
+    Vec3 nL{-1.0f, 0.0f, 0.0f};
+    Vec3 nR{1.0f, 0.0f, 0.0f};
+    Vec3 cL{xL, cyMean, czMean};
+    Vec3 cR{xR, cyMean, czMean};
+    for (size_t k = 0; k < n; ++k) {
+        size_t nk = (k + 1) % n;
+        float az = pts[k].z + insetZ[k] * bevelSize;
+        float ay = pts[k].y + insetY[k] * bevelSize;
+        float bz = pts[nk].z + insetZ[nk] * bevelSize;
+        float by = pts[nk].y + insetY[nk] * bevelSize;
+        emitTri(cR, nR, {xR, ay, az}, nR, {xR, by, bz}, nR);
+        emitTri(cL, nL, {xL, by, bz}, nL, {xL, ay, az}, nL);
+    }
 }
 
 void PianoGeometry::buildKeys() {
@@ -405,24 +597,14 @@ void PianoGeometry::buildKeys() {
         if (spec.isBlack) {
             ks.batchSlotIndex = blackCursor++;
             ks.vertexStart = blackVertCount;
-            AppendKeySlice(
-                slice, blackKeyIndices_, blackVertCount,
-                {spec.x, pivotY - (PianoMetrics::kBlackKeyHeight + 0.04f) * 0.5f,
-                 PianoMetrics::kKeyBackZ + PianoMetrics::kBlackKeyDepth * 0.5f},
-                PianoMetrics::kBlackKeyWidth, PianoMetrics::kBlackKeyHeight + 0.04f, PianoMetrics::kBlackKeyDepth, 0.013f
-            );
+            AppendBlackKeySlice(slice, blackKeyIndices_, blackVertCount, spec.x, pivotY, PianoMetrics::kKeyBackZ);
             ks.vertexCount = slice.positions.size() / 3;
             blackVertCount += ks.vertexCount;
             blackRestSlices_.push_back(std::move(slice));
         } else {
             ks.batchSlotIndex = spec.whiteIndex;
             ks.vertexStart = whiteVertCount;
-            AppendKeySlice(
-                slice, whiteKeyIndices_, whiteVertCount,
-                {spec.x, pivotY - PianoMetrics::kWhiteKeyHeight * 0.5f,
-                 PianoMetrics::kKeyBackZ + PianoMetrics::kWhiteKeyDepth * 0.5f},
-                PianoMetrics::kWhiteKeyWidth, PianoMetrics::kWhiteKeyHeight, PianoMetrics::kWhiteKeyDepth, 0.011f
-            );
+            AppendWhiteKeySlice(slice, whiteKeyIndices_, whiteVertCount, spec.x, pivotY, PianoMetrics::kKeyBackZ);
             ks.vertexCount = slice.positions.size() / 3;
             whiteVertCount += ks.vertexCount;
             whiteRestSlices_.push_back(std::move(slice));

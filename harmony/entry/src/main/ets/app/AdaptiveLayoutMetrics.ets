@@ -229,7 +229,7 @@ export class AdaptiveLayoutMetrics {
       case ViewportLayoutClass.WidePhonePortrait:
         return 0.43;
       case ViewportLayoutClass.CompactLandscape:
-        return 0.44;
+        return 0.42;
       case ViewportLayoutClass.SquareExpanded:
         return 0.45;
       case ViewportLayoutClass.TabletRegular:
@@ -243,7 +243,7 @@ export class AdaptiveLayoutMetrics {
       case ViewportLayoutClass.WidePhonePortrait:
         return 210;
       case ViewportLayoutClass.CompactLandscape:
-        return 112;
+        return 104;
       case ViewportLayoutClass.SquareExpanded:
         return 220;
       case ViewportLayoutClass.TabletRegular:

@@ -65,6 +65,7 @@ public:
         float baseYaw = 0.0f;
         float basePitch = 0.85f;
         float baseDist = 0.0f;
+        float effectiveVFovDeg = kUnifiedVerticalFovDeg;
     };
     static BaseCameraTarget ComputeBaseCameraTarget(
         const StageSnapshot& snap, const StageSettings& settings, float width, float height, float elapsedPlayTime = 0.0f);
@@ -171,6 +172,7 @@ private:
     Vec3 smoothedBaseLook_{-0.3f, 0.3f, -1.75f};
     Vec3 currentCamPos_{-0.3f, 10.1f, 4.1f};
     Vec3 currentLookAt_{-0.3f, 0.3f, -1.75f};
+    float currentVFovDeg_ = kUnifiedVerticalFovDeg;
     bool cameraInitialized_ = false;
     VisualMode lastMode_ = VisualMode::Waterfall;
     float elapsedPlayTime_ = 0.0f;

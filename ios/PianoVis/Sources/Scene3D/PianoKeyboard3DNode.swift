@@ -536,8 +536,8 @@ final class PianoKeyboard3DNode: SCNNode {
         isDarkTheme = isDark
         if isDark {
             ebonyMat.diffuse.contents = UIColor(red: 0.145, green: 0.180, blue: 0.251, alpha: 1.0) // #252e40
-            ebonyMat.specular.contents = UIColor(red: 0.651, green: 0.737, blue: 0.878, alpha: 1.0) // #a6bce0
-            ebonyMat.shininess = 62.0
+            ebonyMat.specular.contents = UIColor(red: 0.46, green: 0.54, blue: 0.68, alpha: 1.0)
+            ebonyMat.shininess = 38.0
             ebonyMat.emission.contents = UIColor(red: 0.043, green: 0.063, blue: 0.114, alpha: 1.0) // #0b101d
             ebonyMat.emission.intensity = 0.14
 
@@ -556,8 +556,8 @@ final class PianoKeyboard3DNode: SCNNode {
             damperGlowMaterial.blendMode = .add
         } else {
             ebonyMat.diffuse.contents = UIColor(red: 0.165, green: 0.200, blue: 0.271, alpha: 1.0) // #2a3345
-            ebonyMat.specular.contents = UIColor(red: 0.659, green: 0.722, blue: 0.816, alpha: 1.0) // #a8b8d0
-            ebonyMat.shininess = 40.0
+            ebonyMat.specular.contents = UIColor(red: 0.46, green: 0.54, blue: 0.68, alpha: 1.0)
+            ebonyMat.shininess = 32.0
             ebonyMat.emission.contents = UIColor(red: 0.071, green: 0.094, blue: 0.149, alpha: 1.0) // #121826
             ebonyMat.emission.intensity = 0.30
 
@@ -841,8 +841,8 @@ final class PianoKeyboard3DNode: SCNNode {
 
         idleBlackKeyMaterial.lightingModel = .phong
         idleBlackKeyMaterial.diffuse.contents = UIColor.white
-        idleBlackKeyMaterial.specular.contents = UIColor(red: 0.561, green: 0.659, blue: 0.816, alpha: 1.0) // #8fa8d0 crisp sapphire sheen
-        idleBlackKeyMaterial.shininess = 74.0
+        idleBlackKeyMaterial.specular.contents = UIColor(red: 0.68, green: 0.76, blue: 0.88, alpha: 1.0) // crisp silver Steinway sheen
+        idleBlackKeyMaterial.shininess = 56.0
         idleBlackKeyMaterial.emission.contents = UIColor.black
         idleBlackKeyMaterial.shaderModifiers = [
             .geometry: Self.keyVertexColorGeometryModifier,
@@ -966,7 +966,7 @@ final class PianoKeyboard3DNode: SCNNode {
 
     private func buildPianoBody() {
         let totalW = CGFloat(PianoStageMetrics.keyboardTotalWidth)
-        let cheekW: CGFloat = 0.56
+        let cheekW: CGFloat = 0.64
         let fullBodyW = totalW + cheekW * 2.0 + 0.08
         let keyBackZ = PianoStageMetrics.keyBackZ
         let keyFrontZ = PianoStageMetrics.keyFrontZ
@@ -991,47 +991,82 @@ final class PianoKeyboard3DNode: SCNNode {
         goldMat.emission.contents = UIColor(red: 0.361, green: 0.259, blue: 0.071, alpha: 1.0) // #5c4212
         goldMat.emission.intensity = 0.46
 
-        // 1. Keybed base underneath keys (procedural single-element chamfered box)
+        // 1. Inner keybed base underneath keys (matching Web PianoKeyboard3D.ts)
         let bedGeo = Self.makeChamferedBoxGeometry(
-            width: Float(fullBodyW),
-            height: 0.26,
-            length: PianoStageMetrics.whiteKeyDepth + 0.62,
+            width: Float(fullBodyW - 0.08),
+            height: 0.27,
+            length: 3.04,
             chamferRadius: 0.01,
             material: matteInnerMat
         )
         let bedNode = SCNNode(geometry: bedGeo)
-        bedNode.simdPosition = SIMD3<Float>(0, -0.14, 0.04)
+        bedNode.simdPosition = SIMD3<Float>(0, -0.145, -0.66)
         addChildNode(bedNode)
 
-        // 2-3 & 5. Batched static ebony box cabinet (apron + front keyslip + rear fallboard)
+        // 2-3 & 5. Batched static ebony concert cabinet (all lower tiers tucked behind cheek front +0.96)
         let ebonyBoxSpecs: [BoxMeshSpec] = [
+            // Front keyslip (front at +0.91)
             BoxMeshSpec(
-                width: Float(fullBodyW + 0.08),
-                height: 0.34,
-                length: PianoStageMetrics.whiteKeyDepth + 0.72,
-                chamferRadius: 0.02,
-                transform: Self.translationMatrix(0, -0.42, 0.06)
-            ),
-            BoxMeshSpec(
-                width: Float(totalW + 0.08),
-                height: 0.22,
-                length: 0.14,
-                chamferRadius: 0.015,
-                transform: Self.translationMatrix(0, 0.005, keyFrontZ + 0.08)
-            ),
-            BoxMeshSpec(
-                width: Float(totalW + 0.10),
-                height: 0.22,
+                width: Float(totalW + 0.12),
+                height: 0.25,
                 length: 0.16,
-                chamferRadius: 0.018,
-                transform: Self.translationMatrix(0, 0.31, keyBackZ - 0.10)
+                chamferRadius: 0.012,
+                transform: Self.translationMatrix(0, -0.01, keyFrontZ + 0.09)
+            ),
+            // Full-height sealed fallboard wall
+            BoxMeshSpec(
+                width: Float(totalW + 0.12),
+                height: 0.56,
+                length: 0.18,
+                chamferRadius: 0.012,
+                transform: Self.translationMatrix(0, 0.14, -0.85)
+            ),
+            // Deep rear concert case (top at +0.40, safely under waterfall runway y >= 0.422)
+            BoxMeshSpec(
+                width: Float(fullBodyW - 0.16),
+                height: 0.78,
+                length: 1.32,
+                chamferRadius: 0.016,
+                transform: Self.translationMatrix(0, 0.01, -1.60)
+            ),
+            // Tiered keybed surround (front at +0.92, tucked behind cheek front +0.96)
+            BoxMeshSpec(
+                width: Float(fullBodyW + 0.06),
+                height: 0.25,
+                length: 3.16,
+                chamferRadius: 0.016,
+                transform: Self.translationMatrix(0, -0.235, -0.66)
+            ),
+            // Recessed shadow reveal band
+            BoxMeshSpec(
+                width: Float(fullBodyW - 0.06),
+                height: 0.06,
+                length: 3.06,
+                chamferRadius: 0.008,
+                transform: Self.translationMatrix(0, -0.39, -0.66)
+            ),
+            // Lower concert belly rail (front at +0.89, bottom at -0.59 >= -0.60)
+            BoxMeshSpec(
+                width: Float(fullBodyW),
+                height: 0.17,
+                length: 3.10,
+                chamferRadius: 0.016,
+                transform: Self.translationMatrix(0, -0.505, -0.66)
+            ),
+            // Rear upper architectural molding
+            BoxMeshSpec(
+                width: Float(fullBodyW + 0.04),
+                height: 0.06,
+                length: 0.12,
+                chamferRadius: 0.01,
+                transform: Self.translationMatrix(0, 0.38, -2.24)
             ),
         ]
         let ebonyNode = SCNNode(geometry: Self.makeMergedChamferedBoxes(ebonyBoxSpecs, material: ebonyMat))
         ebonyNode.name = "PianoCabinetEbony"
         addChildNode(ebonyNode)
 
-        // 4. Sculpted curved grand-piano cheek blocks (left & right, parametric SCNShape sharing ebonyMat)
+        // 4. Sculpted full-depth curved grand-piano cheek blocks (left & right)
         let cheekGeo = buildCheekBlockGeometry(cheekWidth: cheekW, material: ebonyMat)
         let cheekOffsetX = Float(totalW * 0.5 + cheekW * 0.5 + 0.04)
         let leftCheek = SCNNode(geometry: cheekGeo)
@@ -1051,7 +1086,7 @@ final class PianoKeyboard3DNode: SCNNode {
                 height: 0.016,
                 length: 0.018,
                 chamferRadius: 0.003,
-                transform: Self.translationMatrix(0, 0.115, keyFrontZ + 0.145)
+                transform: Self.translationMatrix(0, 0.115, keyFrontZ + 0.165)
             ),
             BoxMeshSpec(
                 width: Float(totalW + 0.08),
@@ -1157,20 +1192,23 @@ final class PianoKeyboard3DNode: SCNNode {
     }
 
     private func buildCheekBlockGeometry(cheekWidth: CGFloat, material: SCNMaterial) -> SCNShape {
-        let czBack = CGFloat(PianoStageMetrics.keyBackZ) - 0.32
-        let czFront = CGFloat(PianoStageMetrics.keyFrontZ) + 0.16
+        let czBack: CGFloat = -2.26
+        let czFront = CGFloat(PianoStageMetrics.keyFrontZ) + 0.22
+        let keyBackZ = CGFloat(PianoStageMetrics.keyBackZ)
 
         let path = UIBezierPath()
-        path.move(to: CGPoint(x: czBack, y: -0.26))
-        path.addLine(to: CGPoint(x: czFront, y: -0.26))
-        path.addLine(to: CGPoint(x: czFront, y: 0.28))
-        path.addQuadCurve(to: CGPoint(x: czFront - 0.38, y: 0.42), controlPoint: CGPoint(x: czFront - 0.08, y: 0.40))
-        path.addLine(to: CGPoint(x: czBack + 0.65, y: 0.56))
-        path.addQuadCurve(to: CGPoint(x: czBack, y: 0.64), controlPoint: CGPoint(x: czBack + 0.30, y: 0.64))
+        path.move(to: CGPoint(x: czBack, y: -0.36))
+        path.addLine(to: CGPoint(x: czFront, y: -0.36))
+        path.addLine(to: CGPoint(x: czFront, y: 0.32))
+        path.addQuadCurve(to: CGPoint(x: czFront - 0.42, y: 0.44), controlPoint: CGPoint(x: czFront - 0.10, y: 0.44))
+        path.addLine(to: CGPoint(x: keyBackZ - 0.08, y: 0.56))
+        path.addQuadCurve(to: CGPoint(x: keyBackZ - 0.72, y: 0.46), controlPoint: CGPoint(x: keyBackZ - 0.42, y: 0.58))
+        path.addLine(to: CGPoint(x: czBack + 0.18, y: 0.40))
+        path.addQuadCurve(to: CGPoint(x: czBack, y: 0.26), controlPoint: CGPoint(x: czBack, y: 0.40))
         path.close()
 
         let shape = SCNShape(path: path, extrusionDepth: cheekWidth)
-        shape.chamferRadius = 0.022
+        shape.chamferRadius = 0.024
         shape.materials = [material]
         return shape
     }
@@ -1206,18 +1244,14 @@ final class PianoKeyboard3DNode: SCNNode {
             if spec.isBlack {
                 batchSlot = blackCursor
                 blackCursor += 1
-                let boxSpec = BoxMeshSpec(
-                    width: PianoStageMetrics.blackKeyWidth,
-                    height: PianoStageMetrics.blackKeyHeight + 0.04,
-                    length: PianoStageMetrics.blackKeyDepth,
-                    chamferRadius: 0.013,
-                    transform: Self.translationMatrix(
-                        spec.x,
-                        pivotY - (PianoStageMetrics.blackKeyHeight + 0.04) * 0.5,
-                        PianoStageMetrics.keyBackZ + PianoStageMetrics.blackKeyDepth * 0.5
-                    )
+                Self.appendSteinwayBlackKey(
+                    ox: spec.x,
+                    oy: pivotY,
+                    oz: PianoStageMetrics.keyBackZ,
+                    positions: &slicePos,
+                    normals: &sliceNorm,
+                    indices: &sliceIdx
                 )
-                Self.appendChamferedBox(spec: boxSpec, positions: &slicePos, normals: &sliceNorm, indices: &sliceIdx)
                 vertStart = blackKeyVertCount
                 vertCount = slicePos.count / 3
                 for idx in sliceIdx {
@@ -1227,18 +1261,14 @@ final class PianoKeyboard3DNode: SCNNode {
                 blackKeyRestSlices.append(CachedKeyMeshSlice(positions: slicePos, normals: sliceNorm, indices: sliceIdx))
             } else {
                 batchSlot = spec.whiteIndex
-                let boxSpec = BoxMeshSpec(
-                    width: PianoStageMetrics.whiteKeyWidth,
-                    height: PianoStageMetrics.whiteKeyHeight,
-                    length: PianoStageMetrics.whiteKeyDepth,
-                    chamferRadius: 0.011,
-                    transform: Self.translationMatrix(
-                        spec.x,
-                        pivotY - PianoStageMetrics.whiteKeyHeight * 0.5,
-                        PianoStageMetrics.keyBackZ + PianoStageMetrics.whiteKeyDepth * 0.5
-                    )
+                Self.appendChamferedWhiteKey(
+                    ox: spec.x,
+                    oy: pivotY,
+                    oz: PianoStageMetrics.keyBackZ,
+                    positions: &slicePos,
+                    normals: &sliceNorm,
+                    indices: &sliceIdx
                 )
-                Self.appendChamferedBox(spec: boxSpec, positions: &slicePos, normals: &sliceNorm, indices: &sliceIdx)
                 vertStart = whiteKeyVertCount
                 vertCount = slicePos.count / 3
                 for idx in sliceIdx {
@@ -1959,6 +1989,115 @@ final class PianoKeyboard3DNode: SCNNode {
         let geometry = SCNGeometry(sources: [posSource, normSource], elements: [indexElement])
         geometry.materials = [material]
         return geometry
+    }
+
+    private static func appendChamferedWhiteKey(
+        ox: Float,
+        oy: Float,
+        oz: Float,
+        positions: inout [Float],
+        normals: inout [Float],
+        indices: inout [UInt32]
+    ) {
+        let hw = PianoStageMetrics.whiteKeyWidth * 0.5
+        let d = PianoStageMetrics.whiteKeyDepth
+        let h = PianoStageMetrics.whiteKeyHeight
+        let ch: Float = 0.014
+        let c45: Float = 0.7071068
+
+        func emitV(_ x: Float, _ y: Float, _ z: Float, _ nx: Float, _ ny: Float, _ nz: Float) -> UInt32 {
+            let idx = UInt32(positions.count / 3)
+            positions.append(x + ox); positions.append(y + oy); positions.append(z + oz)
+            normals.append(nx); normals.append(ny); normals.append(nz)
+            return idx
+        }
+
+        func pushTri(
+            _ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>, _ n: SIMD3<Float>
+        ) {
+            let v0 = emitV(a.x, a.y, a.z, n.x, n.y, n.z)
+            let v1 = emitV(b.x, b.y, b.z, n.x, n.y, n.z)
+            let v2 = emitV(c.x, c.y, c.z, n.x, n.y, n.z)
+            if simd_dot(simd_cross(b - a, c - a), n) < 0 {
+                indices.append(v0); indices.append(v2); indices.append(v1)
+            } else {
+                indices.append(v0); indices.append(v1); indices.append(v2)
+            }
+        }
+
+        func pushQuad(
+            _ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>, _ dPt: SIMD3<Float>, _ n: SIMD3<Float>
+        ) {
+            pushTri(a, b, c, n)
+            pushTri(a, c, dPt, n)
+        }
+
+        pushQuad(SIMD3(-hw, 0, 0), SIMD3(-hw, 0, d - ch), SIMD3(hw, 0, d - ch), SIMD3(hw, 0, 0), SIMD3(0, 1, 0))
+        pushQuad(SIMD3(-hw, 0, d - ch), SIMD3(-hw, -ch, d), SIMD3(hw, -ch, d), SIMD3(hw, 0, d - ch), SIMD3(0, c45, c45))
+        pushQuad(SIMD3(-hw, -ch, d), SIMD3(-hw, -h, d), SIMD3(hw, -h, d), SIMD3(hw, -ch, d), SIMD3(0, 0, 1))
+        pushQuad(SIMD3(-hw, 0, 0), SIMD3(-hw, -h, 0), SIMD3(-hw, -h, d), SIMD3(-hw, -ch, d), SIMD3(-1, 0, 0))
+        pushTri(SIMD3(-hw, 0, 0), SIMD3(-hw, -ch, d), SIMD3(-hw, 0, d - ch), SIMD3(-1, 0, 0))
+        pushQuad(SIMD3(hw, -ch, d), SIMD3(hw, -h, d), SIMD3(hw, -h, 0), SIMD3(hw, 0, 0), SIMD3(1, 0, 0))
+        pushTri(SIMD3(hw, 0, d - ch), SIMD3(hw, -ch, d), SIMD3(hw, 0, 0), SIMD3(1, 0, 0))
+        pushQuad(SIMD3(hw, 0, 0), SIMD3(hw, -h, 0), SIMD3(-hw, -h, 0), SIMD3(-hw, 0, 0), SIMD3(0, 0, -1))
+        pushQuad(SIMD3(-hw, -h, d), SIMD3(-hw, -h, 0), SIMD3(hw, -h, 0), SIMD3(hw, -h, d), SIMD3(0, -1, 0))
+    }
+
+    private static func appendSteinwayBlackKey(
+        ox: Float,
+        oy: Float,
+        oz: Float,
+        positions: inout [Float],
+        normals: inout [Float],
+        indices: inout [UInt32]
+    ) {
+        let hw = PianoStageMetrics.blackKeyWidth * 0.5
+        let tw = hw * 0.89
+        let d = PianoStageMetrics.blackKeyDepth
+        let h = PianoStageMetrics.blackKeyHeight + 0.04
+        let frontSlope: Float = 0.13
+        let midY: Float = -0.04095
+        let midZ = d - frontSlope * 0.5442
+        let midW = hw * (1.0 - ((midY + h) / h) * 0.11)
+
+        func emitV(_ p: SIMD3<Float>, _ n: SIMD3<Float>) -> UInt32 {
+            let idx = UInt32(positions.count / 3)
+            positions.append(p.x + ox); positions.append(p.y + oy); positions.append(p.z + oz)
+            normals.append(n.x); normals.append(n.y); normals.append(n.z)
+            return idx
+        }
+
+        func pushTri(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>) {
+            let nRaw = simd_cross(b - a, c - a)
+            let len = max(1e-6, simd_length(nRaw))
+            let n = nRaw / len
+            let v0 = emitV(a, n)
+            let v1 = emitV(b, n)
+            let v2 = emitV(c, n)
+            indices.append(v0); indices.append(v1); indices.append(v2)
+        }
+
+        func pushQuad(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>, _ dPt: SIMD3<Float>) {
+            let nRaw = simd_cross(b - a, c - a)
+            let len = max(1e-6, simd_length(nRaw))
+            let n = nRaw / len
+            let v0 = emitV(a, n)
+            let v1 = emitV(b, n)
+            let v2 = emitV(c, n)
+            let v3 = emitV(dPt, n)
+            indices.append(v0); indices.append(v1); indices.append(v2)
+            indices.append(v0); indices.append(v2); indices.append(v3)
+        }
+
+        pushQuad(SIMD3(-tw, 0, 0), SIMD3(-tw, 0, d - frontSlope), SIMD3(tw, 0, d - frontSlope), SIMD3(tw, 0, 0))
+        pushQuad(SIMD3(-tw, 0, d - frontSlope), SIMD3(-midW, midY, midZ), SIMD3(midW, midY, midZ), SIMD3(tw, 0, d - frontSlope))
+        pushQuad(SIMD3(-midW, midY, midZ), SIMD3(-hw, -h, d), SIMD3(hw, -h, d), SIMD3(midW, midY, midZ))
+        pushQuad(SIMD3(-tw, 0, 0), SIMD3(-hw, -h, 0), SIMD3(-hw, -h, d), SIMD3(-midW, midY, midZ))
+        pushTri(SIMD3(-tw, 0, 0), SIMD3(-midW, midY, midZ), SIMD3(-tw, 0, d - frontSlope))
+        pushQuad(SIMD3(midW, midY, midZ), SIMD3(hw, -h, d), SIMD3(hw, -h, 0), SIMD3(tw, 0, 0))
+        pushTri(SIMD3(tw, 0, d - frontSlope), SIMD3(midW, midY, midZ), SIMD3(tw, 0, 0))
+        pushQuad(SIMD3(tw, 0, 0), SIMD3(hw, -h, 0), SIMD3(-hw, -h, 0), SIMD3(-tw, 0, 0))
+        pushQuad(SIMD3(-hw, -h, d), SIMD3(-hw, -h, 0), SIMD3(hw, -h, 0), SIMD3(hw, -h, d))
     }
 
     private static func appendChamferedBox(

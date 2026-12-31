@@ -123,8 +123,15 @@ int main(int argc, char** argv) {
 
     float lowestY = std::min({minCabY, minKbY, minGoldY, minFeltY, minDamperY});
     Check(lowestY >= -0.6f, "tabletop piano: zero legs / zero bottom pedal lyre (lowestY >= -0.6)");
-    std::printf("[stage3d] Cabinet lowest Y=%.3f (ebony=%.3f keybed=%.3f gold=%.3f felt=%.3f damper=%.3f)\n",
-        lowestY, minCabY, minKbY, minGoldY, minFeltY, minDamperY);
+    float maxCabZ = -1e9f;
+    for (const auto& v : piano.ebonyCabinetMesh().vertices) {
+        maxCabZ = std::max(maxCabZ, v.pz);
+        float nLen = std::sqrt(v.nx * v.nx + v.ny * v.ny + v.nz * v.nz);
+        Check(nLen >= 0.98f && nLen <= 1.02f, "ebony cabinet normal unit length");
+    }
+    Check(maxCabZ <= 0.99f, "cabinet front does not protrude past cheek front (maxZ <= 0.99)");
+    std::printf("[stage3d] Cabinet lowest Y=%.3f maxZ=%.3f (ebony=%.3f keybed=%.3f gold=%.3f felt=%.3f damper=%.3f)\n",
+        lowestY, maxCabZ, minCabY, minKbY, minGoldY, minFeltY, minDamperY);
 
     // Dynamic white & black key buffers
     StageSnapshot snap;
@@ -470,15 +477,27 @@ int main(int argc, char** argv) {
     }
 
     // -----------------------------------------------------------------------
-    // 1b. Camera framing invariants (iOS parity: baseDist <= 18.5 across all form factors)
+    // 1b. Camera optics & framing invariants across form factors
     // -----------------------------------------------------------------------
     {
+        auto projectNdc = [](const Vec3& p, const Vec3& camPos, const Vec3& lookAt, float vFovDeg, float aspect) {
+            Vec3 f = Normalize(lookAt - camPos);
+            float rLen = std::max(1e-6f, std::hypot(f.z, f.x));
+            Vec3 r{-f.z / rLen, 0.0f, f.x / rLen};
+            Vec3 u{-r.z * f.y, r.z * f.x - r.x * f.z, r.x * f.y};
+            Vec3 v = p - camPos;
+            float depth = std::max(1e-3f, Dot(v, f));
+            float tanHalfV = std::tan(vFovDeg * 3.14159265f / 360.0f);
+            float tanHalfH = tanHalfV * aspect;
+            return std::pair<float, float>{Dot(v, r) / (depth * tanHalfH), Dot(v, u) / (depth * tanHalfV)};
+        };
+
         struct CamCase { const char* name; float w; float h; VisualMode mode; CameraPreset preset; };
         const CamCase camCases[] = {
-            {"phonePortraitWaterfall", 1080.0f, 1800.0f, VisualMode::Waterfall, CameraPreset::Classic},
+            {"phonePortraitWaterfall", 1280.0f, 2100.0f, VisualMode::Waterfall, CameraPreset::Classic},
             {"phonePortraitSheet", 1080.0f, 900.0f, VisualMode::Sheet, CameraPreset::Classic},
-            {"phoneLandscapeSheet", 2400.0f, 450.0f, VisualMode::Sheet, CameraPreset::Classic},
-            {"tabletSheet", 2560.0f, 700.0f, VisualMode::Sheet, CameraPreset::Classic},
+            {"phoneLandscapeSheet", 2832.0f, 380.0f, VisualMode::Sheet, CameraPreset::Classic},
+            {"tabletSheet", 2560.0f, 568.0f, VisualMode::Sheet, CameraPreset::Classic},
             {"squareExpandedWaterfall", 2160.0f, 1856.0f, VisualMode::Waterfall, CameraPreset::Classic},
             {"landscapePerformer", 2400.0f, 900.0f, VisualMode::Waterfall, CameraPreset::Performer},
             {"landscapeCinematic", 2400.0f, 900.0f, VisualMode::Waterfall, CameraPreset::Cinematic},
@@ -491,16 +510,45 @@ int main(int argc, char** argv) {
             cst.mode = cc.mode;
             cst.cameraPreset = cc.preset;
             auto target = PianoRenderer::ComputeBaseCameraTarget(csnap, cst, cc.w, cc.h, 0.0f);
+            float aspect = cc.w / cc.h;
+            float hFovDeg = 2.0f * std::atan(std::tan(target.effectiveVFovDeg * 3.14159265f / 360.0f) * aspect) * 180.0f / 3.14159265f;
+            float maxH = (cc.mode == VisualMode::Sheet) ? 64.5f : 72.5f;
             Check(std::isfinite(target.pos.x) && std::isfinite(target.pos.y) && std::isfinite(target.pos.z),
                   "camera pos finite");
             Check(std::isfinite(target.lookAt.x) && std::isfinite(target.lookAt.y) && std::isfinite(target.lookAt.z),
                   "camera lookAt finite");
-            Check(target.baseDist >= 2.9f && target.baseDist <= 18.501f,
-                  "camera baseDist clamped within iOS [2.9, 18.5] range");
-            std::printf("[stage3d] cam %-24s aspect=%.2f baseDist=%.2f pos=(%.2f,%.2f,%.2f) look=(%.2f,%.2f,%.2f)\n",
-                        cc.name, cc.w / cc.h, target.baseDist,
-                        target.pos.x, target.pos.y, target.pos.z,
-                        target.lookAt.x, target.lookAt.y, target.lookAt.z);
+            Check(target.baseDist >= 2.9f && target.baseDist <= 48.0f,
+                  "camera baseDist clamped within [2.9, 48.0] range");
+            Check(hFovDeg <= maxH, "camera hFov capped to prevent fisheye flare");
+
+            if (cc.mode == VisualMode::Sheet && aspect >= 1.8f) {
+                float cheekX = PianoMetrics::kKeyboardTotalWidth * 0.5f + 0.36f;
+                auto fPt = projectNdc({cheekX, 0.32f, 0.96f}, target.pos, target.lookAt, target.effectiveVFovDeg, aspect);
+                auto bPt = projectNdc({cheekX, 0.56f, -0.82f}, target.pos, target.lookAt, target.effectiveVFovDeg, aspect);
+                float dxPx = (fPt.first - bPt.first) * 0.5f * cc.w;
+                float dyPx = (bPt.second - fPt.second) * 0.5f * cc.h;
+                float slantDeg = std::atan2(std::fabs(dxPx), std::max(1e-3f, std::fabs(dyPx))) * 180.0f / 3.14159265f;
+                Check(slantDeg < 15.0f, "Sheet cheek slant < 15 deg");
+
+                auto kL = projectNdc({-PianoMetrics::kWhiteKeyWidth * 0.5f, PianoMetrics::kWhiteKeyTopY, PianoMetrics::kKeyFrontZ}, target.pos, target.lookAt, target.effectiveVFovDeg, aspect);
+                auto kR = projectNdc({PianoMetrics::kWhiteKeyWidth * 0.5f, PianoMetrics::kWhiteKeyTopY, PianoMetrics::kKeyFrontZ}, target.pos, target.lookAt, target.effectiveVFovDeg, aspect);
+                auto kB = projectNdc({0.0f, PianoMetrics::kWhiteKeyTopY, PianoMetrics::kKeyBackZ}, target.pos, target.lookAt, target.effectiveVFovDeg, aspect);
+                auto kF = projectNdc({0.0f, PianoMetrics::kWhiteKeyTopY, PianoMetrics::kKeyFrontZ}, target.pos, target.lookAt, target.effectiveVFovDeg, aspect);
+                float keyWpx = std::fabs(kR.first - kL.first) * 0.5f * cc.w;
+                float keyHpx = std::fabs(kB.second - kF.second) * 0.5f * cc.h;
+                float hwRatio = keyHpx / std::max(1e-3f, keyWpx);
+                Check(hwRatio >= 4.2f && hwRatio <= 6.4f, "Sheet white key H/W in [4.2, 6.4]");
+
+                float yTop = projectNdc({0.0f, 0.56f, -1.25f}, target.pos, target.lookAt, target.effectiveVFovDeg, aspect).second;
+                float yBot = projectNdc({0.0f, -0.56f, 0.96f}, target.pos, target.lookAt, target.effectiveVFovDeg, aspect).second;
+                Check(std::fabs(yTop) <= 0.92f && std::fabs(yBot) <= 0.92f, "Sheet vertical bounds within [-0.92, 0.92]");
+
+                std::printf("[stage3d] cam %-24s aspect=%.2f vFov=%.1f hFov=%.1f slant=%.1fdeg keyH/W=%.2f yTop=%.2f yBot=%.2f dist=%.2f\n",
+                            cc.name, aspect, target.effectiveVFovDeg, hFovDeg, slantDeg, hwRatio, yTop, yBot, target.baseDist);
+            } else {
+                std::printf("[stage3d] cam %-24s aspect=%.2f vFov=%.1f hFov=%.1f dist=%.2f\n",
+                            cc.name, aspect, target.effectiveVFovDeg, hFovDeg, target.baseDist);
+            }
         }
     }
 

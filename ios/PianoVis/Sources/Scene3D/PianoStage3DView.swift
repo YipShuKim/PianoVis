@@ -525,7 +525,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     private static let cameraPitchMin: Float = 0.06
     private static let cameraPitchMax: Float = 1.54
     private static let cameraDistMin: Float = 2.6
-    private static let cameraDistMax: Float = 26.0
+    private static let cameraDistMax: Float = 48.0
     private static let unifiedVerticalFovDeg: Float = 38.0
     private static let worldUp = SCNVector3(0, 1, 0)
 
@@ -629,6 +629,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     private var currentLookAt = SIMD3<Float>(-0.3, 0.3, -1.75)
     private var smoothedBasePos = SIMD3<Float>(-0.3, 10.1, 4.1)
     private var smoothedBaseLookAt = SIMD3<Float>(-0.3, 0.3, -1.75)
+    private var currentVFovDeg: Float = StageCoordinator.unifiedVerticalFovDeg
     private var lastHandledResetGeneration: Int = 0
     private var cameraInitialized: Bool = false
 
@@ -1186,7 +1187,8 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             currentLookAt = finalCam.lookAt
             SCNTransaction.begin()
             SCNTransaction.animationDuration = 0
-            cameraNode.camera?.fieldOfView = CGFloat(Self.unifiedVerticalFovDeg)
+            cameraNode.camera?.fieldOfView = CGFloat(base.effectiveVFovDeg)
+            currentVFovDeg = base.effectiveVFovDeg
             cameraNode.simdPosition = currentCamPos
             Self.orientNode(cameraNode, toward: currentLookAt)
             SCNTransaction.commit()
@@ -1326,6 +1328,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             // Snap base framing cleanly on initial load or fold/unfold/rotation so there is zero pop or black border
             smoothedBasePos = base.pos
             smoothedBaseLookAt = base.lookAt
+            currentVFovDeg = base.effectiveVFovDeg
             cameraInitialized = true
         } else {
             let baseTau: Float = sync.userGestureActive ? 0.08 : 0.28
@@ -1340,6 +1343,11 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             } else {
                 smoothedBaseLookAt += (base.lookAt - smoothedBaseLookAt) * baseRate
             }
+            if abs(base.effectiveVFovDeg - currentVFovDeg) < 0.01 {
+                currentVFovDeg = base.effectiveVFovDeg
+            } else {
+                currentVFovDeg += (base.effectiveVFovDeg - currentVFovDeg) * baseRate
+            }
         }
 
         // Apply already single-damped user offsets (tau = 0.08) directly onto smoothed base framing (zero double-damping lag)
@@ -1347,12 +1355,15 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         currentCamPos = target.pos
         currentLookAt = target.lookAt
 
+        let fovChanged = abs(Float(cameraNode.camera?.fieldOfView ?? CGFloat(Self.unifiedVerticalFovDeg)) - currentVFovDeg) > 0.01
         let cameraMoved = simd_distance_squared(lastAppliedCamPos, currentCamPos) > 1e-6
             || simd_distance_squared(lastAppliedLookAt, currentLookAt) > 1e-6
             || lastAppliedCamPos.x.isNaN
+            || fovChanged
         if cameraMoved {
             SCNTransaction.begin()
             SCNTransaction.animationDuration = 0
+            cameraNode.camera?.fieldOfView = CGFloat(currentVFovDeg)
             cameraNode.simdPosition = currentCamPos
             Self.orientNode(cameraNode, toward: currentLookAt)
             SCNTransaction.commit()
@@ -1440,97 +1451,111 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
     private func computeBaseCameraTarget(
         settings: VisualizerSettings,
         sync: StageSyncState
-    ) -> (pos: SIMD3<Float>, lookAt: SIMD3<Float>, baseYaw: Float, basePitch: Float) {
+    ) -> (pos: SIMD3<Float>, lookAt: SIMD3<Float>, baseYaw: Float, basePitch: Float, effectiveVFovDeg: Float) {
         let w = max(1.0, Float(sync.viewportSize.width))
         let h = max(1.0, Float(sync.viewportSize.height))
-        let aspect = max(0.5, w / h)
+        let aspect = max(0.35, w / h)
 
-        let vFovRad = Self.unifiedVerticalFovDeg * .pi / 180.0
-        let hFovRad = 2.0 * atan(tan(vFovRad * 0.5) * aspect)
+        let tanHalfBaseV = tan(Self.unifiedVerticalFovDeg * .pi / 360.0)
+        let maxHFovDeg: Float = settings.mode == .sheet ? 64.0 : 72.0
+        let tanHalfMaxH = tan(maxHFovDeg * .pi / 360.0)
+        let tanHalfV = min(tanHalfBaseV, tanHalfMaxH / aspect)
+        let vFovRad = 2.0 * atan(tanHalfV)
+        let effectiveVFovDeg = vFovRad * 180.0 / .pi
+        let tanHalfH = tanHalfV * aspect
 
-        // Tighter full-width framing: A0/C8 sit cleanly near viewport edges with minimal margins
-        let paddedSpan = min(
+        // Frame full 88-key cabinet + cheeks on tablet/landscape (aspect >= 1.4), tight readable view on portrait
+        let songPaddedSpan = min(
             PianoStageMetrics.keyboardTotalWidth + 0.22,
             max(4.6, songSpanWidth + 1.4)
         )
+        let isWide = aspect >= 1.4
+        let paddedSpan = isWide
+            ? max(songPaddedSpan, PianoStageMetrics.keyboardTotalWidth + 1.45)
+            : songPaddedSpan
         let halfSpan = paddedSpan * 0.5
-        let fillRatio: Float = settings.mode == .sheet ? 0.94 : 0.96
-        let ultraWideSheetFactor: Float = settings.mode == .sheet
-            ? max(0.0, min(1.0, (aspect - 3.0) / 3.0))
-            : 0.0
-        let minBaseDist: Float = 4.4 - ultraWideSheetFactor * 1.45
+        let fillRatio: Float = (settings.mode == .sheet && isWide)
+            ? 0.92
+            : (settings.mode == .sheet ? 0.94 : 0.96)
         let baseDist = max(
-            minBaseDist,
-            min(18.5, halfSpan / max(0.28, tan(hFovRad * 0.5) * fillRatio))
+            4.4,
+            min(18.5, halfSpan / max(0.28, tanHalfH * fillRatio))
         )
 
         let keyFrontZ = PianoStageMetrics.keyFrontZ
         let keyTopY = PianoStageMetrics.whiteKeyTopY
         let wideFactor = max(0.0, min(1.0, (aspect - 1.35) / 0.45))
 
-        var cx = songCenterX
+        var cx: Float = isWide ? 0.0 : songCenterX
         var basePos: SIMD3<Float>
         var baseLook: SIMD3<Float>
 
         if settings.mode == .sheet {
-            // Compact, crisp full-width overhead framing centered on keyboard + translucent hands.
-            // Keep widescreen (aspect >= 1.75) identical to Web; when aspect < 1.65 (portrait/square/tablet split panes),
-            // tighten distance & steeper overhead angle and balance top/bottom margins around keyboard + crystal hands.
             let narrowSheetFactor = max(0.0, min(1.0, (1.65 - aspect) / 0.65))
-            let d = baseDist * (0.92 - narrowSheetFactor * 0.13)
-            let refPos = SIMD3<Float>(
-                0,
-                1.25 + d * (0.78 + narrowSheetFactor * 0.14 - ultraWideSheetFactor * 0.06),
-                keyFrontZ + 0.32 + d * (0.44 - narrowSheetFactor * 0.08)
-            )
-            let refLook = SIMD3<Float>(0, keyTopY + 0.06, -0.06 + narrowSheetFactor * 0.50 + ultraWideSheetFactor * 0.10)
-            let refForward = simd_normalize(refLook - refPos)
-            let kbDepth = simd_dot(SIMD3<Float>(0, keyTopY, 0.25) - refPos, refForward)
-            if kbDepth > 1e-3 {
-                let visHalfW = kbDepth * tan(vFovRad * 0.5) * aspect
-                let halfBoard = PianoStageMetrics.keyboardTotalWidth * 0.5 + 0.35
-                let maxCx = max(0.0, halfBoard - visHalfW * 0.98)
-                cx = max(-maxCx, min(maxCx, songCenterX))
+            let yK: Float = 0.88 + narrowSheetFactor * 0.06
+            let zK: Float = 0.40 - narrowSheetFactor * 0.06
+            var d = baseDist * (0.94 - narrowSheetFactor * 0.13)
+
+            if !isWide {
+                let refPos = SIMD3<Float>(0, 1.25 + d * yK, keyFrontZ + 0.32 + d * zK)
+                let refLook = SIMD3<Float>(0, keyTopY + 0.06, -0.06 + narrowSheetFactor * 0.40)
+                let refForward = simd_normalize(refLook - refPos)
+                let kbDepth = simd_dot(SIMD3<Float>(0, keyTopY, 0.25) - refPos, refForward)
+                if kbDepth > 1e-3 {
+                    let visHalfW = kbDepth * tanHalfH
+                    let halfBoard = PianoStageMetrics.keyboardTotalWidth * 0.5 + 0.35
+                    let maxCx = max(0.0, halfBoard - visHalfW * 0.98)
+                    cx = max(-maxCx, min(maxCx, songCenterX))
+                }
             }
-            basePos = SIMD3<Float>(cx, refPos.y, refPos.z)
-            baseLook = SIMD3<Float>(cx, refLook.y, refLook.z)
 
-            let centerBlend = max(0.0, min(1.0, (1.75 - aspect) / 0.35))
-            if centerBlend > 0.001 {
-                let fVec = baseLook - basePos
+            func buildCentered(_ dVal: Float) -> (SIMD3<Float>, SIMD3<Float>) {
+                var pos = SIMD3<Float>(cx, 1.25 + dVal * yK, keyFrontZ + 0.32 + dVal * zK)
+                var look = SIMD3<Float>(cx, keyTopY + 0.06, -0.06 + narrowSheetFactor * 0.40)
+                let fVec = look - pos
                 let fLen = max(1e-6, simd_length(fVec))
-                let fx = fVec.x / fLen
-                let fy = fVec.y / fLen
-                let fz = fVec.z / fLen
-
+                let fx = fVec.x / fLen, fy = fVec.y / fLen, fz = fVec.z / fLen
                 let rLen = max(1e-6, hypot(fz, fx))
-                let rx = -fz / rLen
-                let rz = fx / rLen
+                let rx = -fz / rLen, rz = fx / rLen
+                let ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy
 
-                let ux = -rz * fy
-                let uy = rz * fx - rx * fz
-                let uz = rx * fy
-
-                // Visual midpoint between fallboard crest (z = keyBackZ - 0.18, y = 0.44)
-                // and wrist cuffs (z = keyFrontZ + 1.55, y = keyTopY + 0.32)
-                let midY: Float = 0.5 * (0.44 + keyTopY + 0.32)
-                let midZ: Float = 0.5 * ((PianoStageMetrics.keyBackZ - 0.18) + (keyFrontZ + 1.55))
-                let vx = cx - basePos.x
-                let vy = midY - basePos.y
-                let vz = midZ - basePos.z
+                let midY: Float = 0.5 * (0.48 - 0.54)
+                let midZ: Float = 0.5 * (-1.35 + 0.96)
+                let vx = cx - pos.x, vy = midY - pos.y, vz = midZ - pos.z
                 let depth = vx * fx + vy * fy + vz * fz
                 if depth > 1e-3 {
                     let upProj = vx * ux + vy * uy + vz * uz
-                    let tanHalfV = tan(vFovRad * 0.5)
-                    let currentMidNdcY = upProj / (depth * tanHalfV)
-                    let targetMidNdcY: Float = 0.03 * centerBlend + currentMidNdcY * (1.0 - centerBlend)
+                    let targetMidNdcY: Float = 0.02
                     let denom = targetMidNdcY * tanHalfV * fz - uz
                     if abs(denom) > 1e-4 {
                         let shiftZ = max(-4.0, min(4.0, (targetMidNdcY * tanHalfV * depth - upProj) / denom))
-                        basePos.z += shiftZ
-                        baseLook.z += shiftZ
+                        pos.z += shiftZ
+                        look.z += shiftZ
                     }
                 }
+                return (pos, look)
+            }
+
+            (basePos, baseLook) = buildCentered(d)
+
+            let fVec = baseLook - basePos
+            let fLen = max(1e-6, simd_length(fVec))
+            let fx = fVec.x / fLen, fy = fVec.y / fLen, fz = fVec.z / fLen
+            let rLen = max(1e-6, hypot(fz, fx))
+            let rx = -fz / rLen, rz = fx / rLen
+            let ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy
+            func projNdcY(_ py: Float, _ pz: Float) -> Float {
+                let vx = cx - basePos.x, vy = py - basePos.y, vz = pz - basePos.z
+                let depth = max(1e-3, vx * fx + vy * fy + vz * fz)
+                return (vx * ux + vy * uy + vz * uz) / (depth * tanHalfV)
+            }
+            let yTop = projNdcY(0.56, -1.25)
+            let yRear = projNdcY(0.44, -2.26)
+            let yBot = projNdcY(-0.56, 0.96)
+            let vMax = max(max(abs(yTop), abs(yRear)), abs(yBot))
+            if vMax > 0.86 {
+                d *= (vMax / 0.84)
+                (basePos, baseLook) = buildCentered(d)
             }
         } else {
             switch settings.cameraPreset {
@@ -1561,7 +1586,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         }
 
         // Closed-form pure-Z shift on portrait/near-square/expanded viewports:
-        // eliminates excessive dark void below hand wrist cuffs while keeping exact 38° stereo perspective.
+        // eliminates excessive dark void below hand wrist cuffs while keeping stereo perspective.
         if settings.mode != .sheet {
             let fVec = baseLook - basePos
             let fLen = max(1e-6, simd_length(fVec))
@@ -1569,12 +1594,10 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             let fy = fVec.y / fLen
             let fz = fVec.z / fLen
 
-            // R = normalize(F x (0, 1, 0)) = normalize((-Fz, 0, Fx))
             let rLen = max(1e-6, hypot(fz, fx))
             let rx = -fz / rLen
             let rz = fx / rLen
 
-            // U = R x F (with Ry = 0)
             let ux = -rz * fy
             let uy = rz * fx - rx * fz
             let uz = rx * fy
@@ -1585,7 +1608,6 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             let depth = vx * fx + vy * fy + vz * fz
             if depth > 1e-3 {
                 let upProj = vx * ux + vy * uy + vz * uz
-                let tanHalfV = tan(vFovRad * 0.5)
                 let currentNdcY = upProj / (depth * tanHalfV)
                 let squareBoost: Float
                 if aspect >= 0.65 && aspect <= 1.25 {
@@ -1611,7 +1633,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
         let baseR = max(0.001, simd_length(offset))
         let baseYaw = atan2(offset.x, offset.z)
         let basePitch = asin(max(-0.999, min(0.999, offset.y / baseR)))
-        return (basePos, baseLook, baseYaw, basePitch)
+        return (basePos, baseLook, baseYaw, basePitch, effectiveVFovDeg)
     }
 
     private func applyUserCameraOffsets(

@@ -68,38 +68,49 @@ internal object PianoGeometry {
 
     fun buildKeybedMesh(): StaticMesh {
         val totalW = StageMetrics.KEYBOARD_TOTAL_WIDTH
-        val fullBodyW = totalW + 0.56f * 2f + 0.08f
+        val cheekW = 0.64f
+        val fullBodyW = totalW + cheekW * 2f + 0.08f
         return buildMergedBoxes(
             listOf(
-                BoxSpec(fullBodyW, 0.26f, StageMetrics.WHITE_KEY_DEPTH + 0.62f, 0.01f, 0f, -0.14f, 0.04f)
+                BoxSpec(fullBodyW - 0.08f, 0.27f, 3.04f, 0.01f, 0f, -0.145f, -0.66f)
             )
         )
     }
 
     /**
-     * Tabletop grand piano ebony cabinet: apron, front keyslip, rear fallboard, and curved cheek blocks.
-     * Deliberately excludes legs and pedal lyre to match iOS & Web tabletop grand styling.
+     * Tabletop grand piano ebony cabinet matching Web `PianoKeyboard3D.ts`:
+     * sculpted full-depth rounded beveled cheek blocks + tucked lower tiers (front <= +0.92,
+     * never protruding past cheek front +0.96) + sealed fallboard + deep rear concert case.
      */
     fun buildEbonyCabinetMesh(): StaticMesh {
         val totalW = StageMetrics.KEYBOARD_TOTAL_WIDTH
-        val cheekW = 0.56f
+        val cheekW = 0.64f
         val fullBodyW = totalW + cheekW * 2f + 0.08f
-        val keyBackZ = StageMetrics.KEY_BACK_Z
         val keyFrontZ = StageMetrics.KEY_FRONT_Z
 
-        val posList = ArrayList<Float>(8000)
-        val normList = ArrayList<Float>(8000)
-        val idxList = ArrayList<Int>(4000)
+        val posList = ArrayList<Float>(16000)
+        val normList = ArrayList<Float>(16000)
+        val idxList = ArrayList<Int>(8000)
 
-        // Apron, front keyslip, rear fallboard
         val boxes = listOf(
-            BoxSpec(fullBodyW + 0.08f, 0.34f, StageMetrics.WHITE_KEY_DEPTH + 0.72f, 0.02f, 0f, -0.42f, 0.06f),
-            BoxSpec(totalW + 0.08f, 0.22f, 0.14f, 0.015f, 0f, 0.005f, keyFrontZ + 0.08f),
-            BoxSpec(totalW + 0.10f, 0.22f, 0.16f, 0.018f, 0f, 0.31f, keyBackZ - 0.10f)
+            // Front keyslip (front at +0.91, cleanly inside cheek front +0.96)
+            BoxSpec(totalW + 0.12f, 0.25f, 0.16f, 0.012f, 0f, -0.01f, keyFrontZ + 0.09f),
+            // Full-height sealed fallboard wall
+            BoxSpec(totalW + 0.12f, 0.56f, 0.18f, 0.012f, 0f, 0.14f, -0.85f),
+            // Deep rear concert case (top at +0.40, safely under waterfall runway y >= 0.422)
+            BoxSpec(fullBodyW - 0.16f, 0.78f, 1.32f, 0.016f, 0f, 0.01f, -1.60f),
+            // Tiered keybed surround (front at +0.92, tucked behind cheek front +0.96)
+            BoxSpec(fullBodyW + 0.06f, 0.25f, 3.16f, 0.016f, 0f, -0.235f, -0.66f),
+            // Recessed shadow reveal band
+            BoxSpec(fullBodyW - 0.06f, 0.06f, 3.06f, 0.008f, 0f, -0.39f, -0.66f),
+            // Lower concert belly rail (front at +0.89, lowest y = -0.59 >= -0.60)
+            BoxSpec(fullBodyW, 0.17f, 3.10f, 0.016f, 0f, -0.505f, -0.66f),
+            // Rear upper architectural molding
+            BoxSpec(fullBodyW + 0.04f, 0.06f, 0.12f, 0.01f, 0f, 0.38f, -2.24f)
         )
         for (b in boxes) appendChamferedBox(b, posList, normList, idxList)
 
-        // Sculpted curved left & right cheek blocks
+        // Sculpted rounded beveled left & right cheek blocks
         val cheekOffsetX = totalW * 0.5f + cheekW * 0.5f + 0.04f
         appendCheekBlock(-cheekOffsetX, cheekW, posList, normList, idxList)
         appendCheekBlock(cheekOffsetX, cheekW, posList, normList, idxList)
@@ -111,7 +122,7 @@ internal object PianoGeometry {
         val totalW = StageMetrics.KEYBOARD_TOTAL_WIDTH
         return buildMergedBoxes(
             listOf(
-                BoxSpec(totalW + 0.08f, 0.016f, 0.018f, 0.003f, 0f, 0.115f, StageMetrics.KEY_FRONT_Z + 0.145f),
+                BoxSpec(totalW + 0.08f, 0.016f, 0.018f, 0.003f, 0f, 0.115f, StageMetrics.KEY_FRONT_Z + 0.165f),
                 BoxSpec(totalW + 0.08f, 0.012f, 0.016f, 0.003f, 0f, 0.414f, StageMetrics.KEY_BACK_Z - 0.016f)
             )
         )
@@ -178,28 +189,11 @@ internal object PianoGeometry {
             val nList = ArrayList<Float>(300)
             val localIdx = ArrayList<Int>(300)
             val pivotY = if (isBlack) StageMetrics.BLACK_KEY_TOP_Y else StageMetrics.WHITE_KEY_TOP_Y
-            val box = if (isBlack) {
-                BoxSpec(
-                    StageMetrics.BLACK_KEY_WIDTH,
-                    StageMetrics.BLACK_KEY_HEIGHT + 0.04f,
-                    StageMetrics.BLACK_KEY_DEPTH,
-                    0.013f,
-                    spec.x,
-                    pivotY - (StageMetrics.BLACK_KEY_HEIGHT + 0.04f) * 0.5f,
-                    StageMetrics.KEY_BACK_Z + StageMetrics.BLACK_KEY_DEPTH * 0.5f
-                )
+            if (isBlack) {
+                appendSteinwayBlackKey(spec.x, pivotY, StageMetrics.KEY_BACK_Z, pList, nList, localIdx)
             } else {
-                BoxSpec(
-                    StageMetrics.WHITE_KEY_WIDTH,
-                    StageMetrics.WHITE_KEY_HEIGHT,
-                    StageMetrics.WHITE_KEY_DEPTH,
-                    0.011f,
-                    spec.x,
-                    pivotY - StageMetrics.WHITE_KEY_HEIGHT * 0.5f,
-                    StageMetrics.KEY_BACK_Z + StageMetrics.WHITE_KEY_DEPTH * 0.5f
-                )
+                appendChamferedWhiteKey(spec.x, pivotY, StageMetrics.KEY_BACK_Z, pList, nList, localIdx)
             }
-            appendChamferedBox(box, pList, nList, localIdx)
             val vCount = pList.size / 3
             for (li in localIdx) idxList.add((vertCursor + li).toShort())
             val maxDip = if (isBlack) 0.076f else 0.082f
@@ -362,6 +356,167 @@ internal object PianoGeometry {
         return UnitBarTemplate(px, py, pz, nxW, nyW, nzW, nxB, nyB, nzB, uArr, vArr, inds.toShortArray())
     }
 
+    /**
+     * Clean low-poly chamfered white key matching Web `PianoKeyboard3D.ts`:
+     * exact outer bounds, crisp 45° front-top catchlight chamfer, watertight 360° silhouette.
+     */
+    private fun appendChamferedWhiteKey(
+        ox: Float,
+        oy: Float,
+        oz: Float,
+        positions: MutableList<Float>,
+        normals: MutableList<Float>,
+        indices: MutableList<Int>
+    ) {
+        val hw = StageMetrics.WHITE_KEY_WIDTH * 0.5f
+        val d = StageMetrics.WHITE_KEY_DEPTH
+        val h = StageMetrics.WHITE_KEY_HEIGHT
+        val ch = 0.014f
+        val c45 = 0.7071068f
+
+        fun emitV(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float): Int {
+            val i = positions.size / 3
+            positions.add(x + ox); positions.add(y + oy); positions.add(z + oz)
+            normals.add(nx); normals.add(ny); normals.add(nz)
+            return i
+        }
+
+        fun pushTri(
+            ax: Float, ay: Float, az: Float,
+            bx: Float, by: Float, bz: Float,
+            cx: Float, cy: Float, cz: Float,
+            nx: Float, ny: Float, nz: Float
+        ) {
+            val v0 = emitV(ax, ay, az, nx, ny, nz)
+            val v1 = emitV(bx, by, bz, nx, ny, nz)
+            val v2 = emitV(cx, cy, cz, nx, ny, nz)
+            val ux = bx - ax; val uy = by - ay; val uz = bz - az
+            val vx = cx - ax; val vy = cy - ay; val vz = cz - az
+            val dot = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz
+            if (dot < 0f) {
+                indices.add(v0); indices.add(v2); indices.add(v1)
+            } else {
+                indices.add(v0); indices.add(v1); indices.add(v2)
+            }
+        }
+
+        fun pushQuad(
+            ax: Float, ay: Float, az: Float,
+            bx: Float, by: Float, bz: Float,
+            cx: Float, cy: Float, cz: Float,
+            dx: Float, dy: Float, dz: Float,
+            nx: Float, ny: Float, nz: Float
+        ) {
+            pushTri(ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz)
+            pushTri(ax, ay, az, cx, cy, cz, dx, dy, dz, nx, ny, nz)
+        }
+
+        // Top face (+Y)
+        pushQuad(-hw, 0f, 0f, -hw, 0f, d - ch, hw, 0f, d - ch, hw, 0f, 0f, 0f, 1f, 0f)
+        // Front-top 45° catchlight chamfer (+Y/+Z)
+        pushQuad(-hw, 0f, d - ch, -hw, -ch, d, hw, -ch, d, hw, 0f, d - ch, 0f, c45, c45)
+        // Front face (+Z)
+        pushQuad(-hw, -ch, d, -hw, -h, d, hw, -h, d, hw, -ch, d, 0f, 0f, 1f)
+        // Left vertical face (-X) + upper chamfer corner fill
+        pushQuad(-hw, 0f, 0f, -hw, -h, 0f, -hw, -h, d, -hw, -ch, d, -1f, 0f, 0f)
+        pushTri(-hw, 0f, 0f, -hw, -ch, d, -hw, 0f, d - ch, -1f, 0f, 0f)
+        // Right vertical face (+X) + upper chamfer corner fill
+        pushQuad(hw, -ch, d, hw, -h, d, hw, -h, 0f, hw, 0f, 0f, 1f, 0f, 0f)
+        pushTri(hw, 0f, d - ch, hw, -ch, d, hw, 0f, 0f, 1f, 0f, 0f)
+        // Back (-Z) & bottom (-Y)
+        pushQuad(hw, 0f, 0f, hw, -h, 0f, -hw, -h, 0f, -hw, 0f, 0f, 0f, 0f, -1f)
+        pushQuad(-hw, -h, d, -hw, -h, 0f, hw, -h, 0f, hw, -h, d, 0f, -1f, 0f)
+    }
+
+    /**
+     * Steinway tapered black key matching Web `PianoKeyboard3D.ts`:
+     * 11% upward taper, 0.13 front slope, and 34.6° upper-front silver catchlight bevel.
+     */
+    private fun appendSteinwayBlackKey(
+        ox: Float,
+        oy: Float,
+        oz: Float,
+        positions: MutableList<Float>,
+        normals: MutableList<Float>,
+        indices: MutableList<Int>
+    ) {
+        val hw = StageMetrics.BLACK_KEY_WIDTH * 0.5f
+        val tw = hw * 0.89f
+        val d = StageMetrics.BLACK_KEY_DEPTH
+        val h = StageMetrics.BLACK_KEY_HEIGHT + 0.04f
+        val frontSlope = 0.13f
+        val midY = -0.04095f
+        val midZ = d - frontSlope * 0.5442f
+        val midW = hw * (1.0f - ((midY + h) / h) * 0.11f)
+
+        fun emitV(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float): Int {
+            val i = positions.size / 3
+            positions.add(x + ox); positions.add(y + oy); positions.add(z + oz)
+            normals.add(nx); normals.add(ny); normals.add(nz)
+            return i
+        }
+
+        fun pushTri(
+            ax: Float, ay: Float, az: Float,
+            bx: Float, by: Float, bz: Float,
+            cx: Float, cy: Float, cz: Float
+        ) {
+            val ux = bx - ax; val uy = by - ay; val uz = bz - az
+            val vx = cx - ax; val vy = cy - ay; val vz = cz - az
+            var nx = uy * vz - uz * vy
+            var ny = uz * vx - ux * vz
+            var nz = ux * vy - uy * vx
+            val len = max(1e-6f, sqrt(nx * nx + ny * ny + nz * nz))
+            nx /= len; ny /= len; nz /= len
+            val v0 = emitV(ax, ay, az, nx, ny, nz)
+            val v1 = emitV(bx, by, bz, nx, ny, nz)
+            val v2 = emitV(cx, cy, cz, nx, ny, nz)
+            indices.add(v0); indices.add(v1); indices.add(v2)
+        }
+
+        fun pushQuad(
+            ax: Float, ay: Float, az: Float,
+            bx: Float, by: Float, bz: Float,
+            cx: Float, cy: Float, cz: Float,
+            dx: Float, dy: Float, dz: Float
+        ) {
+            val ux = bx - ax; val uy = by - ay; val uz = bz - az
+            val vx = cx - ax; val vy = cy - ay; val vz = cz - az
+            var nx = uy * vz - uz * vy
+            var ny = uz * vx - ux * vz
+            var nz = ux * vy - uy * vx
+            val len = max(1e-6f, sqrt(nx * nx + ny * ny + nz * nz))
+            nx /= len; ny /= len; nz /= len
+            val v0 = emitV(ax, ay, az, nx, ny, nz)
+            val v1 = emitV(bx, by, bz, nx, ny, nz)
+            val v2 = emitV(cx, cy, cz, nx, ny, nz)
+            val v3 = emitV(dx, dy, dz, nx, ny, nz)
+            indices.add(v0); indices.add(v1); indices.add(v2)
+            indices.add(v0); indices.add(v2); indices.add(v3)
+        }
+
+        // Top face (+Y)
+        pushQuad(-tw, 0f, 0f, -tw, 0f, d - frontSlope, tw, 0f, d - frontSlope, tw, 0f, 0f)
+        // Upper-front 34.6° silver catchlight bevel
+        pushQuad(-tw, 0f, d - frontSlope, -midW, midY, midZ, midW, midY, midZ, tw, 0f, d - frontSlope)
+        // Sloped front face
+        pushQuad(-midW, midY, midZ, -hw, -h, d, hw, -h, d, midW, midY, midZ)
+        // Left tapered side (-X) + upper corner tri
+        pushQuad(-tw, 0f, 0f, -hw, -h, 0f, -hw, -h, d, -midW, midY, midZ)
+        pushTri(-tw, 0f, 0f, -midW, midY, midZ, -tw, 0f, d - frontSlope)
+        // Right tapered side (+X) + upper corner tri
+        pushQuad(midW, midY, midZ, hw, -h, d, hw, -h, 0f, tw, 0f, 0f)
+        pushTri(tw, 0f, d - frontSlope, midW, midY, midZ, tw, 0f, 0f)
+        // Back (-Z) & bottom (-Y)
+        pushQuad(tw, 0f, 0f, hw, -h, 0f, -hw, -h, 0f, -tw, 0f, 0f)
+        pushQuad(-hw, -h, d, -hw, -h, 0f, hw, -h, 0f, hw, -h, d)
+    }
+
+    /**
+     * Sculpted full-depth rounded & beveled end cheek matching Web `PianoKeyboard3D.ts`:
+     * curved front bullnose scroll (10 segs), rear crown (6 segs), rear drop (4 segs),
+     * smooth averaged curve normals, and 2-segment rounded side bevels.
+     */
     private fun appendCheekBlock(
         centerX: Float,
         widthX: Float,
@@ -369,81 +524,168 @@ internal object PianoGeometry {
         normList: MutableList<Float>,
         idxList: MutableList<Int>
     ) {
-        val czBack = StageMetrics.KEY_BACK_Z - 0.32f
-        val czFront = StageMetrics.KEY_FRONT_Z + 0.16f
+        val czBack = -2.26f
+        val czFront = StageMetrics.KEY_FRONT_Z + 0.22f
+        val keyBackZ = StageMetrics.KEY_BACK_Z
         val hx = widthX * 0.5f
+        val bevelThickness = 0.025f
+        val bevelSize = 0.020f
 
-        // Smooth curved side profile (z, y) matching iOS UIBezierPath cheek block
-        val pts = ArrayList<Pair<Float, Float>>(24)
-        pts.add(czBack to -0.26f)
-        pts.add(czFront to -0.26f)
-        pts.add(czFront to 0.28f)
-        // Front rounded shoulder quad curve: (czFront, 0.28) -> (czFront-0.08, 0.40) -> (czFront-0.38, 0.42)
+        val pts = ArrayList<Pair<Float, Float>>(28)
+        pts.add(czBack to -0.36f)
+        pts.add(czFront to -0.36f)
+        pts.add(czFront to 0.32f)
+        // Front bullnose scroll: (czFront, 0.32) ctrl (czFront - 0.10, 0.44) -> (czFront - 0.42, 0.44)
+        for (s in 1..10) {
+            val t = s / 10f
+            val omt = 1f - t
+            val z = omt * omt * czFront + 2f * omt * t * (czFront - 0.10f) + t * t * (czFront - 0.42f)
+            val y = omt * omt * 0.32f + 2f * omt * t * 0.44f + t * t * 0.44f
+            pts.add(z to y)
+        }
+        pts.add((keyBackZ - 0.08f) to 0.56f)
+        // Rear crown curve: ctrl (keyBackZ - 0.42, 0.58) -> (keyBackZ - 0.72, 0.46)
         for (s in 1..6) {
             val t = s / 6f
             val omt = 1f - t
-            val z = omt * omt * czFront + 2f * omt * t * (czFront - 0.08f) + t * t * (czFront - 0.38f)
-            val y = omt * omt * 0.28f + 2f * omt * t * 0.40f + t * t * 0.42f
+            val z = omt * omt * (keyBackZ - 0.08f) + 2f * omt * t * (keyBackZ - 0.42f) + t * t * (keyBackZ - 0.72f)
+            val y = omt * omt * 0.56f + 2f * omt * t * 0.58f + t * t * 0.46f
             pts.add(z to y)
         }
-        pts.add((czBack + 0.65f) to 0.56f)
-        // Rear graceful arc: (czBack+0.65, 0.56) -> (czBack+0.30, 0.64) -> (czBack, 0.64)
-        for (s in 1..5) {
-            val t = s / 5f
+        pts.add((czBack + 0.18f) to 0.40f)
+        // Rear drop curve: ctrl (czBack, 0.40) -> (czBack, 0.26)
+        for (s in 1..4) {
+            val t = s / 4f
             val omt = 1f - t
-            val z = omt * omt * (czBack + 0.65f) + 2f * omt * t * (czBack + 0.30f) + t * t * czBack
-            val y = omt * omt * 0.56f + 2f * omt * t * 0.64f + t * t * 0.64f
+            val z = omt * omt * (czBack + 0.18f) + 2f * omt * t * czBack + t * t * czBack
+            val y = omt * omt * 0.40f + 2f * omt * t * 0.40f + t * t * 0.26f
             pts.add(z to y)
         }
 
-        val xL = centerX - hx
-        val xR = centerX + hx
         val n = pts.size
-
-        fun emitV(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float): Int {
-            val i = posList.size / 3
-            posList.add(x); posList.add(y); posList.add(z)
-            normList.add(nx); normList.add(ny); normList.add(nz)
-            return i
-        }
-
-        // Left & right side caps (fan around polygon centroid)
-        var czMean = 0f
-        var cyMean = 0f
-        for (p in pts) { czMean += p.first; cyMean += p.second }
-        czMean /= n; cyMean /= n
-
-        val cR = emitV(xR, cyMean, czMean, 1f, 0f, 0f)
-        val ringR = IntArray(n) { k -> emitV(xR, pts[k].second, pts[k].first, 1f, 0f, 0f) }
+        // Outward edge normals in (y, z) for CCW (z, y): ny = -dz/len, nz = dy/len
+        val edgeNy = FloatArray(n)
+        val edgeNz = FloatArray(n)
         for (k in 0 until n) {
-            val nk = (k + 1) % n
-            idxList.add(cR); idxList.add(ringR[nk]); idxList.add(ringR[k])
-        }
-
-        val cL = emitV(xL, cyMean, czMean, -1f, 0f, 0f)
-        val ringL = IntArray(n) { k -> emitV(xL, pts[k].second, pts[k].first, -1f, 0f, 0f) }
-        for (k in 0 until n) {
-            val nk = (k + 1) % n
-            idxList.add(cL); idxList.add(ringL[k]); idxList.add(ringL[nk])
-        }
-
-        // Perimeter quads with outward normals in YZ plane
-        for (k in 0 until n) {
-            val nk = (k + 1) % n
             val a = pts[k]
-            val b = pts[nk]
+            val b = pts[(k + 1) % n]
             val dz = b.first - a.first
             val dy = b.second - a.second
             val len = max(1e-6f, hypot(dz, dy))
-            // Outward normal for CCW in (z,y): (dy, -dz)
-            val ny = dz / len
-            val nz = -dy / len
-            val v0 = emitV(xL, a.second, a.first, 0f, ny, nz)
-            val v1 = emitV(xR, a.second, a.first, 0f, ny, nz)
-            val v2 = emitV(xR, b.second, b.first, 0f, ny, nz)
-            val v3 = emitV(xL, b.second, b.first, 0f, ny, nz)
-            idxList.add(v0); idxList.add(v2); idxList.add(v1)
-            idxList.add(v0); idxList.add(v3); idxList.add(v2)
+            edgeNy[k] = -dz / len
+            edgeNz[k] = dy / len
+        }
+
+        // Inward miter inset per corner
+        val insetZ = FloatArray(n)
+        val insetY = FloatArray(n)
+        for (k in 0 until n) {
+            val prev = (k - 1 + n) % n
+            var ay = edgeNy[prev] + edgeNy[k]
+            var az = edgeNz[prev] + edgeNz[k]
+            val aLen = max(1e-6f, hypot(ay, az))
+            ay /= aLen; az /= aLen
+            val dotN = max(0.55f, ay * edgeNy[k] + az * edgeNz[k])
+            val miter = min(1.4f, 1.0f / dotN)
+            insetY[k] = -ay * miter
+            insetZ[k] = -az * miter
+        }
+
+        // Smooth vertex normals along curved segments, flat split normals at sharp corners
+        fun cornerNormal(k: Int, edgeIdx: Int): Pair<Float, Float> {
+            val prev = (k - 1 + n) % n
+            val other = if (edgeIdx == k) prev else k
+            val dot = edgeNy[edgeIdx] * edgeNy[other] + edgeNz[edgeIdx] * edgeNz[other]
+            return if (dot > 0.55f) {
+                var sy = edgeNy[prev] + edgeNy[k]
+                var sz = edgeNz[prev] + edgeNz[k]
+                val sLen = max(1e-6f, hypot(sy, sz))
+                sy /= sLen; sz /= sLen
+                sy to sz
+            } else {
+                edgeNy[edgeIdx] to edgeNz[edgeIdx]
+            }
+        }
+
+        fun emitV(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float): Int {
+            val i = posList.size / 3
+            val nLen = max(1e-6f, sqrt(nx * nx + ny * ny + nz * nz))
+            posList.add(x); posList.add(y); posList.add(z)
+            normList.add(nx / nLen); normList.add(ny / nLen); normList.add(nz / nLen)
+            return i
+        }
+
+        fun emitTri(p0: Vec3, n0: Vec3, p1: Vec3, n1: Vec3, p2: Vec3, n2: Vec3) {
+            val cross = (p1 - p0).cross(p2 - p0)
+            if (cross.lengthSq() < 1e-16f) return
+            val outward = n0 + n1 + n2
+            val v0 = emitV(p0.x, p0.y, p0.z, n0.x, n0.y, n0.z)
+            val v1 = emitV(p1.x, p1.y, p1.z, n1.x, n1.y, n1.z)
+            val v2 = emitV(p2.x, p2.y, p2.z, n2.x, n2.y, n2.z)
+            if (cross.dot(outward) < 0f) {
+                idxList.add(v0); idxList.add(v2); idxList.add(v1)
+            } else {
+                idxList.add(v0); idxList.add(v1); idxList.add(v2)
+            }
+        }
+
+        fun emitQuad(p0: Vec3, n0: Vec3, p1: Vec3, n1: Vec3, p2: Vec3, n2: Vec3, p3: Vec3, n3: Vec3) {
+            emitTri(p0, n0, p1, n1, p2, n2)
+            emitTri(p0, n0, p2, n2, p3, n3)
+        }
+
+        data class Ring(val x: Float, val inset: Float, val nX: Float, val nYZ: Float)
+        val rings = arrayOf(
+            Ring(centerX - hx - bevelThickness, bevelSize, -0.90f, 0.4359f),
+            Ring(centerX - hx - bevelThickness * 0.6f, bevelSize * 0.30f, -0.55f, 0.8352f),
+            Ring(centerX - hx, 0f, 0f, 1f),
+            Ring(centerX + hx, 0f, 0f, 1f),
+            Ring(centerX + hx + bevelThickness * 0.6f, bevelSize * 0.30f, 0.55f, 0.8352f),
+            Ring(centerX + hx + bevelThickness, bevelSize, 0.90f, 0.4359f)
+        )
+
+        for (r in 0 until rings.size - 1) {
+            val r0 = rings[r]
+            val r1 = rings[r + 1]
+            for (k in 0 until n) {
+                val nk = (k + 1) % n
+                val aN = cornerNormal(k, k)
+                val bN = cornerNormal(nk, k)
+                val a0 = Vec3(r0.x, pts[k].second + insetY[k] * r0.inset, pts[k].first + insetZ[k] * r0.inset)
+                val b0 = Vec3(r0.x, pts[nk].second + insetY[nk] * r0.inset, pts[nk].first + insetZ[nk] * r0.inset)
+                val b1 = Vec3(r1.x, pts[nk].second + insetY[nk] * r1.inset, pts[nk].first + insetZ[nk] * r1.inset)
+                val a1 = Vec3(r1.x, pts[k].second + insetY[k] * r1.inset, pts[k].first + insetZ[k] * r1.inset)
+                val na0 = Vec3(r0.nX, aN.first * r0.nYZ, aN.second * r0.nYZ).normalized()
+                val nb0 = Vec3(r0.nX, bN.first * r0.nYZ, bN.second * r0.nYZ).normalized()
+                val nb1 = Vec3(r1.nX, bN.first * r1.nYZ, bN.second * r1.nYZ).normalized()
+                val na1 = Vec3(r1.nX, aN.first * r1.nYZ, aN.second * r1.nYZ).normalized()
+                emitQuad(a0, na0, b0, nb0, b1, nb1, a1, na1)
+            }
+        }
+
+        // Left & right inset flat caps (centroid fan)
+        var czMean = 0f
+        var cyMean = 0f
+        for (k in 0 until n) {
+            czMean += pts[k].first + insetZ[k] * bevelSize
+            cyMean += pts[k].second + insetY[k] * bevelSize
+        }
+        czMean /= n; cyMean /= n
+
+        val xL = centerX - hx - bevelThickness
+        val xR = centerX + hx + bevelThickness
+        val nL = Vec3(-1f, 0f, 0f)
+        val nR = Vec3(1f, 0f, 0f)
+        val cL = Vec3(xL, cyMean, czMean)
+        val cR = Vec3(xR, cyMean, czMean)
+        for (k in 0 until n) {
+            val nk = (k + 1) % n
+            val az = pts[k].first + insetZ[k] * bevelSize
+            val ay = pts[k].second + insetY[k] * bevelSize
+            val bz = pts[nk].first + insetZ[nk] * bevelSize
+            val by = pts[nk].second + insetY[nk] * bevelSize
+            emitTri(cR, nR, Vec3(xR, ay, az), nR, Vec3(xR, by, bz), nR)
+            emitTri(cL, nL, Vec3(xL, by, bz), nL, Vec3(xL, ay, az), nL)
         }
     }
 

@@ -1460,7 +1460,7 @@ void PianoRenderer::renderFrame(float dt) {
 
     updateCamera(dt, activeSnapshot_, settings, surfW, surfH);
     float aspect = static_cast<float>(surfW) / static_cast<float>(std::max(1, surfH));
-    projMatrix_ = Mat4::Perspective(kUnifiedVerticalFovDeg, aspect, 0.1f, 160.0f);
+    projMatrix_ = Mat4::Perspective(currentVFovDeg_, aspect, 0.1f, 160.0f);
     viewMatrix_ = Mat4::LookAt(currentCamPos_, currentLookAt_, {0.0f, 1.0f, 0.0f});
     Mat4 vp = projMatrix_ * viewMatrix_;
     {
@@ -1507,7 +1507,7 @@ void PianoRenderer::renderFrame(float dt) {
 
     // 2. Piano chassis (tabletop ebony cabinet, curved cheeks, gold trim, felt, damper bar)
     Vec3 ebonyCol = isDark ? SrgbToLinear({0.145f, 0.180f, 0.251f}) : SrgbToLinear({0.165f, 0.200f, 0.271f});
-    Vec3 ebonySpec = isDark ? SrgbToLinear({0.651f, 0.737f, 0.878f}) : SrgbToLinear({0.659f, 0.722f, 0.816f});
+    Vec3 ebonySpec = SrgbToLinear({0.46f, 0.54f, 0.68f});
     Vec3 ebonyEm = isDark ? SrgbToLinear({0.043f, 0.063f, 0.114f}) : SrgbToLinear({0.071f, 0.094f, 0.149f});
     Vec3 innerCol = isDark ? SrgbToLinear({0.086f, 0.114f, 0.169f}) : SrgbToLinear({0.110f, 0.141f, 0.204f});
     Vec3 goldCol = SrgbToLinear({0.898f, 0.757f, 0.408f});
@@ -1520,7 +1520,7 @@ void PianoRenderer::renderFrame(float dt) {
     Vec3 brassEm = SrgbToLinear({0.706f, 0.482f, 0.094f});
 
     drawLitMesh(keybedGL_.vao, keybedGL_.indexCount, Mat4::Identity(), innerCol, {0.1f, 0.1f, 0.1f}, 16.0f, {0,0,0}, 0.0f, false, isDark);
-    drawLitMesh(ebonyGL_.vao, ebonyGL_.indexCount, Mat4::Identity(), ebonyCol, ebonySpec, isDark ? 62.0f : 40.0f, ebonyEm, isDark ? 0.14f : 0.30f, false, isDark);
+    drawLitMesh(ebonyGL_.vao, ebonyGL_.indexCount, Mat4::Identity(), ebonyCol, ebonySpec, isDark ? 38.0f : 32.0f, ebonyEm, isDark ? 0.14f : 0.30f, false, isDark);
     drawLitMesh(goldGL_.vao, goldGL_.indexCount, Mat4::Identity(), goldCol, goldSpec, 112.0f, goldEm, 0.46f, false, isDark);
     drawLitMesh(feltGL_.vao, feltGL_.indexCount, Mat4::Identity(), feltCol, {0.05f,0.05f,0.05f}, 8.0f, feltEm, 0.50f, false, isDark);
 
@@ -1534,7 +1534,7 @@ void PianoRenderer::renderFrame(float dt) {
     drawLitMesh(whiteKeysGL_.vao, whiteKeysGL_.indexCount, Mat4::Identity(),
                 {1,1,1}, SrgbToLinear({0.333f, 0.322f, 0.290f}), 92.0f, {0,0,0}, 0.0f, true, isDark);
     drawLitMesh(blackKeysGL_.vao, blackKeysGL_.indexCount, Mat4::Identity(),
-                {1,1,1}, SrgbToLinear({0.561f, 0.659f, 0.816f}), 74.0f, {0,0,0}, 0.0f, true, isDark);
+                {1,1,1}, SrgbToLinear({0.68f, 0.76f, 0.88f}), 56.0f, {0,0,0}, 0.0f, true, isDark);
 
     // 4. PIANOVIS champagne-gold nameplate centered on fallboard (slightly proud of front face)
     quadVertsScratch_.clear();
@@ -1961,8 +1961,13 @@ PianoRenderer::BaseCameraTarget PianoRenderer::ComputeBaseCameraTarget(
     const StageSnapshot& snap, const StageSettings& settings, float width, float height, float elapsedPlayTime
 ) {
     float aspect = std::max(0.35f, width / std::max(1.0f, height));
-    float vFovRad = kUnifiedVerticalFovDeg * kPi / 180.0f;
-    float hFovRad = 2.0f * std::atan(std::tan(vFovRad * 0.5f) * aspect);
+    float tanHalfBaseV = std::tan(kUnifiedVerticalFovDeg * kPi / 360.0f);
+    float maxHFovDeg = (settings.mode == VisualMode::Sheet) ? 64.0f : 72.0f;
+    float tanHalfMaxH = std::tan(maxHFovDeg * kPi / 360.0f);
+    float tanHalfV = std::min(tanHalfBaseV, tanHalfMaxH / aspect);
+    float vFovRad = 2.0f * std::atan(tanHalfV);
+    float effectiveVFovDeg = vFovRad * 180.0f / kPi;
+    float tanHalfH = tanHalfV * aspect;
 
     // Frame full 88-key cabinet + cheeks on tablet/landscape (aspect >= 1.4), tight readable view on portrait
     float songPaddedSpan = std::min(
@@ -1970,66 +1975,89 @@ PianoRenderer::BaseCameraTarget PianoRenderer::ComputeBaseCameraTarget(
         std::max(4.6f, snap.songSpanWidth + 1.4f));
     bool isWide = (aspect >= 1.4f);
     float paddedSpan = isWide
-        ? std::max(songPaddedSpan, PianoMetrics::kKeyboardTotalWidth + 1.15f)
+        ? std::max(songPaddedSpan, PianoMetrics::kKeyboardTotalWidth + 1.45f)
         : songPaddedSpan;
     float halfSpan = paddedSpan * 0.5f;
-    float fillRatio = (settings.mode == VisualMode::Sheet) ? 0.94f : 0.96f;
-    float ultraWideSheet = (settings.mode == VisualMode::Sheet)
-        ? Clamp((aspect - 3.0f) / 3.0f, 0.0f, 1.0f) : 0.0f;
-    float minBaseDist = 4.4f - ultraWideSheet * 1.45f;
+    float fillRatio = (settings.mode == VisualMode::Sheet && isWide)
+        ? 0.92f : ((settings.mode == VisualMode::Sheet) ? 0.94f : 0.96f);
     float baseDist = std::max(
-        minBaseDist,
-        std::min(18.5f, halfSpan / std::max(0.28f, std::tan(hFovRad * 0.5f) * fillRatio)));
+        4.4f,
+        std::min(18.5f, halfSpan / std::max(0.28f, tanHalfH * fillRatio)));
 
     float keyFrontZ = PianoMetrics::kKeyFrontZ;
     float keyTopY = PianoMetrics::kWhiteKeyTopY;
     float wideFactor = Clamp((aspect - 1.35f) / 0.45f, 0.0f, 1.0f);
     float cx = isWide ? 0.0f : snap.songCenterX;
     Vec3 basePos, baseLook;
+    float finalDist = baseDist;
 
     if (settings.mode == VisualMode::Sheet) {
         float narrow = Clamp((1.65f - aspect) / 0.65f, 0.0f, 1.0f);
-        float d = baseDist * (0.92f - narrow * 0.13f);
-        Vec3 refPos{0.0f, 1.25f + d * (0.78f + narrow * 0.14f - ultraWideSheet * 0.06f),
-                    keyFrontZ + 0.32f + d * (0.44f - narrow * 0.08f)};
-        Vec3 refLook{0.0f, keyTopY + 0.06f, -0.06f + narrow * 0.50f + ultraWideSheet * 0.10f};
-        Vec3 refForward = Normalize(refLook - refPos);
-        float kbDepth = Dot(Vec3{0.0f, keyTopY, 0.25f} - refPos, refForward);
-        if (kbDepth > 1e-3f) {
-            float visHalfW = kbDepth * std::tan(vFovRad * 0.5f) * aspect;
-            float halfBoard = PianoMetrics::kKeyboardTotalWidth * 0.5f + 0.35f;
-            float maxCx = std::max(0.0f, halfBoard - visHalfW * 0.98f);
-            cx = Clamp(snap.songCenterX, -maxCx, maxCx);
-        }
-        basePos = {cx, refPos.y, refPos.z};
-        baseLook = {cx, refLook.y, refLook.z};
+        float yK = 0.88f + narrow * 0.06f;
+        float zK = 0.40f - narrow * 0.06f;
+        float d = baseDist * (0.94f - narrow * 0.13f);
 
-        float centerBlend = Clamp((1.75f - aspect) / 0.35f, 0.0f, 1.0f);
-        if (centerBlend > 0.001f) {
-            Vec3 f = baseLook - basePos;
+        if (!isWide) {
+            Vec3 refPos{0.0f, 1.25f + d * yK, keyFrontZ + 0.32f + d * zK};
+            Vec3 refLook{0.0f, keyTopY + 0.06f, -0.06f + narrow * 0.40f};
+            Vec3 refForward = Normalize(refLook - refPos);
+            float kbDepth = Dot(Vec3{0.0f, keyTopY, 0.25f} - refPos, refForward);
+            if (kbDepth > 1e-3f) {
+                float visHalfW = kbDepth * tanHalfH;
+                float halfBoard = PianoMetrics::kKeyboardTotalWidth * 0.5f + 0.35f;
+                float maxCx = std::max(0.0f, halfBoard - visHalfW * 0.98f);
+                cx = Clamp(snap.songCenterX, -maxCx, maxCx);
+            }
+        }
+
+        auto buildCentered = [&](float dVal, Vec3& outPos, Vec3& outLook) {
+            outPos = {cx, 1.25f + dVal * yK, keyFrontZ + 0.32f + dVal * zK};
+            outLook = {cx, keyTopY + 0.06f, -0.06f + narrow * 0.40f};
+            Vec3 f = outLook - outPos;
             float fLen = std::max(1e-6f, Length(f));
             float fx = f.x / fLen, fy = f.y / fLen, fz = f.z / fLen;
             float rLen = std::max(1e-6f, std::hypot(fz, fx));
             float rx = -fz / rLen, rz = fx / rLen;
             float ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
 
-            float midY = 0.5f * (0.44f + keyTopY + 0.32f);
-            float midZ = 0.5f * ((PianoMetrics::kKeyBackZ - 0.18f) + (keyFrontZ + 1.55f));
-            float vx = cx - basePos.x, vy = midY - basePos.y, vz = midZ - basePos.z;
+            float midY = 0.5f * (0.48f - 0.54f);
+            float midZ = 0.5f * (-1.35f + 0.96f);
+            float vx = cx - outPos.x, vy = midY - outPos.y, vz = midZ - outPos.z;
             float depth = vx * fx + vy * fy + vz * fz;
             if (depth > 1e-3f) {
                 float upProj = vx * ux + vy * uy + vz * uz;
-                float tanHalfV = std::tan(vFovRad * 0.5f);
-                float curMidNdcY = upProj / (depth * tanHalfV);
-                float targetMidNdcY = 0.03f * centerBlend + curMidNdcY * (1.0f - centerBlend);
+                float targetMidNdcY = 0.02f;
                 float denom = targetMidNdcY * tanHalfV * fz - uz;
                 if (std::fabs(denom) > 1e-4f) {
                     float shiftZ = Clamp((targetMidNdcY * tanHalfV * depth - upProj) / denom, -4.0f, 4.0f);
-                    basePos.z += shiftZ;
-                    baseLook.z += shiftZ;
+                    outPos.z += shiftZ;
+                    outLook.z += shiftZ;
                 }
             }
+        };
+
+        buildCentered(d, basePos, baseLook);
+
+        Vec3 f = baseLook - basePos;
+        float fLen = std::max(1e-6f, Length(f));
+        float fx = f.x / fLen, fy = f.y / fLen, fz = f.z / fLen;
+        float rLen = std::max(1e-6f, std::hypot(fz, fx));
+        float rx = -fz / rLen, rz = fx / rLen;
+        float ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+        auto projNdcY = [&](float py, float pz) {
+            float vx = cx - basePos.x, vy = py - basePos.y, vz = pz - basePos.z;
+            float depth = std::max(1e-3f, vx * fx + vy * fy + vz * fz);
+            return (vx * ux + vy * uy + vz * uz) / (depth * tanHalfV);
+        };
+        float yTop = projNdcY(0.56f, -1.25f);
+        float yRear = projNdcY(0.44f, -2.26f);
+        float yBot = projNdcY(-0.56f, 0.96f);
+        float vMax = std::max({std::fabs(yTop), std::fabs(yRear), std::fabs(yBot)});
+        if (vMax > 0.86f) {
+            d *= (vMax / 0.84f);
+            buildCentered(d, basePos, baseLook);
         }
+        finalDist = d;
     } else {
         switch (settings.cameraPreset) {
             case CameraPreset::Performer: {
@@ -2068,7 +2096,6 @@ PianoRenderer::BaseCameraTarget PianoRenderer::ComputeBaseCameraTarget(
         float depth = Dot(v, f);
         if (depth > 1e-3f) {
             float upProj = Dot(v, u);
-            float tanHalfV = std::tan(vFovRad * 0.5f);
             float curNdcY = upProj / (depth * tanHalfV);
             float squareBoost = (aspect >= 0.65f && aspect <= 1.25f) ? 1.0f
                 : (aspect < 0.65f ? Clamp((aspect - 0.45f) / 0.20f, 0.5f, 1.0f)
@@ -2089,7 +2116,7 @@ PianoRenderer::BaseCameraTarget PianoRenderer::ComputeBaseCameraTarget(
     float baseR = std::max(0.001f, Length(off));
     float baseYaw = std::atan2(off.x, off.z);
     float basePitch = std::asin(Clamp(off.y / baseR, -0.999f, 0.999f));
-    return {basePos, baseLook, baseYaw, basePitch, baseDist};
+    return {basePos, baseLook, baseYaw, basePitch, finalDist, effectiveVFovDeg};
 }
 
 PianoRenderer::BaseCameraTarget PianoRenderer::computeBaseCamera(
@@ -2165,12 +2192,14 @@ void PianoRenderer::updateCamera(float dt, const StageSnapshot& snap, const Stag
     if (!cameraInitialized_ || (vpChanged && !modeChanged)) {
         smoothedBasePos_ = base.pos;
         smoothedBaseLook_ = base.lookAt;
+        currentVFovDeg_ = base.effectiveVFovDeg;
         cameraInitialized_ = true;
     } else {
         float baseTau = gestureActive ? 0.08f : 0.28f;
         float baseRate = 1.0f - std::exp(-dt / baseTau);
         smoothedBasePos_ = Mix(smoothedBasePos_, base.pos, baseRate);
         smoothedBaseLook_ = Mix(smoothedBaseLook_, base.lookAt, baseRate);
+        currentVFovDeg_ += (base.effectiveVFovDeg - currentVFovDeg_) * baseRate;
     }
 
     computeFinalCamera(smoothedBasePos_, smoothedBaseLook_, currentCamPos_, currentLookAt_);

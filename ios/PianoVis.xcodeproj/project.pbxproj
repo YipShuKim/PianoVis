@@ -47,6 +47,8 @@
 		65F2291CE704EABDC1C5A677 /* StageLabelRasterizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 590B1EEAA37FA24D5E928B81 /* StageLabelRasterizer.swift */; };
 		41D9966F446AB7B838AC4CA4 /* TranslucentHands3DNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EACCE4081936D93B28CD109 /* TranslucentHands3DNode.swift */; };
 		6C5EFBC54BEC7C80B9D7AB58 /* WaterfallNotes3DNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AD6F17116428BADB2DE2FBA /* WaterfallNotes3DNode.swift */; };
+		7092E5F4F8D77BE73E3B2D0B /* SheetA4Layout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20A1A02000E1482E3ACE5DEC /* SheetA4Layout.swift */; };
+		931BF10799E89ED1C22220AF /* SheetA4Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 022DC682019E2ACA486C65E5 /* SheetA4Renderer.swift */; };
 		C3599BD6EBAD855AAB8C9E54 /* ComposerSongsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10097421A512F87ABDC0C510 /* ComposerSongsView.swift */; };
 		14AECC415D9FA9C0C596C2EF /* ControlBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6DA644F50A35A6508C92B41 /* ControlBarView.swift */; };
 		83C02394EF43C56E53E3EED1 /* DuoNavigationHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54840F4A911CD191119E1E5F /* DuoNavigationHelpers.swift */; };
@@ -57,6 +59,7 @@
 		BC0A615C6649326DC4A7C4BC /* PedalLyreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A638A6B9B36020D04F8BC390 /* PedalLyreView.swift */; };
 		BB611663E724197F57841AE7 /* PlaylistSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7BB511A56EC7CCD26657FB6 /* PlaylistSheet.swift */; };
 		83BBEA99F4A7CBBE7777BDA3 /* SettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E17338D03641FA5CE54524D /* SettingsSheet.swift */; };
+		C89E5BEA2E6F162CEAC29F08 /* SheetExportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 318954C80F133292285DE2ED /* SheetExportSheet.swift */; };
 		ECA6A853B7EA44D3785AFA75 /* SheetMusicView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F4DE1FF64C47AB7EFE59D10 /* SheetMusicView.swift */; };
 		ECEEFDE66660BF7AB59B59BE /* SolfegeRibbonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9354FB3431DAD90F9BF34260 /* SolfegeRibbonView.swift */; };
 		4C574861A7F4348EAD3E7A22 /* SongCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B041383C2777D76E05F26C94 /* SongCardView.swift */; };
@@ -79,6 +82,7 @@
 		085B00298D6FCBB2C3DCBD4A /* PianoDifficultyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4E83FFE115EFE0581F6E239 /* PianoDifficultyTests.swift */; };
 		3C987EE83DAEC125D48CBB49 /* PlaybackAndMusicTheoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED01FE155FED274EC1D0738F /* PlaybackAndMusicTheoryTests.swift */; };
 		B775041761F402A7C64FE297 /* PlaylistQueueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67B72009298F56B8CC830804 /* PlaylistQueueTests.swift */; };
+		EBC6078BFF5AF2B4658507D2 /* SheetA4ExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7CF0B06D5F90E70E7391E9B /* SheetA4ExportTests.swift */; };
 		6C55947ABF342E0C99A99589 /* SheetRasterizationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6745865A004077A849DB6612 /* SheetRasterizationTests.swift */; };
 		D60C4292503FE3B06D2AC7C9 /* SongLocalizationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 525BF476950407A0363F6BC7 /* SongLocalizationTests.swift */; };
 		080A86B0A7A76983033061F1 /* StageCameraAndTransitionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98582E0A50760F9C6F10F669 /* StageCameraAndTransitionTests.swift */; };
@@ -144,6 +148,8 @@
 		590B1EEAA37FA24D5E928B81 /* StageLabelRasterizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StageLabelRasterizer.swift"; sourceTree = "<group>"; };
 		4EACCE4081936D93B28CD109 /* TranslucentHands3DNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TranslucentHands3DNode.swift"; sourceTree = "<group>"; };
 		3AD6F17116428BADB2DE2FBA /* WaterfallNotes3DNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WaterfallNotes3DNode.swift"; sourceTree = "<group>"; };
+		20A1A02000E1482E3ACE5DEC /* SheetA4Layout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SheetA4Layout.swift"; sourceTree = "<group>"; };
+		022DC682019E2ACA486C65E5 /* SheetA4Renderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SheetA4Renderer.swift"; sourceTree = "<group>"; };
 		10097421A512F87ABDC0C510 /* ComposerSongsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ComposerSongsView.swift"; sourceTree = "<group>"; };
 		C6DA644F50A35A6508C92B41 /* ControlBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ControlBarView.swift"; sourceTree = "<group>"; };
 		54840F4A911CD191119E1E5F /* DuoNavigationHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DuoNavigationHelpers.swift"; sourceTree = "<group>"; };
@@ -154,6 +160,7 @@
 		A638A6B9B36020D04F8BC390 /* PedalLyreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PedalLyreView.swift"; sourceTree = "<group>"; };
 		A7BB511A56EC7CCD26657FB6 /* PlaylistSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaylistSheet.swift"; sourceTree = "<group>"; };
 		2E17338D03641FA5CE54524D /* SettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsSheet.swift"; sourceTree = "<group>"; };
+		318954C80F133292285DE2ED /* SheetExportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SheetExportSheet.swift"; sourceTree = "<group>"; };
 		7F4DE1FF64C47AB7EFE59D10 /* SheetMusicView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SheetMusicView.swift"; sourceTree = "<group>"; };
 		9354FB3431DAD90F9BF34260 /* SolfegeRibbonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SolfegeRibbonView.swift"; sourceTree = "<group>"; };
 		B041383C2777D76E05F26C94 /* SongCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SongCardView.swift"; sourceTree = "<group>"; };
@@ -176,6 +183,7 @@
 		F4E83FFE115EFE0581F6E239 /* PianoDifficultyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PianoDifficultyTests.swift"; sourceTree = "<group>"; };
 		ED01FE155FED274EC1D0738F /* PlaybackAndMusicTheoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaybackAndMusicTheoryTests.swift"; sourceTree = "<group>"; };
 		67B72009298F56B8CC830804 /* PlaylistQueueTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaylistQueueTests.swift"; sourceTree = "<group>"; };
+		C7CF0B06D5F90E70E7391E9B /* SheetA4ExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SheetA4ExportTests.swift"; sourceTree = "<group>"; };
 		6745865A004077A849DB6612 /* SheetRasterizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SheetRasterizationTests.swift"; sourceTree = "<group>"; };
 		525BF476950407A0363F6BC7 /* SongLocalizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SongLocalizationTests.swift"; sourceTree = "<group>"; };
 		98582E0A50760F9C6F10F669 /* StageCameraAndTransitionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StageCameraAndTransitionTests.swift"; sourceTree = "<group>"; };
@@ -273,6 +281,7 @@
 				D0C5DD4DD7C5F744166D291D,
 				D40CDA4BC33432C558328A29,
 				0B178DEEEAE36D0FEFECCEAB,
+				B4D58F6A67BF7134236DA06B,
 				CDEB381DCE73DCBC4CC4FA5A,
 			);
 			path = "Sources";
@@ -360,6 +369,15 @@
 			path = "Scene3D";
 			sourceTree = "<group>";
 		};
+		B4D58F6A67BF7134236DA06B /* SheetExport */ = {
+			isa = PBXGroup;
+			children = (
+				20A1A02000E1482E3ACE5DEC,
+				022DC682019E2ACA486C65E5,
+			);
+			path = "SheetExport";
+			sourceTree = "<group>";
+		};
 		CDEB381DCE73DCBC4CC4FA5A /* Views */ = {
 			isa = PBXGroup;
 			children = (
@@ -373,6 +391,7 @@
 				A638A6B9B36020D04F8BC390,
 				A7BB511A56EC7CCD26657FB6,
 				2E17338D03641FA5CE54524D,
+				318954C80F133292285DE2ED,
 				7F4DE1FF64C47AB7EFE59D10,
 				9354FB3431DAD90F9BF34260,
 				B041383C2777D76E05F26C94,
@@ -402,6 +421,7 @@
 				F4E83FFE115EFE0581F6E239,
 				ED01FE155FED274EC1D0738F,
 				67B72009298F56B8CC830804,
+				C7CF0B06D5F90E70E7391E9B,
 				6745865A004077A849DB6612,
 				525BF476950407A0363F6BC7,
 				98582E0A50760F9C6F10F669,
@@ -559,6 +579,8 @@
 				65F2291CE704EABDC1C5A677 /* StageLabelRasterizer.swift in Sources */,
 				41D9966F446AB7B838AC4CA4 /* TranslucentHands3DNode.swift in Sources */,
 				6C5EFBC54BEC7C80B9D7AB58 /* WaterfallNotes3DNode.swift in Sources */,
+				7092E5F4F8D77BE73E3B2D0B /* SheetA4Layout.swift in Sources */,
+				931BF10799E89ED1C22220AF /* SheetA4Renderer.swift in Sources */,
 				C3599BD6EBAD855AAB8C9E54 /* ComposerSongsView.swift in Sources */,
 				14AECC415D9FA9C0C596C2EF /* ControlBarView.swift in Sources */,
 				83C02394EF43C56E53E3EED1 /* DuoNavigationHelpers.swift in Sources */,
@@ -569,6 +591,7 @@
 				BC0A615C6649326DC4A7C4BC /* PedalLyreView.swift in Sources */,
 				BB611663E724197F57841AE7 /* PlaylistSheet.swift in Sources */,
 				83BBEA99F4A7CBBE7777BDA3 /* SettingsSheet.swift in Sources */,
+				C89E5BEA2E6F162CEAC29F08 /* SheetExportSheet.swift in Sources */,
 				ECA6A853B7EA44D3785AFA75 /* SheetMusicView.swift in Sources */,
 				ECEEFDE66660BF7AB59B59BE /* SolfegeRibbonView.swift in Sources */,
 				4C574861A7F4348EAD3E7A22 /* SongCardView.swift in Sources */,
@@ -598,6 +621,7 @@
 				085B00298D6FCBB2C3DCBD4A /* PianoDifficultyTests.swift in Sources */,
 				3C987EE83DAEC125D48CBB49 /* PlaybackAndMusicTheoryTests.swift in Sources */,
 				B775041761F402A7C64FE297 /* PlaylistQueueTests.swift in Sources */,
+				EBC6078BFF5AF2B4658507D2 /* SheetA4ExportTests.swift in Sources */,
 				6C55947ABF342E0C99A99589 /* SheetRasterizationTests.swift in Sources */,
 				D60C4292503FE3B06D2AC7C9 /* SongLocalizationTests.swift in Sources */,
 				080A86B0A7A76983033061F1 /* StageCameraAndTransitionTests.swift in Sources */,
@@ -687,7 +711,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = PianoVis/PianoVis.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 19;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_PREVIEWS = NO;
@@ -718,7 +742,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = PianoVis/PianoVis.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 19;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_PREVIEWS = NO;
@@ -747,7 +771,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 19;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -775,7 +799,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 19;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;

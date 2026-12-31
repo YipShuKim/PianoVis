@@ -57,6 +57,7 @@ private struct SongInfoContent: View {
     @ObservedObject var appVM: AppViewModel
     private var language: AppLanguage { appVM.language }
     @State var showComposerSongs: Bool
+    @State private var showSheetExport = false
 
     private var meta: SongCatalogEntry { song.meta }
 
@@ -111,6 +112,9 @@ private struct SongInfoContent: View {
             .navigationDestination(isPresented: $showComposerSongs) {
                 ComposerSongsView(appVM: appVM, composerName: meta.displayComposer(language: language),
                                   entries: songs, closeSheet: { dismiss() })
+            }
+            .navigationDestination(isPresented: $showSheetExport) {
+                SheetExportSheet(song: song, initialSettings: appVM.settings, language: language)
             }
         }
         .preferredColorScheme(theme.colorScheme)
@@ -175,6 +179,25 @@ private struct SongInfoContent: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("openComposerSongs")
             .disabled(count == 0)
+
+            Button {
+                showSheetExport = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "doc.richtext")
+                        .font(.system(size: 13.5, weight: .semibold))
+                    Text(language.text("ui.songInfoDrawer.exportA4Sheet"))
+                        .font(.system(size: 13.5, weight: .semibold))
+                }
+                .foregroundColor(theme.goldBright)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(theme.surfaceHover))
+                .overlay(Capsule().strokeBorder(theme.borderGold, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("openSheetExport")
+
             if let era = meta.displayEraOrStyle(language: language), !era.isEmpty {
                 Text(era)
                     .font(.system(size: 13))

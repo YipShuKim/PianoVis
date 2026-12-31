@@ -1,0 +1,438 @@
+import CoreGraphics
+import PDFKit
+import SwiftUI
+import UIKit
+import XCTest
+@testable import PianoVis
+
+@MainActor
+final class SheetA4ExportTests: XCTestCase {
+    private func ensureOfflineAudio() {
+        let key = "PIANOVIS_UI_TEST"
+        if ProcessInfo.processInfo.environment[key] != "1" {
+            setenv(key, "1", 1)
+        }
+        XCTAssertTrue(PianoAudioEngine.usesOfflineAudio, "Tests must stay strictly audio-isolated")
+    }
+
+    private func loadFurElise() async throws -> SongDefinition {
+        let catalog = CatalogStore.shared
+        catalog.loadIfNeeded()
+        let entry = try XCTUnwrap(catalog.entry(for: "fur-elise"), "Bundled catalog must contain fur-elise")
+        return try await ScoreLoader.shared.loadSong(for: entry)
+    }
+
+    private func makeOptions(
+        song: SongDefinition,
+        density: A4SheetDensity = .standard,
+        badgeMode: NoteBadgeMode = .none,
+        showMeasureNumbers: Bool = true,
+        showShiftAndCrossover: Bool = false
+    ) -> A4ExportOptions {
+        A4ExportOptions(
+            handMode: .both,
+            noteBadgeMode: badgeMode,
+            solfegeSystem: .fixed,
+            showPedal: true,
+            showDynamics: true,
+            showChords: false,
+            showRests: true,
+            showShiftAndCrossover: showShiftAndCrossover,
+            showMeasureNumbers: showMeasureNumbers,
+            density: density,
+            language: .simplifiedChinese,
+            title: song.meta.displayTitle(language: .simplifiedChinese),
+            subtitle: song.meta.displaySubtitle(language: .simplifiedChinese),
+            composer: song.meta.displayComposer(language: .simplifiedChinese),
+            metaLine: A4ExportMetaBuilder.metaLine(for: song, language: .simplifiedChinese),
+            pageFooterLeft: "PianoVis · piano.ypw.io",
+            crossoverTag: AppLanguage.simplifiedChinese.text("ui.sheet.crossoverTag"),
+            pageNumberFormatter: { p, total in "第 \(p) / \(total) 页" }
+        )
+    }
+
+    private func segIntersect(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint, _ d: CGPoint) -> Bool {
+        func cross(_ p: CGPoint, _ q: CGPoint, _ r: CGPoint) -> CGFloat {
+            (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
+        }
+        let o1 = cross(a, b, c)
+        let o2 = cross(a, b, d)
+        let o3 = cross(c, d, a)
+        let o4 = cross(c, d, b)
+        return (o1 * o2 < 0) && (o3 * o4 < 0)
+    }
+
+    private func inRotatedEllipse(px: CGFloat, py: CGFloat, cx: CGFloat, cy: CGFloat, rx: CGFloat, ry: CGFloat) -> Bool {
+        let theta = CGFloat(-18.0 * .pi / 180.0)
+        let c = cos(theta)
+        let s = sin(theta)
+        let dx = px - cx
+        let dy = py - cy
+        let u = dx * c + dy * s
+        let v = -dx * s + dy * c
+        return (u * u) / (rx * rx) + (v * v) / (ry * ry) <= 1.0
+    }
+
+    func testQuarterRestHasZeroSelfIntersections() {
+        let pts = SheetA4Renderer.sampledQuarterRestVertices()
+        XCTAssertGreaterThan(pts.count, 10)
+        let n = pts.count
+        for i in 0..<n {
+            let a = pts[i]
+            let b = pts[(i + 1) % n]
+            if i + 2 >= n { continue }
+            for j in (i + 2)..<n {
+                if i == 0 && j == n - 1 { continue }
+                let c = pts[j]
+                let d = pts[(j + 1) % n]
+                XCTAssertFalse(segIntersect(a, b, c, d), "Quarter rest self-intersects between \(i) and \(j)")
+            }
+        }
+    }
+
+    func testFurEliseFullNotationAndEngravingRegressions() async throws {
+        ensureOfflineAudio()
+        let song = try await loadFurElise()
+
+        // Meta line includes explicit beat units for 3/8 meter
+        let metaLine = A4ExportMetaBuilder.metaLine(for: song, language: .simplifiedChinese)
+        XCTAssertTrue(metaLine.contains("♩ = 60"), metaLine)
+        XCTAssertTrue(metaLine.contains("♪ = 120"), metaLine)
+
+        // Balanced pages across compact / standard / large
+        for density in A4SheetDensity.allCases {
+            let doc = SheetA4LayoutBuilder.build(song: song, options: makeOptions(song: song, density: density))
+            XCTAssertEqual(doc.pageWidth, 794)
+            XCTAssertEqual(doc.pageHeight, 1123)
+            XCTAssertEqual(doc.totalMeasures, 105)
+            XCTAssertEqual(doc.pages.flatMap(\.systems).flatMap(\.measures).count, 106)
+            if doc.totalPages >= 2 {
+                XCTAssertGreaterThanOrEqual(doc.pages.last!.systems.count, 2, "[\(density.rawValue)] final page orphan")
+            }
+            for page in doc.pages {
+                for (i, sys) in page.systems.enumerated() {
+                    XCTAssertLessThanOrEqual(sys.pageX + sys.pageWidth, doc.pageWidth - doc.marginX + 1.5)
+                    XCTAssertLessThanOrEqual(sys.pageY + sys.pageHeight, page.footer.y - 10)
+                    if i > 0 {
+                        let prev = page.systems[i - 1]
+                        XCTAssertGreaterThanOrEqual(sys.pageY, prev.pageY + prev.pageHeight + 10)
+                    }
+                }
+            }
+        }
+
+        // Default mode: 0 fingering badges, editorial measure numbers ON for systems >= 1
+        let doc = SheetA4LayoutBuilder.build(song: song, options: makeOptions(song: song))
+        XCTAssertEqual(doc.totalPages, 5)
+        XCTAssertGreaterThanOrEqual(doc.pages[0].systems.count, 4)
+        let allSystems = doc.pages.flatMap(\.systems)
+        XCTAssertEqual(allSystems.flatMap(\.chords).filter { !$0.badgeLines.isEmpty }.count, 0)
+        XCTAssertEqual(allSystems[0].measures.filter(\.showMeasureNumber).count, 0)
+        for si in 1..<allSystems.count {
+            let shown = allSystems[si].measures.filter(\.showMeasureNumber)
+            XCTAssertEqual(shown.count, 1, "System \(si) must display 1 start measure number")
+            XCTAssertEqual(shown[0].measureIndex, allSystems[si].measures[0].measureIndex)
+            XCTAssertTrue((-24 ... -8).contains(allSystems[si].measureNumberY), "System \(si) measureNumberY drifted: \(allSystems[si].measureNumberY)")
+        }
+
+        // Explicit hide option hides all measure numbers
+        let hiddenDoc = SheetA4LayoutBuilder.build(song: song, options: makeOptions(song: song, showMeasureNumbers: false))
+        XCTAssertEqual(hiddenDoc.pages.flatMap(\.systems).flatMap(\.measures).filter(\.showMeasureNumber).count, 0)
+
+        // (1) Zero barline hits across all 106 bars + dynamics spacing
+        var measureLookup: [Int: (A4SystemLayout, A4SystemMeasureLayout)] = [:]
+        for sys in allSystems {
+            for m in sys.measures { measureLookup[m.measureNumber] = (sys, m) }
+            for c in sys.chords {
+                let m = try XCTUnwrap(sys.measures.first { $0.measureIndex == c.measureIndex })
+                for seg in c.segments {
+                    let nx = c.x + seg.headOffsetX
+                    XCTAssertGreaterThan(nx - 5.6, m.startX + 1, "Bar \(m.measureNumber) notehead crosses start barline")
+                    XCTAssertLessThan(nx + 5.6, m.endX - 1, "Bar \(m.measureNumber) notehead crosses end barline")
+                    if seg.accidentalSymbol != nil {
+                        XCTAssertGreaterThan(nx + seg.accidentalOffsetX - 4.2, m.startX + 0.5, "Bar \(m.measureNumber) accidental crosses barline")
+                    }
+                }
+                if c.hasStem {
+                    XCTAssertGreaterThan(c.stemX, m.startX + 1, "Bar \(m.measureNumber) stem crosses barline")
+                }
+            }
+            for b in sys.beams {
+                let minX = min(b.primary.x1, b.primary.x2)
+                let maxX = max(b.primary.x1, b.primary.x2)
+                if let owner = sys.measures.first(where: { minX >= $0.startX - 5 && minX <= $0.endX + 5 }) {
+                    XCTAssertGreaterThan(minX, owner.startX + 1)
+                    XCTAssertLessThan(maxX, owner.endX - 1)
+                }
+            }
+            for (di, dyn) in sys.dynamics.enumerated() {
+                if let owner = sys.measures.first(where: { dyn.x >= $0.startX && dyn.x <= $0.endX }) {
+                    XCTAssertGreaterThanOrEqual(dyn.x, owner.startX + 11.5)
+                }
+                if di > 0 {
+                    XCTAssertGreaterThanOrEqual(dyn.x - sys.dynamics[di - 1].x, 17.5)
+                }
+            }
+        }
+
+        // (2) Bars 25, 26, 31 beat 3 dotted 16ths + trailing 32nd
+        for barNo in [25, 26, 31] {
+            let (sys, m) = try XCTUnwrap(measureLookup[barNo])
+            let rh = sys.chords.filter { $0.measureIndex == m.measureIndex && $0.hand == .right }
+            let beat3 = rh.first { abs(($0.startBeat - m.startBeat) - 1.0) < 0.02 }
+            let trail = rh.first { abs(($0.startBeat - m.startBeat) - 1.375) < 0.02 }
+            XCTAssertTrue(beat3?.hasDot == true && beat3?.flags == 2, "Bar \(barNo) beat 3 must be dotted 16th")
+            XCTAssertEqual(trail?.flags, 3, "Bar \(barNo) trailing note must be 32nd")
+        }
+
+        // (3) Bars 79-83: 45 triplet notes, 15 tuplet '3' beams, 0 tertiary beams, 0 beam-ledger hits
+        let triplets = allSystems.flatMap(\.chords).filter { $0.tuplet == 3 }
+        XCTAssertEqual(triplets.count, 45)
+        XCTAssertTrue(triplets.allSatisfy { $0.flags == 2 && !$0.hasDot })
+        XCTAssertEqual(allSystems.flatMap(\.beams).filter { $0.tupletLabel?.text == "3" }.count, 15)
+        for sys in allSystems {
+            for barNo in 79...83 {
+                if let m = sys.measures.first(where: { $0.measureNumber == barNo }) {
+                    let barBeams = sys.beams.filter { $0.hand == .right && $0.primary.x1 >= m.startX && $0.primary.x2 <= m.endX }
+                    XCTAssertEqual(barBeams.reduce(0) { $0 + $1.tertiary.count }, 0, "Bar \(barNo) must have no 32nd beams")
+                }
+            }
+            for b in sys.beams {
+                let segs: [(A4BeamSegment, CGFloat)] = [(b.primary, 1.8)]
+                    + b.secondary.map { ($0, 1.45) }
+                    + b.tertiary.map { ($0, 1.25) }
+                for c in sys.chords where c.hand == b.hand {
+                    for led in c.mergedLedgers {
+                        for (bs, hw) in segs {
+                            let bx1 = min(bs.x1, bs.x2), bx2 = max(bs.x1, bs.x2)
+                            if led.x2 < bx1 || led.x1 > bx2 { continue }
+                            let ox1 = max(led.x1, bx1), ox2 = min(led.x2, bx2)
+                            for x in [ox1, (ox1 + ox2) * 0.5, ox2] {
+                                let t = max(0, min(1, (x - bs.x1) / max(1e-4, bs.x2 - bs.x1)))
+                                let by = bs.y1 + t * (bs.y2 - bs.y1)
+                                XCTAssertGreaterThan(abs(by - led.y), hw + 0.55, "Beam \(b.key) hits ledger at y=\(led.y)")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // (4) Bars 32-36 genuine 32nds keep 1 primary beam + 4+4+4 sub-beam breaks
+        for barNo in 32...36 {
+            let (sys, m) = try XCTUnwrap(measureLookup[barNo])
+            let barBeams = sys.beams.filter { $0.hand == .right && $0.primary.x1 >= m.startX && $0.primary.x2 <= m.endX }
+            XCTAssertEqual(barBeams.count, 1)
+            XCTAssertEqual(barBeams[0].secondary.count, 9)
+            XCTAssertEqual(barBeams[0].tertiary.count, 9)
+        }
+
+        // (5) Zero line-sitting dots, (6) zero ellipse+stroke overlap, (7) unique merged ledgers
+        for sys in allSystems {
+            for c in sys.chords {
+                let staffTop = c.hand == .right ? sys.trebleTopY : sys.bassTopY
+                for dot in c.dots {
+                    let mod = (dot.y - staffTop).truncatingRemainder(dividingBy: 10)
+                    let normMod = mod < 0 ? mod + 10 : mod
+                    XCTAssertLessThan(abs(normMod - 5), 0.25, "Dot sits on staff line in \(c.key)")
+                }
+                let uniqueLedgers = Set(c.mergedLedgers.map { Int(($0.y * 100).rounded()) })
+                XCTAssertEqual(uniqueLedgers.count, c.mergedLedgers.count)
+                for i in 0..<c.segments.count {
+                    for j in (i + 1)..<c.segments.count {
+                        let ax = c.x + c.segments[i].headOffsetX, ay = c.segments[i].y
+                        let bx = c.x + c.segments[j].headOffsetX, by = c.segments[j].y
+                        var overlap = false
+                        var sx = min(ax, bx) - 6
+                        while sx <= max(ax, bx) + 6 && !overlap {
+                            var sy = min(ay, by) - 5
+                            while sy <= max(ay, by) + 5 {
+                                if inRotatedEllipse(px: sx, py: sy, cx: ax, cy: ay, rx: 6.05, ry: 4.45) &&
+                                    inRotatedEllipse(px: sx, py: sy, cx: bx, cy: by, rx: 6.05, ry: 4.45) {
+                                    overlap = true; break
+                                }
+                                sy += 0.4
+                            }
+                            sx += 0.4
+                        }
+                        XCTAssertFalse(overlap, "Notehead overlap in chord \(c.key)")
+                    }
+                }
+            }
+        }
+
+        // Bars 62 & 70 four-note chords emit 4 distinct dots right of displaced notehead
+        for barNo in [62, 70] {
+            let (sys, m) = try XCTUnwrap(measureLookup[barNo])
+            let chord = try XCTUnwrap(sys.chords.first { $0.measureIndex == m.measureIndex && $0.hand == .right && $0.segments.count == 4 })
+            XCTAssertEqual(chord.dots.count, 4)
+            XCTAssertEqual(Set(chord.dots.map { Int(($0.y * 10).rounded()) }).count, 4)
+            let maxRight = chord.segments.map { chord.x + $0.headOffsetX + 6.05 }.max() ?? chord.x
+            XCTAssertGreaterThan(chord.dots[0].x, maxRight + 1.5)
+        }
+
+        // Down-stem 2nd intervals in Bars 24, 27, 32, 34 LH place lower note left
+        for barNo in [24, 27, 32, 34] {
+            let (sys, m) = try XCTUnwrap(measureLookup[barNo])
+            let seconds = sys.chords.filter { c in
+                c.measureIndex == m.measureIndex && c.hand == .left && c.stemDir == 1 &&
+                c.segments.indices.contains { i in i > 0 && abs(c.segments[i].diatonicStep - c.segments[i - 1].diatonicStep) == 1 }
+            }
+            XCTAssertFalse(seconds.isEmpty)
+            for c in seconds {
+                for i in 0..<(c.segments.count - 1) where abs(c.segments[i + 1].diatonicStep - c.segments[i].diatonicStep) == 1 && c.segments[i + 1].headOffsetX == 0 {
+                    XCTAssertLessThan(c.segments[i].headOffsetX, 0)
+                }
+            }
+        }
+
+        // Wide-span LH beams in Bars 13, 51, 95 <= 79
+        for barNo in [13, 51, 95] {
+            let (sys, m) = try XCTUnwrap(measureLookup[barNo])
+            let maxLen = sys.chords.filter { $0.measureIndex == m.measureIndex && $0.hand == .left && $0.isBeamed }
+                .map { abs($0.stemTipY - $0.stemBaseY) }.max() ?? 0
+            XCTAssertLessThanOrEqual(maxLen, 79, "Bar \(barNo) LH stem too long: \(maxLen)")
+        }
+
+        // Pedals: zero horizontal overlap & Bar 28 beat-1 aligned to downbeat
+        for sys in allSystems {
+        if sys.pedals.count > 1 {
+            for i in 1..<sys.pedals.count {
+                XCTAssertLessThanOrEqual(sys.pedals[i - 1].x2, sys.pedals[i].x1 - 2.0)
+            }
+        }
+        }
+        let (b28Sys, b28) = try XCTUnwrap(measureLookup[28])
+        let b28Chord = try XCTUnwrap(b28Sys.chords.first { $0.measureIndex == b28.measureIndex })
+        let b28Ped = try XCTUnwrap(b28Sys.pedals.first { $0.x1 >= b28.startX && $0.x1 <= b28.endX })
+        XCTAssertTrue(b28Ped.showLabel)
+        XCTAssertLessThan(abs(b28Ped.x1 - b28Chord.x), 1.5)
+    }
+
+    func testVectorPdfOutputAndSwiftUILightDarkPreviews() async throws {
+        ensureOfflineAudio()
+        let song = try await loadFurElise()
+        let doc = SheetA4LayoutBuilder.build(song: song, options: makeOptions(song: song))
+
+        // Verify filename sanitization
+        XCTAssertEqual(SheetA4Renderer.buildSafeExportFilename(title: "致爱丽丝", suffix: "A4琴谱"), "致爱丽丝-A4琴谱.pdf")
+        XCTAssertEqual(SheetA4Renderer.buildSafeExportFilename(title: "Sonata: No. 14 / \"Moonlight\"", suffix: "A4-Sheet"), "Sonata No. 14 Moonlight-A4-Sheet.pdf")
+
+        // Generate native vector PDF
+        let pdfData = SheetA4Renderer.renderPDFData(doc: doc)
+        XCTAssertTrue(String(decoding: pdfData.prefix(5), as: UTF8.self) == "%PDF-")
+        let pdfDoc = try XCTUnwrap(PDFDocument(data: pdfData))
+        XCTAssertEqual(pdfDoc.pageCount, 5)
+
+        let shouldDump = ProcessInfo.processInfo.environment["PIANOVIS_DUMP_A4_AUDIT"] == "1"
+        let dumpDir = URL(fileURLWithPath: "/tmp/pianovis_ios_a4_audit")
+        if shouldDump {
+            try? FileManager.default.removeItem(at: dumpDir)
+            try FileManager.default.createDirectory(at: dumpDir, withIntermediateDirectories: true)
+            try pdfData.write(to: dumpDir.appendingPathComponent("fur-elise-ios-a4.pdf"))
+        }
+
+        for idx in 0..<pdfDoc.pageCount {
+            let page = try XCTUnwrap(pdfDoc.page(at: idx))
+            let bounds = page.bounds(for: .mediaBox)
+            XCTAssertEqual(bounds.width, 595.28, accuracy: 0.5)
+            XCTAssertEqual(bounds.height, 841.89, accuracy: 0.5)
+            let w = 1200
+            let h = Int((CGFloat(w) * bounds.height / bounds.width).rounded())
+            let rgb = CGColorSpaceCreateDeviceRGB()
+            let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+            let cgCtx = try XCTUnwrap(CGContext(
+                data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                space: rgb, bitmapInfo: bitmapInfo
+            ))
+            cgCtx.setFillColor(UIColor.white.cgColor)
+            cgCtx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            cgCtx.scaleBy(x: CGFloat(w) / bounds.width, y: CGFloat(h) / bounds.height)
+            page.draw(with: .mediaBox, to: cgCtx)
+
+            let cgImg = try XCTUnwrap(cgCtx.makeImage())
+            let stats = try paperAndInkStats(cgImg)
+            XCTAssertGreaterThan(stats.paperLuminance, 0.90, "PDF page \(idx + 1) must stay crisp white")
+            XCTAssertGreaterThan(stats.inkRatio, 0.015, "PDF page \(idx + 1) must render visible notation")
+
+            if shouldDump, let png = UIImage(cgImage: cgImg).pngData() {
+                try png.write(to: dumpDir.appendingPathComponent("ios_a4_fur_elise_p\(idx + 1).png"))
+            }
+        }
+
+        // Verify SwiftUI SheetExportSheet + SongInfoSheet in Dark/Light & iPhone/Duo
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let vmDefaults = UserDefaults(suiteName: "pianovis.a4.export.test")!
+        vmDefaults.removePersistentDomain(forName: "pianovis.a4.export.test")
+        defer { vmDefaults.removePersistentDomain(forName: "pianovis.a4.export.test") }
+        let vm = AppViewModel(defaults: vmDefaults)
+        vm.language = .simplifiedChinese
+        let cases: [(String, CGSize, Bool, AnyView)] = [
+            ("ios_a4_info_entry.png", CGSize(width: 393, height: 852), true,
+             AnyView(SongInfoSheet(song: song, language: .simplifiedChinese, appVM: vm).environment(\.pianoTheme, .dark))),
+            ("ios_a4_sheet_ui_dark.png", CGSize(width: 393, height: 852), true,
+             AnyView(NavigationStack { SheetExportSheet(song: song, initialSettings: VisualizerSettings(), language: .simplifiedChinese) }.environment(\.pianoTheme, .dark))),
+            ("ios_a4_sheet_ui_light.png", CGSize(width: 393, height: 852), false,
+             AnyView(NavigationStack { SheetExportSheet(song: song, initialSettings: VisualizerSettings(), language: .simplifiedChinese) }.environment(\.pianoTheme, .light))),
+            ("ios_a4_sheet_ui_duo.png", CGSize(width: 951, height: 669), true,
+             AnyView(NavigationStack { SheetExportSheet(song: song, initialSettings: VisualizerSettings(), language: .simplifiedChinese) }.environment(\.pianoTheme, .dark))),
+        ]
+        for (name, size, isDark, view) in cases {
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(origin: .zero, size: size)
+            window.overrideUserInterfaceStyle = isDark ? .dark : .light
+            let host = UIHostingController(rootView: view)
+            host.overrideUserInterfaceStyle = isDark ? .dark : .light
+            window.rootViewController = host
+            window.isHidden = false
+            host.view.frame = CGRect(origin: .zero, size: size)
+            host.view.setNeedsLayout()
+            host.view.layoutIfNeeded()
+            try await Task.sleep(nanoseconds: 800_000_000)
+            host.view.layoutIfNeeded()
+            let fmt = UIGraphicsImageRendererFormat()
+            fmt.scale = 2
+            let img = UIGraphicsImageRenderer(size: size, format: fmt).image { _ in
+                host.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
+            }
+            window.isHidden = true
+            window.rootViewController = nil
+            if name.contains("sheet_ui"), let cg = img.cgImage {
+                let stats = try paperAndInkStats(cg, region: CGRect(x: 0.25, y: 0.35, width: 0.5, height: 0.4))
+                XCTAssertGreaterThan(stats.paperLuminance, 0.85, "\(name) A4 paper card must remain bright white even in Dark mode")
+                XCTAssertGreaterThan(stats.inkRatio, 0.005, "\(name) A4 paper card must contain rendered music ink")
+            }
+            if shouldDump, let data = img.pngData() {
+                try data.write(to: dumpDir.appendingPathComponent(name))
+            }
+        }
+    }
+
+    private func paperAndInkStats(_ image: CGImage, region: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1)) throws -> (paperLuminance: Double, inkRatio: Double) {
+        let w = image.width, h = image.height
+        let rgb = CGColorSpaceCreateDeviceRGB()
+        let info = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        let ctx = try XCTUnwrap(CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: rgb, bitmapInfo: info))
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let ptr = try XCTUnwrap(ctx.data).assumingMemoryBound(to: UInt8.self)
+        let x0 = Int(region.minX * CGFloat(w)), x1 = Int(region.maxX * CGFloat(w))
+        let y0 = Int(region.minY * CGFloat(h)), y1 = Int(region.maxY * CGFloat(h))
+        var hist = [Int](repeating: 0, count: 1001)
+        var ink = 0, total = 0
+        for y in y0..<y1 {
+            for x in x0..<x1 {
+                let i = (y * w + x) * 4
+                let lum = 0.2126 * Double(ptr[i]) / 255 + 0.7152 * Double(ptr[i + 1]) / 255 + 0.0722 * Double(ptr[i + 2]) / 255
+                hist[Int((lum * 1000).rounded())] += 1
+                if lum < 0.2 { ink += 1 }
+                total += 1
+            }
+        }
+        var acc = 0, paper = 1.0
+        for (i, c) in hist.enumerated() {
+            acc += c
+            if acc > total / 2 { paper = Double(i) / 1000; break }
+        }
+        return (paper, Double(ink) / Double(max(1, total)))
+    }
+}

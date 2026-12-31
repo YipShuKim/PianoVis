@@ -38,6 +38,9 @@ export const A4_CONTENT_WIDTH = A4_PAGE_WIDTH - A4_MARGIN_X * 2; // 698
 export const A4_TREBLE_TOP_Y = 0; // local treble staff top (F5 = 0, bottom E4 = 40)
 export const A4_STAFF_HEIGHT = 40;
 export const A4_STEP_PX = STAFF_STEP_PX; // 5px per diatonic step
+export const A4_NOTEHEAD_SECOND_OFFSET_PX = 11.0; // rotated-ellipse + stroke zero-overlap separation
+export const A4_PEDAL_LABEL_WIDTH = 21; // rendered width of italic bold "Ped."
+export const A4_PEDAL_MIN_LABEL_SLICE_WIDTH = 28; // switch shorter pedal slices to compact bracket
 
 export type A4SheetDensity = 'compact' | 'standard' | 'large';
 
@@ -107,6 +110,24 @@ export interface A4NoteHeadLayout {
   isContinuation: boolean;
 }
 
+export interface A4DotLayout {
+  x: number;
+  y: number;
+}
+
+export interface A4MergedLedgerLayout {
+  y: number;
+  x1: number;
+  x2: number;
+}
+
+export interface A4TupletLabelLayout {
+  text: string;
+  x: number;
+  y: number;
+  stemDir: 1 | -1;
+}
+
 export interface A4ChordLayout {
   key: string;
   hand: Hand;
@@ -120,6 +141,9 @@ export interface A4ChordLayout {
   hasStem: boolean;
   isHollow: boolean;
   hasDot: boolean;
+  dots: A4DotLayout[];
+  mergedLedgers: A4MergedLedgerLayout[];
+  tuplet?: 3;
   flags: 0 | 1 | 2 | 3;
   isBeamed: boolean;
   segments: A4NoteHeadLayout[];
@@ -139,6 +163,7 @@ export interface A4BeamLayout {
   primary: { x1: number; y1: number; x2: number; y2: number };
   secondary: { x1: number; y1: number; x2: number; y2: number }[];
   tertiary: { x1: number; y1: number; x2: number; y2: number }[];
+  tupletLabel?: A4TupletLabelLayout;
 }
 
 export interface A4TieLayout {
@@ -166,6 +191,7 @@ export interface A4PedalSliceLayout {
   y: number;
   showLabel: boolean;
   hasReleaseHook: boolean;
+  isCompactBracket: boolean;
 }
 
 export interface A4DynamicLayout {
@@ -336,10 +362,13 @@ interface RawChordSpec {
   hasStem: boolean;
   isHollow: boolean;
   hasDot: boolean;
+  tuplet?: 3;
   flags: 0 | 1 | 2 | 3;
   isRolled: boolean;
   hasCrossover: boolean;
   hasShift: boolean;
+  hasLedger: boolean;
+  hasAnyAccidental: boolean;
   segments: (SplitSegment & {
     headOffsetX: number;
     accidentalOffsetX: number;
@@ -378,16 +407,313 @@ interface PreparedMeasure {
   beatToLocalX: (beat: number, scaleX?: number) => number;
 }
 
-export function classifyA4DurationBeats(durationBeats: number): {
+export function classifyA4DurationBeats(
+  durationBeats: number,
+  opts?: { isTriplet16?: boolean },
+): {
   isHollow: boolean;
   hasStem: boolean;
   hasDot: boolean;
   flags: 0 | 1 | 2 | 3;
 } {
+  if (opts?.isTriplet16) {
+    return { isHollow: false, hasStem: true, hasDot: false, flags: 2 };
+  }
   if (durationBeats < 0.19) {
     return { isHollow: false, hasStem: true, hasDot: false, flags: 3 };
   }
+  if (durationBeats >= 0.32 && durationBeats < 0.44) {
+    return { isHollow: false, hasStem: true, hasDot: true, flags: 2 };
+  }
   return classifyDurationBeats(durationBeats);
+}
+
+function computeChordDots(
+  segments: readonly { diatonicStep: number; headOffsetX: number; y: number }[],
+  chordX: number,
+  hasDot: boolean,
+): A4DotLayout[] {
+  if (!hasDot || segments.length === 0) return [];
+  const maxHeadX = Math.max(...segments.map((s) => chordX + s.headOffsetX));
+  const dotX = maxHeadX + 9.4;
+  // Sort highest pitch (smallest Y) first so dots claim spaces cleanly downward when crowded.
+  const ordered = [...segments].sort((a, b) => a.y - b.y);
+  const usedYs: number[] = [];
+  const dots: A4DotLayout[] = [];
+  const isOccupied = (y: number) => usedYs.some((uy) => Math.abs(uy - y) < 2.0);
+  for (const seg of ordered) {
+    // Both treble (E4=2..F5=10) and bass (G2=-10..A3=-2) staff/ledger lines sit on even diatonic steps.
+    const onLine = ((seg.diatonicStep % 2) + 2) % 2 === 0;
+    const preferred = onLine ? seg.y - A4_STEP_PX : seg.y;
+    let dotY = preferred;
+    if (isOccupied(dotY)) {
+      if (onLine && !isOccupied(seg.y + A4_STEP_PX)) {
+        dotY = seg.y + A4_STEP_PX;
+      } else {
+        for (let k = 1; k <= 4; k++) {
+          const down = preferred + k * 2 * A4_STEP_PX;
+          if (!isOccupied(down)) {
+            dotY = down;
+            break;
+          }
+          const up = preferred - k * 2 * A4_STEP_PX;
+          if (!isOccupied(up)) {
+            dotY = up;
+            break;
+          }
+        }
+      }
+    }
+    usedYs.push(dotY);
+    dots.push({ x: dotX, y: dotY });
+  }
+  return dots;
+}
+
+function computeMergedLedgers(
+  segments: readonly { headOffsetX: number; ledgersY: readonly number[] }[],
+  chordX: number,
+): A4MergedLedgerLayout[] {
+  const ranges = new Map<number, { x1: number; x2: number }>();
+  for (const seg of segments) {
+    const nx = chordX + seg.headOffsetX;
+    for (const ly of seg.ledgersY) {
+      const key = Math.round(ly * 100);
+      const cur = ranges.get(key);
+      if (cur) {
+        cur.x1 = Math.min(cur.x1, nx - 9.2);
+        cur.x2 = Math.max(cur.x2, nx + 9.2);
+      } else {
+        ranges.set(key, { x1: nx - 9.2, x2: nx + 9.2 });
+      }
+    }
+  }
+  return [...ranges.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([key, r]) => ({ y: key / 100, x1: r.x1, x2: r.x2 }));
+}
+
+function computeBeamWithLedgerClearance(
+  run: readonly {
+    x: number;
+    stemDir: 1 | -1;
+    flags: 0 | 1 | 2 | 3;
+    noteYs: readonly number[];
+    ledgersY: readonly number[];
+    diatonicSteps: readonly number[];
+    startBeat: number;
+  }[],
+  staffTopY: number,
+  measureStartBeat: number,
+  forceStemDir?: 1 | -1,
+  maxSlope = 0.165,
+): {
+  stemDir: 1 | -1;
+  stemXs: number[];
+  stemBaseYs: number[];
+  stemTipYs: number[];
+  primary: { x1: number; y1: number; x2: number; y2: number };
+  secondary: { x1: number; y1: number; x2: number; y2: number }[];
+  tertiary: { x1: number; y1: number; x2: number; y2: number }[];
+  maxStemLen: number;
+} {
+  const hasTriple = run.some((r) => r.flags >= 3);
+  const secondaryGap = 4.9;
+  const geom = computeBeamGroupGeometry(
+    run.map((r) => ({
+      x: r.x,
+      stemDir: forceStemDir ?? r.stemDir,
+      flags: (r.flags >= 2 ? 2 : r.flags) as 0 | 1 | 2,
+      noteYs: r.noteYs,
+    })),
+    {
+      stemLength: hasTriple ? 30 : 25,
+      minStemLength: hasTriple ? 27 : 22,
+      stemOffsetX: 5.15,
+      maxSlope,
+      secondaryGap,
+      stubLength: 9.2,
+    },
+  );
+
+  // Push beams clear of extreme upper/lower ledger-line regions (e.g. Bars 81-82 high E7 runs).
+  const staffBottomY = staffTopY + A4_STAFF_HEIGHT;
+  const hasSecondary = run.some((r) => r.flags >= 2);
+  const beamClearance = hasTriple ? 17.5 : hasSecondary ? 13.0 : 8.5;
+  let shiftY = 0;
+  if (geom.stemDir === 1) {
+    const hasHighAbove = run.some((r) => Math.min(...r.noteYs) < staffTopY - 10);
+    if (hasHighAbove) {
+      let maxLedgerY = -Infinity;
+      for (const r of run) {
+        for (const ly of r.ledgersY) {
+          if (ly < staffTopY - 1) maxLedgerY = Math.max(maxLedgerY, ly);
+        }
+      }
+      if (Number.isFinite(maxLedgerY)) {
+        const minAllowedTipY = maxLedgerY + beamClearance;
+        for (const tipY of geom.stemTipYs) {
+          if (tipY < minAllowedTipY) {
+            shiftY = Math.max(shiftY, minAllowedTipY - tipY);
+          }
+        }
+      }
+    }
+  } else {
+    const hasLowBelow = run.some((r) => Math.max(...r.noteYs) > staffBottomY + 10);
+    if (hasLowBelow) {
+      let minLedgerY = Infinity;
+      for (const r of run) {
+        for (const ly of r.ledgersY) {
+          if (ly > staffBottomY + 1) minLedgerY = Math.min(minLedgerY, ly);
+        }
+      }
+      if (Number.isFinite(minLedgerY)) {
+        const maxAllowedTipY = minLedgerY - beamClearance;
+        for (const tipY of geom.stemTipYs) {
+          if (tipY > maxAllowedTipY) {
+            shiftY = Math.min(shiftY, maxAllowedTipY - tipY);
+          }
+        }
+      }
+    }
+  }
+
+  const stemTipYs = geom.stemTipYs.map((y) => y + shiftY);
+  const primary = {
+    x1: geom.primary.x1,
+    y1: geom.primary.y1 + shiftY,
+    x2: geom.primary.x2,
+    y2: geom.primary.y2 + shiftY,
+  };
+  const slope = (primary.y2 - primary.y1) / Math.max(1, primary.x2 - primary.x1);
+  const secOffset = geom.stemDir === -1 ? secondaryGap : -secondaryGap;
+  const tertOffset = geom.stemDir === -1 ? secondaryGap * 2 : -secondaryGap * 2;
+  const subBeatOf = (beat: number) => Math.floor(((beat - measureStartBeat) + 1e-4) / 0.5);
+
+  // Build secondary/tertiary beams, breaking sub-beams at 0.5-beat boundaries for 32nd-note runs
+  // while keeping the primary beam continuous across the measure.
+  const secondary: { x1: number; y1: number; x2: number; y2: number }[] = [];
+  const tertiary: { x1: number; y1: number; x2: number; y2: number }[] = [];
+  const buildLevel = (
+    level: 2 | 3,
+    offset: number,
+    out: { x1: number; y1: number; x2: number; y2: number }[],
+    stubLen: number,
+  ) => {
+    for (let i = 0; i < run.length; i++) {
+      if (run[i].flags < level) continue;
+      const bCur = subBeatOf(run[i].startBeat);
+      const canJoinNext =
+        i + 1 < run.length &&
+        run[i + 1].flags >= level &&
+        (!hasTriple || subBeatOf(run[i + 1].startBeat) === bCur);
+      const joinedPrev =
+        i > 0 &&
+        run[i - 1].flags >= level &&
+        (!hasTriple || subBeatOf(run[i - 1].startBeat) === bCur);
+      if (canJoinNext) {
+        out.push({
+          x1: geom.stemXs[i],
+          y1: stemTipYs[i] + offset,
+          x2: geom.stemXs[i + 1],
+          y2: stemTipYs[i + 1] + offset,
+        });
+      } else if (!joinedPrev) {
+        const hasNextInSub = i + 1 < run.length && (!hasTriple || subBeatOf(run[i + 1].startBeat) === bCur);
+        const dir = hasNextInSub ? 1 : -1;
+        const x1 = geom.stemXs[i];
+        const x2 = x1 + dir * stubLen;
+        out.push({
+          x1,
+          y1: stemTipYs[i] + offset,
+          x2,
+          y2: stemTipYs[i] + offset + slope * (x2 - x1),
+        });
+      }
+    }
+  };
+  buildLevel(2, secOffset, secondary, 9.2);
+  if (hasTriple) {
+    buildLevel(3, tertOffset, tertiary, 9.0);
+  }
+
+  let maxStemLen = 0;
+  for (let i = 0; i < run.length; i++) {
+    maxStemLen = Math.max(maxStemLen, Math.abs(stemTipYs[i] - geom.stemBaseYs[i]));
+  }
+  return {
+    stemDir: geom.stemDir,
+    stemXs: geom.stemXs,
+    stemBaseYs: geom.stemBaseYs,
+    stemTipYs,
+    primary,
+    secondary,
+    tertiary,
+    maxStemLen,
+  };
+}
+
+function solveBeamGroupGeometry(
+  run: readonly {
+    x: number;
+    stemDir: 1 | -1;
+    flags: 0 | 1 | 2 | 3;
+    noteYs: readonly number[];
+    ledgersY: readonly number[];
+    diatonicSteps: readonly number[];
+    startBeat: number;
+  }[],
+  staffTopY: number,
+  measureStartBeat: number,
+) {
+  let minStep = Infinity;
+  let maxStep = -Infinity;
+  for (const r of run) {
+    for (const st of r.diatonicSteps) {
+      if (st < minStep) minStep = st;
+      if (st > maxStep) maxStep = st;
+    }
+  }
+  if (maxStep - minStep > 10) {
+    // Allow a slightly steeper slope on wide (> 10-step) arpeggiated beams to avoid overly tall stems.
+    const up = computeBeamWithLedgerClearance(run, staffTopY, measureStartBeat, -1, 0.32);
+    const down = computeBeamWithLedgerClearance(run, staffTopY, measureStartBeat, 1, 0.32);
+    if (Math.abs(up.maxStemLen - down.maxStemLen) > 0.5) {
+      return up.maxStemLen < down.maxStemLen ? up : down;
+    }
+    const center = staffTopY + 20;
+    const upDist = Math.abs((up.primary.y1 + up.primary.y2) * 0.5 - center);
+    const downDist = Math.abs((down.primary.y1 + down.primary.y2) * 0.5 - center);
+    return upDist <= downDist ? up : down;
+  }
+  return computeBeamWithLedgerClearance(run, staffTopY, measureStartBeat);
+}
+
+function snapPedalBeat(
+  beat: number,
+  measureBoundaries: readonly number[],
+  noteOnsets: readonly number[],
+  tolerance = 0.06,
+): number {
+  let best = beat;
+  let bestDist = tolerance + 1e-6;
+  for (const b of measureBoundaries) {
+    const d = Math.abs(b - beat);
+    if (d <= tolerance && d < bestDist) {
+      bestDist = d;
+      best = b;
+    }
+  }
+  // Measure boundaries win ties; note onsets only override if strictly closer.
+  for (const t of noteOnsets) {
+    const d = Math.abs(t - beat);
+    if (d <= tolerance && d + 1e-5 < bestDist) {
+      bestDist = d;
+      best = t;
+    }
+  }
+  return best;
 }
 
 function estimateBadgeWidth(lines: readonly string[], fontSize: number): number {
@@ -937,11 +1263,14 @@ function buildPageSystems(
     const headOffsets = computeChordNoteheadOffsets(
       segs.map((s) => s.diatonicStep),
       stemDir,
-      9.6,
-      false,
+      A4_NOTEHEAD_SECOND_OFFSET_PX,
+      true,
     );
+    const clefForAcc = hand === 'right' ? 'treble' : 'bass';
+    const hasLedger = segs.some((s) => computeLedgerLines(s.diatonicStep, clefForAcc).length > 0);
+    const hasAnyAccidental = segs.some((s) => Boolean(s.accidentalSymbol));
     const tempBaseYs = segs.map((s) =>
-      staffStepToY(s.diatonicStep, 0, hand === 'right' ? 'treble' : 'bass', A4_STEP_PX),
+      staffStepToY(s.diatonicStep, 0, clefForAcc, A4_STEP_PX),
     );
     const { accidentalOffsets, maxLeftAccReach } = packChordAccidentals2D(
       segs.map((s, idx) => ({
@@ -949,7 +1278,11 @@ function buildPageSystems(
         headOffsetX: headOffsets[idx],
         hasAccidental: Boolean(s.accidentalSymbol),
       })),
-      { defaultOffset: -12.2, columnSpacing: 9.0, glyphHalfHeight: 7.4 },
+      {
+        defaultOffset: hasLedger ? -15.5 : -13.2,
+        columnSpacing: 9.8,
+        glyphHalfHeight: 7.8,
+      },
     );
     const arrangedSegs = segs.map((s, idx) => ({
       ...s,
@@ -1017,27 +1350,39 @@ function buildPageSystems(
     let maxHeadX = 6.0;
     const clef = hand === 'right' ? 'treble' : 'bass';
     for (const s of arrangedSegs) {
-      const hasLedger = computeLedgerLines(s.diatonicStep, clef).length > 0;
-      minHeadX = Math.min(minHeadX, s.headOffsetX - (hasLedger ? 9.5 : 6.2));
-      maxHeadX = Math.max(maxHeadX, s.headOffsetX + (hasLedger ? 9.5 : 6.2));
+      const segHasLedger = computeLedgerLines(s.diatonicStep, clef).length > 0;
+      minHeadX = Math.min(minHeadX, s.headOffsetX - (segHasLedger ? 9.5 : 6.2));
+      maxHeadX = Math.max(maxHeadX, s.headOffsetX + (segHasLedger ? 9.5 : 6.2));
     }
+    // Account for potential stemDir flip during beaming shifting a second-interval head left/right.
+    const maxHeadCenterX = Math.max(...arrangedSegs.map((s) => s.headOffsetX));
+    const hasSecondInterval = arrangedSegs.some(
+      (s, i) => i > 0 && Math.abs(s.diatonicStep - arrangedSegs[i - 1].diatonicStep) === 1,
+    );
+    const worstLeftHeadX = hasSecondInterval
+      ? Math.min(minHeadX, -A4_NOTEHEAD_SECOND_OFFSET_PX - (hasLedger ? 9.5 : 6.2))
+      : minHeadX;
     const arpeggioOffset = isRolled
       ? Math.min(minHeadX, -maxLeftAccReach) - 4.5
       : undefined;
     const badgeHalfW = estimateBadgeWidth(badgeLines, badgeFontSize) * 0.5;
     const shiftHalfW = hasShift && badgeMode === 'finger' ? 7.5 : 0;
     const crossHalfW = hasCrossover ? 12.0 : 0;
+    const accLeft = hasAnyAccidental ? maxLeftAccReach + 2 : maxLeftAccReach;
     const leftExtent = Math.max(
-      -minHeadX,
-      maxLeftAccReach,
+      -worstLeftHeadX,
+      accLeft,
       arpeggioOffset !== undefined ? -arpeggioOffset + 3.5 : 0,
       badgeHalfW + (shiftHalfW ? 2 : 0),
       shiftHalfW,
       crossHalfW,
     );
+    const worstRightHeadX = hasSecondInterval
+      ? Math.max(maxHeadCenterX, A4_NOTEHEAD_SECOND_OFFSET_PX)
+      : maxHeadCenterX;
     const rightExtent = Math.max(
       maxHeadX,
-      hasDot ? maxHeadX + 6.5 : 0,
+      hasDot ? worstRightHeadX + 13.0 : 0,
       badgeHalfW + (shiftHalfW ? 2 : 0),
       shiftHalfW,
       crossHalfW,
@@ -1072,6 +1417,8 @@ function buildPageSystems(
       isRolled,
       hasCrossover,
       hasShift,
+      hasLedger,
+      hasAnyAccidental,
       segments: arrangedSegs,
       badgeLines,
       leftExtent,
@@ -1081,6 +1428,47 @@ function buildPageSystems(
   }
 
   rawChords.sort((a, b) => a.startBeat - b.startBeat || (a.hand === 'right' ? -1 : 1));
+
+  // Detect 16th-note triplets (3 equal notes inside a 0.5-beat window with 0.145..0.188 step spacing).
+  const rawByHM = new Map<string, RawChordSpec[]>();
+  for (const c of rawChords) {
+    const k = `${c.hand}:${c.measureIndex}`;
+    const arr = rawByHM.get(k);
+    if (arr) arr.push(c);
+    else rawByHM.set(k, [c]);
+  }
+  for (const hmChords of rawByHM.values()) {
+    const mSpec = specs[hmChords[0].measureIndex];
+    if (!mSpec) continue;
+    const windowCount = Math.floor((mSpec.endBeat - mSpec.beat + 1e-4) / 0.5);
+    for (let w = 0; w < windowCount; w++) {
+      const ws = mSpec.beat + w * 0.5;
+      const we = ws + 0.5;
+      const winChords = hmChords.filter(
+        (c) => c.startBeat >= ws - 0.025 && c.startBeat < we - 0.025,
+      );
+      if (winChords.length !== 3) continue;
+      if (Math.abs(winChords[0].startBeat - ws) > 0.04) continue;
+      const step1 = winChords[1].startBeat - winChords[0].startBeat;
+      const step2 = winChords[2].startBeat - winChords[1].startBeat;
+      if (
+        step1 >= 0.145 &&
+        step1 <= 0.188 &&
+        step2 >= 0.145 &&
+        step2 <= 0.188 &&
+        winChords.every((c) => c.durationBeats < 0.21 && !c.isHollow)
+      ) {
+        const tKey = `${winChords[0].hand}:${mSpec.measureIndex}:t16:${w}`;
+        for (const c of winChords) {
+          c.tuplet = 3;
+          c.flags = 2;
+          c.hasDot = false;
+          c.hasStem = true;
+          c.beamGroupKey = tKey;
+        }
+      }
+    }
+  }
 
   // Build rests
   const rawRests = options.showRests
@@ -1180,8 +1568,8 @@ function buildPageSystems(
     const sigPad = spec.timeSignatureChange ? 34 : 0;
     const firstLeft = columns.length > 0 ? columns[0].leftExtent : 8;
     const lastRight = columns.length > 0 ? columns[columns.length - 1].rightExtent : 8;
-    const leadPad = Math.max(12, firstLeft + 6) + sigPad;
-    const trailPad = Math.max(14, lastRight + 8);
+    const leadPad = Math.max(16, firstLeft + 10) + sigPad;
+    const trailPad = Math.max(15, lastRight + 9);
 
     let minWidth: number;
     if (columns.length === 0) {
@@ -1217,9 +1605,12 @@ function buildPageSystems(
         return (sigPad + ratio * (minWidth - sigPad)) * scaleX;
       }
       if (clampedBeat <= columns[0].beat + 1e-6) {
+        if (columns[0].beat <= spec.beat + 1e-6) {
+          return columns[0].localX * scaleX;
+        }
         const span = Math.max(1e-4, columns[0].beat - spec.beat);
         const t = Math.max(0, (clampedBeat - spec.beat) / span);
-        const startAnchor = sigPad + 2;
+        const startAnchor = sigPad + 6;
         return (startAnchor + t * (columns[0].localX - startAnchor)) * scaleX;
       }
       for (let i = 0; i < columns.length - 1; i++) {
@@ -1387,34 +1778,43 @@ function buildPageSystems(
     for (const hmList of preBeamsByHM.values()) {
       const hand = hmList[0].hand;
       const clef = hand === 'right' ? 'treble' : 'bass';
+      const mStartBeat = specs[hmList[0].measureIndex]?.beat ?? 0;
       let activeKey: string | null = null;
       let activeRun: RawChordSpec[] = [];
       let prevEnd = -Infinity;
       const flushPre = () => {
         if (activeKey && activeRun.length >= 2) {
-          const hasTriple = activeRun.some((r) => r.flags >= 3);
-          const geom = computeBeamGroupGeometry(
+          const geom = solveBeamGroupGeometry(
             activeRun.map((r) => ({
               x: systemMeasureBeatToX.get(r.measureIndex)!(r.startBeat),
               stemDir: r.stemDir,
-              flags: (r.flags >= 2 ? 2 : r.flags) as 0 | 1 | 2,
+              flags: r.flags,
               noteYs: r.segments.map((s) => staffStepToY(s.diatonicStep, 0, clef, A4_STEP_PX)),
+              ledgersY: r.segments.flatMap((s) =>
+                computeLedgerLines(s.diatonicStep, clef).map((ls) =>
+                  staffStepToY(ls, 0, clef, A4_STEP_PX),
+                ),
+              ),
+              diatonicSteps: r.segments.map((s) => s.diatonicStep),
+              startBeat: r.startBeat,
             })),
-            {
-              stemLength: hasTriple ? 30 : 25,
-              minStemLength: hasTriple ? 27 : 22,
-              stemOffsetX: 5.15,
-              maxSlope: 0.165,
-              secondaryGap: 4.9,
-              stubLength: 9.2,
-            },
+            0,
+            mStartBeat,
           );
+          const hasTupletLabel = activeRun.every((r) => r.tuplet === 3);
+          const tupletExtra = hasTupletLabel ? 14 : 0;
           if (hand === 'right' && geom.stemDir === 1) {
-            const extra = hasTriple ? 10 : geom.secondary.length > 0 ? 5 : 0;
-            trebleMaxRelY = Math.max(trebleMaxRelY, Math.max(geom.primary.y1, geom.primary.y2) + extra + 4);
+            const extra = geom.tertiary.length > 0 ? 10 : geom.secondary.length > 0 ? 5 : 0;
+            trebleMaxRelY = Math.max(
+              trebleMaxRelY,
+              Math.max(geom.primary.y1, geom.primary.y2) + extra + tupletExtra + 4,
+            );
           } else if (hand === 'left' && geom.stemDir === -1) {
-            const extra = hasTriple ? 10 : geom.secondary.length > 0 ? 5 : 0;
-            bassMinRelY = Math.min(bassMinRelY, Math.min(geom.primary.y1, geom.primary.y2) - extra - 4);
+            const extra = geom.tertiary.length > 0 ? 10 : geom.secondary.length > 0 ? 5 : 0;
+            bassMinRelY = Math.min(
+              bassMinRelY,
+              Math.min(geom.primary.y1, geom.primary.y2) - extra - tupletExtra - 4,
+            );
           }
         }
         activeKey = null;
@@ -1474,7 +1874,7 @@ function buildPageSystems(
       const bottomY = Math.max(...ys);
       const stemX = c.stemDir === -1 ? x + 5.15 : x - 5.15;
       const stemBaseY = c.stemDir === -1 ? bottomY : topY;
-      const stemLen = c.flags >= 3 ? 33 : c.flags > 0 ? 29 : 25;
+      const stemLen = c.flags >= 3 ? 39 : c.flags === 2 ? 34 : c.flags === 1 ? 30 : 25;
       const stemTipY =
         c.stemDir === -1
           ? Math.min(topY - stemLen, staffTop + 20)
@@ -1495,6 +1895,9 @@ function buildPageSystems(
         hasStem: c.hasStem,
         isHollow: c.isHollow,
         hasDot: c.hasDot,
+        dots: computeChordDots(segs, x, c.hasDot),
+        mergedLedgers: computeMergedLedgers(segs, x),
+        tuplet: c.tuplet,
         flags: c.flags,
         isBeamed: false,
         segments: segs,
@@ -1531,69 +1934,86 @@ function buildPageSystems(
 
       const flush = () => {
         if (activeKey && activeRun.length >= 2) {
-          const hasTriple = activeRun.some((it) => it.layout.flags >= 3);
-          const secondaryGap = 4.9;
-          const geom = computeBeamGroupGeometry(
+          const staffTop = activeRun[0].layout.hand === 'right' ? A4_TREBLE_TOP_Y : bassTopY;
+          const mStartBeat = specs[activeRun[0].raw.measureIndex]?.beat ?? 0;
+          const geom = solveBeamGroupGeometry(
             activeRun.map((it) => ({
               x: it.layout.x,
               stemDir: it.layout.stemDir,
-              flags: (it.layout.flags >= 2 ? 2 : it.layout.flags) as 0 | 1 | 2,
+              flags: it.layout.flags,
               noteYs: it.layout.segments.map((s) => s.y),
+              ledgersY: it.layout.segments.flatMap((s) => s.ledgersY),
+              diatonicSteps: it.layout.segments.map((s) => s.diatonicStep),
+              startBeat: it.raw.startBeat,
             })),
-            {
-              stemLength: hasTriple ? 30 : 25,
-              minStemLength: hasTriple ? 27 : 22,
-              stemOffsetX: 5.15,
-              maxSlope: 0.165,
-              secondaryGap,
-              stubLength: 9.2,
-            },
+            staffTop,
+            mStartBeat,
           );
 
-          const tertiary: { x1: number; y1: number; x2: number; y2: number }[] = [];
-          if (hasTriple) {
-            const slope =
-              (geom.primary.y2 - geom.primary.y1) /
-              Math.max(1, geom.primary.x2 - geom.primary.x1);
-            const tertOffset = geom.stemDir === -1 ? secondaryGap * 2 : -secondaryGap * 2;
-            for (let i = 0; i < activeRun.length; i++) {
-              if (activeRun[i].layout.flags < 3) continue;
-              if (i + 1 < activeRun.length && activeRun[i + 1].layout.flags >= 3) {
-                tertiary.push({
-                  x1: geom.stemXs[i],
-                  y1: geom.stemTipYs[i] + tertOffset,
-                  x2: geom.stemXs[i + 1],
-                  y2: geom.stemTipYs[i + 1] + tertOffset,
-                });
-              } else if (i === 0 || activeRun[i - 1].layout.flags < 3) {
-                const dir = i + 1 < activeRun.length ? 1 : -1;
-                const x1 = geom.stemXs[i];
-                const x2 = x1 + dir * 9.0;
-                tertiary.push({
-                  x1,
-                  y1: geom.stemTipYs[i] + tertOffset,
-                  x2,
-                  y2: geom.stemTipYs[i] + tertOffset + slope * (x2 - x1),
-                });
-              }
-            }
-          }
-
           for (let i = 0; i < activeRun.length; i++) {
-            const cl = activeRun[i].layout;
+            const { raw, layout: cl } = activeRun[i];
+            const stemDirChanged = cl.stemDir !== geom.stemDir;
             cl.stemDir = geom.stemDir;
             cl.stemX = geom.stemXs[i];
             cl.stemBaseY = geom.stemBaseYs[i];
             cl.stemTipY = geom.stemTipYs[i];
             cl.isBeamed = true;
+            if (stemDirChanged && cl.segments.length > 1) {
+              const newHeadOffsets = computeChordNoteheadOffsets(
+                cl.segments.map((s) => s.diatonicStep),
+                geom.stemDir,
+                A4_NOTEHEAD_SECOND_OFFSET_PX,
+                true,
+              );
+              const { accidentalOffsets, maxLeftAccReach } = packChordAccidentals2D(
+                cl.segments.map((s, idx) => ({
+                  baseY: s.y,
+                  headOffsetX: newHeadOffsets[idx],
+                  hasAccidental: Boolean(s.accidentalSymbol),
+                })),
+                {
+                  defaultOffset: raw.hasLedger ? -15.5 : -13.2,
+                  columnSpacing: 9.8,
+                  glyphHalfHeight: 7.8,
+                },
+              );
+              let minHeadX = -6.0;
+              for (let idx = 0; idx < cl.segments.length; idx++) {
+                cl.segments[idx].headOffsetX = newHeadOffsets[idx];
+                cl.segments[idx].accidentalOffsetX = accidentalOffsets[idx];
+                minHeadX = Math.min(
+                  minHeadX,
+                  newHeadOffsets[idx] - (cl.segments[idx].ledgersY.length > 0 ? 9.5 : 6.2),
+                );
+              }
+              cl.dots = computeChordDots(cl.segments, cl.x, cl.hasDot);
+              cl.mergedLedgers = computeMergedLedgers(cl.segments, cl.x);
+              if (cl.isRolled) {
+                cl.arpeggioX = cl.x + Math.min(minHeadX, -maxLeftAccReach) - 4.5;
+              }
+            }
           }
+
+          let tupletLabel: A4TupletLabelLayout | undefined;
+          if (activeRun.length === 3 && activeRun.every((it) => it.layout.tuplet === 3)) {
+            const midX = (geom.primary.x1 + geom.primary.x2) * 0.5;
+            const midY = (geom.primary.y1 + geom.primary.y2) * 0.5;
+            tupletLabel = {
+              text: '3',
+              x: midX,
+              y: geom.stemDir === -1 ? midY - 6 : midY + 12.5,
+              stemDir: geom.stemDir,
+            };
+          }
+
           beams.push({
             key: `${activeKey}:${runIdx++}`,
             hand: activeRun[0].layout.hand,
             stemDir: geom.stemDir,
             primary: geom.primary,
             secondary: geom.secondary,
-            tertiary,
+            tertiary: geom.tertiary,
+            tupletLabel,
           });
         }
         activeKey = null;
@@ -1683,8 +2103,10 @@ function buildPageSystems(
     for (const b of beams) {
       if (b.hand === 'right' && b.stemDir === -1) {
         minTopY = Math.min(minTopY, Math.min(b.primary.y1, b.primary.y2) - 8);
+        if (b.tupletLabel) minTopY = Math.min(minTopY, b.tupletLabel.y - 10);
       } else if (b.hand === 'left' && b.stemDir === 1) {
         maxBotY = Math.max(maxBotY, Math.max(b.primary.y1, b.primary.y2) + 8);
+        if (b.tupletLabel) maxBotY = Math.max(maxBotY, b.tupletLabel.y + 6);
       }
     }
 
@@ -1749,7 +2171,7 @@ function buildPageSystems(
       }
     }
 
-    // Dynamics
+    // Dynamics (clamped away from barlines and spaced >= 18px apart)
     const dynamics: A4DynamicLayout[] = [];
     if (options.showDynamics) {
       for (let di = 0; di < song.dynamics.length; di++) {
@@ -1758,7 +2180,8 @@ function buildPageSystems(
         const mIdx = measureIndexOfBeat(d.beat, boundaries);
         const beatToX = systemMeasureBeatToX.get(mIdx);
         if (!beatToX) continue;
-        const dx = beatToX(d.beat);
+        const mStartX = systemMeasureStartX.get(mIdx) ?? headerEndX;
+        const dx = Math.max(mStartX + 12, Math.min(localWidth - 10, beatToX(d.beat)));
         let dy = dynamicsMidY;
         for (const fm of fermatas) {
           if (fm.hand === 'left' && Math.abs(fm.x - dx) < 16 && fm.y - 6 < dy + 4) {
@@ -1771,6 +2194,12 @@ function buildPageSystems(
           x: dx,
           y: Math.max(trebleMaxRelY + 11, Math.min(bassTopY + bassMinRelY - 5, dy)),
         });
+      }
+      dynamics.sort((a, b) => a.x - b.x);
+      for (let i = 1; i < dynamics.length; i++) {
+        if (dynamics[i].x < dynamics[i - 1].x + 18) {
+          dynamics[i].x = Math.min(localWidth - 10, dynamics[i - 1].x + 18);
+        }
       }
     }
 
@@ -1823,19 +2252,32 @@ function buildPageSystems(
       minTopY = measureNumberY - 12;
     }
 
-    // Pedal slices for this system
+    // Pedal slices for this system (snap written marks to nearby barlines/onsets without altering audio data)
     const pedals: A4PedalSliceLayout[] = [];
     const pedalY = maxBotY + 14;
     if (options.showPedal && song.pedalEvents.length > 0) {
-      let lastLabelRightX = -Infinity;
+      const onsetSet = new Set<number>();
+      for (const c of sysChordsRaw) onsetSet.add(Math.round(c.startBeat * 1000) / 1000);
+      const sysOnsets = [...onsetSet].sort((a, b) => a - b);
+
+      const sysRawPedals: {
+        pi: number;
+        x1: number;
+        x2Raw: number;
+        isFirstSlice: boolean;
+        isLastSlice: boolean;
+      }[] = [];
       for (let pi = 0; pi < song.pedalEvents.length; pi++) {
         const p = song.pedalEvents[pi];
-        if (p.endBeat <= sysStartBeat + 0.01 || p.startBeat >= sysEndBeat - 0.01) continue;
-        const clampedStart = Math.max(sysStartBeat, p.startBeat);
-        const clampedEnd = Math.min(sysEndBeat, p.endBeat);
-        const isFirstSlice = p.startBeat >= sysStartBeat - 0.01;
-        const isLastSlice = p.endBeat <= sysEndBeat + 0.01;
-
+        const snappedStart = snapPedalBeat(p.startBeat, boundaries, sysOnsets, 0.06);
+        const snappedEnd = snapPedalBeat(p.endBeat, boundaries, sysOnsets, 0.06);
+        const dispStart = snappedEnd > snappedStart + 0.05 ? snappedStart : p.startBeat;
+        const dispEnd = snappedEnd > snappedStart + 0.05 ? snappedEnd : p.endBeat;
+        if (dispEnd <= sysStartBeat + 0.01 || dispStart >= sysEndBeat - 0.01) continue;
+        const clampedStart = Math.max(sysStartBeat, dispStart);
+        const clampedEnd = Math.min(sysEndBeat, dispEnd);
+        const isFirstSlice = dispStart >= sysStartBeat - 0.01;
+        const isLastSlice = dispEnd <= sysEndBeat + 0.01;
         const mStart = measureIndexOfBeat(clampedStart, boundaries);
         const mEnd = measureIndexOfBeat(Math.max(clampedStart, clampedEnd - 0.005), boundaries);
         const x1Raw = systemMeasureBeatToX.get(mStart)?.(clampedStart) ?? headerEndX + 4;
@@ -1844,21 +2286,28 @@ function buildPageSystems(
           clampedEnd >= sysEndBeat - 0.005
             ? localWidth - 2
             : (systemMeasureBeatToX.get(mEnd)?.(clampedEnd) ?? localWidth - 2);
-        const x2 = Math.max(x1 + 14, Math.min(localWidth - 2, x2Raw - (isLastSlice ? 3 : 0)));
+        sysRawPedals.push({ pi, x1, x2Raw, isFirstSlice, isLastSlice });
+      }
 
-        let showLabel = isFirstSlice;
-        if (showLabel && x1 < lastLabelRightX + 4) {
-          showLabel = false;
-        }
-        if (showLabel) lastLabelRightX = x1 + 26;
+      for (let idx = 0; idx < sysRawPedals.length; idx++) {
+        const cur = sysRawPedals[idx];
+        const next = idx + 1 < sysRawPedals.length ? sysRawPedals[idx + 1] : null;
+        let x2Limit = localWidth - 2;
+        if (cur.isLastSlice) x2Limit = cur.x2Raw - 3;
+        if (next && next.x1 - 3 < x2Limit) x2Limit = next.x1 - 3;
+        const x2 = Math.max(cur.x1 + 6, Math.min(localWidth - 2, x2Limit));
+        const width = x2 - cur.x1;
+        const isCompactBracket = cur.isFirstSlice && width < A4_PEDAL_MIN_LABEL_SLICE_WIDTH;
+        const showLabel = cur.isFirstSlice && !isCompactBracket;
 
         pedals.push({
-          id: `ped-${sysIdx}-${pi}`,
-          x1,
+          id: `ped-${sysIdx}-${cur.pi}`,
+          x1: cur.x1,
           x2,
           y: pedalY,
           showLabel,
-          hasReleaseHook: isLastSlice,
+          hasReleaseHook: cur.isLastSlice,
+          isCompactBracket,
         });
       }
       if (pedals.length > 0) maxBotY = pedalY + 12;
@@ -2028,25 +2477,42 @@ function paginateSystems(
   const nextPageTop = A4_MARGIN_TOP + 26;
   const contentBottom = A4_PAGE_HEIGHT - A4_MARGIN_BOTTOM - 22;
 
+  // Exact DP pagination minimizing total pages first, then fill-rate variance + orphan final-page penalty.
+  const n = systems.length;
   const pageBuckets: A4SystemLayout[][] = [];
-  let current: A4SystemLayout[] = [];
-  let usedH = 0;
+  if (n > 0) {
+    const dp = new Float64Array(n + 1);
+    const nextIdx = new Int32Array(n + 1);
+    dp.fill(Infinity);
+    dp[n] = 0;
 
-  for (let i = 0; i < systems.length; i++) {
-    const sys = systems[i];
-    const isFirstPage = pageBuckets.length === 0;
-    const availH = contentBottom - (isFirstPage ? firstPageTop : nextPageTop);
-    const gap = current.length > 0 ? preset.minSystemGap : 0;
-    if (current.length > 0 && usedH + gap + sys.pageHeight > availH) {
-      pageBuckets.push(current);
-      current = [sys];
-      usedH = sys.pageHeight;
-    } else {
-      current.push(sys);
-      usedH += gap + sys.pageHeight;
+    for (let i = n - 1; i >= 0; i--) {
+      const availH = contentBottom - (i === 0 ? firstPageTop : nextPageTop);
+      let usedH = 0;
+      for (let j = i; j < n; j++) {
+        const gap = j > i ? preset.minSystemGap : 0;
+        const nextUsed = usedH + gap + systems[j].pageHeight;
+        if (j > i && nextUsed > availH) break;
+        usedH = nextUsed;
+        const fill = Math.min(1, usedH / Math.max(1, availH));
+        const isFinalPage = j + 1 === n;
+        const count = j - i + 1;
+        const orphanPenalty = isFinalPage && i > 0 && count < 2 ? 500 : 0;
+        const cost = 10000 + (1 - fill) * (1 - fill) * 100 + orphanPenalty + dp[j + 1];
+        if (cost < dp[i]) {
+          dp[i] = cost;
+          nextIdx[i] = j + 1;
+        }
+      }
+    }
+
+    let cur = 0;
+    while (cur < n) {
+      const end = nextIdx[cur] > cur ? nextIdx[cur] : cur + 1;
+      pageBuckets.push(systems.slice(cur, end));
+      cur = end;
     }
   }
-  if (current.length > 0) pageBuckets.push(current);
   if (pageBuckets.length === 0) pageBuckets.push([]);
 
   const totalPages = pageBuckets.length;

@@ -2,6 +2,7 @@ import {
   A4_MARGIN_X,
   A4_PAGE_HEIGHT,
   A4_PAGE_WIDTH,
+  A4_PEDAL_LABEL_WIDTH,
   A4_STAFF_HEIGHT,
   A4_STEP_PX,
   type A4PageLayout,
@@ -10,7 +11,6 @@ import {
   type A4SystemLayout,
 } from './sheetA4Layout';
 import {
-  ACCIDENTAL_GLYPHS,
   BASS_CLEF_PATH,
   BASS_FLAT_STEPS,
   BASS_SHARP_STEPS,
@@ -27,15 +27,28 @@ import {
 export const DEFAULT_A4_SERIF_FONT = "'HarmonyOS Sans SC', Georgia, 'Songti SC', serif";
 export const DEFAULT_A4_SANS_FONT =
   "'HarmonyOS Sans SC', 'HarmonyOS Sans', -apple-system, BlinkMacSystemFont, 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
+export const A4_TITLE_LETTER_SPACING_PX = 0;
 
+// Shared vector accidental glyphs centered at (0, 0) for consistent SVG & Canvas rendering.
+export const A4_ACCIDENTAL_PATHS = {
+  sharp:
+    'M -2.25 -7.6 L -1.15 -7.6 L -1.15 8.8 L -2.25 8.8 Z M 1.15 -8.8 L 2.25 -8.8 L 2.25 7.6 L 1.15 7.6 Z M -4.1 -2.1 L 4.1 -4.4 L 4.1 -2.1 L -4.1 0.2 Z M -4.1 2.1 L 4.1 -0.2 L 4.1 2.1 L -4.1 4.4 Z',
+  flat:
+    'M -3.4 -13.2 L -2.1 -13.2 L -2.1 -1.8 C -0.4 -4.1 2.6 -4.5 3.7 -2.4 C 4.7 -0.5 3.6 2.8 -3.4 4.8 Z M -2.1 -0.3 C -0.6 -2.3 1.4 -2.3 1.8 -0.8 C 2.1 0.5 1.1 2.2 -2.1 3.4 Z',
+  natural:
+    'M -2.95 -10.5 L -1.75 -10.5 L -1.75 5.2 L -2.95 5.2 Z M 1.75 -5.2 L 2.95 -5.2 L 2.95 10.5 L 1.75 10.5 Z M -2.95 -2.6 L 2.95 -5.2 L 2.95 -2.9 L -2.95 -0.3 Z M -2.95 2.9 L 2.95 0.3 L 2.95 2.6 L -2.95 5.2 Z',
+} as const;
+
+// Strictly non-self-intersecting closed engraving silhouette for quarter rest.
 export const A4_QUARTER_REST_PATH =
-  'M -2.2 -12.5 L 3.8 -5.5 L -1.8 0.5 L 3.5 6.8 C 0.2 5.0 -3.2 6.8 -2.8 10.6 C -2.6 12.2 -1.4 13.4 0.2 14.2 L -0.9 15.0 C -4.6 13.0 -5.6 8.2 -3.4 4.8 C -2.0 3.0 0.2 2.4 1.6 3.0 L -4.0 -2.0 L 1.6 -7.6 L -3.2 -12.2 Z';
+  'M -2.0 -13.2 L 4.2 -5.8 L -0.4 0.2 L 4.2 6.2 C 1.2 4.6 -2.0 5.6 -2.6 8.2 C -3.0 10.4 -1.8 12.6 0.3 14.0 L -0.8 14.8 C -4.4 12.8 -5.6 8.4 -3.6 4.8 C -2.6 3.2 -0.6 3.0 0.8 4.0 L -4.2 -1.4 L 0.6 -7.0 L -2.8 -12.5 Z';
 
 export const A4_EIGHTH_REST_PATH =
   'M -3.5 -3.6 C -3.5 -5.8 -1.2 -6.5 0.0 -5.1 C 0.7 -4.2 0.3 -2.9 -0.7 -2.4 C 1.2 -2.2 2.8 -3.1 4.1 -5.2 L 4.8 -5.0 L -0.3 9.2 L -2.3 9.2 L 2.2 -2.6 C 0.5 -1.4 -3.5 -1.0 -3.5 -3.6 Z';
 
+// Sixteenth rest with clearly separated upper (y ≈ -7.8) and lower (y ≈ +2.2) hooks (10px gap).
 export const A4_SIXTEENTH_REST_PATH =
-  'M -2.6 -6.2 C -2.6 -8.0 -0.4 -8.6 0.6 -7.4 C 1.3 -6.6 1.0 -5.4 0.1 -5.0 C 1.8 -4.8 3.2 -5.5 4.4 -7.4 L 5.1 -7.2 L -0.5 11.4 L -2.4 11.4 L 1.4 -1.0 C 0.1 -0.2 -3.9 0.2 -3.9 -2.1 C -3.9 -3.9 -1.8 -4.5 -0.8 -3.3 C -0.2 -2.6 -0.4 -1.6 -1.1 -1.2 C 0.4 -1.0 1.4 -1.7 2.2 -3.0 L 3.3 -5.6 C 1.7 -4.1 -2.6 -3.8 -2.6 -6.2 Z';
+  'M -1.8 -8.0 C -1.8 -9.9 0.4 -10.5 1.5 -9.3 C 2.1 -8.6 1.8 -7.3 0.9 -6.8 C 2.5 -6.5 3.9 -7.2 5.0 -9.0 L 5.8 -8.8 L 0.5 12.2 L -1.5 12.2 L 1.1 2.0 C -0.4 3.4 -4.6 3.8 -4.6 1.4 C -4.6 -0.5 -2.4 -1.1 -1.3 0.1 C -0.7 0.8 -1.0 2.0 -1.9 2.4 C -0.2 2.4 0.8 1.7 1.6 0.4 L 3.3 -5.6 C 1.6 -4.0 -1.8 -5.4 -1.8 -8.0 Z';
 
 export function escapeXml(raw: string): string {
   return raw
@@ -48,6 +61,21 @@ export function escapeXml(raw: string): string {
 
 function fmt(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, '');
+}
+
+function renderAccidentalVectorSvg(
+  symbol: '♯' | '♭' | '♮',
+  x: number,
+  y: number,
+): string {
+  const path =
+    symbol === '♯'
+      ? A4_ACCIDENTAL_PATHS.sharp
+      : symbol === '♭'
+        ? A4_ACCIDENTAL_PATHS.flat
+        : A4_ACCIDENTAL_PATHS.natural;
+  const fillRule = symbol === '♭' ? ' fill-rule="evenodd"' : '';
+  return `<path d="${path}" transform="translate(${fmt(x)}, ${fmt(y)})" fill="#111111"${fillRule}/>`;
 }
 
 function renderRestSvg(kind: A4RestKind, x: number, y: number, hasDot: boolean): string {
@@ -107,9 +135,9 @@ function renderSystemSvg(
   // Treble & Bass clefs
   out.push(
     `<g transform="translate(${fmt(sys.clefX - 4)}, ${fmt(sys.trebleTopY - 7)}) scale(0.92)" fill="none">`,
-    `<path d="${TREBLE_CLEF_PATHS.spiral}" stroke="#111111" stroke-width="3.1" stroke-linecap="round"/>`,
+    `<path d="${TREBLE_CLEF_PATHS.spiral}" stroke="#111111" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>`,
     `<path d="${TREBLE_CLEF_PATHS.spine}" stroke="#111111" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`,
-    `<path d="${TREBLE_CLEF_PATHS.tail}" stroke="#111111" stroke-width="2.6" stroke-linecap="round"/>`,
+    `<path d="${TREBLE_CLEF_PATHS.tail}" stroke="#111111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
     `<circle cx="${TREBLE_CLEF_PATHS.dotCx}" cy="${TREBLE_CLEF_PATHS.dotCy}" r="3.4" fill="#111111"/>`,
     `</g>`,
     `<g transform="translate(${fmt(sys.clefX - 2)}, ${fmt(sys.bassTopY - 1)})" fill="#111111">`,
@@ -119,20 +147,20 @@ function renderSystemSvg(
     `</g>`,
   );
 
-  // Key signature
+  // Key signature (vector accidental paths)
   if (sharps !== 0) {
     const isSharp = sharps > 0;
     const count = Math.min(7, Math.abs(sharps));
-    const glyph = isSharp ? ACCIDENTAL_GLYPHS.sharp : ACCIDENTAL_GLYPHS.flat;
+    const glyph: '♯' | '♭' = isSharp ? '♯' : '♭';
     const tSteps = isSharp ? TREBLE_SHARP_STEPS : TREBLE_FLAT_STEPS;
     const bSteps = isSharp ? BASS_SHARP_STEPS : BASS_FLAT_STEPS;
     for (let i = 0; i < count; i++) {
       const kx = sys.keySigX + i * 10.5;
-      const ty = staffStepToY(tSteps[i], sys.trebleTopY, 'treble', A4_STEP_PX) + 4.8;
-      const by = staffStepToY(bSteps[i], sys.bassTopY, 'bass', A4_STEP_PX) + 4.8;
+      const ty = staffStepToY(tSteps[i], sys.trebleTopY, 'treble', A4_STEP_PX);
+      const by = staffStepToY(bSteps[i], sys.bassTopY, 'bass', A4_STEP_PX);
       out.push(
-        `<text x="${fmt(kx)}" y="${fmt(ty)}" font-family="${escapeXml(sansFont)}" font-size="14.5" font-weight="700" text-anchor="middle" fill="#111111">${glyph}</text>`,
-        `<text x="${fmt(kx)}" y="${fmt(by)}" font-family="${escapeXml(sansFont)}" font-size="14.5" font-weight="700" text-anchor="middle" fill="#111111">${glyph}</text>`,
+        renderAccidentalVectorSvg(glyph, kx, ty),
+        renderAccidentalVectorSvg(glyph, kx, by),
       );
     }
   }
@@ -223,10 +251,16 @@ function renderSystemSvg(
 
   // Sustain pedals
   for (const p of sys.pedals) {
-    const lineStart = p.showLabel ? p.x1 + 26 : p.x1;
+    if (p.isCompactBracket) {
+      out.push(
+        `<path d="M ${fmt(p.x1)} ${fmt(p.y - 5)} L ${fmt(p.x1)} ${fmt(p.y + 2)} L ${fmt(p.x2)} ${fmt(p.y + 2)}${p.hasReleaseHook ? ` L ${fmt(p.x2)} ${fmt(p.y - 5)}` : ''}" fill="none" stroke="#222222" stroke-width="1.05"/>`,
+      );
+      continue;
+    }
+    const lineStart = p.showLabel ? p.x1 + A4_PEDAL_LABEL_WIDTH : p.x1;
     if (p.showLabel) {
       out.push(
-        `<text x="${fmt(p.x1)}" y="${fmt(p.y + 4)}" font-family="${escapeXml(serifFont)}" font-style="italic" font-weight="700" font-size="11.8" fill="#222222">Ped.</text>`,
+        `<text x="${fmt(p.x1)}" y="${fmt(p.y + 4)}" font-family="${escapeXml(serifFont)}" font-style="italic" font-weight="700" font-size="11.2" fill="#222222">Ped.</text>`,
       );
     }
     if (p.x2 > lineStart + 1) {
@@ -262,7 +296,7 @@ function renderSystemSvg(
     );
   }
 
-  // Beams (primary, secondary, tertiary for 32nd notes)
+  // Beams (primary, secondary, tertiary for 32nd notes, plus tuplet labels)
   for (const b of sys.beams) {
     out.push(
       `<line x1="${fmt(b.primary.x1)}" y1="${fmt(b.primary.y1)}" x2="${fmt(b.primary.x2)}" y2="${fmt(b.primary.y2)}" stroke="#111111" stroke-width="3.6" stroke-linecap="butt"/>`,
@@ -275,6 +309,11 @@ function renderSystemSvg(
     for (const tert of b.tertiary) {
       out.push(
         `<line x1="${fmt(tert.x1)}" y1="${fmt(tert.y1)}" x2="${fmt(tert.x2)}" y2="${fmt(tert.y2)}" stroke="#111111" stroke-width="2.5" stroke-linecap="butt"/>`,
+      );
+    }
+    if (b.tupletLabel) {
+      out.push(
+        `<text x="${fmt(b.tupletLabel.x)}" y="${fmt(b.tupletLabel.y)}" font-family="${escapeXml(serifFont)}" font-style="italic" font-weight="700" font-size="10.5" text-anchor="middle" fill="#111111">${escapeXml(b.tupletLabel.text)}</text>`,
       );
     }
   }
@@ -304,27 +343,23 @@ function renderSystemSvg(
         `<path d="${buildArpeggioPath(c.arpeggioX, Math.min(...ys), Math.max(...ys))}" fill="none" stroke="#111111" stroke-width="1.4" stroke-linecap="round"/>`,
       );
     }
+    for (const led of c.mergedLedgers) {
+      out.push(
+        `<line x1="${fmt(led.x1)}" x2="${fmt(led.x2)}" y1="${fmt(led.y)}" y2="${fmt(led.y)}" stroke="#1c1c1c" stroke-width="1.1"/>`,
+      );
+    }
     for (const seg of c.segments) {
       const nx = c.x + seg.headOffsetX;
       const ny = seg.y;
-      for (const ly of seg.ledgersY) {
-        out.push(
-          `<line x1="${fmt(nx - 9.2)}" x2="${fmt(nx + 9.2)}" y1="${fmt(ly)}" y2="${fmt(ly)}" stroke="#1c1c1c" stroke-width="1.1"/>`,
-        );
-      }
       if (seg.accidentalSymbol) {
-        out.push(
-          `<text x="${fmt(nx + seg.accidentalOffsetX)}" y="${fmt(ny + 4.8)}" font-family="${escapeXml(sansFont)}" font-size="14.2" font-weight="700" text-anchor="middle" fill="#111111">${seg.accidentalSymbol}</text>`,
-        );
+        out.push(renderAccidentalVectorSvg(seg.accidentalSymbol, nx + seg.accidentalOffsetX, ny));
       }
       out.push(
         `<ellipse cx="${fmt(nx)}" cy="${fmt(ny)}" rx="5.6" ry="4.0" transform="rotate(-18 ${fmt(nx)} ${fmt(ny)})" fill="${c.isHollow ? '#ffffff' : '#111111'}" stroke="#111111" stroke-width="${c.isHollow ? '1.8' : '0.9'}"/>`,
       );
-      if (c.hasDot) {
-        const relMod = ((ny % 10) + 10) % 10;
-        const dotY = relMod === 8 || relMod === 2 ? ny - 3 : ny;
-        out.push(`<circle cx="${fmt(nx + 9.3)}" cy="${fmt(dotY)}" r="1.85" fill="#111111"/>`);
-      }
+    }
+    for (const dot of c.dots) {
+      out.push(`<circle cx="${fmt(dot.x)}" cy="${fmt(dot.y)}" r="1.85" fill="#111111"/>`);
     }
 
     if (c.hasCrossover) {
@@ -389,8 +424,10 @@ export function renderA4PageToSvgMarkup(
   if (page.titleBlock) {
     const tb = page.titleBlock;
     const centerX = A4_PAGE_WIDTH * 0.5;
+    const letterSpacingAttr =
+      A4_TITLE_LETTER_SPACING_PX > 0 ? ` letter-spacing="${A4_TITLE_LETTER_SPACING_PX}px"` : '';
     parts.push(
-      `<text x="${centerX}" y="${fmt(tb.topY + 24)}" font-family="${escapeXml(serifFont)}" font-size="25" font-weight="700" text-anchor="middle" fill="#111111" letter-spacing="0.04em">${escapeXml(tb.title)}</text>`,
+      `<text x="${centerX}" y="${fmt(tb.topY + 24)}" font-family="${escapeXml(serifFont)}" font-size="25" font-weight="700" text-anchor="middle" fill="#111111"${letterSpacingAttr}>${escapeXml(tb.title)}</text>`,
     );
     let subOffset = 0;
     if (tb.subtitle) {
@@ -437,6 +474,7 @@ export function buildA4PrintHtmlDocument(
   doc: A4ScoreDocument,
   documentTitle: string,
   fonts?: { serif: string; sans: string },
+  headStylesHtml = '',
 ): string {
   const pageBlocks = doc.pages
     .map(
@@ -450,6 +488,7 @@ export function buildA4PrintHtmlDocument(
 <head>
 <meta charset="utf-8" />
 <title>${escapeXml(documentTitle)}</title>
+${headStylesHtml}
 <style>
   @page { size: A4 portrait; margin: 0; }
   * { box-sizing: border-box; }
@@ -471,7 +510,14 @@ export async function printA4ScoreDocument(
   fonts?: { serif: string; sans: string },
 ): Promise<void> {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
-  const html = buildA4PrintHtmlDocument(doc, documentTitle, fonts);
+  const fontLinks: string[] = [];
+  document.head.querySelectorAll('link[rel="stylesheet"]').forEach((el) => {
+    const href = el.getAttribute('href');
+    if (href && /font|harmonyos/i.test(href)) {
+      fontLinks.push(`<link rel="stylesheet" href="${escapeXml(href)}" />`);
+    }
+  });
+  const html = buildA4PrintHtmlDocument(doc, documentTitle, fonts, fontLinks.join('\n'));
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');
   iframe.style.position = 'fixed';
@@ -503,7 +549,7 @@ export async function printA4ScoreDocument(
     if (frameDoc.fonts && frameDoc.fonts.status !== 'loaded') {
       await Promise.race([
         frameDoc.fonts.ready,
-        new Promise<void>((resolve) => window.setTimeout(resolve, 1200)),
+        new Promise<void>((resolve) => window.setTimeout(resolve, 1500)),
       ]);
     }
 

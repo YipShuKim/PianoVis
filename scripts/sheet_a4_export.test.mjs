@@ -28,6 +28,7 @@ async function loadModules() {
   const layoutOut = path.join(tmpDir, 'sheetA4Layout.mjs');
   const svgOut = path.join(tmpDir, 'sheetA4Svg.mjs');
   const pdfOut = path.join(tmpDir, 'sheetA4Pdf.mjs');
+  const pedalOut = path.join(tmpDir, 'scorePedal.mjs');
   await Promise.all([
     build({
       entryPoints: [path.join(ROOT, 'src/utils/sheetA4Layout.ts')],
@@ -53,13 +54,22 @@ async function loadModules() {
       platform: 'node',
       target: 'node20',
     }),
+    build({
+      entryPoints: [path.join(ROOT, 'src/utils/scorePedal.ts')],
+      outfile: pedalOut,
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      target: 'node20',
+    }),
   ]);
-  const [layout, svg, pdf] = await Promise.all([
+  const [layout, svg, pdf, pedal] = await Promise.all([
     import(pathToFileURL(layoutOut).href),
     import(pathToFileURL(svgOut).href),
     import(pathToFileURL(pdfOut).href),
+    import(pathToFileURL(pedalOut).href),
   ]);
-  return { layout, svg, pdf };
+  return { layout, svg, pdf, pedal };
 }
 
 function loadFurEliseSong() {
@@ -397,4 +407,371 @@ test('assembleA4PdfFromJpegs produces valid multi-page PDF 1.4 with byte-accurat
 
   assert.equal(pdf.buildSafeExportFilename('致爱丽丝', 'A4琴谱', 'pdf'), '致爱丽丝-A4琴谱.pdf');
   assert.equal(pdf.buildSafeExportFilename('Sonata: No. 14 / "Moonlight"', 'A4-Sheet', 'pdf'), 'Sonata No. 14 Moonlight-A4-Sheet.pdf');
+});
+
+test('Für Elise notation audit regressions: barlines, triplets, dotted 16ths, dots, seconds, ledgers, rests, pedals, pagination', async () => {
+  const { layout, svg, pedal } = await loadModules();
+  const baseSong = loadFurEliseSong();
+  const song = {
+    ...baseSong,
+    pedalEvents: pedal.resolveScorePedals(
+      baseSong.notes,
+      baseSong.pedalEvents,
+      baseSong.timeSignature,
+      baseSong.bpm,
+    ),
+  };
+
+  // Helper: sample closed SVG path (M/L/C/Z) to polyline vertices for self-intersection checks
+  function sampleClosedPath(d) {
+    const tokens = d.match(/[MLCZmlcz]|-?\d+(?:\.\d+)?/g) || [];
+    const pts = [];
+    let i = 0;
+    let cx = 0;
+    let cy = 0;
+    let cmd = '';
+    while (i < tokens.length) {
+      if (/^[A-Za-z]$/.test(tokens[i])) cmd = tokens[i++];
+      if (cmd === 'M') {
+        cx = Number(tokens[i++]);
+        cy = Number(tokens[i++]);
+        pts.push([cx, cy]);
+        cmd = 'L';
+      } else if (cmd === 'L') {
+        cx = Number(tokens[i++]);
+        cy = Number(tokens[i++]);
+        pts.push([cx, cy]);
+      } else if (cmd === 'C') {
+        const x0 = cx;
+        const y0 = cy;
+        const x1 = Number(tokens[i++]);
+        const y1 = Number(tokens[i++]);
+        const x2 = Number(tokens[i++]);
+        const y2 = Number(tokens[i++]);
+        const x3 = Number(tokens[i++]);
+        const y3 = Number(tokens[i++]);
+        for (let k = 1; k <= 12; k++) {
+          const t = k / 12;
+          const mt = 1 - t;
+          pts.push([
+            mt * mt * mt * x0 + 3 * mt * mt * t * x1 + 3 * mt * t * t * x2 + t * t * t * x3,
+            mt * mt * mt * y0 + 3 * mt * mt * t * y1 + 3 * mt * t * t * y2 + t * t * t * y3,
+          ]);
+        }
+        cx = x3;
+        cy = y3;
+      } else if (cmd === 'Z' || cmd === 'z') {
+        break;
+      }
+    }
+    return pts;
+  }
+  function segIntersect(a, b, c, d) {
+    const cross = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    const o1 = cross(a, b, c);
+    const o2 = cross(a, b, d);
+    const o3 = cross(c, d, a);
+    const o4 = cross(c, d, b);
+    return o1 * o2 < 0 && o3 * o4 < 0;
+  }
+  function inRotatedEllipse(px, py, cx, cy, rx, ry) {
+    const theta = (-18 * Math.PI) / 180;
+    const cos = Math.cos(theta);
+    const sin = Math.sin(theta);
+    const dx = px - cx;
+    const dy = py - cy;
+    const u = dx * cos + dy * sin;
+    const v = -dx * sin + dy * cos;
+    return (u * u) / (rx * rx) + (v * v) / (ry * ry) <= 1;
+  }
+
+  // (8) Quarter rest contour has zero self-intersections
+  const qPts = sampleClosedPath(svg.A4_QUARTER_REST_PATH);
+  const segCount = qPts.length;
+  for (let i = 0; i < segCount; i++) {
+    const a = qPts[i];
+    const b = qPts[(i + 1) % segCount];
+    for (let j = i + 2; j < segCount; j++) {
+      if (i === 0 && j === segCount - 1) continue;
+      const c = qPts[j];
+      const d = qPts[(j + 1) % segCount];
+      assert.equal(
+        segIntersect(a, b, c, d),
+        false,
+        `quarter rest self-intersects between seg ${i} and ${j}`,
+      );
+    }
+  }
+
+  // (10) Balanced final page (>= 2 systems) across all densities
+  for (const density of ['compact', 'standard', 'large']) {
+    const d = layout.buildA4ScoreDocument(
+      song,
+      makeBaseOptions({
+        density,
+        noteBadgeMode: 'none',
+        showShiftAndCrossover: false,
+        showMeasureNumbers: false,
+      }),
+    );
+    if (d.totalPages >= 2) {
+      const lastPage = d.pages[d.pages.length - 1];
+      assert.ok(
+        lastPage.systems.length >= 2,
+        `[${density}] final page ${lastPage.pageNumber}/${d.totalPages} is an orphan with ${lastPage.systems.length} system`,
+      );
+    }
+  }
+
+  const doc = layout.buildA4ScoreDocument(
+    song,
+    makeBaseOptions({
+      density: 'standard',
+      noteBadgeMode: 'none',
+      showShiftAndCrossover: false,
+      showMeasureNumbers: false,
+    }),
+  );
+  const allSystems = doc.pages.flatMap((p) => p.systems);
+  const measureByIdx = new Map();
+  for (const sys of allSystems) {
+    for (const m of sys.measures) measureByIdx.set(m.measureIndex, { sys, m });
+  }
+
+  // (1) Zero barline hits across all 106 bars (noteheads, stems, accidentals, beams, flags)
+  for (const sys of allSystems) {
+    for (const c of sys.chords) {
+      const m = sys.measures.find((mm) => mm.measureIndex === c.measureIndex);
+      assert.ok(m, `missing measure for chord ${c.key}`);
+      if (m.measureIndex === sys.measures[0].measureIndex && sys.systemIndex > 0) {
+        // still must clear system header
+        assert.ok(c.x - 5.6 > sys.headerEndX + 1, `chord ${c.key} hits system header`);
+      }
+      for (const seg of c.segments) {
+        const nx = c.x + seg.headOffsetX;
+        assert.ok(
+          nx - 5.6 > m.startX + 1,
+          `bar ${m.measureNumber} notehead left edge ${nx - 5.6} crosses barline ${m.startX}`,
+        );
+        assert.ok(
+          nx + 5.6 < m.endX - 1,
+          `bar ${m.measureNumber} notehead right edge ${nx + 5.6} crosses barline ${m.endX}`,
+        );
+        if (seg.accidentalSymbol) {
+          assert.ok(
+            nx + seg.accidentalOffsetX - 4.2 > m.startX + 0.5,
+            `bar ${m.measureNumber} accidental crosses barline ${m.startX}`,
+          );
+        }
+      }
+      if (c.hasStem) {
+        assert.ok(
+          c.stemX > m.startX + 1,
+          `bar ${m.measureNumber} stemX ${c.stemX} crosses barline ${m.startX}`,
+        );
+      }
+    }
+    for (const b of sys.beams) {
+      const minX = Math.min(b.primary.x1, b.primary.x2);
+      const maxX = Math.max(b.primary.x1, b.primary.x2);
+      const owner = sys.measures.find(
+        (m) => minX >= m.startX - 5 && minX <= m.endX + 5,
+      );
+      if (owner) {
+        assert.ok(minX > owner.startX + 1, `beam ${b.key} crosses barline ${owner.startX}`);
+        assert.ok(maxX < owner.endX - 1, `beam ${b.key} crosses barline ${owner.endX}`);
+      }
+    }
+    // Dynamics clear barlines and maintain >= 18px gap
+    for (let di = 0; di < sys.dynamics.length; di++) {
+      const dyn = sys.dynamics[di];
+      const owner = sys.measures.find((m) => dyn.x >= m.startX && dyn.x <= m.endX);
+      if (owner) {
+        assert.ok(dyn.x >= owner.startX + 11.5, `dynamic ${dyn.marking} too close to barline ${owner.startX}`);
+      }
+      if (di > 0) {
+        assert.ok(
+          dyn.x - sys.dynamics[di - 1].x >= 17.5,
+          `consecutive dynamics crowded on sys ${sys.systemIndex}`,
+        );
+      }
+    }
+  }
+
+  // (2) Bars 25, 26, 31 beat 3 dotted 16ths + trailing 32nd
+  for (const barNo of [25, 26, 31]) {
+    const entry = [...measureByIdx.values()].find((e) => e.m.measureNumber === barNo);
+    const rh = entry.sys.chords
+      .filter((c) => c.measureIndex === entry.m.measureIndex && c.hand === 'right')
+      .sort((a, b) => a.startBeat - b.startBeat);
+    const beat3 = rh.find((c) => Math.abs((c.startBeat - entry.m.startBeat) - 1.0) < 0.02);
+    const trail = rh.find((c) => Math.abs((c.startBeat - entry.m.startBeat) - 1.375) < 0.02);
+    assert.ok(beat3 && beat3.hasDot && beat3.flags === 2, `bar ${barNo} beat 3 must be dotted 16th`);
+    assert.ok(trail && trail.flags === 3, `bar ${barNo} trailing note must be 32nd`);
+  }
+
+  // (3) Bars 79-83: 45 triplet notes, 15 tuplet '3' beams, zero beam-ledger intersections
+  const tripletChords = allSystems.flatMap((s) => s.chords.filter((c) => c.tuplet === 3));
+  assert.equal(tripletChords.length, 45, `expected 45 triplet notes, got ${tripletChords.length}`);
+  assert.ok(tripletChords.every((c) => c.flags === 2 && !c.hasDot));
+  const tupletBeams = allSystems.flatMap((s) => s.beams.filter((b) => b.tupletLabel?.text === '3'));
+  assert.equal(tupletBeams.length, 15, `expected 15 triplet beams, got ${tupletBeams.length}`);
+  for (const sys of allSystems) {
+    for (const barNo of [79, 80, 81, 82, 83]) {
+      const m = sys.measures.find((mm) => mm.measureNumber === barNo);
+      if (!m) continue;
+      const barBeams = sys.beams.filter(
+        (b) => b.hand === 'right' && b.primary.x1 >= m.startX && b.primary.x2 <= m.endX,
+      );
+      assert.equal(barBeams.reduce((a, b) => a + b.tertiary.length, 0), 0, `bar ${barNo} must have no 32nd beams`);
+    }
+    // Zero beam-vs-ledger intersections anywhere in Bars 81-82 (and entire piece)
+    for (const b of sys.beams) {
+      const segs = [
+        { ...b.primary, hw: 1.8 },
+        ...b.secondary.map((s) => ({ ...s, hw: 1.45 })),
+        ...b.tertiary.map((s) => ({ ...s, hw: 1.25 })),
+      ];
+      for (const c of sys.chords) {
+        if (c.hand !== b.hand) continue;
+        for (const led of c.mergedLedgers) {
+          for (const bs of segs) {
+            const bx1 = Math.min(bs.x1, bs.x2);
+            const bx2 = Math.max(bs.x1, bs.x2);
+            if (led.x2 < bx1 || led.x1 > bx2) continue;
+            const ox1 = Math.max(led.x1, bx1);
+            const ox2 = Math.min(led.x2, bx2);
+            for (const x of [ox1, (ox1 + ox2) * 0.5, ox2]) {
+              const t = (x - bs.x1) / Math.max(1e-4, bs.x2 - bs.x1);
+              const by = bs.y1 + Math.max(0, Math.min(1, t)) * (bs.y2 - bs.y1);
+              assert.ok(
+                Math.abs(by - led.y) > bs.hw + 0.55,
+                `beam ${b.key} intersects ledger y=${led.y} at x=${x.toFixed(1)} (by=${by.toFixed(1)})`,
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // (4) Bars 32-36 genuine 32nds keep continuous primary beam and 4+4+4 sub-beam breaks
+  for (const barNo of [32, 33, 34, 35, 36]) {
+    const entry = [...measureByIdx.values()].find((e) => e.m.measureNumber === barNo);
+    const barBeams = entry.sys.beams.filter(
+      (b) => b.hand === 'right' && b.primary.x1 >= entry.m.startX && b.primary.x2 <= entry.m.endX,
+    );
+    assert.equal(barBeams.length, 1, `bar ${barNo} RH should share 1 continuous primary beam`);
+    assert.equal(barBeams[0].secondary.length, 9, `bar ${barNo} RH secondary beams should split 4+4+4 (9 segments)`);
+    assert.equal(barBeams[0].tertiary.length, 9, `bar ${barNo} RH tertiary beams should split 4+4+4 (9 segments)`);
+  }
+
+  // (5) Zero line-sitting dots + 4 distinct aligned dots in Bars 62 & 70
+  for (const sys of allSystems) {
+    for (const c of sys.chords) {
+      const staffTop = c.hand === 'right' ? sys.trebleTopY : sys.bassTopY;
+      for (const dot of c.dots) {
+        const mod = (((dot.y - staffTop) % 10) + 10) % 10;
+        assert.ok(
+          Math.abs(mod - 5) < 0.25,
+          `dot at y=${dot.y} sits on a staff line (staffTop=${staffTop}, mod=${mod}) in chord ${c.key}`,
+        );
+      }
+      // (7) Merged ledgers are strictly unique per chord
+      const ys = new Set(c.mergedLedgers.map((l) => Math.round(l.y * 100)));
+      assert.equal(ys.size, c.mergedLedgers.length, `duplicate ledger in chord ${c.key}`);
+      // (6) Zero rotated-ellipse overlap (including stroke) between any two noteheads in chord
+      for (let i = 0; i < c.segments.length; i++) {
+        for (let j = i + 1; j < c.segments.length; j++) {
+          const ax = c.x + c.segments[i].headOffsetX;
+          const ay = c.segments[i].y;
+          const bx = c.x + c.segments[j].headOffsetX;
+          const by = c.segments[j].y;
+          let overlap = false;
+          for (let sx = Math.min(ax, bx) - 6; sx <= Math.max(ax, bx) + 6 && !overlap; sx += 0.4) {
+            for (let sy = Math.min(ay, by) - 5; sy <= Math.max(ay, by) + 5; sy += 0.4) {
+              if (inRotatedEllipse(sx, sy, ax, ay, 6.05, 4.45) && inRotatedEllipse(sx, sy, bx, by, 6.05, 4.45)) {
+                overlap = true;
+                break;
+              }
+            }
+          }
+          assert.equal(overlap, false, `noteheads overlap in chord ${c.key}`);
+        }
+      }
+    }
+  }
+  for (const barNo of [62, 70]) {
+    const entry = [...measureByIdx.values()].find((e) => e.m.measureNumber === barNo);
+    const rhChord = entry.sys.chords.find(
+      (c) => c.measureIndex === entry.m.measureIndex && c.hand === 'right' && c.segments.length === 4,
+    );
+    assert.ok(rhChord, `bar ${barNo} RH 4-note chord missing`);
+    assert.equal(rhChord.dots.length, 4, `bar ${barNo} RH chord must show 4 distinct dots`);
+    const dotYs = new Set(rhChord.dots.map((d) => Math.round(d.y * 10)));
+    assert.equal(dotYs.size, 4);
+    const maxHeadRight = Math.max(...rhChord.segments.map((s) => rhChord.x + s.headOffsetX + 6.05));
+    assert.ok(rhChord.dots[0].x > maxHeadRight + 1.5, `bar ${barNo} dots must clear displaced notehead`);
+  }
+
+  // (6b) Down-stem 2nd intervals in Bars 24, 27, 32, 34 LH place lower note left
+  for (const barNo of [24, 27, 32, 34]) {
+    const entry = [...measureByIdx.values()].find((e) => e.m.measureNumber === barNo);
+    const seconds = entry.sys.chords.filter(
+      (c) =>
+        c.measureIndex === entry.m.measureIndex &&
+        c.hand === 'left' &&
+        c.stemDir === 1 &&
+        c.segments.some((s, i) => i > 0 && Math.abs(s.diatonicStep - c.segments[i - 1].diatonicStep) === 1),
+    );
+    assert.ok(seconds.length > 0, `expected down-stem 2nd in bar ${barNo} LH`);
+    for (const c of seconds) {
+      for (let i = 0; i < c.segments.length - 1; i++) {
+        if (Math.abs(c.segments[i + 1].diatonicStep - c.segments[i].diatonicStep) === 1 && c.segments[i + 1].headOffsetX === 0) {
+          assert.ok(
+            c.segments[i].headOffsetX < 0,
+            `bar ${barNo} LH down-stem 2nd should displace lower note left`,
+          );
+        }
+      }
+    }
+  }
+
+  // (9) Bar 27/28 pedals + downbeat pedal alignment despite resolveScorePedals LIFT=0.04
+  const b27 = [...measureByIdx.values()].find((e) => e.m.measureNumber === 27);
+  const b28 = [...measureByIdx.values()].find((e) => e.m.measureNumber === 28);
+  const b28Start = b28.m.startX;
+  const b28DownbeatChord = b28.sys.chords.find((c) => c.measureIndex === b28.m.measureIndex);
+  const b28Ped = b28.sys.pedals.find((p) => p.x1 >= b28Start && p.x1 <= b28.m.endX);
+  assert.ok(b28Ped && b28Ped.showLabel, 'bar 28 beat-1 pedal label must remain visible');
+  assert.ok(
+    Math.abs(b28Ped.x1 - b28DownbeatChord.x) < 1.5,
+    `bar 28 pedal misaligned with downbeat: ped=${b28Ped.x1}, chord=${b28DownbeatChord.x}`,
+  );
+  const b27ShortPed = b27.sys.pedals.filter((p) => p.x1 >= b27.m.startX && p.x1 < b27.m.endX).at(-1);
+  assert.ok(b27ShortPed, 'bar 27 final short pedal must exist');
+  if (b27.sys.systemIndex === b28.sys.systemIndex) {
+    assert.ok(b27ShortPed.x2 <= b28Ped.x1 - 2.5, 'bar 27 final pedal must not collide with bar 28 Ped.');
+  } else {
+    assert.ok(b27ShortPed.x2 <= b27.sys.localWidth - 1.5, 'bar 27 final pedal must stay inside system width');
+  }
+  // Verify NO pedal pair on any system overlaps horizontally
+  for (const sys of allSystems) {
+    for (let i = 1; i < sys.pedals.length; i++) {
+      assert.ok(
+        sys.pedals[i - 1].x2 <= sys.pedals[i].x1 - 2.0,
+        `pedals overlap on sys ${sys.systemIndex}: prev.x2=${sys.pedals[i - 1].x2}, cur.x1=${sys.pedals[i].x1}`,
+      );
+    }
+  }
+
+  // Wide-span LH beams in Bars 13, 51, 95 use optimized direction & slope (<= 79px vs 84.9px before)
+  for (const barNo of [13, 51, 95]) {
+    const entry = [...measureByIdx.values()].find((e) => e.m.measureNumber === barNo);
+    const lhChords = entry.sys.chords.filter(
+      (c) => c.measureIndex === entry.m.measureIndex && c.hand === 'left' && c.isBeamed,
+    );
+    const maxLen = Math.max(...lhChords.map((c) => Math.abs(c.stemTipY - c.stemBaseY)));
+    assert.ok(maxLen <= 79, `bar ${barNo} LH beamed stem too long: ${maxLen.toFixed(2)}`);
+  }
 });

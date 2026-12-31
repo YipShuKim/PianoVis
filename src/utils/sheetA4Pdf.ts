@@ -2,6 +2,7 @@ import {
   A4_MARGIN_X,
   A4_PAGE_HEIGHT,
   A4_PAGE_WIDTH,
+  A4_PEDAL_LABEL_WIDTH,
   A4_STAFF_HEIGHT,
   A4_STEP_PX,
   type A4PageLayout,
@@ -9,15 +10,16 @@ import {
   type A4SystemLayout,
 } from './sheetA4Layout';
 import {
+  A4_ACCIDENTAL_PATHS,
   A4_EIGHTH_REST_PATH,
   A4_QUARTER_REST_PATH,
   A4_SIXTEENTH_REST_PATH,
+  A4_TITLE_LETTER_SPACING_PX,
   DEFAULT_A4_SANS_FONT,
   DEFAULT_A4_SERIF_FONT,
 } from './sheetA4Svg';
 import { resolveSheetFontStacks } from './sheetCanvasRenderer';
 import {
-  ACCIDENTAL_GLYPHS,
   BASS_CLEF_PATH,
   BASS_FLAT_STEPS,
   BASS_SHARP_STEPS,
@@ -30,6 +32,29 @@ import {
   buildTiePath,
   staffStepToY,
 } from './sheetEngraving';
+
+function drawAccidentalVectorCanvas(
+  ctx: CanvasRenderingContext2D,
+  symbol: '♯' | '♭' | '♮',
+  x: number,
+  y: number,
+): void {
+  const path =
+    symbol === '♯'
+      ? A4_ACCIDENTAL_PATHS.sharp
+      : symbol === '♭'
+        ? A4_ACCIDENTAL_PATHS.flat
+        : A4_ACCIDENTAL_PATHS.natural;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#111111';
+  if (symbol === '♭') {
+    ctx.fill(new Path2D(path), 'evenodd');
+  } else {
+    ctx.fill(new Path2D(path));
+  }
+  ctx.restore();
+}
 
 // ISO 216 A4 portrait dimensions in PDF points (72 pt/in)
 export const PDF_A4_WIDTH_PT = 595.28;
@@ -140,22 +165,19 @@ function drawSystemOnCanvas(
   ctx.fill();
   ctx.restore();
 
-  // Key signature
+  // Key signature (vector accidental paths)
   if (sharps !== 0) {
     const isSharp = sharps > 0;
     const count = Math.min(7, Math.abs(sharps));
-    const glyph = isSharp ? ACCIDENTAL_GLYPHS.sharp : ACCIDENTAL_GLYPHS.flat;
+    const glyph: '♯' | '♭' = isSharp ? '♯' : '♭';
     const tSteps = isSharp ? TREBLE_SHARP_STEPS : TREBLE_FLAT_STEPS;
     const bSteps = isSharp ? BASS_SHARP_STEPS : BASS_FLAT_STEPS;
-    ctx.font = `700 14.5px ${sansFont}`;
-    ctx.fillStyle = '#111111';
-    ctx.textAlign = 'center';
     for (let i = 0; i < count; i++) {
       const kx = sys.keySigX + i * 10.5;
-      const ty = staffStepToY(tSteps[i], sys.trebleTopY, 'treble', A4_STEP_PX) + 4.8;
-      const by = staffStepToY(bSteps[i], sys.bassTopY, 'bass', A4_STEP_PX) + 4.8;
-      ctx.fillText(glyph, kx, ty);
-      ctx.fillText(glyph, kx, by);
+      const ty = staffStepToY(tSteps[i], sys.trebleTopY, 'treble', A4_STEP_PX);
+      const by = staffStepToY(bSteps[i], sys.bassTopY, 'bass', A4_STEP_PX);
+      drawAccidentalVectorCanvas(ctx, glyph, kx, ty);
+      drawAccidentalVectorCanvas(ctx, glyph, kx, by);
     }
   }
 
@@ -278,13 +300,22 @@ function drawSystemOnCanvas(
 
   // Pedals
   if (sys.pedals.length > 0) {
-    ctx.font = `italic 700 11.8px ${serifFont}`;
+    ctx.font = `italic 700 11.2px ${serifFont}`;
     ctx.textAlign = 'left';
     ctx.fillStyle = '#222222';
     ctx.strokeStyle = '#222222';
     ctx.lineWidth = 1.05;
     for (const p of sys.pedals) {
-      const lineStart = p.showLabel ? p.x1 + 26 : p.x1;
+      if (p.isCompactBracket) {
+        ctx.beginPath();
+        ctx.moveTo(p.x1, p.y - 5);
+        ctx.lineTo(p.x1, p.y + 2);
+        ctx.lineTo(p.x2, p.y + 2);
+        if (p.hasReleaseHook) ctx.lineTo(p.x2, p.y - 5);
+        ctx.stroke();
+        continue;
+      }
+      const lineStart = p.showLabel ? p.x1 + A4_PEDAL_LABEL_WIDTH : p.x1;
       if (p.showLabel) ctx.fillText('Ped.', p.x1, p.y + 4);
       if (p.x2 > lineStart + 1) {
         ctx.beginPath();
@@ -382,6 +413,12 @@ function drawSystemOnCanvas(
       }
       ctx.stroke();
     }
+    if (b.tupletLabel) {
+      ctx.font = `italic 700 10.5px ${serifFont}`;
+      ctx.fillStyle = '#111111';
+      ctx.textAlign = 'center';
+      ctx.fillText(b.tupletLabel.text, b.tupletLabel.x, b.tupletLabel.y);
+    }
   }
 
   // Chords
@@ -413,24 +450,21 @@ function drawSystemOnCanvas(
       ctx.stroke(new Path2D(buildArpeggioPath(c.arpeggioX, Math.min(...ys), Math.max(...ys))));
       ctx.lineCap = 'butt';
     }
+    if (c.mergedLedgers.length > 0) {
+      ctx.strokeStyle = '#1c1c1c';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      for (const led of c.mergedLedgers) {
+        ctx.moveTo(led.x1, led.y);
+        ctx.lineTo(led.x2, led.y);
+      }
+      ctx.stroke();
+    }
     for (const seg of c.segments) {
       const nx = c.x + seg.headOffsetX;
       const ny = seg.y;
-      if (seg.ledgersY.length > 0) {
-        ctx.strokeStyle = '#1c1c1c';
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        for (const ly of seg.ledgersY) {
-          ctx.moveTo(nx - 9.2, ly);
-          ctx.lineTo(nx + 9.2, ly);
-        }
-        ctx.stroke();
-      }
       if (seg.accidentalSymbol) {
-        ctx.font = `700 14.2px ${sansFont}`;
-        ctx.fillStyle = '#111111';
-        ctx.textAlign = 'center';
-        ctx.fillText(seg.accidentalSymbol, nx + seg.accidentalOffsetX, ny + 4.8);
+        drawAccidentalVectorCanvas(ctx, seg.accidentalSymbol, nx + seg.accidentalOffsetX, ny);
       }
       ctx.beginPath();
       ctx.ellipse(nx, ny, 5.6, 4.0, NOTEHEAD_ROT_RAD, 0, Math.PI * 2);
@@ -439,12 +473,12 @@ function drawSystemOnCanvas(
       ctx.strokeStyle = '#111111';
       ctx.lineWidth = c.isHollow ? 1.8 : 0.9;
       ctx.stroke();
-      if (c.hasDot) {
-        const relMod = ((ny % 10) + 10) % 10;
-        const dotY = relMod === 8 || relMod === 2 ? ny - 3 : ny;
-        ctx.fillStyle = '#111111';
+    }
+    if (c.dots.length > 0) {
+      ctx.fillStyle = '#111111';
+      for (const dot of c.dots) {
         ctx.beginPath();
-        ctx.arc(nx + 9.3, dotY, 1.85, 0, Math.PI * 2);
+        ctx.arc(dot.x, dot.y, 1.85, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -504,7 +538,7 @@ export function renderA4PageToCanvas(
   page: A4PageLayout,
   opts?: { dpi?: number; serifFont?: string; sansFont?: string },
 ): void {
-  const dpi = opts?.dpi ?? 250;
+  const dpi = opts?.dpi ?? 280;
   const scale = dpi / 96;
   const wPx = Math.round(A4_PAGE_WIDTH * scale);
   const hPx = Math.round(A4_PAGE_HEIGHT * scale);
@@ -531,7 +565,14 @@ export function renderA4PageToCanvas(
     ctx.font = `700 25px ${serifFont}`;
     ctx.fillStyle = '#111111';
     ctx.textAlign = 'center';
+    if ('letterSpacing' in ctx) {
+      (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing =
+        `${A4_TITLE_LETTER_SPACING_PX}px`;
+    }
     ctx.fillText(tb.title, centerX, tb.topY + 24);
+    if ('letterSpacing' in ctx) {
+      (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
+    }
     let subOffset = 0;
     if (tb.subtitle) {
       ctx.font = `italic 400 12px ${serifFont}`;
@@ -765,6 +806,7 @@ export async function exportA4ScoreToPdfBlob(
   opts?: {
     dpi?: number;
     jpegQuality?: number;
+    fonts?: { serif: string; sans: string };
     onProgress?: (current: number, total: number) => void;
   },
 ): Promise<Blob> {
@@ -775,15 +817,19 @@ export async function exportA4ScoreToPdfBlob(
     ]);
   }
 
-  const dpi = opts?.dpi ?? 250;
-  const quality = opts?.jpegQuality ?? 0.92;
+  const dpi = opts?.dpi ?? 280;
+  const quality = opts?.jpegQuality ?? 0.94;
   const canvas = document.createElement('canvas');
   const jpegPages: PdfJpegPageInput[] = [];
   const total = doc.pages.length;
 
   for (let i = 0; i < total; i++) {
     opts?.onProgress?.(i + 1, total);
-    renderA4PageToCanvas(canvas, doc, doc.pages[i], { dpi });
+    renderA4PageToCanvas(canvas, doc, doc.pages[i], {
+      dpi,
+      serifFont: opts?.fonts?.serif,
+      sansFont: opts?.fonts?.sans,
+    });
     const bytes = await canvasToJpegBytes(canvas, quality);
     jpegPages.push({ bytes, widthPx: canvas.width, heightPx: canvas.height });
     if (i < total - 1) {

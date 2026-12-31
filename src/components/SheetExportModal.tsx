@@ -110,10 +110,14 @@ export const SheetExportModal: React.FC<SheetExportModalProps> = ({
   }, [open, onClose]);
 
   const metaLine = useMemo(() => {
+    const tempoText =
+      song.timeSignature.denominator === 8
+        ? `♩ = ${song.bpm} (♪ = ${song.bpm * 2})`
+        : `♩ = ${song.bpm}`;
     const parts: string[] = [
       formatKeySignatureShort(song.keySignature, lang),
       `${song.timeSignature.numerator}/${song.timeSignature.denominator}`,
-      `${song.bpm} BPM`,
+      tempoText,
     ];
     if (song.tempoMarking) {
       parts.push(formatTempoMarking(song.tempoMarking, lang));
@@ -192,8 +196,9 @@ export const SheetExportModal: React.FC<SheetExportModalProps> = ({
     setPdfProgress({ current: 1, total: doc.totalPages });
     try {
       const blob = await exportA4ScoreToPdfBlob(doc, {
-        dpi: 250,
-        jpegQuality: 0.92,
+        dpi: 280,
+        jpegQuality: 0.94,
+        fonts: fontStacks,
         onProgress: (current, total) => setPdfProgress({ current, total }),
       });
       const filename = buildSafeExportFilename(displayTitle, t.filenameSuffix, 'pdf');
@@ -203,7 +208,7 @@ export const SheetExportModal: React.FC<SheetExportModalProps> = ({
     } finally {
       setPdfProgress(null);
     }
-  }, [doc, pdfProgress, displayTitle, t.filenameSuffix, t.exportFailed]);
+  }, [doc, pdfProgress, displayTitle, t.filenameSuffix, t.exportFailed, fontStacks]);
 
   const handlePrint = useCallback(async () => {
     if (!doc || printing) return;

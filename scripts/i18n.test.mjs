@@ -151,6 +151,9 @@ function invokeFormatterSample(fnPath, fn) {
     return fn('Piano', 'Etude');
   }
   if (fnPath.endsWith('importedNotFound')) return fn('Demo.mid');
+  if (fnPath.endsWith('sheetExport.summary')) return fn(4, 105);
+  if (fnPath.endsWith('sheetExport.pageCounter')) return fn(2, 4);
+  if (fnPath.endsWith('sheetExport.downloadingPdf')) return fn(2, 4);
   return fn('Sample');
 }
 

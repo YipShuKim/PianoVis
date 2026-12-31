@@ -373,6 +373,28 @@ export interface UiTextBundle {
     rangeLabel: string;
     pitchSpanLabel: string;
     semitonesUnit: string;
+    exportA4Sheet: string;
+  };
+  sheetExport: {
+    title: string;
+    closeAria: string;
+    summary: (pages: number, measures: number) => string;
+    pageCounter: (page: number, total: number) => string;
+    densityLabel: string;
+    densityCompact: string;
+    densityStandard: string;
+    densityLarge: string;
+    togglePedal: string;
+    toggleDynamics: string;
+    toggleChords: string;
+    toggleRests: string;
+    toggleShiftCrossover: string;
+    toggleMeasureNumbers: string;
+    downloadPdf: string;
+    downloadingPdf: (current: number, total: number) => string;
+    printVector: string;
+    filenameSuffix: string;
+    exportFailed: string;
   };
   sheet: {
     seekHint: string;

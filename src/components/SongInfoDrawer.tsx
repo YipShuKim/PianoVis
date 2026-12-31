@@ -2,7 +2,7 @@ import React, { useMemo, useState, useLayoutEffect } from 'react';
 import { FavoriteButton } from './FavoriteButton';
 import { CollectionSongList, type CollectionSongListProps } from './CollectionSongList';
 import { searchSongs } from '../utils/composerCatalog';
-import { BookOpen, ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, FileDown, Sparkles, X } from 'lucide-react';
 import { SongCategory, SongDefinition } from '../types/piano';
 import type { ViolinSongDefinition } from '../types/violin';
 import type { GuitarSongDefinition } from '../types/guitar';
@@ -54,6 +54,7 @@ export interface SongInfoDrawerProps extends Pick<CollectionSongListProps, 'curr
     detailedIntro?: string;
     practiceTips?: string[];
   };
+  onExportA4Sheet?: () => void;
 }
 
 export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
@@ -69,6 +70,7 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
   pitchRangeFormatter,
   extraBadge,
   enMetaOverride,
+  onExportA4Sheet,
 }) => {
   const { lang } = useAppPreferences();
   const isZh = isChineseLanguage(lang);
@@ -319,6 +321,18 @@ export const SongInfoDrawer: React.FC<SongInfoDrawerProps> = ({
                 {displayComposer} · {labels.songCountSuffix(composerSongs.length)} <ChevronRight size={14} />
               </button>
             ) : <p className="info-song-composer">{displayComposer}</p>}
+            {onExportA4Sheet && (
+              <div className="info-hero-actions">
+                <button
+                  type="button"
+                  className="info-export-a4-btn"
+                  onClick={onExportA4Sheet}
+                >
+                  <FileDown size={15} aria-hidden="true" />
+                  <span>{text.exportA4Sheet}</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Detailed Introduction */}

@@ -41,6 +41,10 @@ import { SettingsDrawer } from './SettingsDrawer';
 import { useFavorites } from './FavoriteButton';
 import { SongInfoDrawer } from './SongInfoDrawer';
 import { PlaylistDrawer } from './PlaylistDrawer';
+
+const LazySheetExportModal = React.lazy(() =>
+  import('./SheetExportModal').then((m) => ({ default: m.SheetExportModal })),
+);
 import { LyricsSolfegeBar } from './LyricsSolfegeBar';
 import { FpsMonitorBadge } from './FpsMonitorBadge';
 import { LanguageSelector } from './LanguageSelector';
@@ -172,6 +176,7 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [infoView, setInfoView] = useState<'info' | 'composer'>('info');
+  const [exportOpen, setExportOpen] = useState(false);
   const { isFavorite, onToggleFavorite } = useFavorites('piano');
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const [cameraResetNonce, setCameraResetNonce] = useState(0);
@@ -275,6 +280,10 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const sheetDisplaySong = useMemo(
     () => planDisplaySongForHands(song, settings.handMode),
     [song, settings.handMode],
+  );
+  const exportDisplaySong = useMemo(
+    () => (exportOpen ? planDisplaySongForHands(song, 'both') : null),
+    [exportOpen, song],
   );
   const hasHandShifts = useMemo(
     () => detectHandPositionShifts(sheetDisplaySong.notes, settings.handMode).totalCount > 0,
@@ -1165,6 +1174,17 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
   const handleClosePlaylist = useCallback(() => {
     startTransition(() => setPlaylistOpen(false));
   }, []);
+  const handleOpenExport = useCallback(() => {
+    startTransition(() => {
+      setInfoOpen(false);
+      setDrawerOpen(false);
+      setPlaylistOpen(false);
+      setExportOpen(true);
+    });
+  }, []);
+  const handleCloseExport = useCallback(() => {
+    startTransition(() => setExportOpen(false));
+  }, []);
 
   const handleToggleInfo = useCallback((view: 'info' | 'composer' = 'info') => {
     setInfoView(view);
@@ -1588,7 +1608,34 @@ export const VisualizerPage: React.FC<VisualizerPageProps> = ({
         onToggleFavorite={onToggleFavorite}
         song={song}
         onClose={handleCloseInfo}
+        onExportA4Sheet={handleOpenExport}
       />
+
+      {/* Lazy A4 Sheet Export Preview Modal */}
+      {exportOpen && exportDisplaySong && (
+        <React.Suspense fallback={null}>
+          <LazySheetExportModal
+            open={exportOpen}
+            song={exportDisplaySong}
+            initialSettings={{
+              noteBadgeMode: settings.noteBadgeMode,
+              solfegeSystem: settings.solfegeSystem,
+              showPedal: settings.showPedal,
+              showDynamics: settings.showDynamics,
+            }}
+            displayTitle={displaySongTitle}
+            displaySubtitle={
+              song.titleEn && song.titleEn !== displaySongTitle
+                ? song.titleEn
+                : song.titleZh && song.titleZh !== displaySongTitle
+                  ? song.titleZh
+                  : undefined
+            }
+            displayComposer={displayComposer}
+            onClose={handleCloseExport}
+          />
+        </React.Suspense>
+      )}
 
       {/* Slide-Over Settings Drawer */}
       <SettingsDrawer

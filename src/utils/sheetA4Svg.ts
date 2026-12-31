@@ -184,7 +184,7 @@ function renderSystemSvg(
   for (const m of sys.measures) {
     if (m.showMeasureNumber) {
       out.push(
-        `<text x="${fmt(m.measureNumberX)}" y="${fmt(sys.measureNumberY)}" font-family="${escapeXml(serifFont)}" font-size="10.5" font-weight="600" fill="#444444">${m.measureNumber}</text>`,
+        `<text x="${fmt(m.measureNumberX)}" y="${fmt(sys.measureNumberY)}" font-family="${escapeXml(serifFont)}" font-size="10.5" font-style="italic" font-weight="600" fill="#444444">${m.measureNumber}</text>`,
       );
     }
     if (m.isFinalMeasure) {

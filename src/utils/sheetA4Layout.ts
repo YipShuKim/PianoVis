@@ -2245,11 +2245,23 @@ function buildPageSystems(
       }
     }
 
-    // Optional editorial system-start measure numbers (never stamp 1, 2, 3, 4 on every bar)
-    const showMeasureNumbers = options.showMeasureNumbers === true;
-    const measureNumberY = showMeasureNumbers ? minTopY - 5 : minTopY;
-    if (showMeasureNumbers) {
-      minTopY = measureNumberY - 12;
+    // Editorial system-start measure numbers (on by default; anchored near the left edge above treble staff)
+    const showMeasureNumbers = options.showMeasureNumbers !== false;
+    const sysHasMeasureNumber =
+      showMeasureNumbers && sysIdx > 0 && prepared[line[0]].spec.measureNumber > 0;
+    let measureNumberY = A4_TREBLE_TOP_Y - 12;
+    if (sysHasMeasureNumber) {
+      for (const tl of tempoLabels) {
+        if (tl.x < 42) {
+          measureNumberY = Math.min(measureNumberY, tl.y - 12);
+        }
+      }
+      for (const cs of chordSymbols) {
+        if (cs.x - cs.width * 0.5 < 42) {
+          measureNumberY = Math.min(measureNumberY, cs.y - cs.fontSize * 0.5 - 8);
+        }
+      }
+      minTopY = Math.min(minTopY, measureNumberY - 10);
     }
 
     // Pedal slices for this system (snap written marks to nearby barlines/onsets without altering audio data)
@@ -2335,7 +2347,7 @@ function buildPageSystems(
         inlineSigX:
           posIdx > 0 && pm.spec.timeSignatureChange ? startX + 16 : undefined,
         showMeasureNumber,
-        measureNumberX: posIdx === 0 && !isFirst ? 4 : startX + 3,
+        measureNumberX: posIdx === 0 && !isFirst ? 2 : startX + 3,
         isFinalMeasure,
       };
     });

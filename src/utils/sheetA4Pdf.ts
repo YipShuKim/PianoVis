@@ -198,7 +198,7 @@ function drawSystemOnCanvas(
   // Barlines, measure numbers, inline time signatures
   for (const m of sys.measures) {
     if (m.showMeasureNumber) {
-      ctx.font = `600 10.5px ${serifFont}`;
+      ctx.font = `italic 600 10.5px ${serifFont}`;
       ctx.fillStyle = '#444444';
       ctx.textAlign = 'left';
       ctx.fillText(String(m.measureNumber), m.measureNumberX, sys.measureNumberY);

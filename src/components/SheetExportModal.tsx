@@ -64,7 +64,7 @@ export const SheetExportModal: React.FC<SheetExportModalProps> = ({
   const [showChords, setShowChords] = useState<boolean>(false);
   const [showRests, setShowRests] = useState<boolean>(true);
   const [showShiftAndCrossover, setShowShiftAndCrossover] = useState<boolean>(false);
-  const [showMeasureNumbers, setShowMeasureNumbers] = useState<boolean>(false);
+  const [showMeasureNumbers, setShowMeasureNumbers] = useState<boolean>(true);
   const [pdfProgress, setPdfProgress] = useState<{
     current: number;
     total: number;
@@ -83,7 +83,7 @@ export const SheetExportModal: React.FC<SheetExportModalProps> = ({
     setShowChords(false);
     setShowRests(true);
     setShowShiftAndCrossover(false);
-    setShowMeasureNumbers(false);
+    setShowMeasureNumbers(true);
     setPdfProgress(null);
     setPrinting(false);
     setExportError(null);

@@ -188,37 +188,40 @@ test('Für Elise A4 layout: exact geometry, no overflow, no system overlap acros
     assert.ok(!p1.includes('NaN'));
   }
 
-  // Default clean mode: zero fingering badges and zero measure number texts
-  const cleanDoc = layout.buildA4ScoreDocument(
+  // Default mode: zero fingering badges, editorial measure numbers shown at start of systems >= 1
+  const cleanOpts = makeBaseOptions({
+    noteBadgeMode: 'none',
+    showChords: false,
+    showShiftAndCrossover: false,
+  });
+  delete cleanOpts.showMeasureNumbers;
+  const cleanDoc = layout.buildA4ScoreDocument(song, cleanOpts);
+  const cleanAllSys = cleanDoc.pages.flatMap((p) => p.systems);
+  assert.equal(cleanAllSys.flatMap((s) => s.chords).filter((c) => c.badgeLines.length > 0).length, 0);
+  assert.equal(cleanAllSys[0].measures.filter((m) => m.showMeasureNumber).length, 0);
+  for (let si = 1; si < cleanAllSys.length; si++) {
+    const shown = cleanAllSys[si].measures.filter((m) => m.showMeasureNumber);
+    assert.equal(shown.length, 1, `system ${si} should show exactly 1 editorial measure number at line start`);
+    assert.equal(shown[0], cleanAllSys[si].measures[0]);
+    assert.ok(
+      cleanAllSys[si].measureNumberY >= -24 && cleanAllSys[si].measureNumberY <= -8,
+      `system ${si} measureNumberY=${cleanAllSys[si].measureNumberY} drifted from treble top edge`,
+    );
+  }
+  assert.equal(cleanDoc.totalPages, 5, `expected balanced 5 pages for Für Elise, got ${cleanDoc.totalPages}`);
+  assert.ok(cleanDoc.pages[0].systems.length >= 4, `expected Page 1 to fit >= 4 clean systems, got ${cleanDoc.pages[0].systems.length}`);
+  assert.ok(cleanDoc.pages[cleanDoc.pages.length - 1].systems.length >= 2, 'final page must have >= 2 systems');
+
+  // Explicit false hides all measure numbers
+  const hiddenDoc = layout.buildA4ScoreDocument(
     song,
     makeBaseOptions({
       noteBadgeMode: 'none',
-      showChords: false,
       showShiftAndCrossover: false,
       showMeasureNumbers: false,
     }),
   );
-  const cleanAllSys = cleanDoc.pages.flatMap((p) => p.systems);
-  assert.equal(cleanAllSys.flatMap((s) => s.chords).filter((c) => c.badgeLines.length > 0).length, 0);
-  assert.equal(cleanAllSys.flatMap((s) => s.measures).filter((m) => m.showMeasureNumber).length, 0);
-  assert.ok(cleanDoc.pages[0].systems.length >= 4, `expected Page 1 to fit >= 4 clean systems, got ${cleanDoc.pages[0].systems.length}`);
-
-  // Editorial measure-number mode: system-start only on systems >= 1, none on system 0
-  const numberedDoc = layout.buildA4ScoreDocument(
-    song,
-    makeBaseOptions({
-      noteBadgeMode: 'none',
-      showShiftAndCrossover: false,
-      showMeasureNumbers: true,
-    }),
-  );
-  const numberedSys = numberedDoc.pages.flatMap((p) => p.systems);
-  assert.equal(numberedSys[0].measures.filter((m) => m.showMeasureNumber).length, 0);
-  for (let si = 1; si < numberedSys.length; si++) {
-    const shown = numberedSys[si].measures.filter((m) => m.showMeasureNumber);
-    assert.equal(shown.length, 1, `system ${si} should show exactly 1 editorial measure number at line start`);
-    assert.equal(shown[0], numberedSys[si].measures[0]);
-  }
+  assert.equal(hiddenDoc.pages.flatMap((p) => p.systems).flatMap((s) => s.measures).filter((m) => m.showMeasureNumber).length, 0);
 });
 
 test('Für Elise A4 layout: bar 32 triple-beam 32nd notes, rests in bars 0/1/2, cross-system splits', async () => {

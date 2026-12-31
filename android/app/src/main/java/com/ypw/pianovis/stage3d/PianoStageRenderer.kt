@@ -106,7 +106,7 @@ class PianoStageRenderer(
             }
             val halfSpan = paddedSpan * 0.5f
             val fillRatio = if (mode == StageVisualMode.SHEET && isWide) {
-                0.92f
+                0.95f
             } else if (mode == StageVisualMode.SHEET) {
                 0.94f
             } else {
@@ -130,7 +130,7 @@ class PianoStageRenderer(
                 val narrow = ((1.65f - aspect) / 0.65f).coerceIn(0f, 1f)
                 val yK = 0.88f + narrow * 0.06f
                 val zK = 0.40f - narrow * 0.06f
-                var d = baseDist * (0.94f - narrow * 0.13f)
+                var d = baseDist * (0.96f - narrow * 0.15f)
 
                 if (!isWide) {
                     val refPos = Vec3(0f, 1.25f + d * yK, keyFrontZ + 0.32f + d * zK)
@@ -155,13 +155,13 @@ class PianoStageRenderer(
                     val rx = -fz / rLen; val rz = fx / rLen
                     val ux = -rz * fy; val uy = rz * fx - rx * fz; val uz = rx * fy
 
-                    val midY = 0.5f * (0.48f - 0.54f)
-                    val midZ = 0.5f * (-1.35f + 0.96f)
+                    val midY = 0.04f
+                    val midZ = 0.02f
                     val vx = cx - pos.x; val vy = midY - pos.y; val vz = midZ - pos.z
                     val depth = vx * fx + vy * fy + vz * fz
                     if (depth > 1e-3f) {
                         val upProj = vx * ux + vy * uy + vz * uz
-                        val targetMidNdcY = 0.02f
+                        val targetMidNdcY = 0.0f
                         val denom = targetMidNdcY * tanHalfV * fz - uz
                         if (kotlin.math.abs(denom) > 1e-4f) {
                             val shiftZ = ((targetMidNdcY * tanHalfV * depth - upProj) / denom).coerceIn(-4f, 4f)
@@ -188,12 +188,11 @@ class PianoStageRenderer(
                     val depth = max(1e-3f, vx * fx + vy * fy + vz * fz)
                     return (vx * ux + vy * uy + vz * uz) / (depth * tanHalfV)
                 }
-                val yTop = projNdcY(0.56f, -1.25f)
-                val yRear = projNdcY(0.44f, -2.26f)
-                val yBot = projNdcY(-0.56f, 0.96f)
-                val vMax = max(max(kotlin.math.abs(yTop), kotlin.math.abs(yRear)), kotlin.math.abs(yBot))
-                if (vMax > 0.86f) {
-                    d *= (vMax / 0.84f)
+                val yTop = projNdcY(0.42f, -0.92f)
+                val yBot = projNdcY(-0.36f, 0.96f)
+                val vMax = max(kotlin.math.abs(yTop), kotlin.math.abs(yBot))
+                if (vMax > 0.94f) {
+                    d *= (vMax / 0.92f)
                     val pair1 = buildCentered(d)
                     bPos = pair1.first
                     bLook = pair1.second

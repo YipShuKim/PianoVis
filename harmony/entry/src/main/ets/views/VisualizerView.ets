@@ -339,9 +339,9 @@ export struct VisualizerView {
     }
     // Generous height for BOTH treble & bass staves while keeping piano visible on bottom
     const preferredSheet = this.metrics.sheetPaneHeight(this.stageHeightVp);
-    const minPiano = this.metrics.isCompactHeight ? 104 : 112;
-    const maxSheet = Math.max(100, this.stageHeightVp - gap - minPiano);
-    const minSheet = Math.min(maxSheet, this.metrics.isCompactHeight ? 104 : 156);
+    const minPiano = this.metrics.isCompactHeight ? 112 : 112;
+    const maxSheet = Math.max(96, this.stageHeightVp - gap - minPiano);
+    const minSheet = Math.min(maxSheet, this.metrics.isCompactHeight ? 96 : 156);
     return Math.max(minSheet, Math.min(maxSheet, preferredSheet));
   }
 

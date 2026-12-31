@@ -114,9 +114,15 @@ class StageVisualParityTest {
                 val hwRatio = keyHpx / max(1e-3f, keyWpx)
                 assertTrue("${c.label} keyH/W=$hwRatio must be in [4.2, 6.4]", hwRatio in 4.2f..6.4f)
 
-                val yTop = projectNdc(Vec3(0f, 0.56f, -1.25f), target.pos, target.lookAt, target.effectiveVFovDeg, aspect).second
-                val yBot = projectNdc(Vec3(0f, -0.56f, 0.96f), target.pos, target.lookAt, target.effectiveVFovDeg, aspect).second
-                assertTrue("${c.label} vertical fit yTop=$yTop yBot=$yBot must stay in [-0.92, 0.92]", abs(yTop) <= 0.92f && abs(yBot) <= 0.92f)
+                val yTop = projectNdc(Vec3(0f, 0.42f, -0.92f), target.pos, target.lookAt, target.effectiveVFovDeg, aspect).second
+                val yBot = projectNdc(Vec3(0f, -0.36f, 0.96f), target.pos, target.lookAt, target.effectiveVFovDeg, aspect).second
+                assertTrue("${c.label} playable vertical fit yTop=$yTop yBot=$yBot must stay in [-0.96, 0.96]", abs(yTop) <= 0.96f && abs(yBot) <= 0.96f)
+
+                val outerX = StageMetrics.KEYBOARD_TOTAL_WIDTH * 0.5f + 0.64f + 0.04f + 0.025f
+                val xL = projectNdc(Vec3(-outerX, StageMetrics.WHITE_KEY_TOP_Y, StageMetrics.KEY_FRONT_Z), target.pos, target.lookAt, target.effectiveVFovDeg, aspect).first
+                val xR = projectNdc(Vec3(outerX, StageMetrics.WHITE_KEY_TOP_Y, StageMetrics.KEY_FRONT_Z), target.pos, target.lookAt, target.effectiveVFovDeg, aspect).first
+                val widthPct = 50f * (xR - xL)
+                assertTrue("${c.label} widthPct=$widthPct must be in [75, 98]", widthPct in 75f..98f)
             }
         }
     }

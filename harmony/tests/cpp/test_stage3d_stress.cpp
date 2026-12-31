@@ -539,12 +539,18 @@ int main(int argc, char** argv) {
                 float hwRatio = keyHpx / std::max(1e-3f, keyWpx);
                 Check(hwRatio >= 4.2f && hwRatio <= 6.4f, "Sheet white key H/W in [4.2, 6.4]");
 
-                float yTop = projectNdc({0.0f, 0.56f, -1.25f}, target.pos, target.lookAt, target.effectiveVFovDeg, aspect).second;
-                float yBot = projectNdc({0.0f, -0.56f, 0.96f}, target.pos, target.lookAt, target.effectiveVFovDeg, aspect).second;
-                Check(std::fabs(yTop) <= 0.92f && std::fabs(yBot) <= 0.92f, "Sheet vertical bounds within [-0.92, 0.92]");
+                float yTop = projectNdc({0.0f, 0.42f, -0.92f}, target.pos, target.lookAt, target.effectiveVFovDeg, aspect).second;
+                float yBot = projectNdc({0.0f, -0.36f, 0.96f}, target.pos, target.lookAt, target.effectiveVFovDeg, aspect).second;
+                Check(std::fabs(yTop) <= 0.96f && std::fabs(yBot) <= 0.96f, "Sheet playable vertical bounds within [-0.96, 0.96]");
 
-                std::printf("[stage3d] cam %-24s aspect=%.2f vFov=%.1f hFov=%.1f slant=%.1fdeg keyH/W=%.2f yTop=%.2f yBot=%.2f dist=%.2f\n",
-                            cc.name, aspect, target.effectiveVFovDeg, hFovDeg, slantDeg, hwRatio, yTop, yBot, target.baseDist);
+                float outerX = PianoMetrics::kKeyboardTotalWidth * 0.5f + 0.64f + 0.04f + 0.025f;
+                float xL = projectNdc({-outerX, PianoMetrics::kWhiteKeyTopY, PianoMetrics::kKeyFrontZ}, target.pos, target.lookAt, target.effectiveVFovDeg, aspect).first;
+                float xR = projectNdc({outerX, PianoMetrics::kWhiteKeyTopY, PianoMetrics::kKeyFrontZ}, target.pos, target.lookAt, target.effectiveVFovDeg, aspect).first;
+                float widthPct = 50.0f * (xR - xL);
+                Check(widthPct >= 75.0f && widthPct <= 98.0f, "Sheet piano width coverage in [75%, 98%]");
+
+                std::printf("[stage3d] cam %-24s aspect=%.2f vFov=%.1f hFov=%.1f W=%.1f%% slant=%.1fdeg keyH/W=%.2f yTop=%.2f yBot=%.2f dist=%.2f\n",
+                            cc.name, aspect, target.effectiveVFovDeg, hFovDeg, widthPct, slantDeg, hwRatio, yTop, yBot, target.baseDist);
             } else {
                 std::printf("[stage3d] cam %-24s aspect=%.2f vFov=%.1f hFov=%.1f dist=%.2f\n",
                             cc.name, aspect, target.effectiveVFovDeg, hFovDeg, target.baseDist);

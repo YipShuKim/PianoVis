@@ -298,7 +298,7 @@ test('cutout, top breathing space, and sheetPaneHeight rules hold across all ran
   assert.equal(phone.sheetPaneHeight(1200), 350); // capped at max 350
 
   const land = new AdaptiveLayoutMetrics(852, 393);
-  assert.equal(land.sheetPaneHeight(300), 126); // 300 * 0.42
+  assert.equal(land.sheetPaneHeight(300), 108); // 300 * 0.36
   assert.equal(land.sheetPaneHeight(700), 220); // capped at max 220
 
   const wide = new AdaptiveLayoutMetrics(1280, 800);

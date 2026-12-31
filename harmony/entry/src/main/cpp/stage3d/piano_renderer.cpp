@@ -1979,7 +1979,7 @@ PianoRenderer::BaseCameraTarget PianoRenderer::ComputeBaseCameraTarget(
         : songPaddedSpan;
     float halfSpan = paddedSpan * 0.5f;
     float fillRatio = (settings.mode == VisualMode::Sheet && isWide)
-        ? 0.92f : ((settings.mode == VisualMode::Sheet) ? 0.94f : 0.96f);
+        ? 0.95f : ((settings.mode == VisualMode::Sheet) ? 0.94f : 0.96f);
     float baseDist = std::max(
         4.4f,
         std::min(18.5f, halfSpan / std::max(0.28f, tanHalfH * fillRatio)));
@@ -1995,7 +1995,7 @@ PianoRenderer::BaseCameraTarget PianoRenderer::ComputeBaseCameraTarget(
         float narrow = Clamp((1.65f - aspect) / 0.65f, 0.0f, 1.0f);
         float yK = 0.88f + narrow * 0.06f;
         float zK = 0.40f - narrow * 0.06f;
-        float d = baseDist * (0.94f - narrow * 0.13f);
+        float d = baseDist * (0.96f - narrow * 0.15f);
 
         if (!isWide) {
             Vec3 refPos{0.0f, 1.25f + d * yK, keyFrontZ + 0.32f + d * zK};
@@ -2020,13 +2020,13 @@ PianoRenderer::BaseCameraTarget PianoRenderer::ComputeBaseCameraTarget(
             float rx = -fz / rLen, rz = fx / rLen;
             float ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
 
-            float midY = 0.5f * (0.48f - 0.54f);
-            float midZ = 0.5f * (-1.35f + 0.96f);
+            float midY = 0.04f;
+            float midZ = 0.02f;
             float vx = cx - outPos.x, vy = midY - outPos.y, vz = midZ - outPos.z;
             float depth = vx * fx + vy * fy + vz * fz;
             if (depth > 1e-3f) {
                 float upProj = vx * ux + vy * uy + vz * uz;
-                float targetMidNdcY = 0.02f;
+                float targetMidNdcY = 0.0f;
                 float denom = targetMidNdcY * tanHalfV * fz - uz;
                 if (std::fabs(denom) > 1e-4f) {
                     float shiftZ = Clamp((targetMidNdcY * tanHalfV * depth - upProj) / denom, -4.0f, 4.0f);
@@ -2049,12 +2049,11 @@ PianoRenderer::BaseCameraTarget PianoRenderer::ComputeBaseCameraTarget(
             float depth = std::max(1e-3f, vx * fx + vy * fy + vz * fz);
             return (vx * ux + vy * uy + vz * uz) / (depth * tanHalfV);
         };
-        float yTop = projNdcY(0.56f, -1.25f);
-        float yRear = projNdcY(0.44f, -2.26f);
-        float yBot = projNdcY(-0.56f, 0.96f);
-        float vMax = std::max({std::fabs(yTop), std::fabs(yRear), std::fabs(yBot)});
-        if (vMax > 0.86f) {
-            d *= (vMax / 0.84f);
+        float yTop = projNdcY(0.42f, -0.92f);
+        float yBot = projNdcY(-0.36f, 0.96f);
+        float vMax = std::max(std::fabs(yTop), std::fabs(yBot));
+        if (vMax > 0.94f) {
+            d *= (vMax / 0.92f);
             buildCentered(d, basePos, baseLook);
         }
         finalDist = d;

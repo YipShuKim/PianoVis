@@ -1475,7 +1475,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             : songPaddedSpan
         let halfSpan = paddedSpan * 0.5
         let fillRatio: Float = (settings.mode == .sheet && isWide)
-            ? 0.92
+            ? 0.95
             : (settings.mode == .sheet ? 0.94 : 0.96)
         let baseDist = max(
             4.4,
@@ -1494,7 +1494,7 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
             let narrowSheetFactor = max(0.0, min(1.0, (1.65 - aspect) / 0.65))
             let yK: Float = 0.88 + narrowSheetFactor * 0.06
             let zK: Float = 0.40 - narrowSheetFactor * 0.06
-            var d = baseDist * (0.94 - narrowSheetFactor * 0.13)
+            var d = baseDist * (0.96 - narrowSheetFactor * 0.15)
 
             if !isWide {
                 let refPos = SIMD3<Float>(0, 1.25 + d * yK, keyFrontZ + 0.32 + d * zK)
@@ -1519,13 +1519,13 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
                 let rx = -fz / rLen, rz = fx / rLen
                 let ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy
 
-                let midY: Float = 0.5 * (0.48 - 0.54)
-                let midZ: Float = 0.5 * (-1.35 + 0.96)
+                let midY: Float = 0.04
+                let midZ: Float = 0.02
                 let vx = cx - pos.x, vy = midY - pos.y, vz = midZ - pos.z
                 let depth = vx * fx + vy * fy + vz * fz
                 if depth > 1e-3 {
                     let upProj = vx * ux + vy * uy + vz * uz
-                    let targetMidNdcY: Float = 0.02
+                    let targetMidNdcY: Float = 0.0
                     let denom = targetMidNdcY * tanHalfV * fz - uz
                     if abs(denom) > 1e-4 {
                         let shiftZ = max(-4.0, min(4.0, (targetMidNdcY * tanHalfV * depth - upProj) / denom))
@@ -1549,12 +1549,11 @@ final class StageCoordinator: NSObject, SCNSceneRendererDelegate {
                 let depth = max(1e-3, vx * fx + vy * fy + vz * fz)
                 return (vx * ux + vy * uy + vz * uz) / (depth * tanHalfV)
             }
-            let yTop = projNdcY(0.56, -1.25)
-            let yRear = projNdcY(0.44, -2.26)
-            let yBot = projNdcY(-0.56, 0.96)
-            let vMax = max(max(abs(yTop), abs(yRear)), abs(yBot))
-            if vMax > 0.86 {
-                d *= (vMax / 0.84)
+            let yTop = projNdcY(0.42, -0.92)
+            let yBot = projNdcY(-0.36, 0.96)
+            let vMax = max(abs(yTop), abs(yBot))
+            if vMax > 0.94 {
+                d *= (vMax / 0.92)
                 (basePos, baseLook) = buildCentered(d)
             }
         } else {

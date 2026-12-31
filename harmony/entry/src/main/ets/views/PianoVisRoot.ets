@@ -144,14 +144,13 @@ export struct PianoVisRoot {
 
   @Builder
   private activeSheetOverlay() {
-    Stack({ alignContent: Alignment.Bottom }) {
-      // Backdrop tap closes sheet
-      Column()
-        .width('100%')
-        .height('100%')
-        .backgroundColor('#8C000000')
-        .onClick(() => this.closeSheet())
+    Column()
+      .width('100%')
+      .height('100%')
+      .backgroundColor('#8C000000')
+      .onClick(() => this.closeSheet())
 
+    Stack({ alignContent: Alignment.Bottom }) {
       // Sheet container sized cleanly for phones, foldables, and tablets
       Column() {
         if (this.state.activeSheet === 'songInfo') {
@@ -357,6 +356,7 @@ export struct PianoVisRoot {
           })
         }
       }
+      // [1] Center within the usable rectangle, including asymmetric landscape cutouts.
       .width(this.metrics.isWide ? '72%' : '100%')
       .constraintSize({ maxWidth: 680 })
       .height(this.metrics.isCompactHeight ? '94%' : '88%')
@@ -368,6 +368,11 @@ export struct PianoVisRoot {
     }
     .width('100%')
     .height('100%')
+    .padding({
+      top: this.metrics.safeAreaInsets.top,
+      left: this.metrics.safeAreaInsets.left,
+      right: this.metrics.safeAreaInsets.right
+    })
   }
 
   build() {

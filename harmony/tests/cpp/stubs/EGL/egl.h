@@ -42,6 +42,9 @@ namespace pianovis_test_egl {
 inline std::atomic<int> gSurfaceWidth{1280};
 inline std::atomic<int> gSurfaceHeight{800};
 inline std::atomic<int> gSwapCount{0};
+inline std::atomic<int> gMaxSampleDepth{0};
+inline std::atomic<int> gSamples{0};
+inline std::atomic<int> gDepth{0};
 inline int gDummyDisplay = 1;
 inline int gDummyConfig = 1;
 inline int gDummyContext = 1;
@@ -50,16 +53,27 @@ inline int gDummySurface = 1;
 
 inline EGLDisplay eglGetDisplay(EGLNativeDisplayType) { return &pianovis_test_egl::gDummyDisplay; }
 inline EGLBoolean eglInitialize(EGLDisplay, EGLint* maj, EGLint* min) { if (maj) *maj = 1; if (min) *min = 5; return EGL_TRUE; }
-inline EGLBoolean eglChooseConfig(EGLDisplay, const EGLint*, EGLConfig* configs, EGLint, EGLint* numConfig) {
+inline EGLBoolean eglChooseConfig(EGLDisplay, const EGLint* attrs, EGLConfig* configs, EGLint, EGLint* numConfig) {
+    int samples = 0, depth = 0;
+    for (auto a = attrs; a && *a != EGL_NONE; a += 2) {
+        if (*a == EGL_DEPTH_SIZE) depth = a[1];
+        if (*a == EGL_SAMPLES) samples = a[1];
+    }
+    if (samples > 0 && depth > pianovis_test_egl::gMaxSampleDepth.load()) {
+        *numConfig = 0;
+        return EGL_TRUE;
+    }
+    pianovis_test_egl::gSamples = samples;
+    pianovis_test_egl::gDepth = depth;
     if (configs) configs[0] = &pianovis_test_egl::gDummyConfig;
     if (numConfig) *numConfig = 1;
     return EGL_TRUE;
 }
 inline EGLBoolean eglGetConfigAttrib(EGLDisplay, EGLConfig, EGLint attr, EGLint* val) {
     if (val) {
-        if (attr == EGL_SAMPLES) *val = 4;
-        else if (attr == EGL_SAMPLE_BUFFERS) *val = 1;
-        else if (attr == EGL_DEPTH_SIZE) *val = 24;
+        if (attr == EGL_SAMPLES) *val = pianovis_test_egl::gSamples.load();
+        else if (attr == EGL_SAMPLE_BUFFERS) *val = pianovis_test_egl::gSamples.load() > 0;
+        else if (attr == EGL_DEPTH_SIZE) *val = pianovis_test_egl::gDepth.load();
         else *val = 0;
     }
     return EGL_TRUE;

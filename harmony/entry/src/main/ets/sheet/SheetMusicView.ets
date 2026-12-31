@@ -1,8 +1,8 @@
 /**
  * High-contrast ArkUI Canvas grand staff sheet music view.
  *
- * - Light mode: warm parchment #FAF7F0 paper, #1C1917 ink, LH #1D4ED8, RH #B45309, staff #A8A29E.
- * - Dark mode: high-contrast dark slate #121622 paper, #F3F4F6 ink, LH #7DD3FC, RH #FBBF24, staff #475569.
+ * - Light mode: warm parchment #FAF7F0 paper, #1C1917 ink, LH #1D4ED8, RH #B45309, staff #817A74.
+ * - Dark mode: high-contrast dark slate #121622 paper, #F3F4F6 ink, LH #7DD3FC, RH #FBBF24, staff #73849C.
  * - Pauses all redraws when overlayState.isActive === false (backgrounded / hidden).
  * - Vector-drawn clefs, brace, accidentals, flags, and rests avoid missing-glyph tofu across devices.
  * - Full tap & drag-to-seek using SheetEngravingEngine.hitTestTime.
@@ -374,8 +374,8 @@ export struct SheetMusicView {
   private readonly ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.renderSettings);
 
   private canvasReady: boolean = false;
-  private viewWidth: number = 0;
-  private viewHeight: number = 0;
+  @State private viewWidth: number = 0;
+  @State private viewHeight: number = 0;
   private layout: SheetLayoutResult | null = null;
   private layoutSignature: string = '';
   private metrics: SheetStaffMetrics | null = null;
@@ -558,7 +558,7 @@ export struct SheetMusicView {
 
     // 2. Full-width grand staff lines (5 treble + 5 bass)
     ctx.strokeStyle = palette.staffLineHex;
-    ctx.lineWidth = metrics.lineSpacing < 5.0 ? 0.8 : 0.95;
+    ctx.lineWidth = metrics.lineSpacing < 5.0 ? 0.9 : 1.0;
     ctx.beginPath();
     const staffLeftX = 12;
     const staffRightX = width - 8;
@@ -708,7 +708,7 @@ export struct SheetMusicView {
     this.drawPlayhead(ctx, playheadX, metrics, palette);
 
     // 5. Sticky grand-staff header (brace, left bar, clefs, key signature, time signature)
-    this.drawHeader(ctx, layout, metrics, palette);
+    this.drawHeader(ctx, layout, metrics, palette, currentBeat);
 
     // 6. Subtle top & bottom paper vignettes
     const topVig = ctx.createLinearGradient(0, 0, 0, 7);
@@ -762,7 +762,7 @@ export struct SheetMusicView {
 
         const barLabel = `${measure.index}`;
         const labelX = barInfo.x + 3.0;
-        if (labelX >= clipX + 1.0 && labelX < metrics.width - 8 && labelX >= lastBarNumRightX + 4.0) {
+        if (labelX >= clipX + 1.0 && labelX + ctx.measureText(barLabel).width <= metrics.width - 3 && labelX >= lastBarNumRightX + 4.0) {
           ctx.fillStyle = palette.barNumberHex;
           ctx.fillText(barLabel, labelX, metrics.barNumY);
           lastBarNumRightX = labelX + ctx.measureText(barLabel).width;
@@ -1103,12 +1103,27 @@ export struct SheetMusicView {
       const textW = badgeText.length > 0 ? ctx.measureText(badgeText).width : 0;
       const radius = fontSize * 0.72;
       const half = hasShift ? Math.max(radius, textW * 0.5 + 3.5) : textW * 0.5;
-      const extent = hasCross ? Math.max(12, half) : half;
+      // [2] Keep a crossover beside its fingering when there is no second badge lane.
+      const badgeSpace = note.hand === 'right'
+        ? metrics.trebleTop - metrics.fingeringTopY : bottomLimit - metrics.bassBottom;
+      const inlineCross = hasCross && badgeSpace < 21 + radius;
+      const crossFont = `bold ${Math.max(7.5, fontSize * 0.80).toFixed(1)}vp sans-serif`;
+      let cw = 0;
+      if (hasCross) {
+        const badgeFont = ctx.font;
+        ctx.font = crossFont;
+        cw = Math.max(24, ctx.measureText(crossLabel).width + 8);
+        ctx.font = badgeFont;
+      }
+      const extent = inlineCross ? half + cw * 0.5 + 1 : Math.max(cw * 0.5, half);
       const prevEnd = labelEndMap.get(note.hand) ?? -9999;
-      const drawX = Math.max(centerX, Math.min(centerX + extent + 4, prevEnd + extent + 1.5));
-      labelEndMap.set(note.hand, drawX + extent);
+      if (centerX < metrics.headerWidth || centerX > metrics.width) continue;
+      const groupX = Math.max(centerX, metrics.headerWidth + extent, prevEnd + extent + 1.5);
+      if (groupX + extent > metrics.width - 2 || groupX - centerX > extent + 4) continue;
+      labelEndMap.set(note.hand, groupX + extent);
+      const drawX = inlineCross ? groupX - cw * 0.5 - 1 : groupX;
 
-      const extraCrossOffset = hasCross && (badgeText.length > 0 || hasShift) ? 13 : 0;
+      const extraCrossOffset = hasCross && !inlineCross && (badgeText.length > 0 || hasShift) ? 13 : 0;
       const verticalExtent = hasCross ? Math.max(radius, extraCrossOffset + 6.25) : radius;
       const rawY = outerY + sign * (radius + (hasShift ? 5 : 3.5));
       const rhMinCenterY = metrics.fingeringTopY + verticalExtent;
@@ -1143,9 +1158,9 @@ export struct SheetMusicView {
 
       if (hasCross) {
         const cy = drawY + sign * extraCrossOffset;
-        ctx.font = `bold ${Math.max(7.5, fontSize * 0.80).toFixed(1)}vp sans-serif`;
-        const cw = Math.max(24, ctx.measureText(crossLabel).width + 8);
-        drawRoundedRectPath(ctx, drawX - cw * 0.5, cy - 6.25, cw, 12.5, 6.25);
+        const cx = inlineCross ? groupX + half + 1 : drawX;
+        ctx.font = crossFont;
+        drawRoundedRectPath(ctx, cx - cw * 0.5, cy - 6.25, cw, 12.5, 6.25);
         ctx.fillStyle = palette.crossBadgeBgHex;
         ctx.fill();
         ctx.strokeStyle = palette.crossAccentHex;
@@ -1154,7 +1169,7 @@ export struct SheetMusicView {
         ctx.fillStyle = palette.crossBadgeTextHex;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(crossLabel, drawX, cy);
+        ctx.fillText(crossLabel, cx, cy);
       }
     }
   }
@@ -1264,7 +1279,8 @@ export struct SheetMusicView {
     ctx: CanvasRenderingContext2D,
     layout: SheetLayoutResult,
     metrics: SheetStaffMetrics,
-    palette: SheetContrastPalette
+    palette: SheetContrastPalette,
+    currentBeat: number
   ): void {
     const hw = metrics.headerWidth;
     const headerGrad = ctx.createLinearGradient(0, 0, hw, 0);
@@ -1276,7 +1292,7 @@ export struct SheetMusicView {
 
     // Header staff lines
     ctx.strokeStyle = palette.staffLineHex;
-    ctx.lineWidth = metrics.lineSpacing < 5.0 ? 0.8 : 0.95;
+    ctx.lineWidth = metrics.lineSpacing < 5.0 ? 0.9 : 1.0;
     ctx.beginPath();
     for (let i = 0; i < 5; i++) {
       const ty = metrics.trebleTop + i * metrics.lineSpacing;
@@ -1335,9 +1351,11 @@ export struct SheetMusicView {
       }
     }
 
-    // Time signature
-    const numStr = `${layout.timeSignature.numerator}`;
-    const denStr = `${layout.timeSignature.denominator}`;
+    // [2] The fixed header follows the meter at the playhead, including backward seeks.
+    const measureIndex = lowerBound(layout.measureBarBeats, currentBeat + 1e-6) - 1;
+    const meter = measureIndex >= 0 ? layout.measures[measureIndex].timeSignature : layout.timeSignature;
+    const numStr = `${meter.numerator}`;
+    const denStr = `${meter.denominator}`;
     ctx.font = `bold ${metrics.fontSizeTimeSig.toFixed(1)}vp serif`;
     ctx.fillStyle = palette.timeSigColor;
     ctx.textAlign = 'center';
@@ -1349,11 +1367,11 @@ export struct SheetMusicView {
   }
 
   private handleTouchEvent(event: TouchEvent): void {
-    if (this.layout === null || this.metrics === null || event.touches.length === 0) {
+    if (this.layout === null || this.metrics === null) {
       return;
     }
-    const touch = event.touches[0];
-    if (event.type === TouchType.Down) {
+    const touch = event.changedTouches[0] ?? event.touches[0];
+    if (event.type === TouchType.Down && touch !== undefined) {
       this.isTouchDown = true;
       this.touchStartX = touch.x;
       this.touchStartY = touch.y;
@@ -1363,7 +1381,7 @@ export struct SheetMusicView {
       );
       this.tapTargetBeat = target !== null ? target : this.dragStartBeat;
       this.didExceedDrag = false;
-    } else if (event.type === TouchType.Move && this.isTouchDown) {
+    } else if (event.type === TouchType.Move && touch !== undefined && this.isTouchDown) {
       const dx = touch.x - this.touchStartX;
       const dy = touch.y - this.touchStartY;
       if (Math.abs(dx) > DRAG_THRESHOLD_VP || Math.abs(dy) > DRAG_THRESHOLD_VP || this.didExceedDrag) {
@@ -1408,8 +1426,6 @@ export struct SheetMusicView {
       this.drawFrame(clampedBeat, sig);
     }
   }
-
-    // Clear any unused legend state helper; legend renders cleanly below in build().
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
@@ -1488,10 +1504,11 @@ export struct SheetMusicView {
 
         Blank()
 
-        if (this.viewHeight >= 165 && this.viewWidth >= 420 && (this.overlayState.seekHintLabel ?? '').length > 0) {
+        if (this.viewHeight >= 170 && this.viewWidth >= 420 && (this.overlayState.seekHintLabel ?? '').length > 0) {
           Row() {
             Text(this.overlayState.seekHintLabel ?? '')
-              .fontSize(9)
+              .minFontSize(7.5)
+              .maxFontSize(9)
               .fontWeight(FontWeight.Medium)
               .fontColor(resolveSheetContrastPalette(this.isDark).seekHintTextHex)
               .maxLines(1)
@@ -1502,12 +1519,13 @@ export struct SheetMusicView {
           .borderRadius(10)
           .borderWidth(0.7)
           .borderColor(resolveSheetContrastPalette(this.isDark).seekHintBorderColor)
-          .constraintSize({ maxWidth: Math.max(96, this.viewWidth * 0.42) })
+          .constraintSize({ maxWidth: this.viewWidth - 176 })
           .id('sheet-music-seek-hint')
         }
       }
       .width('100%')
       .padding({ left: 8, right: 8, top: this.viewHeight > 0 && this.viewHeight < 170 ? 3 : 5 })
+      .visibility(this.viewHeight < 100 ? Visibility.None : Visibility.Visible)
       .hitTestBehavior(HitTestMode.None)
     }
     .width('100%')

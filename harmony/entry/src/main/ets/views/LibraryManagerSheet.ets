@@ -102,7 +102,7 @@ export struct LibraryManagerSheet {
         .fontSize(14)
         .fontWeight(FontWeight.Bold)
         .fontColor(this.theme().textPrimary)
-        .maxLines(1)
+        .wordBreak(WordBreak.BREAK_ALL)
     }
     .layoutWeight(1)
     .alignItems(HorizontalAlign.Start)
@@ -228,11 +228,12 @@ export struct LibraryManagerSheet {
                     color: this.isExternal() ? this.theme().borderGold : this.theme().emerald,
                     radius: 999
                   })
-                Blank()
                 if (this.libraryInfo !== undefined && this.libraryInfo.version.length > 0) {
                   Text(this.formatVersion(this.libraryInfo.version))
                     .fontSize(11)
                     .fontColor(this.theme().textMuted)
+                    .layoutWeight(1)
+                    .textAlign(TextAlign.End)
                 }
               }
               .width('100%')
@@ -339,7 +340,7 @@ export struct LibraryManagerSheet {
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme().gold)
 
-              Row({ space: 4 }) {
+              Flex({ wrap: FlexWrap.Wrap }) {
                 ForEach(['auto', 'merge', 'replace'] as UiLibraryImportMode[], (mode: UiLibraryImportMode) => {
                   Button({ type: ButtonType.Normal }) {
                     Text(this.modeLabel(mode))
@@ -348,7 +349,10 @@ export struct LibraryManagerSheet {
                       .fontColor(this.selectedMode === mode ? '#0A0C12' : this.theme().textSecondary)
                       .maxLines(1)
                   }
-                  .layoutWeight(1)
+                  .flexGrow(1)
+                  .flexShrink(0)
+                  .margin(2)
+                  .padding({ left: 7, right: 7 })
                   .height(32)
                   .backgroundColor(this.selectedMode === mode ? SELECTION_GRADIENT_START : Color.Transparent)
                   .borderRadius(8)
@@ -374,11 +378,13 @@ export struct LibraryManagerSheet {
                     .fontSize(13)
                     .fontWeight(FontWeight.Bold)
                     .fontColor('#0A0C12')
-                    .maxLines(1)
+                    .layoutWeight(1)
+                    .textAlign(TextAlign.Center)
                 }
               }
               .width('100%')
-              .height(40)
+              .constraintSize({ minHeight: 40 })
+              .padding({ left: 10, right: 10, top: 8, bottom: 8 })
               .backgroundColor(SELECTION_GRADIENT_START)
               .borderRadius(11)
               .enabled(!this.isBusy)
@@ -392,11 +398,13 @@ export struct LibraryManagerSheet {
                     .fontSize(13)
                     .fontWeight(FontWeight.Bold)
                     .fontColor(this.theme().goldBright)
-                    .maxLines(1)
+                    .layoutWeight(1)
+                    .textAlign(TextAlign.Center)
                 }
               }
               .width('100%')
-              .height(38)
+              .constraintSize({ minHeight: 38 })
+              .padding({ left: 10, right: 10, top: 8, bottom: 8 })
               .backgroundColor(this.theme().goldSoft)
               .border({ width: 0.8, color: this.theme().borderGold, radius: 11 })
               .enabled(!this.isBusy)
@@ -491,10 +499,13 @@ export struct LibraryManagerSheet {
                     .fontSize(13)
                     .fontWeight(FontWeight.Bold)
                     .fontColor(this.theme().leftHandBright)
+                    .layoutWeight(1)
+                    .textAlign(TextAlign.Center)
                 }
               }
               .width('100%')
-              .height(38)
+              .constraintSize({ minHeight: 38 })
+              .padding({ left: 10, right: 10, top: 8, bottom: 8 })
               .backgroundColor(this.theme().leftHandSoft)
               .border({ width: 0.8, color: this.theme().leftHand, radius: 11 })
               .enabled(!this.isBusy)
@@ -547,10 +558,13 @@ export struct LibraryManagerSheet {
                       .fontSize(13)
                       .fontWeight(FontWeight.Bold)
                       .fontColor(this.theme().rose)
+                      .layoutWeight(1)
+                      .textAlign(TextAlign.Center)
                   }
                 }
                 .width('100%')
-                .height(38)
+                .constraintSize({ minHeight: 38 })
+                .padding({ left: 10, right: 10, top: 8, bottom: 8 })
                 .backgroundColor('#24FB7185')
                 .border({ width: 0.9, color: this.theme().rose, radius: 11 })
                 .enabled(!this.isBusy)
@@ -577,7 +591,8 @@ export struct LibraryManagerSheet {
 
       // In-sheet reset confirmation dialog
       if (this.showResetConfirm) {
-        Stack({ alignContent: Alignment.Center }) {
+        // [3] Both reset actions remain reachable in a short landscape sheet.
+        Scroll() {
           Column({ space: 14 }) {
             Text(this.languageStore.text(this.language, 'native.resetLibraryQuestion'))
               .fontSize(16)
@@ -587,15 +602,16 @@ export struct LibraryManagerSheet {
               .fontSize(13)
               .lineHeight(20)
               .fontColor(this.theme().textSecondary)
-            Row({ space: 10 }) {
+            Column({ space: 10 }) {
               Button({ type: ButtonType.Normal }) {
                 Text(this.languageStore.text(this.language, 'native.cancel'))
                   .fontSize(13)
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme().textPrimary)
               }
-              .layoutWeight(1)
-              .height(38)
+              .width('100%')
+              .constraintSize({ minHeight: 38 })
+              .padding(8)
               .backgroundColor(this.theme().surfaceHover)
               .borderRadius(10)
               .onClick(() => {
@@ -606,10 +622,12 @@ export struct LibraryManagerSheet {
                 Text(this.languageStore.text(this.language, 'native.resetLibrary'))
                   .fontSize(13)
                   .fontWeight(FontWeight.Bold)
-                  .fontColor('#FFFFFF')
+                  .fontColor(this.isDarkMode ? '#0A0C12' : '#FFFFFF')
+                  .textAlign(TextAlign.Center)
               }
-              .layoutWeight(1)
-              .height(38)
+              .width('100%')
+              .constraintSize({ minHeight: 38 })
+              .padding(8)
               .backgroundColor(this.theme().rose)
               .borderRadius(10)
               .id('libraryManager.confirmResetBtn')
@@ -629,6 +647,7 @@ export struct LibraryManagerSheet {
         }
         .width('100%')
         .height('100%')
+        .align(Alignment.Center)
         .backgroundColor('#99000000')
       }
     }

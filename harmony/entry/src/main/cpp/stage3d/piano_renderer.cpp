@@ -847,6 +847,7 @@ bool PianoRenderer::initEGL(void* window) {
     EGLint major = 0, minor = 0;
     if (!eglInitialize(eglDisplay_, &major, &minor)) return false;
 
+    // [4] Try both depth formats at four samples before using offscreen MSAA.
     const EGLint tiers[4][19] = {
         {
             EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
@@ -860,8 +861,8 @@ bool PianoRenderer::initEGL(void* window) {
             EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
             EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
             EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
-            EGL_DEPTH_SIZE, 24,
-            EGL_SAMPLE_BUFFERS, 1, EGL_SAMPLES, 2,
+            EGL_DEPTH_SIZE, 16,
+            EGL_SAMPLE_BUFFERS, 1, EGL_SAMPLES, 4,
             EGL_NONE
         },
         {
@@ -869,14 +870,14 @@ bool PianoRenderer::initEGL(void* window) {
             EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
             EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
             EGL_DEPTH_SIZE, 24,
-            EGL_NONE, EGL_NONE, EGL_NONE, EGL_NONE, EGL_NONE
+            EGL_SAMPLE_BUFFERS, 0, EGL_SAMPLES, 0, EGL_NONE
         },
         {
             EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
             EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
             EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
             EGL_DEPTH_SIZE, 16,
-            EGL_NONE, EGL_NONE, EGL_NONE, EGL_NONE, EGL_NONE
+            EGL_SAMPLE_BUFFERS, 0, EGL_SAMPLES, 0, EGL_NONE
         }
     };
     EGLint numConfigs = 0;
@@ -991,13 +992,14 @@ bool PianoRenderer::ensureMsaaFbo(int w, int h) {
         glGetIntegerv(GL_SAMPLES, &fbSamples);
         defaultFbSamples_ = static_cast<int>(fbSamples);
     }
-    if (defaultFbSamples_ >= 2) return false;
+    // [4] A multisampled window cannot be the destination of an ES 3.0 resolve.
+    if (defaultFbSamples_ > 0) return false;
     if (msaaFbo_ && msaaW_ == w && msaaH_ == h) return true;
 
     destroyMsaaFbo();
     GLint maxSamples = 0;
     glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
-    int samples = std::min(4, static_cast<int>(maxSamples));
+    int samples = maxSamples >= 4 ? 4 : std::min(2, static_cast<int>(maxSamples));
     if (samples < 2) return false;
 
     GLuint fbo = 0, colorRb = 0, depthRb = 0;
@@ -1303,7 +1305,6 @@ bool PianoRenderer::initGLResources() {
     lastDynamicPreferFlats_ = false;
     lastSolfegeLabelRootPc_ = 0;
     lastSolfegeLabelPreferFlats_ = false;
-    customSolfegeAtlasUploaded_ = false;
 
     PianoGeometry::BuildRippleRGBA(128, tmp);
     texRipple_ = createTextureRGBA(128, 128, tmp.data());
@@ -1356,13 +1357,13 @@ void PianoRenderer::destroyGLResources() {
     barVao_ = barVbo_ = barEbo_ = 0;
 
     GLuint texs[] = {
-        texWhitePixel_, texNameplate_, texKeyLabelsNote_, texKeyLabelsSolfege_,
+        texWhitePixel_, texNameplate_, texKeyLabelsNote_, texKeyLabelsSolfege_, texKeyLabelsMovable_,
         texFingerBadges_, texDynamicBadges_, texRipple_, texSpark_, texBackdropDark_, texBackdropLight_
     };
     for (GLuint t : texs) {
         if (t) glDeleteTextures(1, &t);
     }
-    texWhitePixel_ = texNameplate_ = texKeyLabelsNote_ = texKeyLabelsSolfege_ = 0;
+    texWhitePixel_ = texNameplate_ = texKeyLabelsNote_ = texKeyLabelsSolfege_ = texKeyLabelsMovable_ = 0;
     texFingerBadges_ = texDynamicBadges_ = texRipple_ = texSpark_ = texBackdropDark_ = texBackdropLight_ = 0;
 
     if (litProg_) glDeleteProgram(litProg_);
@@ -1386,9 +1387,6 @@ void PianoRenderer::applyPendingAtlases() {
             updateTextureRGBA(texKeyLabelsNote_, up.width, up.height, up.pixels.data(), true);
         } else if (up.kind == "keyLabelsSolfege") {
             updateTextureRGBA(texKeyLabelsSolfege_, up.width, up.height, up.pixels.data(), true);
-            customSolfegeAtlasUploaded_ = true;
-            lastSolfegeLabelRootPc_ = 0;
-            lastSolfegeLabelPreferFlats_ = false;
         } else if (up.kind == "nameplate") {
             updateTextureRGBA(texNameplate_, up.width, up.height, up.pixels.data(), true);
         } else if (up.kind == "fingerBadges") {
@@ -1549,7 +1547,12 @@ void PianoRenderer::renderFrame(float dt) {
 
     // 5. White key labels (Note / Solfege / None)
     if (settings.keyLabelMode != KeyLabelMode::None) {
-        GLuint labelTex = (settings.keyLabelMode == KeyLabelMode::Solfege) ? texKeyLabelsSolfege_ : texKeyLabelsNote_;
+        // [4] Retain the high-resolution fixed-Do atlas when switching keys.
+        GLuint labelTex = texKeyLabelsNote_;
+        if (settings.keyLabelMode == KeyLabelMode::Solfege) {
+            labelTex = settings.solfegeSystem == SolfegeSystem::Movable && activeSnapshot_.movableRootPc % 12 != 0
+                ? texKeyLabelsMovable_ : texKeyLabelsSolfege_;
+        }
         drawTexturedQuads(labelTex, piano_.whiteLabelVertices(), piano_.whiteLabelIndices(),
                           false, false, Mat4::Identity(), isDark ? 0.92f : 0.88f);
     }
@@ -1592,12 +1595,12 @@ void PianoRenderer::refreshDynamicBadgeAtlasIfNeeded(const StageSnapshot& snap, 
         }
     }
 
-    if (settings.keyLabelMode == KeyLabelMode::Solfege &&
-        !(customSolfegeAtlasUploaded_ && rootPc == 0 && !preferFlats) &&
+    if (settings.keyLabelMode == KeyLabelMode::Solfege && rootPc != 0 &&
         (lastSolfegeLabelRootPc_ != rootPc || lastSolfegeLabelPreferFlats_ != preferFlats)) {
         std::vector<uint8_t> tmp;
         PianoGeometry::BuildKeyLabelAtlasRGBA(true, 8, 64, tmp, rootPc, preferFlats);
-        updateTextureRGBA(texKeyLabelsSolfege_, 512, 512, tmp.data(), true);
+        if (!texKeyLabelsMovable_) texKeyLabelsMovable_ = createTextureRGBA(512, 512, tmp.data(), true, true);
+        else updateTextureRGBA(texKeyLabelsMovable_, 512, 512, tmp.data(), true);
         lastSolfegeLabelRootPc_ = rootPc;
         lastSolfegeLabelPreferFlats_ = preferFlats;
     }
@@ -1978,8 +1981,7 @@ PianoRenderer::BaseCameraTarget PianoRenderer::ComputeBaseCameraTarget(
         ? std::max(songPaddedSpan, PianoMetrics::kKeyboardTotalWidth + 1.45f)
         : songPaddedSpan;
     float halfSpan = paddedSpan * 0.5f;
-    float fillRatio = (settings.mode == VisualMode::Sheet && isWide)
-        ? 0.95f : ((settings.mode == VisualMode::Sheet) ? 0.94f : 0.96f);
+    constexpr float fillRatio = 0.96f;
     float baseDist = std::max(
         4.4f,
         std::min(18.5f, halfSpan / std::max(0.28f, tanHalfH * fillRatio)));
@@ -1992,71 +1994,23 @@ PianoRenderer::BaseCameraTarget PianoRenderer::ComputeBaseCameraTarget(
     float finalDist = baseDist;
 
     if (settings.mode == VisualMode::Sheet) {
-        float narrow = Clamp((1.65f - aspect) / 0.65f, 0.0f, 1.0f);
-        float yK = 0.88f + narrow * 0.06f;
-        float zK = 0.40f - narrow * 0.06f;
-        float d = baseDist * (0.96f - narrow * 0.15f);
-
-        if (!isWide) {
-            Vec3 refPos{0.0f, 1.25f + d * yK, keyFrontZ + 0.32f + d * zK};
-            Vec3 refLook{0.0f, keyTopY + 0.06f, -0.06f + narrow * 0.40f};
-            Vec3 refForward = Normalize(refLook - refPos);
-            float kbDepth = Dot(Vec3{0.0f, keyTopY, 0.25f} - refPos, refForward);
-            if (kbDepth > 1e-3f) {
-                float visHalfW = kbDepth * tanHalfH;
-                float halfBoard = PianoMetrics::kKeyboardTotalWidth * 0.5f + 0.35f;
-                float maxCx = std::max(0.0f, halfBoard - visHalfW * 0.98f);
-                cx = Clamp(snap.songCenterX, -maxCx, maxCx);
-            }
+        // [4] Fit the front bevel horizontally and both ends of the playable depth vertically.
+        // A nearly overhead angle keeps all 88 keys legible on shallow split panes.
+        const float pitch = (62.0f + 14.0f * Clamp((aspect - 5.0f) / 3.0f, 0.0f, 1.0f)) * kPi / 180.0f;
+        const Vec3 back{0, std::sin(pitch), std::cos(pitch)};
+        const Vec3 up{0, back.z, -back.y};
+        const float outerX = PianoMetrics::kKeyboardTotalWidth * 0.5f + 0.705f;
+        // On very short panes spend the vertical margin on keys before the lower rail.
+        const float tight = Clamp((aspect - 7.5f) / 2.0f, 0.0f, 1.0f);
+        baseLook = Mix({0, 0.03f, 0.02f}, {0, 0.21f, 0}, tight);
+        finalDist = outerX / (tanHalfH * 0.97f) + Dot(Vec3{0, 0.44f, 0.96f} - baseLook, back);
+        for (Vec3 edge : {Mix({0, 0.42f, -0.92f}, {0, 0.42f, PianoMetrics::kKeyBackZ}, tight),
+                          Mix({0, -0.36f, 0.96f}, {0, 0, PianoMetrics::kKeyFrontZ}, tight)}) {
+            Vec3 offset = edge - baseLook;
+            finalDist = std::max(finalDist, Dot(offset, back) + std::fabs(Dot(offset, up)) / (tanHalfV * 0.958f));
         }
-
-        auto buildCentered = [&](float dVal, Vec3& outPos, Vec3& outLook) {
-            outPos = {cx, 1.25f + dVal * yK, keyFrontZ + 0.32f + dVal * zK};
-            outLook = {cx, keyTopY + 0.06f, -0.06f + narrow * 0.40f};
-            Vec3 f = outLook - outPos;
-            float fLen = std::max(1e-6f, Length(f));
-            float fx = f.x / fLen, fy = f.y / fLen, fz = f.z / fLen;
-            float rLen = std::max(1e-6f, std::hypot(fz, fx));
-            float rx = -fz / rLen, rz = fx / rLen;
-            float ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
-
-            float midY = 0.04f;
-            float midZ = 0.02f;
-            float vx = cx - outPos.x, vy = midY - outPos.y, vz = midZ - outPos.z;
-            float depth = vx * fx + vy * fy + vz * fz;
-            if (depth > 1e-3f) {
-                float upProj = vx * ux + vy * uy + vz * uz;
-                float targetMidNdcY = 0.0f;
-                float denom = targetMidNdcY * tanHalfV * fz - uz;
-                if (std::fabs(denom) > 1e-4f) {
-                    float shiftZ = Clamp((targetMidNdcY * tanHalfV * depth - upProj) / denom, -4.0f, 4.0f);
-                    outPos.z += shiftZ;
-                    outLook.z += shiftZ;
-                }
-            }
-        };
-
-        buildCentered(d, basePos, baseLook);
-
-        Vec3 f = baseLook - basePos;
-        float fLen = std::max(1e-6f, Length(f));
-        float fx = f.x / fLen, fy = f.y / fLen, fz = f.z / fLen;
-        float rLen = std::max(1e-6f, std::hypot(fz, fx));
-        float rx = -fz / rLen, rz = fx / rLen;
-        float ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
-        auto projNdcY = [&](float py, float pz) {
-            float vx = cx - basePos.x, vy = py - basePos.y, vz = pz - basePos.z;
-            float depth = std::max(1e-3f, vx * fx + vy * fy + vz * fz);
-            return (vx * ux + vy * uy + vz * uz) / (depth * tanHalfV);
-        };
-        float yTop = projNdcY(0.42f, -0.92f);
-        float yBot = projNdcY(-0.36f, 0.96f);
-        float vMax = std::max(std::fabs(yTop), std::fabs(yBot));
-        if (vMax > 0.94f) {
-            d *= (vMax / 0.92f);
-            buildCentered(d, basePos, baseLook);
-        }
-        finalDist = d;
+        finalDist = Clamp(finalDist, kCameraDistMin, kCameraDistMax);
+        basePos = baseLook + back * finalDist;
     } else {
         switch (settings.cameraPreset) {
             case CameraPreset::Performer: {
@@ -2188,7 +2142,7 @@ void PianoRenderer::updateCamera(float dt, const StageSnapshot& snap, const Stag
     lastAppliedViewportCount_ = vpCount;
     lastMode_ = settings.mode;
 
-    if (!cameraInitialized_ || (vpChanged && !modeChanged)) {
+    if (!cameraInitialized_ || vpChanged || modeChanged) {
         smoothedBasePos_ = base.pos;
         smoothedBaseLook_ = base.lookAt;
         currentVFovDeg_ = base.effectiveVFovDeg;

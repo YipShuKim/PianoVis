@@ -34,6 +34,7 @@ export type UiIconName =
   | 'volumeMute'
   | 'waterfall'
   | 'sheet'
+  | 'rotateScreen'
   | 'camera'
   | 'check'
   | 'trash'
@@ -458,6 +459,17 @@ export struct UiIcon {
         c.beginPath();
         c.moveTo(12.2, 14);
         c.lineTo(12.2, 6);
+        c.stroke();
+        break;
+      case 'rotateScreen': // [2] Player orientation control
+        c.strokeRect(4, 7, 16, 10);
+        c.beginPath();
+        c.moveTo(6, 4);
+        c.lineTo(15, 4);
+        c.lineTo(13, 2);
+        c.moveTo(18, 20);
+        c.lineTo(9, 20);
+        c.lineTo(11, 22);
         c.stroke();
         break;
       case 'camera':

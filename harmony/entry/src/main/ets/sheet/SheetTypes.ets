@@ -223,7 +223,7 @@ export const LIGHT_SHEET_PALETTE: SheetContrastPalette = {
   inkMutedHex: '#57534E',
   inkDimColor: 'rgba(28, 25, 23, 0.20)',
 
-  staffLineHex: '#A8A29E',
+  staffLineHex: '#817A74', // [2] Maintain line contrast on both ends of the paper gradient.
   staffLineDimColor: 'rgba(168, 162, 158, 0.34)',
   barLineColor: 'rgba(28, 25, 23, 0.36)',
   endBarThinColor: 'rgba(28, 25, 23, 0.70)',
@@ -292,7 +292,7 @@ export const DARK_SHEET_PALETTE: SheetContrastPalette = {
   inkMutedHex: '#CBD5E1',
   inkDimColor: 'rgba(243, 244, 246, 0.26)',
 
-  staffLineHex: '#475569',
+  staffLineHex: '#73849C', // [2] Match the light palette's minimum contrast.
   staffLineDimColor: 'rgba(71, 85, 105, 0.42)',
   barLineColor: 'rgba(148, 163, 184, 0.45)',
   endBarThinColor: 'rgba(243, 244, 246, 0.72)',

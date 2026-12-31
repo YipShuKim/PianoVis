@@ -120,6 +120,13 @@ export class AdaptiveLayoutMetrics {
     this.layoutClass = classifyViewport(this.widthVp, this.heightVp);
   }
 
+  // [1] Window dimensions include avoid areas. Layout breakpoints use usable space.
+  static fromWindow(width: number, height: number, insets: EdgeInsetsVp,
+    status: display.FoldStatus, creases: ReadonlyArray<CreaseRectVp>): AdaptiveLayoutMetrics {
+    return new AdaptiveLayoutMetrics(width - insets.left - insets.right,
+      height - insets.top - insets.bottom, insets, status, creases);
+  }
+
   get aspectRatio(): number {
     return this.widthVp / Math.max(1, this.heightVp);
   }
@@ -215,7 +222,7 @@ export class AdaptiveLayoutMetrics {
       return undefined;
     }
     const crease = this.creaseRects[0];
-    if (crease.top <= 40 || crease.top >= this.heightVp - 40) {
+    if (crease.top <= 40 || crease.top + crease.height >= this.fullBoundsHeight - this.safeAreaInsets.bottom - 40) {
       return undefined;
     }
     return crease.top;
@@ -266,11 +273,27 @@ export class AdaptiveLayoutMetrics {
   }
 
   sheetPaneHeight(stageHeightVp: number): number {
-    const safeStage = Math.max(120, stageHeightVp);
+    // [2] Never invent height on compact screens. Leave room for the entire keyboard.
+    const safeStage = Math.max(0, stageHeightVp);
     const preferred = safeStage * this.sheetPaneFraction;
-    const dynamicMax = Math.min(this.sheetPaneMaxHeight, safeStage * 0.50);
+    const piano = this.isCompactHeight ? Math.min(safeStage * 0.58, this.widthVp / 6.8) : 0;
+    const dynamicMax = Math.min(this.sheetPaneMaxHeight, safeStage * 0.50, safeStage - piano);
     const dynamicMin = Math.min(this.sheetPaneMinHeight, dynamicMax);
     return Math.min(Math.max(preferred, dynamicMin), dynamicMax);
+  }
+
+  // [1, 2] Both crease and HUD are in window coordinates. Reserve the full hinge only inside the stage.
+  tabletopGap(stage: number, hud: number): number {
+    const split = this.tabletopSplitY;
+    if (split === undefined) return 0;
+    const gap = Math.max(0, this.creaseRects[0].height);
+    return split - hud >= 64 && split - hud + gap <= stage - 64 ? gap : 0;
+  }
+
+  splitSheetHeight(stage: number, hud: number): number {
+    const split = this.tabletopSplitY;
+    if (split !== undefined && this.tabletopGap(stage, hud) > 0) return split - hud;
+    return this.sheetPaneHeight(stage);
   }
 
   // MARK: - Home Catalog Grid Metrics
@@ -573,23 +596,49 @@ export class AdaptiveLayoutMetrics {
     }
   }
 
+  // [1] Keep the gradient behind the gesture indicator and all controls above it.
   get controlBarBottomPadding(): number {
-    if (this.isSquareExpanded && this.isLandscape) {
-      return this.safeAreaInsets.bottom >= 20 ? 18 : 8;
-    }
-    if (this.isSquareExpanded && !this.isLandscape) {
-      return this.safeAreaInsets.bottom >= 24 ? 20 : 10;
-    }
-    if (this.layoutClass === ViewportLayoutClass.CompactLandscape) {
-      return this.safeAreaInsets.bottom > 1 ? 18 : 6;
-    }
-    if (this.layoutClass === ViewportLayoutClass.TabletRegular) {
-      return this.safeAreaInsets.bottom > 1 ? 18 : 8;
-    }
-    if (this.isCompactWidth) {
-      return this.safeAreaInsets.bottom >= 24 ? 22 : Math.max(8, this.safeAreaInsets.bottom + 4);
-    }
-    return this.safeAreaInsets.bottom > 1 ? 18 : 8;
+    return this.safeAreaInsets.bottom + (this.isCompactHeight ? 6 : 8);
+  }
+
+  get consoleWidth(): number {
+    return Math.max(1, this.widthVp - this.controlBarLeadingPadding - this.controlBarTrailingPadding);
+  }
+
+  // [2] Fit the transport, playlist, tempo, volume and their gaps before widening sliders.
+  get compactConsole(): boolean {
+    return this.isCompactHeight || this.consoleWidth < 780 ||
+      (this.isWideSingleRowConsole && this.consoleWidth < 1360);
+  }
+
+  get showPlaylistCount(): boolean {
+    return this.consoleWidth >= 526;
+  }
+
+  get tempoSliderWidth(): number {
+    if (this.consoleWidth < 464) return 0;
+    if (this.isWideSingleRowConsole) return this.compactConsole ? 44 : 78;
+    if (!this.compactConsole) return 120;
+    return this.consoleWidth >= 610 ? 92 : 68;
+  }
+
+  get volumeSliderWidth(): number {
+    if (this.isWideSingleRowConsole) return 76;
+    if (!this.compactConsole) return 148;
+    return this.consoleWidth >= 610 ? 112 : 52;
+  }
+
+  get hudWidth(): number {
+    return Math.max(1, this.widthVp - this.hudLeadingPadding - this.hudTrailingPadding);
+  }
+
+  // [2] Leave space for the title, orientation, settings and live badges.
+  get showModeLabels(): boolean {
+    return this.hudWidth >= (this.isHudSingleRow ? 730 : 420);
+  }
+
+  get hudTitleLimit(): number {
+    return this.isHudSingleRow ? Math.min(220, this.hudWidth * 0.22) : this.hudWidth;
   }
 
   get waveformHeight(): number {
@@ -603,6 +652,6 @@ export class AdaptiveLayoutMetrics {
   }
 
   get stageOverlayUsesSeparateRows(): boolean {
-    return this.widthVp < 680;
+    return this.hudWidth < 840;
   }
 }

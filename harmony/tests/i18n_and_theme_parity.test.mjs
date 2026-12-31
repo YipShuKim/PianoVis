@@ -314,3 +314,38 @@ test('Theme.ets matches parity palette tokens and passes WCAG AA (>= 4.5:1) cont
   assert.ok(contrastRatio(darkLabel, parseHarmonyColor(SELECTION_GRADIENT_START)) >= 4.5);
   assert.ok(contrastRatio(darkLabel, parseHarmonyColor(SELECTION_GRADIENT_END)) >= 4.5);
 });
+
+test('[2,3] all player and secondary screen strings resolve in every bundled locale', () => {
+  const packs = loadAllPacks();
+  const dir = path.join(HARMONY_ROOT, 'entry/src/main/ets/views');
+  const keys = new Set();
+  for (const view of ['ControlBarView', 'PedalLyreView', 'VisualizerView', 'SolfegeRibbonView', 'HomeView',
+    'FavoritesView', 'ComposerSongsView', 'SongCardView', 'PlaylistSheet', 'SettingsSheet', 'SongInfoSheet', 'LibraryManagerSheet']) {
+    const text = fs.readFileSync(path.join(dir, view + '.ets'), 'utf8');
+    for (const match of text.matchAll(/'((?:ui|native)\.[a-zA-Z0-9.]+)'/g)) keys.add(match[1]);
+  }
+  assert.ok(keys.size > 100);
+  for (const [locale, pack] of packs) {
+    for (const key of keys) assert.ok(pack[key]?.trim(), locale + ' ' + key);
+  }
+});
+
+test('[2,3] pedal, library reset, category counts and loop markers remain legible in both themes', async () => {
+  const { DARK_THEME, LIGHT_THEME } = await loadEtsModule('entry/src/main/ets/app/Theme.ets');
+  const reset = fs.readFileSync(path.join(HARMONY_ROOT, 'entry/src/main/ets/views/LibraryManagerSheet.ets'), 'utf8');
+  const [, darkInk, lightInk] = reset.match(/fontColor\(this\.isDarkMode \? '(#\w+)' : '(#\w+)'\)/);
+  for (const [theme, ink, pedalBg, loop, track] of [
+    [DARK_THEME, darkInk, '#161410', '#7DD3FC', '#0D111B'],
+    [LIGHT_THEME, lightInk, '#EDE5D5', '#005682', '#E6DFD0'],
+  ]) {
+    const slider = theme.isDark ? '#70798A' : '#817A74';
+    const future = theme.isDark ? '#AD94A3B8' : '#CE45566C';
+    const trackColor = parseHarmonyColor(track);
+    assert.ok(contrastRatio(compositeOver(parseHarmonyColor(future), trackColor), trackColor) >= 3);
+    assert.ok(contrastRatio(parseHarmonyColor(slider), parseHarmonyColor(pedalBg)) >= 3);
+    for (const [fg, bg] of [[ink, theme.rose], [theme.textSecondary, pedalBg], [theme.leftHandBright, theme.background],
+      [theme.textMuted, theme.background], [loop, track]]) {
+      assert.ok(contrastRatio(parseHarmonyColor(fg), parseHarmonyColor(bg)) >= 4.5, fg + ' on ' + bg);
+    }
+  }
+});

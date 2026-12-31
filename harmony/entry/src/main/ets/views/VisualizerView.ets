@@ -1,4 +1,6 @@
-import { AdaptiveLayoutMetrics, CreaseRectVp } from '../app/AdaptiveLayoutMetrics';
+import { window } from '@kit.ArkUI';
+import { deviceInfo } from '@kit.BasicServicesKit';
+import { AdaptiveLayoutMetrics } from '../app/AdaptiveLayoutMetrics';
 import { AppLanguage, AppLanguageStore } from '../app/AppLanguage';
 import { PianoTheme, resolvePianoTheme, SELECTION_GRADIENT_START } from '../app/Theme';
 import { ControlBarView } from './ControlBarView';
@@ -174,7 +176,7 @@ struct WaterfallHudCardView {
 export struct VisualizerView {
   @Prop isDarkMode: boolean = true;
   @Prop language: AppLanguage = AppLanguage.SimplifiedChinese;
-  @Prop metrics: AdaptiveLayoutMetrics = new AdaptiveLayoutMetrics(390, 844);
+  @Prop @Watch('onMetricsChanged') metrics: AdaptiveLayoutMetrics = new AdaptiveLayoutMetrics(390, 844);
   languageStore: AppLanguageStore = new AppLanguageStore();
   @Prop song: UiSongItem | undefined = undefined;
   @Prop playback: UiPlaybackState = {
@@ -279,6 +281,12 @@ export struct VisualizerView {
     return resolvePianoTheme(this.isDarkMode);
   }
 
+  // [2] Leave room for the position badge on compact screens.
+  private dynamicsText(): string {
+    return this.metrics.isCompactHeight || this.metrics.isCompactWidth ? this.playback.dynamicLabel
+      : this.languageStore.text(this.language, `music.dynamic.${this.playback.dynamicLabel}`);
+  }
+
   private measureBadgeText(): string {
     const beatDen = Math.max(1, Math.ceil(this.playback.beatsPerMeasure));
     const beatNum = Math.max(1, Math.min(beatDen, Math.round(this.playback.beatInMeasure)));
@@ -291,7 +299,7 @@ export struct VisualizerView {
     }
     return this.languageStore.text(
       this.language,
-      'native.compactMeasureBeat',
+      this.metrics.isCompactHeight || this.metrics.isCompactWidth ? 'native.compactMeasureBeat' : 'native.measureBeat',
       makeThreeArgMap(
         'p0',
         `${this.playback.measureNumber}`,
@@ -303,46 +311,54 @@ export struct VisualizerView {
     );
   }
 
-  private primaryCrease(): CreaseRectVp | undefined {
-    return this.metrics.creaseRects.length > 0 ? this.metrics.creaseRects[0] : undefined;
+  // [2] Lock only the player window. Release after returning to portrait or leaving the player.
+  private orientationWindow?: window.Window;
+  private returningToPortrait: boolean = false;
+  private orientationRequest: number = 0;
+
+  private onMetricsChanged(): void {
+    if (this.returningToPortrait && !this.metrics.isLandscape) {
+      this.releaseOrientation();
+    }
   }
 
-  private tabletopGapHeight(): number {
-    if (!this.metrics.isHalfFoldedTabletop) {
-      return 0;
+  private async toggleOrientation(): Promise<void> {
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx === undefined) return;
+    try {
+      const request = ++this.orientationRequest;
+      const win = await window.getLastWindow(ctx);
+      if (request !== this.orientationRequest) return;
+      this.returningToPortrait = this.metrics.isLandscape;
+      this.orientationWindow = win;
+      await win.setPreferredOrientation(this.returningToPortrait
+        ? window.Orientation.PORTRAIT : window.Orientation.AUTO_ROTATION_LANDSCAPE);
+    } catch {
+      // Floating windows may not support rotation.
     }
-    const crease = this.primaryCrease();
-    if (crease === undefined) {
-      return 0;
-    }
-    return Math.max(0, Math.min(48, crease.height));
+  }
+
+  private releaseOrientation(): void {
+    ++this.orientationRequest;
+    this.returningToPortrait = false;
+    this.orientationWindow?.setPreferredOrientation(window.Orientation.AUTO_ROTATION_RESTRICTED).catch(() => {});
+    this.orientationWindow = undefined;
+  }
+
+  aboutToDisappear(): void {
+    this.releaseOrientation();
   }
 
   private showSheetPane(): boolean {
-    return this.settings.mode === 'sheet' || (this.metrics.isHalfFoldedTabletop && this.metrics.tabletopSplitY !== undefined);
+    return this.settings.mode === 'sheet';
+  }
+
+  private tabletopGapHeight(): number {
+    return this.metrics.tabletopGap(this.stageHeightVp, this.hudHeightVp);
   }
 
   private sheetPaneHeightVp(): number {
-    if (!this.showSheetPane()) {
-      return 0;
-    }
-    const gap = this.metrics.isHalfFoldedTabletop ? this.tabletopGapHeight() : 0;
-    const splitY = this.metrics.tabletopSplitY;
-    if (this.metrics.isHalfFoldedTabletop && splitY !== undefined) {
-      const maxSheet = this.stageHeightVp - gap - 96;
-      if (maxSheet >= 76) {
-        const relative = splitY - this.hudHeightVp;
-        if (relative >= 76) {
-          return Math.min(relative, maxSheet);
-        }
-      }
-    }
-    // Generous height for BOTH treble & bass staves while keeping piano visible on bottom
-    const preferredSheet = this.metrics.sheetPaneHeight(this.stageHeightVp);
-    const minPiano = this.metrics.isCompactHeight ? 112 : 112;
-    const maxSheet = Math.max(96, this.stageHeightVp - gap - minPiano);
-    const minSheet = Math.min(maxSheet, this.metrics.isCompactHeight ? 96 : 156);
-    return Math.max(minSheet, Math.min(maxSheet, preferredSheet));
+    return this.metrics.splitSheetHeight(this.stageHeightVp, this.hudHeightVp);
   }
 
   private fpsBadgeColor(): string {
@@ -380,7 +396,7 @@ export struct VisualizerView {
             iconSize: 11,
             iconColor: this.settings.mode === 'waterfall' ? '#0A0C12' : this.theme().textSecondary
           })
-          if (this.metrics.widthVp >= 430) {
+          if (this.metrics.showModeLabels) {
             Text(this.languageStore.text(this.language, 'ui.visualizer.modeWaterfall'))
               .fontSize(10)
               .fontWeight(FontWeight.Bold)
@@ -394,6 +410,7 @@ export struct VisualizerView {
       .backgroundColor(this.settings.mode === 'waterfall' ? SELECTION_GRADIENT_START : Color.Transparent)
       .borderRadius(999)
       .id('visualizer.mode.waterfall')
+      .accessibilityText(this.languageStore.text(this.language, 'ui.visualizer.modeWaterfall'))
       .onClick(() => this.onChangeViewMode('waterfall'))
 
       Button({ type: ButtonType.Normal }) {
@@ -403,7 +420,7 @@ export struct VisualizerView {
             iconSize: 11,
             iconColor: this.settings.mode === 'sheet' ? '#0A0C12' : this.theme().textSecondary
           })
-          if (this.metrics.widthVp >= 430) {
+          if (this.metrics.showModeLabels) {
             Text(this.languageStore.text(this.language, 'ui.visualizer.modeSheet'))
               .fontSize(10)
               .fontWeight(FontWeight.Bold)
@@ -417,6 +434,7 @@ export struct VisualizerView {
       .backgroundColor(this.settings.mode === 'sheet' ? SELECTION_GRADIENT_START : Color.Transparent)
       .borderRadius(999)
       .id('visualizer.mode.sheet')
+      .accessibilityText(this.languageStore.text(this.language, 'ui.visualizer.modeSheet'))
       .onClick(() => this.onChangeViewMode('sheet'))
     }
     .padding(2)
@@ -450,10 +468,12 @@ export struct VisualizerView {
     Button({ type: ButtonType.Normal }) {
       Row({ space: compact ? 3 : 3.5 }) {
         UiIcon({ iconName: 'restart', iconSize: compact ? 10.5 : 11.5, iconColor: this.theme().goldBright })
-        Text(this.languageStore.text(this.language, 'ui.common.resetView'))
-          .fontSize(compact ? 9.5 : 10.5)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.theme().goldBright)
+        if (this.metrics.hudWidth >= 440) {
+          Text(this.languageStore.text(this.language, 'ui.common.resetView'))
+            .fontSize(compact ? 9.5 : 10.5)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.theme().goldBright)
+        }
       }
     }
     .height(compact ? 24 : 26)
@@ -461,6 +481,7 @@ export struct VisualizerView {
     .backgroundColor(this.theme().surfaceStrong)
     .border({ width: 0.8, color: this.theme().borderGold, radius: 999 })
     .id('visualizer.resetCameraPill')
+    .accessibilityText(this.languageStore.text(this.language, 'ui.common.resetView'))
     .onClick(() => this.onResetCamera())
   }
 
@@ -506,7 +527,7 @@ export struct VisualizerView {
         }
       }
       .alignItems(HorizontalAlign.Start)
-      .constraintSize({ minWidth: 80, maxWidth: this.metrics.isHudSingleRow ? 220 : 999 })
+      .constraintSize({ maxWidth: this.metrics.hudTitleLimit })
       .layoutWeight(this.metrics.isHudSingleRow ? 0 : 1)
       .onClick(() => this.onOpenSongInfo())
 
@@ -537,11 +558,11 @@ export struct VisualizerView {
           Scroll() {
             Row({ space: 5 }) {
               MetaPillView({ isDarkMode: this.isDarkMode, text: this.song.keySignatureLabel, accent: this.theme().textSecondary })
-              MetaPillView({ isDarkMode: this.isDarkMode, text: this.song.timeSignatureLabel, accent: this.theme().textSecondary })
+              MetaPillView({ isDarkMode: this.isDarkMode, text: this.playback.meterLabel ?? this.song.timeSignatureLabel, accent: this.theme().textSecondary })
               MetaPillView({ isDarkMode: this.isDarkMode, text: `${Math.round(this.song.bpm * this.settings.tempoScale)} BPM`, accent: this.theme().goldBright })
               MetaPillView({ isDarkMode: this.isDarkMode, text: this.measureBadgeText(), accent: this.theme().goldBright })
-              if (this.playback.dynamicLabel.length > 0) {
-                MetaPillView({ isDarkMode: this.isDarkMode, text: this.playback.dynamicLabel, accent: this.theme().rightHandBright })
+              if (this.settings.showDynamics && this.playback.dynamicLabel.length > 0) {
+                MetaPillView({ isDarkMode: this.isDarkMode, text: this.dynamicsText(), accent: this.theme().rightHandBright })
               }
               if (this.settings.showPedal) {
                 MetaPillView({
@@ -576,7 +597,7 @@ export struct VisualizerView {
 
       this.modeToggle()
 
-      if (this.playback.showFpsBadge && this.metrics.widthVp >= 520) {
+      if (this.playback.showFpsBadge && this.metrics.isHudSingleRow) {
         MetaPillView({ isDarkMode: this.isDarkMode, text: `${Math.round(this.playback.fps)} FPS`, accent: this.fpsBadgeColor(), pillId: 'visualizer.fpsBadge' })
       }
 
@@ -591,6 +612,20 @@ export struct VisualizerView {
         })
 
         this.themeToggleButton(30, 13.5)
+      }
+
+      if (deviceInfo.deviceType !== '2in1') {
+        Button({ type: ButtonType.Normal }) {
+          UiIcon({ iconName: 'rotateScreen', iconSize: 16, iconColor: this.theme().goldBright })
+        }
+        .width(30)
+        .height(30)
+        .padding(0)
+        .backgroundColor(this.metrics.isLandscape ? this.theme().goldSoft : this.theme().surface)
+        .border({ width: 0.8, color: this.theme().borderHairline, radius: 8 })
+        .id('visualizer.orientation')
+        .accessibilityText(this.languageStore.text(this.language, 'native.toggleOrientation'))
+        .onClick(() => this.toggleOrientation())
       }
 
       Button({ type: ButtonType.Normal }) {
@@ -617,12 +652,12 @@ export struct VisualizerView {
           Row({ space: 5 }) {
             if (this.song !== undefined) {
               MetaPillView({ isDarkMode: this.isDarkMode, text: this.song.keySignatureLabel, accent: this.theme().textSecondary })
-              MetaPillView({ isDarkMode: this.isDarkMode, text: this.song.timeSignatureLabel, accent: this.theme().textSecondary })
+              MetaPillView({ isDarkMode: this.isDarkMode, text: this.playback.meterLabel ?? this.song.timeSignatureLabel, accent: this.theme().textSecondary })
               MetaPillView({ isDarkMode: this.isDarkMode, text: `${Math.round(this.song.bpm * this.settings.tempoScale)} BPM`, accent: this.theme().goldBright })
             }
             MetaPillView({ isDarkMode: this.isDarkMode, text: this.measureBadgeText(), accent: this.theme().goldBright })
-            if (this.playback.dynamicLabel.length > 0) {
-              MetaPillView({ isDarkMode: this.isDarkMode, text: this.playback.dynamicLabel, accent: this.theme().rightHandBright })
+            if (this.settings.showDynamics && this.playback.dynamicLabel.length > 0) {
+              MetaPillView({ isDarkMode: this.isDarkMode, text: this.dynamicsText(), accent: this.theme().rightHandBright })
             }
             if (this.settings.showPedal) {
               MetaPillView({
@@ -653,7 +688,7 @@ export struct VisualizerView {
       }
       .layoutWeight(1)
 
-      if (this.playback.showFpsBadge && this.metrics.widthVp < 520) {
+      if (this.playback.showFpsBadge) {
         MetaPillView({ isDarkMode: this.isDarkMode, text: `${Math.round(this.playback.fps)} FPS`, accent: this.fpsBadgeColor(), pillId: 'visualizer.fpsBadge' })
       }
 
@@ -717,7 +752,7 @@ export struct VisualizerView {
               pickupBeats: this.song.pickupBeats,
               solfegeSystem: this.settings.solfegeSystem,
               compact: true,
-              maxRibbonWidth: Math.max(220, this.metrics.widthVp - 28),
+              maxRibbonWidth: Math.min(490, this.metrics.hudWidth),
               leadMelodyNotes: this.playback.leadMelodyNotes,
               languageStore: this.languageStore,
               onChangeSolfegeSystem: (s: UiSolfegeSystem) => this.onChangeSolfegeSystem(s),
@@ -789,7 +824,7 @@ export struct VisualizerView {
               pickupBeats: this.song.pickupBeats,
               solfegeSystem: this.settings.solfegeSystem,
               compact: this.metrics.isCompactHeight || this.metrics.widthVp < 840,
-              maxRibbonWidth: Math.max(220, this.metrics.widthVp - 280),
+              maxRibbonWidth: Math.min(490, this.metrics.hudWidth - 460),
               leadMelodyNotes: this.playback.leadMelodyNotes,
               languageStore: this.languageStore,
               onChangeSolfegeSystem: (s: UiSolfegeSystem) => this.onChangeSolfegeSystem(s),
@@ -871,10 +906,10 @@ export struct VisualizerView {
             .width('100%')
             .height('100%')
             .padding({
-              left: this.metrics.safeAreaInsets.left + (this.metrics.isCompactWidth ? 8 : 14),
-              right: this.metrics.safeAreaInsets.right + (this.metrics.isCompactWidth ? 8 : 14),
-              top: this.metrics.isCompactHeight ? 4 : 8,
-              bottom: this.metrics.isCompactHeight ? 4 : 6
+              left: this.metrics.safeAreaInsets.left + (this.metrics.isCompactHeight ? 4 : (this.metrics.isCompactWidth ? 8 : 14)),
+              right: this.metrics.safeAreaInsets.right + (this.metrics.isCompactHeight ? 4 : (this.metrics.isCompactWidth ? 8 : 14)),
+              top: this.metrics.isCompactHeight ? 1 : 8,
+              bottom: this.metrics.isCompactHeight ? 1 : 6
             })
           }
           .width('100%')
@@ -889,7 +924,7 @@ export struct VisualizerView {
         }
 
         // Hinge/crease spacer when device is half-folded in tabletop posture
-        if (this.metrics.isHalfFoldedTabletop && this.tabletopGapHeight() > 0) {
+        if (this.showSheetPane() && this.tabletopGapHeight() > 0) {
           Row()
             .width('100%')
             .height(this.tabletopGapHeight())
@@ -899,7 +934,12 @@ export struct VisualizerView {
 
         // Bottom pane: 3D Piano stage (full screen in Waterfall, lower pane in Sheet split / tabletop)
         Stack({ alignContent: Alignment.Top }) {
-          this.stage3dBuilder()
+          Row() {
+            this.stage3dBuilder()
+          }
+          .width('100%')
+          .height('100%')
+          .padding({ left: this.metrics.safeAreaInsets.left, right: this.metrics.safeAreaInsets.right })
           this.stageOverlays()
         }
         .width('100%')
@@ -909,9 +949,9 @@ export struct VisualizerView {
       }
       .width('100%')
       .layoutWeight(1)
-      .backgroundColor(this.theme().isDark ? '#090C14' : '#E6EAF2')
+      .backgroundColor(this.theme().isDark ? '#06080E' : '#E6EAF2')
       .onAreaChange((_oldVal, newVal) => {
-        this.stageHeightVp = Math.max(120, Number(newVal.height));
+        this.stageHeightVp = Math.max(0, Number(newVal.height));
       })
 
       // 3. Bottom Centered Console Control Bar

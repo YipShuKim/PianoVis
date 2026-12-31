@@ -364,11 +364,11 @@ void PianoGeometry::buildCabinet() {
     // Deep rear concert case (top at +0.40, safely under waterfall runway y >= 0.422)
     AppendBox(ebonyCabinetMesh_, {0.0f, 0.01f, -1.60f}, fullBodyW - 0.16f, 0.78f, 1.32f);
     // Tiered keybed surround (front at +0.92, tucked behind cheek front +0.96)
-    AppendBox(ebonyCabinetMesh_, {0.0f, -0.235f, -0.66f}, fullBodyW + 0.06f, 0.25f, 3.16f);
+    AppendBox(ebonyCabinetMesh_, {0.0f, -0.235f, -0.66f}, fullBodyW - 0.04f, 0.25f, 3.16f);
     // Recessed shadow reveal band
     AppendBox(ebonyCabinetMesh_, {0.0f, -0.39f, -0.66f}, fullBodyW - 0.06f, 0.06f, 3.06f);
-    // Lower concert belly rail (front at +0.89, bottom at -0.59)
-    AppendBox(ebonyCabinetMesh_, {0.0f, -0.505f, -0.66f}, fullBodyW, 0.17f, 3.10f);
+    // [4] Recess the lower concert belly rail (front at +0.85, bottom at -0.59)
+    AppendBox(ebonyCabinetMesh_, {0.0f, -0.505f, -0.66f}, fullBodyW - 0.08f, 0.17f, 3.02f);
     // Rear upper architectural molding
     AppendBox(ebonyCabinetMesh_, {0.0f, 0.38f, -2.24f}, fullBodyW + 0.04f, 0.06f, 0.12f);
 
@@ -410,9 +410,16 @@ void PianoGeometry::buildCheekBlock(MeshDataLit& mesh, float xCenter, float chee
 
     struct Pt2 { float z; float y; };
     std::vector<Pt2> pts;
-    pts.reserve(28);
-    pts.push_back({czBack, -0.36f});
-    pts.push_back({czFront, -0.36f});
+    // [4] Quarter-round both lower corners in profile, before extruding the side bevels.
+    pts.reserve(36);
+    constexpr float radius = 0.045f;
+    for (int end : {-1, 1}) {
+        float center = end < 0 ? czBack + radius : czFront - radius;
+        for (int i = 0; i <= 5; ++i) {
+            float angle = (end < 0 ? -kPi : -0.5f * kPi) + kPi * i / 10.0f;
+            pts.push_back({center + radius * std::cos(angle), -0.36f + radius + radius * std::sin(angle)});
+        }
+    }
     pts.push_back({czFront, 0.32f});
     // Front bullnose scroll: (czFront, 0.32) ctrl (czFront - 0.10, 0.44) -> (czFront - 0.42, 0.44)
     for (int s = 1; s <= 10; ++s) {
@@ -728,9 +735,12 @@ void PianoGeometry::updateKeySliceInBuffer(KeyState& ks) {
             v.px = px; v.py = py; v.pz = pz;
             v.nx = nx; v.ny = ny; v.nz = nz;
         }
-        v.cr = colorLin.x;
-        v.cg = colorLin.y;
-        v.cb = colorLin.z;
+        // [4] The narrow shoulder reflects a silver strip even away from the specular peak.
+        const bool shoulder = ks.isBlack && ny > 0.75f && nz > 0.5f;
+        const Vec3 finish = shoulder ? Mix(colorLin, {0.52f, 0.60f, 0.72f}, ks.isLit ? 0.30f : 0.72f) : colorLin;
+        v.cr = finish.x;
+        v.cg = finish.y;
+        v.cb = finish.z;
         v.emScale = emScale;
     }
 }
@@ -797,6 +807,35 @@ void PianoGeometry::spawnRipple(int midi, const Vec3& color, float velocity, boo
 float PianoGeometry::keyDipOffsetY(int midi) const {
     if (midi < 0 || midi >= 128) return 0.0f;
     return keyDipByMidi_[midi];
+}
+
+// [4] Use the same pivot, dip and two front slopes as the rendered keys.
+float PianoGeometry::contactHeight(float x, float z) const {
+    if (z > 0.96f) return 0.0f;
+    if (std::fabs(x) >= PianoMetrics::KeyMaxX() + 0.015f) {
+        return 0.44f + 0.12f * Clamp((0.54f - z) / 1.36f, 0.0f, 1.0f);
+    }
+    if (z < PianoMetrics::kKeyBackZ) return 0.42f;
+    if (z > PianoMetrics::kKeyFrontZ) return 0.115f;
+    const auto& specs = PianoMetrics::AllKeySpecs();
+    constexpr float radius = PianoMetrics::kWhiteKeyWidth * 0.5f;
+    auto key = std::lower_bound(specs.begin(), specs.end(), x - radius,
+        [](const auto& spec, float edge) { return spec.x < edge; });
+    float height = 0.0f;
+    for (; key != specs.end() && key->x <= x + radius; ++key) {
+        if (std::fabs(key->x - x) > key->width * 0.5f) continue;
+        const auto& ks = keys_[keyIndexByMidi_[key->midi]];
+        float y = ks.pivotY - (z - PianoMetrics::kKeyBackZ) * std::tan(ks.lastAppliedAngle);
+        if (key->isBlack) {
+            float front = z - (PianoMetrics::kBlackKeyFrontZ - 0.13f);
+            if (front > 0.13f) continue;
+            constexpr float shoulder = 0.13f * (1.0f - 0.5442f);
+            y -= 0.04095f * Clamp(front / shoulder, 0.0f, 1.0f)
+               + (PianoMetrics::kBlackKeyHeight + 0.04f - 0.04095f) * std::max(0.0f, (front - shoulder) / (0.13f - shoulder));
+        }
+        height = std::max(height, y);
+    }
+    return height;
 }
 
 float PianoGeometry::keyTopSurfaceY(int midi) const {

@@ -252,6 +252,7 @@ private:
     GLuint texNameplate_ = 0;
     GLuint texKeyLabelsNote_ = 0;
     GLuint texKeyLabelsSolfege_ = 0;
+    GLuint texKeyLabelsMovable_ = 0; // [4] Preserve fixed-Do labels across changes of key.
     GLuint texFingerBadges_ = 0;
     GLuint texDynamicBadges_ = 0;
     GLuint texRipple_ = 0;
@@ -265,7 +266,6 @@ private:
     bool lastDynamicPreferFlats_ = false;
     int lastSolfegeLabelRootPc_ = -1;
     bool lastSolfegeLabelPreferFlats_ = false;
-    bool customSolfegeAtlasUploaded_ = false;
     int lastLoggedSurfW_ = -1;
     int lastLoggedSurfH_ = -1;
 

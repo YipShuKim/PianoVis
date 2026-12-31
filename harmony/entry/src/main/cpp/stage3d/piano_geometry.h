@@ -112,6 +112,7 @@ public:
     // Queries
     float keyDipOffsetY(int midi) const;
     float keyTopSurfaceY(int midi) const;
+    float contactHeight(float x, float z) const; // [4] Surface under a skinned vertex.
     float damperLift() const { return damperLift_; }
 
     // Per-frame update

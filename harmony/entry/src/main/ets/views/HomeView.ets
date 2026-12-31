@@ -464,7 +464,8 @@ export struct HomeView {
               iconColor: this.theme().goldBright,
               strokeWidth: 1.6
             })
-            if (this.metrics.widthVp >= 360) {
+            // [3] Leave room for the brand and actions on narrow phones.
+            if (this.metrics.widthVp >= 400) {
               Text(this.languageStore.text(this.language, 'native.library'))
                 .fontSize(11.5)
                 .fontWeight(FontWeight.Bold)
@@ -474,7 +475,7 @@ export struct HomeView {
           }
         }
         .height(30)
-        .padding({ left: this.metrics.widthVp >= 360 ? 10 : 8, right: this.metrics.widthVp >= 360 ? 10 : 8 })
+        .padding({ left: this.metrics.widthVp >= 400 ? 10 : 8, right: this.metrics.widthVp >= 400 ? 10 : 8 })
         .backgroundColor(this.theme().surface)
         .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })
         .id('home.libraryManagerBtn')
@@ -538,7 +539,7 @@ export struct HomeView {
                 .fontColor(
                   this.filter().selectedCategory === cat.id
                     ? '#C70A0C12'
-                    : (this.theme().isDark ? '#A694A3B8' : '#A6475569')
+                    : this.theme().textMuted
                 )
                 .maxLines(1)
             }
@@ -1029,7 +1030,7 @@ export struct HomeView {
                 Text(`${this.importedEntries().length}`)
                   .fontSize(11)
                   .fontWeight(FontWeight.Bold)
-                  .fontColor(this.theme().leftHand)
+                  .fontColor(this.theme().leftHandBright)
                   .padding({ left: 6, right: 6, top: 1.5, bottom: 1.5 })
                   .backgroundColor(this.theme().leftHandSoft)
                   .borderRadius(999)
@@ -1097,7 +1098,7 @@ export struct HomeView {
                   .fontSize(this.metrics.isCompactGridCard ? 16 : 17.5)
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme().textPrimary)
-                  .maxLines(1)
+                  .flexShrink(1)
                 Text(`${item.sectionCount ?? 0}`)
                   .fontSize(11)
                   .fontWeight(FontWeight.Bold)
@@ -1126,7 +1127,7 @@ export struct HomeView {
       .width('100%')
       .alignListItem(ListItemAlign.Center)
       .contentStartOffset(2)
-      .contentEndOffset(this.metrics.safeAreaInsets.bottom + 28)
+      .contentEndOffset(28)
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
       .id('home.scrollView')
@@ -1147,6 +1148,8 @@ export struct HomeView {
     .width('100%')
     .height('100%')
     .alignItems(HorizontalAlign.Center)
+    // [1] Keep the gesture area outside the scrolling viewport.
+    .padding({ bottom: this.metrics.safeAreaInsets.bottom })
     .linearGradient({
       direction: GradientDirection.Bottom,
       colors: [

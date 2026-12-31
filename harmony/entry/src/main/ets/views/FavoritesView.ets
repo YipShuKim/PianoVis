@@ -256,7 +256,7 @@ export struct FavoritesView {
         )
           .fontSize(14)
           .fontColor(this.theme().textSecondary)
-          .padding({ top: 48, bottom: 48 })
+          .padding({ left: this.metrics.safeAreaInsets.left + 12, right: this.metrics.safeAreaInsets.right + 12 })
           .width('100%')
           .layoutWeight(1)
           .textAlign(TextAlign.Center)
@@ -315,7 +315,7 @@ export struct FavoritesView {
         .width('100%')
         .alignListItem(ListItemAlign.Center)
         .contentStartOffset(2)
-        .contentEndOffset(this.metrics.safeAreaInsets.bottom + 24)
+        .contentEndOffset(24)
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
         .id('favorites.scrollView')
@@ -337,6 +337,8 @@ export struct FavoritesView {
     .width('100%')
     .height('100%')
     .alignItems(HorizontalAlign.Center)
+    // [1] Keep the gesture area outside the scrolling viewport.
+    .padding({ bottom: this.metrics.safeAreaInsets.bottom })
     .linearGradient({
       direction: GradientDirection.Bottom,
       colors: [

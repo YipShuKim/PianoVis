@@ -173,7 +173,7 @@ export struct ComposerSongsView {
         Text(this.languageStore.text(this.language, 'ui.home.noMatches'))
           .fontSize(14)
           .fontColor(this.theme().textSecondary)
-          .padding({ top: 48, bottom: 48 })
+          .padding({ left: this.metrics.safeAreaInsets.left + 12, right: this.metrics.safeAreaInsets.right + 12 })
           .width('100%')
           .layoutWeight(1)
           .textAlign(TextAlign.Center)
@@ -232,7 +232,7 @@ export struct ComposerSongsView {
         .width('100%')
         .alignListItem(ListItemAlign.Center)
         .contentStartOffset(2)
-        .contentEndOffset((this.currentSong !== undefined ? 74 : 24) + this.metrics.safeAreaInsets.bottom)
+        .contentEndOffset(this.currentSong !== undefined ? 8 : 24)
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
         .id('composer.scrollView')
@@ -314,7 +314,7 @@ export struct ComposerSongsView {
           left: this.metrics.safeAreaInsets.left + this.metrics.homeLeadingPadding,
           right: this.metrics.safeAreaInsets.right + this.metrics.homeTrailingPadding,
           top: 6,
-          bottom: Math.max(10, this.metrics.safeAreaInsets.bottom)
+          bottom: 10
         })
         .backgroundColor(this.theme().pageGradientBottom)
         .id('composer.miniPlayer')
@@ -323,6 +323,8 @@ export struct ComposerSongsView {
     .width('100%')
     .height('100%')
     .alignItems(HorizontalAlign.Center)
+    // [1] Keep the gesture area outside the scrolling viewport.
+    .padding({ bottom: this.metrics.safeAreaInsets.bottom })
     .linearGradient({
       direction: GradientDirection.Bottom,
       colors: [

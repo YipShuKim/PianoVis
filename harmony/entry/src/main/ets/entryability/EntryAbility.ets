@@ -29,6 +29,11 @@ export default class EntryAbility extends UIAbility {
   onConfigurationUpdate(newConfig: Configuration): void {
     this.syncConfiguration(newConfig);
     this.applySystemBarStyle();
+    if (this.mainWindow !== undefined) {
+      this.updateWindowSize(this.mainWindow);
+      this.updateSafeAreaInsets(this.mainWindow);
+      this.updateFoldState();
+    }
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
@@ -63,6 +68,7 @@ export default class EntryAbility extends UIAbility {
     AppStorage.setOrCreate('isAppInForeground', true);
     this.updateFoldState();
     if (this.mainWindow !== undefined) {
+      this.updateWindowSize(this.mainWindow);
       this.updateSafeAreaInsets(this.mainWindow);
     }
     hilog.info(LOG_DOMAIN, LOG_TAG, 'EntryAbility onForeground');
@@ -114,7 +120,10 @@ export default class EntryAbility extends UIAbility {
   }
 
   private configureEdgeToEdge(win: window.Window): void {
-    win.setWindowLayoutFullScreen(true).catch((err: Object) => {
+    win.setWindowLayoutFullScreen(true).then(() => {
+      this.updateWindowSize(win);
+      this.updateSafeAreaInsets(win);
+    }).catch((err: Object) => {
       hilog.warn(LOG_DOMAIN, LOG_TAG, 'setWindowLayoutFullScreen failed: %{public}s', JSON.stringify(err));
     });
     if (deviceInfo.deviceType !== '2in1') {
@@ -152,23 +161,26 @@ export default class EntryAbility extends UIAbility {
   }
 
   private updateSafeAreaInsets(win: window.Window): void {
-    try {
-      const systemArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
-      const cutoutArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_CUTOUT);
-      const navArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
-
-      const insets: EdgeInsetsVp = {
-        top: this.pxToVpSafe(Math.max(systemArea.topRect.height, cutoutArea.topRect.height)),
-        bottom: this.pxToVpSafe(
-          Math.max(systemArea.bottomRect.height, navArea.bottomRect.height, cutoutArea.bottomRect.height)
-        ),
-        left: this.pxToVpSafe(Math.max(systemArea.leftRect.width, cutoutArea.leftRect.width)),
-        right: this.pxToVpSafe(Math.max(systemArea.rightRect.width, cutoutArea.rightRect.width))
-      };
-      AppStorage.setOrCreate('safeAreaInsetsVp', insets);
-    } catch (err) {
-      hilog.warn(LOG_DOMAIN, LOG_TAG, 'Failed to query avoid areas: %{public}s', JSON.stringify(err));
+    // [1] One unsupported area must not discard the other three edges.
+    const insets: EdgeInsetsVp = { top: 0, bottom: 0, left: 0, right: 0 };
+    const types = [window.AvoidAreaType.TYPE_SYSTEM, window.AvoidAreaType.TYPE_CUTOUT,
+      window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR];
+    for (const type of types) {
+      try {
+        const area = win.getWindowAvoidArea(type);
+        insets.top = Math.max(insets.top, area.topRect.height);
+        insets.bottom = Math.max(insets.bottom, area.bottomRect.height);
+        insets.left = Math.max(insets.left, area.leftRect.width);
+        insets.right = Math.max(insets.right, area.rightRect.width);
+      } catch (err) {
+        hilog.warn(LOG_DOMAIN, LOG_TAG, 'Failed to query avoid area: %{public}s', JSON.stringify(err));
+      }
     }
+    const safe: EdgeInsetsVp = {
+      top: Math.ceil(this.pxToVpSafe(insets.top)), bottom: Math.ceil(this.pxToVpSafe(insets.bottom)),
+      left: Math.ceil(this.pxToVpSafe(insets.left)), right: Math.ceil(this.pxToVpSafe(insets.right))
+    };
+    AppStorage.setOrCreate('safeAreaInsetsVp', safe);
   }
 
   private updateFoldState(): void {
@@ -263,7 +275,7 @@ export default class EntryAbility extends UIAbility {
     try {
       const defaultDisplay = display.getDefaultDisplaySync();
       const ratio = defaultDisplay.densityPixels > 0 ? defaultDisplay.densityPixels : 1;
-      return Math.round((px / ratio) * 10) / 10;
+      return px / ratio;
     } catch {
       return px;
     }

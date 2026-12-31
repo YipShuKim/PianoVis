@@ -187,6 +187,7 @@ export interface UiPlaybackState {
   currentTimeSec: number;
   totalTimeSec: number;
   measureNumber: number;
+  meterLabel?: string; // [2] Active time signature
   beatInMeasure: number;
   beatsPerMeasure: number;
   isPickup: boolean;

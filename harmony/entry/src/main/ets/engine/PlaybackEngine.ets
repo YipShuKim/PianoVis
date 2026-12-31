@@ -645,6 +645,8 @@ export class PlaybackEngine {
         totalBeats: this.song.score.totalBeats,
         currentTimeSec: this.currentBeatValue / bps,
         totalTimeSec: this.song.score.totalBeats / bps,
+        // [2] Share the active meter with the HUD at the same beat as the measure number.
+        currentTimeSignature: measureInfo.timeSignature,
         currentMeasure: measureInfo.measure,
         currentBeatInMeasure: measureInfo.beatInMeasure,
         activeNotes: this.activeNotesBuffer.slice(),

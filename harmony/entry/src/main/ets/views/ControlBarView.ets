@@ -11,7 +11,8 @@ import {
   UiPlaylistState,
   UiVisualizerSettings,
   formatDurationSec,
-  makeSingleArgMap
+  makeSingleArgMap,
+  makeThreeArgMap
 } from './UiContracts';
 import { UiIcon, UiIconName } from './UiIcons';
 
@@ -61,20 +62,20 @@ struct WaveformScrubberCanvas {
     // Optional sustain pedal strip along bottom edge
     if (this.showPedal && this.waveformPedal.length > 0) {
       const segW = w / this.waveformPedal.length;
-      c.fillStyle = this.isDarkMode ? '#40F59E0B' : '#38C69322';
+      c.fillStyle = this.isDarkMode ? '#DEF59E0B' : '#D5805813';
       for (let i = 0; i < this.waveformPedal.length; i++) {
         if (this.waveformPedal[i] > 0.25) {
-          c.fillRect(i * segW, h - 2.5, Math.max(1, segW), 2.5);
+          c.fillRect(i * segW, h - 2.5, segW, 2.5);
         }
       }
     }
 
-    // Center bar waveform
+    // [2] Preserve the final beat even when there are more bins than pixels.
     const bars = this.waveformBars;
     const playX = Math.max(0, Math.min(w, this.progressRatio * w));
     if (bars.length > 0) {
-      const step = Math.max(2, w / bars.length);
-      const barW = Math.max(1.2, step * 0.56);
+      const step = w / bars.length;
+      const barW = Math.min(step, Math.max(1, step * 0.56));
       const midY = h * 0.5;
       for (let i = 0; i < bars.length; i++) {
         const amp = Math.max(0.12, Math.min(1.0, bars[i]));
@@ -82,29 +83,29 @@ struct WaveformScrubberCanvas {
         const x = i * step;
         const played = x + barW * 0.5 <= playX;
         c.fillStyle = played
-          ? (this.isDarkMode ? '#F5C85B' : '#B87E14')
-          : (this.isDarkMode ? '#4794A3B8' : '#5964748B');
+          ? (this.isDarkMode ? '#F5C85B' : '#805813')
+          : (this.isDarkMode ? '#AD94A3B8' : '#CE45566C');
         c.fillRect(x, midY - bh * 0.5, barW, bh);
       }
     } else {
       // Minimalist hairline progress track fallback when waveform profile is absent
-      c.fillStyle = this.isDarkMode ? '#33FFFFFF' : '#26000000';
+      c.fillStyle = this.isDarkMode ? '#70798A' : '#817A74';
       c.fillRect(0, h * 0.5 - 1.5, w, 3);
-      c.fillStyle = this.isDarkMode ? '#F5C85B' : '#B87E14';
+      c.fillStyle = this.isDarkMode ? '#F5C85B' : '#805813';
       c.fillRect(0, h * 0.5 - 1.5, playX, 3);
     }
 
     // A-B loop range highlight
     if (this.loopState === 'start') {
       const ax = Math.max(0, Math.min(w - 2, this.loopStartRatio * w));
-      c.fillStyle = '#7DD3FC';
+      c.fillStyle = this.isDarkMode ? '#7DD3FC' : '#005682';
       c.fillRect(ax, 0, 2, h);
     } else if (this.loopState === 'active') {
-      const ax = Math.max(0, Math.min(w, this.loopStartRatio * w));
+      const ax = Math.max(0, Math.min(w - 2, this.loopStartRatio * w));
       const bx = Math.max(ax + 2, Math.min(w, this.loopEndRatio * w));
       c.fillStyle = '#3338BDF8';
       c.fillRect(ax, 0, bx - ax, h);
-      c.fillStyle = '#7DD3FC';
+      c.fillStyle = this.isDarkMode ? '#7DD3FC' : '#005682';
       c.fillRect(ax, 0, 1.5, h);
       c.fillRect(bx - 1.5, 0, 1.5, h);
     }
@@ -118,7 +119,7 @@ struct WaveformScrubberCanvas {
     c.fillStyle = needleGrad;
     c.fillRect(needleX, 0, 2, h);
 
-    const beadX = Math.max(5.5, Math.min(w - 5.5, playX));
+    const beadX = Math.max(6, Math.min(w - 6, playX));
     c.beginPath();
     c.arc(beadX, h * 0.5, 5, 0, Math.PI * 2);
     c.fillStyle = '#FFFBEB';
@@ -235,10 +236,9 @@ export struct ControlBarView {
   @State private scrubRatio: number = 0;
   @State private scrubTrackWidth: number = 240;
   @State private lastNonZeroVolume: number = 0.85;
-  @State private barWidthVp: number = 390;
 
   private useSingleRowLayout(): boolean {
-    return this.metrics.isWideSingleRowConsole && this.barWidthVp >= 1360;
+    return this.metrics.isWideSingleRowConsole && this.metrics.consoleWidth >= 1140;
   }
 
   private theme(): PianoTheme {
@@ -279,19 +279,19 @@ export struct ControlBarView {
   }
 
   private isCompactDensity(): boolean {
-    return this.metrics.isCompactWidth || this.metrics.isCompactHeight;
+    return this.metrics.compactConsole;
   }
 
   private controlHeight(): number {
-    return this.metrics.isWideSingleRowConsole ? 28 : (this.isCompactDensity() ? 23 : 26);
+    return this.isCompactDensity() ? 24 : 28;
   }
 
   private playButtonSize(): number {
-    return this.metrics.isWideSingleRowConsole ? 36 : (this.isCompactDensity() ? 27 : 31);
+    return this.isCompactDensity() ? 28 : 38;
   }
 
   private transportIconBtnSize(): number {
-    return this.metrics.isWideSingleRowConsole ? 30 : (this.isCompactDensity() ? 23 : 27);
+    return this.isCompactDensity() ? 23 : 32;
   }
 
   private toggleMute(): void {
@@ -360,20 +360,22 @@ export struct ControlBarView {
     }
   }
 
+  // [2] The final point may exist only in changedTouches.
   private handleScrubTouch(event: TouchEvent): void {
-    if (event.touches.length === 0) {
-      return;
+    if (event.type === TouchType.Cancel || event.type === TouchType.Up) {
+      this.isScrubbing = false;
     }
-    const localX = event.touches[0].x;
+    const point = event.changedTouches[0] ?? event.touches[0];
+    if (event.type === TouchType.Cancel || point === undefined) return;
+    const localX = point.x;
     const ratio = Math.max(0, Math.min(1, localX / Math.max(1, this.scrubTrackWidth)));
     const targetBeat = ratio * this.safeTotalBeats();
     if (event.type === TouchType.Down || event.type === TouchType.Move) {
       this.isScrubbing = true;
       this.scrubRatio = ratio;
       this.onSeekBeat(targetBeat);
-    } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+    } else if (event.type === TouchType.Up) {
       this.onSeekBeat(targetBeat);
-      this.isScrubbing = false;
     }
   }
 
@@ -517,6 +519,8 @@ export struct ControlBarView {
       radius: 999
     })
     .id('controlBar.practiceLoop')
+    .accessibilityText(this.languageStore.text(this.language, this.playback.practiceLoopState === 'off'
+      ? 'ui.violin.loopSetA' : (this.playback.practiceLoopState === 'start' ? 'ui.violin.loopSetB' : 'ui.violin.loopClear')))
     .onClick(() => this.onToggleLoop())
   }
 
@@ -540,12 +544,15 @@ export struct ControlBarView {
         radius: 7
       })
       .id('controlBar.playOrderMode')
+      .accessibilityText(this.languageStore.text(this.language, this.playlist.mode === 'shuffle'
+        ? 'ui.controlBar.playModeShuffle' : (this.playlist.mode === 'single-loop'
+          ? 'ui.controlBar.playModeSingleLoop' : 'ui.controlBar.playModeListLoop')))
       .onClick(() => this.onCyclePlayOrderMode())
 
       Button({ type: ButtonType.Normal }) {
         Row({ space: 3 }) {
           UiIcon({ iconName: 'list', iconSize: 11.5, iconColor: this.theme().textPrimary })
-          if (this.playlist.totalCount > 0) {
+          if (this.playlist.totalCount > 0 && this.metrics.showPlaylistCount) {
             Text(`${Math.max(1, this.playlist.currentIndex + 1)}/${this.playlist.totalCount}`)
               .fontSize(9.5)
               .fontWeight(FontWeight.Bold)
@@ -566,59 +573,67 @@ export struct ControlBarView {
   }
 
   @Builder
+  private increaseTempoButton() {
+    Button({ type: ButtonType.Normal }) {
+      UiIcon({ iconName: 'plus', iconSize: this.isCompactDensity() ? 9 : 10.5, iconColor: this.theme().textSecondary, strokeWidth: 2.4 })
+    }
+    .width(this.metrics.tempoSliderWidth === 0 ? 17 : (this.isCompactDensity() ? 19 : 22))
+    .height(this.metrics.tempoSliderWidth === 0 ? 17 : (this.isCompactDensity() ? 19 : 22))
+    .padding(0)
+    .backgroundColor(this.theme().surfaceHover)
+    .borderRadius(999)
+    .id('controlBar.tempoUp')
+    .accessibilityText(this.languageStore.text(this.language, 'ui.controlBar.speedUp'))
+    .onClick(() => {
+      const next = Math.min(1.5, Math.round((this.settings.tempoScale + 0.05) * 20) / 20);
+      this.onChangeTempoScale(next);
+    })
+  }
+
+  @Builder
   private tempoGroup() {
-    Row({ space: this.isCompactDensity() ? 3.5 : 5 }) {
+    Row({ space: this.metrics.tempoSliderWidth === 0 ? 2 : (this.isCompactDensity() ? 3.5 : 5) }) {
       // Decrease tempo button [-]
       Button({ type: ButtonType.Normal }) {
         UiIcon({ iconName: 'minus', iconSize: this.isCompactDensity() ? 9 : 10.5, iconColor: this.theme().textSecondary, strokeWidth: 2.4 })
       }
-      .width(this.isCompactDensity() ? 19 : 22)
-      .height(this.isCompactDensity() ? 19 : 22)
+      .width(this.metrics.tempoSliderWidth === 0 ? 17 : (this.isCompactDensity() ? 19 : 22))
+      .height(this.metrics.tempoSliderWidth === 0 ? 17 : (this.isCompactDensity() ? 19 : 22))
       .padding(0)
       .backgroundColor(this.theme().surfaceHover)
       .borderRadius(999)
       .id('controlBar.tempoDown')
+      .accessibilityText(this.languageStore.text(this.language, 'ui.controlBar.speedDown'))
       .onClick(() => {
         const next = Math.max(0.25, Math.round((this.settings.tempoScale - 0.05) * 20) / 20);
         this.onChangeTempoScale(next);
       })
 
-      Slider({
-        value: Math.max(0.25, Math.min(1.5, this.settings.tempoScale)),
-        min: 0.25,
-        max: 1.5,
-        step: 0.05,
-        style: SliderStyle.OutSet
-      })
-        .width(this.metrics.isWideSingleRowConsole ? 78 : (this.isCompactDensity() ? 56 : 96))
-        .height(20)
-        .trackThickness(3)
-        .blockSize({ width: 12, height: 12 })
-        .blockColor('#FFFBEB')
-        .blockBorderColor('#D97706')
-        .blockBorderWidth(2)
-        .selectedColor(this.theme().gold)
-        .trackColor(this.theme().isDark ? '#33FFFFFF' : '#26000000')
-        .id('controlBar.tempoSlider')
-        .onChange((value: number) => {
-          const snapped = Math.round(value * 20) / 20;
-          this.onChangeTempoScale(Math.max(0.25, Math.min(1.5, snapped)));
+      if (this.metrics.tempoSliderWidth > 0) {
+        Slider({
+          value: Math.max(0.25, Math.min(1.5, this.settings.tempoScale)),
+          min: 0.25,
+          max: 1.5,
+          step: 0.05,
+          style: SliderStyle.OutSet
         })
-
-      // Increase tempo button [+]
-      Button({ type: ButtonType.Normal }) {
-        UiIcon({ iconName: 'plus', iconSize: this.isCompactDensity() ? 9 : 10.5, iconColor: this.theme().textSecondary, strokeWidth: 2.4 })
+          .width(this.metrics.tempoSliderWidth)
+          .height(20)
+          .trackThickness(3)
+          .blockSize({ width: 12, height: 12 })
+          .blockColor('#FFFBEB')
+          .blockBorderColor('#D97706')
+          .blockBorderWidth(2)
+          .selectedColor(this.theme().gold)
+          .trackColor(this.theme().isDark ? '#70798A' : '#817A74')
+          .id('controlBar.tempoSlider')
+          .accessibilityText(this.languageStore.text(this.language, 'ui.controlBar.speedSlider'))
+          .onChange((value: number) => {
+            const snapped = Math.round(value * 20) / 20;
+            this.onChangeTempoScale(Math.max(0.25, Math.min(1.5, snapped)));
+          })
+        this.increaseTempoButton()
       }
-      .width(this.isCompactDensity() ? 19 : 22)
-      .height(this.isCompactDensity() ? 19 : 22)
-      .padding(0)
-      .backgroundColor(this.theme().surfaceHover)
-      .borderRadius(999)
-      .id('controlBar.tempoUp')
-      .onClick(() => {
-        const next = Math.min(1.5, Math.round((this.settings.tempoScale + 0.05) * 20) / 20);
-        this.onChangeTempoScale(next);
-      })
 
       // Stacked 1.00x / 60 BPM reset trigger
       Button({ type: ButtonType.Normal }) {
@@ -628,20 +643,26 @@ export struct ControlBarView {
             .fontWeight(FontWeight.Bold)
             .fontColor(Math.abs(this.settings.tempoScale - 1.0) < 0.01 ? this.theme().textPrimary : this.theme().goldBright)
             .maxLines(1)
-          Text(`${this.effectiveBpm()} BPM`)
-            .fontSize(this.isCompactDensity() ? 7.5 : 8.5)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(this.theme().textSecondary)
-            .maxLines(1)
+          if (this.metrics.tempoSliderWidth > 0) {
+            Text(`${this.effectiveBpm()} BPM`)
+              .fontSize(this.isCompactDensity() ? 7.5 : 8.5)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.theme().textSecondary)
+              .maxLines(1)
+          }
         }
         .alignItems(HorizontalAlign.Center)
       }
       .height(this.controlHeight())
       .padding({ left: 4, right: 4 })
       .backgroundColor(Color.Transparent)
-      .constraintSize({ minWidth: this.isCompactDensity() ? 40 : 48 })
+      .constraintSize({ minWidth: this.metrics.tempoSliderWidth === 0 ? 30 : (this.isCompactDensity() ? 40 : 48) })
       .id('controlBar.tempoReset')
+      .accessibilityText(this.languageStore.text(this.language, 'ui.controlBar.originalSpeedTitle'))
       .onClick(() => this.onChangeTempoScale(1.0))
+      if (this.metrics.tempoSliderWidth === 0) {
+        this.increaseTempoButton()
+      }
     }
     .height(this.controlHeight() + 4)
     .padding({ left: this.isCompactDensity() ? 4 : 6, right: this.isCompactDensity() ? 4 : 6 })
@@ -670,6 +691,8 @@ export struct ControlBarView {
       .backgroundColor(this.theme().surfaceHover)
       .borderRadius(7)
       .id('controlBar.muteBtn')
+      .accessibilityText(this.languageStore.text(this.language,
+        this.settings.masterVolume <= 0.01 ? 'ui.controlBar.unmute' : 'ui.controlBar.mute'))
       .onClick(() => this.toggleMute())
 
       Slider({
@@ -679,7 +702,7 @@ export struct ControlBarView {
         step: 0.02,
         style: SliderStyle.OutSet
       })
-        .width(this.metrics.isWideSingleRowConsole ? 74 : (this.isCompactDensity() ? 52 : 92))
+        .width(this.metrics.volumeSliderWidth)
         .height(20)
         .trackThickness(3)
         .blockSize({ width: 12, height: 12 })
@@ -687,8 +710,9 @@ export struct ControlBarView {
         .blockBorderColor('#D97706')
         .blockBorderWidth(2)
         .selectedColor(this.theme().gold)
-        .trackColor(this.theme().isDark ? '#33FFFFFF' : '#26000000')
+        .trackColor(this.theme().isDark ? '#70798A' : '#817A74')
         .id('controlBar.volumeSlider')
+        .accessibilityText(this.languageStore.text(this.language, 'ui.controlBar.volumeAria'))
         .onChange((value: number) => {
           const clamped = Math.max(0, Math.min(1, value));
           if (clamped > 0.02) {
@@ -710,12 +734,12 @@ export struct ControlBarView {
       ForEach(['left', 'both', 'right'] as UiHandMode[], (mode: UiHandMode) => {
         Button({ type: ButtonType.Normal }) {
           Text(this.handLabel(mode))
-            .fontSize(this.isCompactDensity() ? 9 : 10.5)
+            .fontSize(this.isCompactDensity() ? 10 : 10.5)
             .fontWeight(this.settings.handMode === mode ? FontWeight.Bold : FontWeight.Medium)
             .fontColor(this.settings.handMode === mode ? this.handAccent(mode) : this.theme().textSecondary)
             .maxLines(1)
         }
-        .height(this.controlHeight() - 4)
+        .height(this.controlHeight() - 6)
         .padding({ left: this.isCompactDensity() ? 4.5 : 8, right: this.isCompactDensity() ? 4.5 : 8 })
         .backgroundColor(this.settings.handMode === mode ? this.handBg(mode) : Color.Transparent)
         .border({
@@ -739,12 +763,12 @@ export struct ControlBarView {
       ForEach(['finger', 'solfege', 'note', 'jianpu', 'none'] as UiNoteBadgeMode[], (mode: UiNoteBadgeMode) => {
         Button({ type: ButtonType.Normal }) {
           Text(this.noteBadgeLabel(mode))
-            .fontSize(this.isCompactDensity() ? 9 : 10.5)
+            .fontSize(this.isCompactDensity() ? 10 : 10.5)
             .fontWeight(this.settings.noteBadgeMode === mode ? FontWeight.Bold : FontWeight.Medium)
             .fontColor(this.settings.noteBadgeMode === mode ? '#0A0C12' : this.theme().textSecondary)
             .maxLines(1)
         }
-        .height(this.controlHeight() - 4)
+        .height(this.controlHeight() - 6)
         .padding({ left: this.isCompactDensity() ? 4 : 7, right: this.isCompactDensity() ? 4 : 7 })
         .backgroundColor(this.settings.noteBadgeMode === mode ? SELECTION_GRADIENT_START : Color.Transparent)
         .borderRadius(6)
@@ -828,7 +852,7 @@ export struct ControlBarView {
         })
       }
       .width(this.isCompactDensity() ? 19 : 23)
-      .height(this.controlHeight() - 4)
+      .height(this.controlHeight() - 6)
       .padding(0)
       .backgroundColor(Color.Transparent)
       .id('controlBar.camera.reset')
@@ -838,12 +862,12 @@ export struct ControlBarView {
       ForEach(['classic', 'performer', 'cinematic'] as UiCameraPreset[], (preset: UiCameraPreset) => {
         Button({ type: ButtonType.Normal }) {
           Text(this.cameraLabel(preset))
-            .fontSize(this.isCompactDensity() ? 9 : 10.5)
+            .fontSize(this.isCompactDensity() ? 10 : 10.5)
             .fontWeight(this.settings.cameraPreset === preset ? FontWeight.Bold : FontWeight.Medium)
             .fontColor(this.settings.cameraPreset === preset ? '#0A0C12' : this.theme().textSecondary)
             .maxLines(1)
         }
-        .height(this.controlHeight() - 4)
+        .height(this.controlHeight() - 6)
         .padding({ left: this.isCompactDensity() ? 4.5 : 7.5, right: this.isCompactDensity() ? 4.5 : 7.5 })
         .backgroundColor(this.settings.cameraPreset === preset ? SELECTION_GRADIENT_START : Color.Transparent)
         .borderRadius(6)
@@ -859,7 +883,7 @@ export struct ControlBarView {
 
   @Builder
   private playbackRowContent() {
-    Row({ space: this.metrics.isWideSingleRowConsole ? 10 : (this.isCompactDensity() ? 5 : 9) }) {
+    Row({ space: this.isCompactDensity() ? 5 : 10 }) {
       this.transportGroup()
       this.favoriteButton()
       this.playlistGroup()
@@ -867,12 +891,12 @@ export struct ControlBarView {
       this.volumeGroup()
     }
     .alignItems(VerticalAlign.Center)
-    .padding({ left: 2, right: this.barWidthVp < 560 ? 22 : 4 })
+    .padding({ left: 2, right: 2 })
   }
 
   @Builder
   private practiceRowContent() {
-    Row({ space: this.metrics.isWideSingleRowConsole ? 10 : (this.isCompactDensity() ? 4.5 : 9) }) {
+    Row({ space: this.isCompactDensity() ? 5 : 10 }) {
       this.handModeGroup()
       this.noteBadgeGroup()
       this.metronomeAndVocalGroup()
@@ -890,7 +914,7 @@ export struct ControlBarView {
       }
     }
     .alignItems(VerticalAlign.Center)
-    .padding({ left: 2, right: this.barWidthVp < 560 ? 22 : 4 })
+    .padding({ left: 2, right: 2 })
   }
 
   @Builder
@@ -932,19 +956,22 @@ export struct ControlBarView {
 
         if (this.isScrubbing) {
           Text(
-            `${this.languageStore.text(
-              this.language,
-              'ui.visualizer.measureOnly',
-              makeSingleArgMap('measure', `${this.playback.measureNumber}`)
-            )} · ${formatDurationSec(this.activeTimeSec())}`
+            `${this.playback.isPickup
+              ? this.languageStore.text(this.language, 'native.pickupBeat',
+                makeThreeArgMap('p0', `${this.playback.beatInMeasure}`, 'p1', `${Math.ceil(this.playback.beatsPerMeasure)}`, 'p2', ''))
+              : this.languageStore.text(this.language, 'ui.visualizer.measureOnly',
+                makeSingleArgMap('measure', `${this.playback.measureNumber}`))} · ${formatDurationSec(this.activeTimeSec())}`
           )
             .fontSize(10)
             .fontWeight(FontWeight.Bold)
             .fontColor('#FDE68A')
-            .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+            .maxLines(1)
+            .minFontSize(8)
+            .maxFontSize(10)
+            .padding({ left: 5, right: 5, top: 2, bottom: 2 })
             .backgroundColor('#F50C1018')
             .border({ width: 1, color: '#85D4AF5A', radius: 999 })
-            .translate({ y: -24 })
+            .hitTestBehavior(HitTestMode.None)
         }
       }
       .layoutWeight(1)
@@ -997,57 +1024,23 @@ export struct ControlBarView {
         .width('100%')
         .align(Alignment.Center)
       } else {
-        // Exact iOS centered 2-row balanced console (zero clipping across all 8 languages)
-        Column({ space: this.metrics.isCompactHeight ? 3 : 6 }) {
-          Stack({ alignContent: Alignment.End }) {
-            Scroll() {
-              this.playbackRowContent()
-            }
-            .scrollable(ScrollDirection.Horizontal)
-            .scrollBar(BarState.Off)
-            .width('100%')
-            .align(this.barWidthVp < 560 ? Alignment.Start : Alignment.Center)
-
-            if (this.barWidthVp < 560) {
-              Row()
-                .width(18)
-                .height(this.controlHeight() + 6)
-                .linearGradient({
-                  direction: GradientDirection.Right,
-                  colors: [
-                    [this.theme().isDark ? '#0010141E' : '#00FAF6EE', 0.0],
-                    [this.theme().isDark ? '#F510141E' : '#F5FAF6EE', 1.0]
-                  ]
-                })
-                .hitTestBehavior(HitTestMode.None)
-            }
+        // [2] Center each fitting row. Long translations remain scrollable to both ends.
+        Column({ space: this.metrics.isCompactHeight ? 2 : 6 }) {
+          Scroll() {
+            this.playbackRowContent()
           }
+          .scrollable(ScrollDirection.Horizontal)
+          .scrollBar(BarState.Off)
           .width('100%')
+          .align(Alignment.Center)
 
-          Stack({ alignContent: Alignment.End }) {
-            Scroll() {
-              this.practiceRowContent()
-            }
-            .scrollable(ScrollDirection.Horizontal)
-            .scrollBar(BarState.Off)
-            .width('100%')
-            .align(this.barWidthVp < 560 ? Alignment.Start : Alignment.Center)
-
-            if (this.barWidthVp < 560) {
-              Row()
-                .width(18)
-                .height(this.controlHeight() + 8)
-                .linearGradient({
-                  direction: GradientDirection.Right,
-                  colors: [
-                    [this.theme().isDark ? '#00090C12' : '#00EFE8DA', 0.0],
-                    [this.theme().isDark ? '#FC090C12' : '#FCEFE8DA', 1.0]
-                  ]
-                })
-                .hitTestBehavior(HitTestMode.None)
-            }
+          Scroll() {
+            this.practiceRowContent()
           }
+          .scrollable(ScrollDirection.Horizontal)
+          .scrollBar(BarState.Off)
           .width('100%')
+          .align(Alignment.Center)
         }
         .width('100%')
         .alignItems(HorizontalAlign.Center)
@@ -1056,12 +1049,6 @@ export struct ControlBarView {
       this.waveformRow()
     }
     .width('100%')
-    .onAreaChange((_oldVal, newVal) => {
-      const nextW = Number(newVal.width);
-      if (nextW > 0 && Math.abs(nextW - this.barWidthVp) > 1) {
-        this.barWidthVp = nextW;
-      }
-    })
     .padding({
       left: this.metrics.safeAreaInsets.left + this.metrics.controlBarLeadingPadding,
       right: this.metrics.safeAreaInsets.right + this.metrics.controlBarTrailingPadding,

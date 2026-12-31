@@ -15,7 +15,7 @@ constexpr float kRestWristZ = PianoMetrics::kKeyFrontZ + 1.20f;    // 1.94f
 constexpr float kIdleHoverMarginBase = 0.030f;
 
 constexpr std::array<float, 5> kWhiteStrikeZOffset = {-0.14f, -0.34f, -0.38f, -0.34f, -0.24f};
-constexpr std::array<float, 5> kActiveTipYPad = {0.090f, 0.080f, 0.090f, 0.085f, 0.068f};
+constexpr std::array<float, 5> kActiveTipYPad = {0.112f, 0.108f, 0.110f, 0.118f, 0.095f};
 constexpr std::array<float, 5> kFingerTipSkinRadius = {0.105f, 0.094f, 0.105f, 0.100f, 0.078f};
 constexpr std::array<float, 5> kIdleMaxSplayRad = {
     32.0f * kPi / 180.0f,
@@ -78,9 +78,42 @@ Vec3 AlignedLocalToWorld(const Vec3& localPt, const Vec3& palmPos, const Quat& p
     return palmPos + palmQuat.Rotate(scaled);
 }
 
+// [4] Finger targets describe bones. Correct the outer skin after the final wrist
+// placement, without feeding offsets back into the next pose or lifting other digits.
+void ClearKeySurfaces(HandRuntimeState& state, const HandRigData& rig, const PianoGeometry& keyboard) {
+    if (state.opacity < 0.01f) return;
+    std::array<float, kMaxHandJoints> lift{};
+    for (const auto& v : rig.vertices) {
+        const Vec3 local{v.px, v.py, v.pz};
+        const auto& skin = state.skinningMatrices;
+        const Vec3 p = state.rootModelMatrix.TransformPoint(
+            skin[v.j0].TransformPoint(local) * v.w0 + skin[v.j1].TransformPoint(local) * v.w1 +
+            skin[v.j2].TransformPoint(local) * v.w2 + skin[v.j3].TransformPoint(local) * v.w3);
+        if (p.y >= 0.56f || p.z > 0.96f) continue;
+        float delta = keyboard.contactHeight(p.x, p.z) - p.y;
+        if (delta <= 0.0f) continue;
+        if (v.w0 > 0) lift[v.j0] = std::max(lift[v.j0], delta);
+        if (v.w1 > 0) lift[v.j1] = std::max(lift[v.j1], delta);
+        if (v.w2 > 0) lift[v.j2] = std::max(lift[v.j2], delta);
+        if (v.w3 > 0) lift[v.j3] = std::max(lift[v.j3], delta);
+    }
+    const Vec3 up = state.rootModelMatrix.Inverse().TransformVector({0, 1, 0});
+    for (size_t i = 0; i < lift.size(); ++i) {
+        if (lift[i] <= 0.0f) continue;
+        auto& m = state.skinningMatrices[i].m;
+        m[12] += up.x * lift[i];
+        m[13] += up.y * lift[i];
+        m[14] += up.z * lift[i];
+    }
+}
+
 float KeySurfaceHeightAt(float x, float z, float radiusX = 0.085f, float radiusZ = 0.095f) {
     constexpr float kFeatherX = 0.06f;
     constexpr float kFeatherZ = 0.14f;
+    // [4] Resting fingertips near A0 and C8 must also clear the end blocks.
+    if (std::fabs(x) + radiusX >= PianoMetrics::KeyMaxX() + 0.015f && z <= 0.96f + radiusZ) {
+        return 0.565f;
+    }
     if (x < PianoMetrics::KeyMinX() - radiusX - kFeatherX || x > PianoMetrics::KeyMaxX() + radiusX + kFeatherX) {
         return 0.0f;
     }
@@ -359,7 +392,8 @@ void HandKinematicsSolver::initChainsForHand(HandRuntimeState& state, const Hand
             Vec3 span = ch.restPosAligned[3] - ch.restPosAligned[0];
             ch.restYaw = std::atan2(span.x, -span.z);
             ch.gamma = (ch.finger == 1) ? 0.40f : ((ch.finger == 5) ? 0.42f : 0.46f);
-            float maxDeg = (ch.finger == 1) ? 52.0f : 72.0f;
+            // [4] Let long fingers curl over a white key without reaching the adjacent black key.
+            float maxDeg = (ch.finger == 1) ? 52.0f : 86.0f;
             ch.uMax = std::min(maxDeg * kPi / 180.0f, (kPi / (1.0f + ch.gamma)) * 0.92f);
             for (int k = 0; k <= 64; ++k) {
                 float uk = ch.uMax * static_cast<float>(k) / 64.0f;
@@ -418,6 +452,8 @@ void HandKinematicsSolver::update(
         updateRootMatrix(left_, *leftRig_);
         updateRootMatrix(right_, *rightRig_);
     }
+    ClearKeySurfaces(left_, *leftRig_, keyboard);
+    ClearKeySurfaces(right_, *rightRig_, keyboard);
 }
 
 void HandKinematicsSolver::solveSingleHand(
@@ -487,11 +523,10 @@ void HandKinematicsSolver::solveSingleHand(
         Vec3 targetLocal;
         if (active) {
             const auto& sp = PianoMetrics::SpecForMidi(midi);
-            float yBase = sp.isBlack ? (PianoMetrics::kWhiteKeyTopY + PianoMetrics::kBlackKeyHeight) : PianoMetrics::kWhiteKeyTopY;
             float zPos = sp.isBlack
-                ? (ch.isThumb ? (PianoMetrics::kKeyBackZ + PianoMetrics::kBlackKeyDepth - 0.07f) : (PianoMetrics::kBlackKeyCenterZ + 0.10f))
+                ? (ch.isThumb ? (PianoMetrics::kKeyBackZ + PianoMetrics::kBlackKeyDepth - 0.17f) : (PianoMetrics::kBlackKeyCenterZ + 0.10f))
                 : (PianoMetrics::kKeyFrontZ + kWhiteStrikeZOffset[fi]);
-            Vec3 worldPt{sp.x, yBase + keyboard.keyDipOffsetY(midi) + kActiveTipYPad[fi], zPos};
+            Vec3 worldPt{sp.x, keyboard.contactHeight(sp.x, zPos) + kActiveTipYPad[fi], zPos};
             targetLocal = WorldToAlignedLocal(worldPt, state.wristPos, invPalmQuat, rig.handScale, state.spreadX);
             state.fingerPress[fi] = 1.0f;
         } else {

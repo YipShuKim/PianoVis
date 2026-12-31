@@ -36,6 +36,7 @@ export struct SongInfoSheet {
     );
   }
 
+  // [3] Stats, including the pickup suffix, can span several lines.
   @Builder
   private statCell(label: string, value: string) {
     Column({ space: 4 }) {
@@ -43,17 +44,10 @@ export struct SongInfoSheet {
         .fontSize(10)
         .fontWeight(FontWeight.Medium)
         .fontColor(this.theme().textMuted)
-        .maxLines(1)
-        .minFontSize(8)
-        .maxFontSize(10)
       Text(value.length > 0 ? value : '—')
         .fontSize(12.5)
         .fontWeight(FontWeight.Bold)
         .fontColor(this.theme().textPrimary)
-        .maxLines(1)
-        .minFontSize(9.5)
-        .maxFontSize(12.5)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
     .layoutWeight(1)
     .alignItems(HorizontalAlign.Start)
@@ -110,7 +104,7 @@ export struct SongInfoSheet {
           Column({ space: 16 }) {
             // Header card
             Column({ space: 8 }) {
-              Row({ space: 8 }) {
+              Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
                 Text(this.languageStore.text(this.language, categoryLabelI18nKey(this.song.category)))
                   .fontSize(11)
                   .fontWeight(FontWeight.Bold)
@@ -118,6 +112,7 @@ export struct SongInfoSheet {
                   .padding({ left: 9, right: 9, top: 3, bottom: 3 })
                   .backgroundColor(this.theme().goldSoft)
                   .borderRadius(999)
+                  .margin({ right: 6 })
 
                 Text(
                   this.languageStore.text(
@@ -133,13 +128,12 @@ export struct SongInfoSheet {
                   .backgroundColor(this.theme().surfaceHover)
                   .borderRadius(999)
 
+                Blank().flexGrow(1)
                 if (this.song.year.length > 0) {
                   Text(this.song.year)
                     .fontSize(11)
                     .fontColor(this.theme().textMuted)
                 }
-
-                Blank()
 
                 Button({ type: ButtonType.Normal }) {
                   UiIcon({
@@ -156,7 +150,6 @@ export struct SongInfoSheet {
                 .onClick(() => this.onToggleFavorite())
               }
               .width('100%')
-              .alignItems(VerticalAlign.Center)
 
               Text(this.song.title)
                 .fontSize(22)
@@ -178,7 +171,7 @@ export struct SongInfoSheet {
                     .fontSize(13.5)
                     .fontWeight(FontWeight.Bold)
                     .fontColor(this.theme().goldBright)
-                    .maxLines(1)
+                    .layoutWeight(1)
                   if (this.composerSongCount > 0) {
                     Text(
                       this.languageStore.text(
@@ -193,8 +186,9 @@ export struct SongInfoSheet {
                   UiIcon({ iconName: 'chevronRight', iconSize: 12, iconColor: this.theme().goldBright })
                 }
               }
-              .height(34)
-              .padding({ left: 13, right: 11 })
+              .width('100%')
+              .constraintSize({ minHeight: 34 })
+              .padding({ left: 13, right: 11, top: 7, bottom: 7 })
               .backgroundColor(this.theme().goldSoft)
               .border({ width: 0.9, color: this.theme().borderGold, radius: 999 })
               .id('songInfo.openComposerSongs')
@@ -227,7 +221,8 @@ export struct SongInfoSheet {
 
               Row({ space: 8 }) {
                 this.statCell(this.languageStore.text(this.language, 'ui.songInfoDrawer.durationLabel'), formatDurationSec(this.song.durationSec))
-                this.statCell(this.languageStore.text(this.language, 'ui.songInfoDrawer.measuresLabel'), `${this.song.measureCount}`)
+                this.statCell(this.languageStore.text(this.language, 'ui.songInfoDrawer.measuresLabel'), `${this.song.measureCount}` +
+                  (this.song.pickupBeats > 0 ? ' ' + this.languageStore.text(this.language, 'ui.songInfoDrawer.pickupNote') : ''))
                 this.statCell(this.languageStore.text(this.language, 'ui.songInfoDrawer.notesLabel'), `${this.song.noteCount}`)
               }.width('100%')
 

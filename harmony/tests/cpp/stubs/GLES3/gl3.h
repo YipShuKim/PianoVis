@@ -69,7 +69,10 @@ using GLchar = char;
 #define GL_SAMPLES 0x80A9
 #define GL_MAX_SAMPLES 0x8D57
 
+#include <EGL/egl.h>
 namespace pianovis_test_gl {
+inline std::atomic<int> gResolves{0}, gColorSamples{0}, gDepthSamples{0};
+inline std::atomic<GLuint> gTexture{0}, gFixedLabel{0}, gLastLabel{0}, gDrawnLabel{0};
 inline std::atomic<GLuint> gNextId{1};
 inline std::atomic<int> gNonFiniteUniforms{0};
 inline std::atomic<int> gDrawCalls{0};
@@ -152,13 +155,16 @@ inline void glVertexAttribPointer(GLuint, GLint, GLenum, GLboolean, GLsizei, con
 inline void glGenTextures(GLsizei n, GLuint* textures) { for (GLsizei i = 0; i < n; ++i) textures[i] = pianovis_test_gl::gNextId.fetch_add(1); }
 inline void glDeleteTextures(GLsizei, const GLuint*) {}
 inline void glActiveTexture(GLenum) {}
-inline void glBindTexture(GLenum, GLuint) {}
-inline void glTexImage2D(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*) {}
+inline void glBindTexture(GLenum, GLuint t) { pianovis_test_gl::gTexture = t; }
+inline void glTexImage2D(GLenum, GLint, GLint, GLsizei w, GLsizei h, GLint, GLenum, GLenum, const void*) {
+    if (w == 64 && h == 64) pianovis_test_gl::gFixedLabel = pianovis_test_gl::gTexture.load();
+    if (w == 512 && h == 512) pianovis_test_gl::gLastLabel = pianovis_test_gl::gTexture.load();
+}
 inline void glGenerateMipmap(GLenum) {}
 inline void glTexParameteri(GLenum, GLenum, GLint) {}
 inline void glGetIntegerv(GLenum pname, GLint* data) {
     if (!data) return;
-    if (pname == GL_SAMPLES) *data = 0;
+    if (pname == GL_SAMPLES) *data = pianovis_test_egl::gSamples.load();
     else if (pname == GL_MAX_SAMPLES) *data = 4;
     else *data = 0;
 }
@@ -169,10 +175,12 @@ inline void glBindFramebuffer(GLenum, GLuint) {}
 inline void glGenRenderbuffers(GLsizei n, GLuint* rbs) { for (GLsizei i = 0; i < n; ++i) rbs[i] = pianovis_test_gl::gNextId.fetch_add(1); }
 inline void glDeleteRenderbuffers(GLsizei, const GLuint*) {}
 inline void glBindRenderbuffer(GLenum, GLuint) {}
-inline void glRenderbufferStorageMultisample(GLenum, GLsizei, GLenum, GLsizei, GLsizei) {}
+inline void glRenderbufferStorageMultisample(GLenum, GLsizei n, GLenum format, GLsizei, GLsizei) {
+    (format == GL_RGBA8 ? pianovis_test_gl::gColorSamples : pianovis_test_gl::gDepthSamples) = n;
+}
 inline void glFramebufferRenderbuffer(GLenum, GLenum, GLenum, GLuint) {}
 inline GLenum glCheckFramebufferStatus(GLenum) { return GL_FRAMEBUFFER_COMPLETE; }
-inline void glBlitFramebuffer(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum) {}
+inline void glBlitFramebuffer(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum) { ++pianovis_test_gl::gResolves; }
 inline void glViewport(GLint, GLint, GLsizei w, GLsizei h) {
     pianovis_test_gl::gViewportW.store(w);
     pianovis_test_gl::gViewportH.store(h);
@@ -186,4 +194,7 @@ inline void glDepthMask(GLboolean) {}
 inline void glCullFace(GLenum) {}
 inline void glBlendFunc(GLenum, GLenum) {}
 inline void glColorMask(GLboolean, GLboolean, GLboolean, GLboolean) {}
-inline void glDrawElements(GLenum, GLsizei, GLenum, const void*) { pianovis_test_gl::gDrawCalls.fetch_add(1); }
+inline void glDrawElements(GLenum, GLsizei count, GLenum, const void*) {
+    if (count == 52 * 6) pianovis_test_gl::gDrawnLabel = pianovis_test_gl::gTexture.load();
+    pianovis_test_gl::gDrawCalls.fetch_add(1);
+}

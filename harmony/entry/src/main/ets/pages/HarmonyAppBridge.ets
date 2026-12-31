@@ -1060,8 +1060,8 @@ export function buildUiStateFromAppSnapshot(
   const loopState: UiPracticeLoopState = loop.state === PracticeLoopState.Active
     ? 'active'
     : (loop.state === PracticeLoopState.Start ? 'start' : 'off');
-  const ts = snap.selectedSong?.meta.timeSignature;
-  const beatsPerMeasure = ts !== undefined ? Math.max(1, (ts.numerator * 4) / Math.max(1, ts.denominator)) : 4;
+  // [2] Use the engine's current meter, including changes after a pickup.
+  const ts = snap.playbackSnapshot.currentTimeSignature ?? snap.selectedSong?.meta.timeSignature;
 
   const state = createEmptyPianoVisUiState();
   state.isDarkMode = snap.isDarkTheme;
@@ -1110,8 +1110,9 @@ export function buildUiStateFromAppSnapshot(
     totalTimeSec: snap.playbackSnapshot.totalTimeSec,
     measureNumber: snap.playbackSnapshot.currentMeasure,
     beatInMeasure: Math.max(1, Math.floor(snap.playbackSnapshot.currentBeatInMeasure) + 1),
-    beatsPerMeasure: beatsPerMeasure,
-    isPickup: snap.playbackSnapshot.currentBeat < (snap.selectedSong?.score.pickupBeats ?? snap.selectedSong?.meta.pickupBeats ?? 0),
+    beatsPerMeasure: ts === undefined ? 4 : MusicTheory.beatsPerMeasure(ts),
+    meterLabel: ts === undefined ? undefined : `${ts.numerator}/${ts.denominator}`,
+    isPickup: snap.playbackSnapshot.currentMeasure === 0,
     dynamicLabel: snap.playbackSnapshot.currentDynamic,
     activeVelocity: snap.playbackSnapshot.activeNotes.reduce((acc: number, n) => n.velocity > acc ? n.velocity : acc, 0),
     pedalActive: snap.playbackSnapshot.pedalActive,

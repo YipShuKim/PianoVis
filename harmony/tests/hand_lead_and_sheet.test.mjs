@@ -166,6 +166,7 @@ test('SheetEngravingEngine dual palettes meet WCAG AA >= 4.5:1 across all key in
   for (const pal of [light, dark]) {
     const label = pal.isDark ? 'DARK' : 'LIGHT';
     for (const paper of [pal.paperHex, pal.paperBottomHex]) {
+      assert.ok(computeContrastRatio(pal.staffLineHex, paper) >= 3, "staff lines on both ends of the paper gradient");
       for (const fg of [
         pal.inkHex,
         pal.inkMutedHex,
@@ -253,7 +254,9 @@ test('SheetEngravingEngine layout, chords, badges, all 5 form-factor metrics, pa
     [360, 220], // compactPortrait sheet pane
     [394, 260], // typical phone portrait sheet pane (Fur Elise)
     [480, 230], // widePhonePortrait sheet pane
-    [852, 112], // compactLandscape minimum sheet pane
+    [760, 88], // short landscape with a navigation indicator
+    [760, 96],
+    [852, 112],
     [852, 128], // compactLandscape chord-lane threshold
     [852, 140], // compactLandscape mid height
     [852, 160], // compactLandscape upper tight height
@@ -301,6 +304,12 @@ test('SheetEngravingEngine layout, chords, badges, all 5 form-factor metrics, pa
       metrics.fingeringTopY + badgeRadius * 2.0 <= metrics.trebleTop,
       `${w}x${h} fingering lane fits above treble staff`
     );
+    if (h < 100) {
+      assert.equal(metrics.legendBottomY, 0);
+      assert.equal(metrics.showPedalLane, false);
+      assert.ok(metrics.bassBottom + badgeRadius * 2 < h);
+      continue;
+    }
     // Pedal lane unclipped even at ultra-tight 112vp
     assert.equal(metrics.showPedalLane, true, `${w}x${h} pedal lane visible`);
     assert.ok(metrics.pedY + 2.0 < h, `${w}x${h} pedal bracket inside bottom edge`);

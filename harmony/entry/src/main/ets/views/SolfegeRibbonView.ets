@@ -345,9 +345,7 @@ export struct SolfegeRibbonView {
         }
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
-        .constraintSize({
-          maxWidth: this.maxRibbonWidth > 0 ? Math.max(96, this.maxRibbonWidth - (this.compact ? 116 : 138)) : (this.compact ? 210 : 360)
-        })
+        .layoutWeight(1)
         .height(this.controlHeight())
 
         // Hide ribbon button
@@ -370,6 +368,8 @@ export struct SolfegeRibbonView {
           this.onHideBar();
         })
       }
+      // [2] Only the notes scroll within the space between the two controls.
+      .width(this.maxRibbonWidth)
       .padding({ left: this.compact ? 6 : 8, right: this.compact ? 6 : 8, top: 3.5, bottom: 3.5 })
       .backgroundColor(this.theme().surfaceStrong)
       .border({ width: 0.8, color: this.theme().borderHairline, radius: 999 })

@@ -8,6 +8,7 @@ import {
   EdgeInsetsVp,
   ZERO_INSETS_VP
 } from '../app/AdaptiveLayoutMetrics';
+import { resolvePianoTheme } from '../app/Theme';
 import { AppLanguage, AppLanguageStore } from '../app/AppLanguage';
 import { AVSessionController } from '../audio/AVSessionController';
 import { PianoAudioController } from '../audio/PianoAudioController';
@@ -488,8 +489,9 @@ struct Index {
     );
   }
 
+  // [1] The window rectangle already contains the system bars.
   private getMetrics(): AdaptiveLayoutMetrics {
-    return new AdaptiveLayoutMetrics(
+    return AdaptiveLayoutMetrics.fromWindow(
       this.viewportWidthVp,
       this.viewportHeightVp,
       this.safeAreaInsetsVp,
@@ -722,5 +724,8 @@ struct Index {
     }
     .width('100%')
     .height('100%')
+    .backgroundColor(resolvePianoTheme(this.uiState.isDarkMode).background)
+    .expandSafeArea([SafeAreaType.SYSTEM, SafeAreaType.CUTOUT], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM,
+      SafeAreaEdge.START, SafeAreaEdge.END])
   }
 }

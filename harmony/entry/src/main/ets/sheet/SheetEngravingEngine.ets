@@ -923,7 +923,9 @@ export function computeStaffMetrics(
   paged: boolean = false
 ): SheetStaffMetrics {
   const width = Math.max(120, viewportWidth);
-  const height = Math.max(88, viewportHeight);
+  // [2] Use actual canvas space after borders and padding, even on a short landscape split.
+  const height = Math.max(1, viewportHeight);
+  const density = Math.min(1, height / 82);
   const isTight = height < 210;
   const isUltraTight = height < 170;
   const isCompactWidth = width < 460;
@@ -942,14 +944,14 @@ export function computeStaffMetrics(
   const showChordLane = layout.hasChords && height >= 128;
   const showPedalLane = layout.hasPedals && height >= 110;
 
-  const fontSizeBarNum = isUltraTight ? 8.0 : (isTight ? 9.0 : 10.0);
+  const fontSizeBarNum = isUltraTight ? 8.0 * density : (isTight ? 9.0 : 10.0);
   const fontSizeChord = isUltraTight ? 8.5 : (isTight ? 10.0 : 11.0);
   const fontSizePedal = isUltraTight ? 8.0 : (isTight ? 9.0 : 10.0);
 
   // Strict top-to-bottom lane reservation above treble staff:
   // legendBottomY -> (playheadDotY) -> barNumY -> chordY (optional) -> fingeringTopY -> trebleTop
-  const legendBottomY = isUltraTight ? 15.5 : 19.5;
-  const minDotSpace = isUltraTight ? 0.0 : 7.0;
+  const legendBottomY = height < 100 ? 0 : (isUltraTight ? 17 : 21);
+  const minDotSpace = height < 100 ? 8 * density : (isUltraTight ? 0 : 7);
   const barNumHalfH = fontSizeBarNum * 0.55;
   const barToNextGap = isUltraTight ? 2.0 : 3.0;
   const chordHalfH = fontSizeChord * 0.55;
@@ -959,25 +961,24 @@ export function computeStaffMetrics(
   const lowerReserve = Math.min(isUltraTight ? 0.5 : (isTight ? 1.0 : 1.8), layout.bassExtension);
 
   const pedalReserve = showPedalLane ? (isUltraTight ? 11.5 : 15.0) : 0;
-  const bottomPad = isUltraTight ? 3.0 : 6.0;
+  const bottomPad = isUltraTight ? 3.0 * density : 6.0;
 
   const barBand = (isUltraTight ? 2.0 : 3.0) + barNumHalfH * 2.0 + barToNextGap;
   const chordBand = showChordLane ? (chordHalfH * 2.0 + chordToFingGap) : 0;
 
-  const estBadgeFont = isUltraTight ? 8.0 : (isTight ? 8.5 : 10.5);
+  const estBadgeFont = isUltraTight ? 7.5 * density : (isTight ? 8.5 : 10.5);
   const estBadgeH = estBadgeFont * 1.44 + (isUltraTight ? 2.5 : 5.0);
   const estLhBadgeH = estBadgeFont * 1.44 + (isUltraTight ? 2.5 : 5.5);
 
   const targetSpacing = Math.min(Math.max(height * (isTight ? 0.038 : 0.041), 5.6), 12.2);
-  const minLineSpacing = isUltraTight ? 3.2 : 4.0;
   const availStaff = Math.max(
-    32,
+    1,
     height - (legendBottomY + minDotSpace + barBand + chordBand + estBadgeH) - (estLhBadgeH + pedalReserve + bottomPad)
   );
   const denominator = 10.2 + upperReserve + lowerReserve;
-  const lineSpacing = Math.min(targetSpacing, Math.max(minLineSpacing, availStaff / denominator));
+  const lineSpacing = Math.min(targetSpacing, availStaff / denominator);
 
-  const fontSizeBadge = Math.max(7.5, Math.min(11.5, lineSpacing * 0.90));
+  const fontSizeBadge = Math.max(7.5 * density, Math.min(11.5, lineSpacing * 0.90));
   const badgeRadius = fontSizeBadge * 0.72;
   const badgeBandH = badgeRadius * 2.0 + (isUltraTight ? 2.5 : 5.5);
   const lhBadgeBandH = badgeRadius * 2.0 + (isUltraTight ? 2.5 : 5.5);
@@ -1062,9 +1063,9 @@ export function computeStaffMetrics(
     fontSizeBarNum: fontSizeBarNum,
     fontSizeChord: fontSizeChord,
     fontSizeBadge: fontSizeBadge,
-    fontSizeDynamic: Math.max(10.0, Math.min(15.0, lineSpacing * 1.28)),
+    fontSizeDynamic: Math.min(gapBetweenStaves * 0.93, Math.max(10.0, Math.min(15.0, lineSpacing * 1.28))),
     fontSizePedal: fontSizePedal,
-    fontSizeTimeSig: Math.max(11.0, lineSpacing * 1.85),
+    fontSizeTimeSig: lineSpacing * 1.85,
     keySigStartX: keySigStartX,
     keySigSpacing: keySigSpacing,
     timeSigX: timeSigX

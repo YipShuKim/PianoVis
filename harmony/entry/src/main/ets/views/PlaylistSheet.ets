@@ -121,45 +121,9 @@ export struct PlaylistSheet {
     return `${entry.composer} · ${badge}`;
   }
 
-  build() {
-    Column({ space: 0 }) {
-      // Header bar
-      Row({ space: 10 }) {
-        Button({ type: ButtonType.Normal }) {
-          UiIcon({ iconName: 'close', iconSize: 16, iconColor: this.theme().textSecondary, strokeWidth: 2 })
-        }
-        .width(32)
-        .height(32)
-        .padding(0)
-        .backgroundColor(this.theme().surface)
-        .border({ width: 0.8, color: this.theme().borderHairline, radius: 16 })
-        .id('playlist.closeBtn')
-        .accessibilityText(this.languageStore.text(this.language, 'ui.playlist.closeAria'))
-        .onClick(() => {
-          this.searchController.endEditing();
-          this.onDismiss();
-        })
-
-        Text(this.languageStore.text(this.language, 'ui.playlist.title'))
-          .fontSize(17)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.theme().textPrimary)
-          .layoutWeight(1)
-
-        if (this.playlist.totalCount > 0) {
-          Text(`${Math.max(1, this.playlist.currentIndex + 1)}/${this.playlist.totalCount}`)
-            .fontSize(11.5)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(this.theme().goldBright)
-            .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-            .backgroundColor(this.theme().goldSoft)
-            .border({ width: 0.7, color: this.theme().borderGold, radius: 999 })
-        }
-      }
-      .width('100%')
-      .padding({ left: 16, right: 16, top: 14, bottom: 10 })
-
-      // Controls block
+  // [3] The mode picker can wrap separately from the fixed search row.
+  @Builder
+  private queueControls() {
       Column({ space: 10 }) {
         if (this.playlist.sourceLabel.length > 0) {
           Row({ space: 6 }) {
@@ -176,7 +140,7 @@ export struct PlaylistSheet {
 
         // Play order mode picker + reshuffle
         Row({ space: 8 }) {
-          Row({ space: 3 }) {
+          Flex({ wrap: FlexWrap.Wrap }) {
             ForEach(['list-loop', 'single-loop', 'shuffle'] as UiPlayOrderMode[], (mode: UiPlayOrderMode) => {
               Button({ type: ButtonType.Normal }) {
                 Row({ space: 4 }) {
@@ -192,7 +156,9 @@ export struct PlaylistSheet {
                     .maxLines(1)
                 }
               }
-              .layoutWeight(1)
+              .flexGrow(1)
+              .flexShrink(0)
+              .margin(2)
               .height(32)
               .padding({ left: 4, right: 4 })
               .backgroundColor(this.playlist.mode === mode ? SELECTION_GRADIENT_START : Color.Transparent)
@@ -337,7 +303,59 @@ export struct PlaylistSheet {
             }
           })
         }
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16, bottom: 10 })
+  }
 
+  build() {
+    Column({ space: 0 }) {
+      // Header bar
+      Row({ space: 10 }) {
+        Button({ type: ButtonType.Normal }) {
+          UiIcon({ iconName: 'close', iconSize: 16, iconColor: this.theme().textSecondary, strokeWidth: 2 })
+        }
+        .width(32)
+        .height(32)
+        .padding(0)
+        .backgroundColor(this.theme().surface)
+        .border({ width: 0.8, color: this.theme().borderHairline, radius: 16 })
+        .id('playlist.closeBtn')
+        .accessibilityText(this.languageStore.text(this.language, 'ui.playlist.closeAria'))
+        .onClick(() => {
+          this.searchController.endEditing();
+          this.onDismiss();
+        })
+
+        Text(this.languageStore.text(this.language, 'ui.playlist.title'))
+          .fontSize(17)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.theme().textPrimary)
+          .layoutWeight(1)
+
+        if (this.playlist.totalCount > 0) {
+          Text(`${Math.max(1, this.playlist.currentIndex + 1)}/${this.playlist.totalCount}`)
+            .fontSize(11.5)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.theme().goldBright)
+            .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+            .backgroundColor(this.theme().goldSoft)
+            .border({ width: 0.7, color: this.theme().borderGold, radius: 999 })
+        }
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16, top: 14, bottom: 10 })
+
+      // [3] Preserve room for search and tracks in short landscape drawers.
+      Scroll() {
+        this.queueControls()
+      }
+      .constraintSize({ maxHeight: '42%' })
+      .width('100%')
+      .scrollBar(BarState.Auto)
+      .onScrollStart(() => this.searchController.endEditing())
+
+      Column() {
         // Search + locate current pill (always visible when totalCount > 0, clears search on tap)
         Row({ space: 8 }) {
           Column() {

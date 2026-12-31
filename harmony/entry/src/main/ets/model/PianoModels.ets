@@ -713,6 +713,7 @@ export interface PlaybackSnapshot {
   totalBeats: number;
   currentTimeSec: number;
   totalTimeSec: number;
+  currentTimeSignature?: TimeSignature; // [2] Active meter for the HUD
   currentMeasure: number;
   currentBeatInMeasure: number;
   activeNotes: NoteEvent[];

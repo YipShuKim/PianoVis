@@ -75,11 +75,10 @@ export struct PedalLyreView {
         Text(this.languageStore.text(this.language, 'native.pedal.unaCorda'))
           .fontSize(this.compact ? 8 : 8.5)
           .fontWeight(FontWeight.Medium)
-          .fontColor(this.theme().isDark ? '#ADCABA8E' : '#D16B5A3E')
+          .fontColor(this.theme().textSecondary)
           .maxLines(1)
       }
       .padding({ left: 2, right: 2 })
-      .opacity(this.theme().isDark ? 0.78 : 0.88)
 
       // Sostenuto (passive)
       Column({ space: 1.5 }) {
@@ -87,11 +86,10 @@ export struct PedalLyreView {
         Text(this.languageStore.text(this.language, 'native.pedal.sostenuto'))
           .fontSize(this.compact ? 8 : 8.5)
           .fontWeight(FontWeight.Medium)
-          .fontColor(this.theme().isDark ? '#ADCABA8E' : '#D16B5A3E')
+          .fontColor(this.theme().textSecondary)
           .maxLines(1)
       }
       .padding({ left: 2, right: 2 })
-      .opacity(this.theme().isDark ? 0.78 : 0.88)
 
       Column({ space: 1.5 }) {
         this.brassLever(this.effectiveActive(), this.effectiveActive())
@@ -101,7 +99,7 @@ export struct PedalLyreView {
           .fontColor(
             this.theme().isDark
               ? (this.effectiveActive() ? '#FDE68A' : '#EBEBD494')
-              : (this.effectiveActive() ? '#8C5E08' : '#564324')
+              : (this.effectiveActive() ? '#694304' : '#564324')
           )
           .maxLines(1)
       }
@@ -132,7 +130,8 @@ export struct PedalLyreView {
         }
       })
     }
-    .height(this.compact ? 30 : 34)
+    // [2] Let pedal captions set the height when the font grows.
+    .constraintSize({ minHeight: this.compact ? 30 : 34 })
     .padding({ left: this.compact ? 5 : 6, right: this.compact ? 5 : 6, top: 2, bottom: 2 })
     .alignItems(VerticalAlign.Center)
     .linearGradient({

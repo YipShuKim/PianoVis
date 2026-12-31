@@ -422,7 +422,7 @@ export struct SongCardView {
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .width('100%')
-              .padding({ right: this.compact ? 26 : 34 })
+              .padding({ right: this.compact ? 30 : 36 })
 
             Text(this.song.composer)
               .fontSize(this.compact ? 11 : 12.5)
@@ -431,7 +431,7 @@ export struct SongCardView {
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .width('100%')
-              .padding({ right: this.compact ? 26 : 34 })
+              .padding({ right: this.compact ? 30 : 36 })
 
             Row({ space: this.compact ? 5 : 8 }) {
               Row({ space: 2.5 }) {
@@ -441,12 +441,17 @@ export struct SongCardView {
                   iconColor: this.theme().textMuted,
                   strokeWidth: 1.8
                 })
+                // [3] Let the key wrap before it displaces tempo or duration.
                 Text(this.song.keySignatureLabel)
                   .fontSize(this.compact ? 9.5 : 11)
                   .fontWeight(FontWeight.Medium)
                   .fontColor(this.theme().textSecondary)
-                  .maxLines(1)
+                  .minFontSize(8)
+                  .maxFontSize(this.compact ? 9.5 : 11)
+                  .maxLines(2)
+                  .layoutWeight(1)
               }
+              .layoutWeight(1)
 
               Row({ space: 2.5 }) {
                 UiIcon({
@@ -461,8 +466,6 @@ export struct SongCardView {
                   .fontColor(this.theme().textSecondary)
                   .maxLines(1)
               }
-
-              Blank()
 
               Text(formatDurationSec(this.song.durationSec))
                 .fontSize(this.compact ? 9.5 : 11)

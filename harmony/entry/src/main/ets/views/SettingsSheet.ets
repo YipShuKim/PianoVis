@@ -111,7 +111,6 @@ export struct SettingsSheet {
           Text(subtitle)
             .fontSize(11)
             .fontColor(this.theme().textMuted)
-            .maxLines(2)
         }
       }
       .alignItems(HorizontalAlign.Start)
@@ -144,7 +143,7 @@ export struct SettingsSheet {
           .fontSize(13)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.theme().textPrimary)
-        Blank()
+          .layoutWeight(1)
         Text(valueText)
           .fontSize(12)
           .fontWeight(FontWeight.Bold)
@@ -197,7 +196,7 @@ export struct SettingsSheet {
               .fontSize(13.5)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme().textPrimary)
-            Blank()
+              .layoutWeight(1)
             Text(getLanguageNativeName(this.language))
               .fontSize(12.5)
               .fontColor(this.theme().textSecondary)
@@ -220,7 +219,7 @@ export struct SettingsSheet {
                 .fontSize(12)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme().gold)
-              Blank()
+                .layoutWeight(1)
               Button({ type: ButtonType.Normal }) {
                 Row({ space: 4 }) {
                   UiIcon({
@@ -247,7 +246,8 @@ export struct SettingsSheet {
             }
             .width('100%')
 
-            Row({ space: 4 }) {
+            // [3] Wrap choices at button boundaries to preserve their translated text.
+            Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(['concert', 'practice', 'sightRead'] as UiSettingsPreset[], (preset: UiSettingsPreset) => {
                 Button({ type: ButtonType.Normal }) {
                   Text(this.languageStore.text(this.language, `ui.settingsDrawer.presetChoices.${preset}.label`))
@@ -256,7 +256,10 @@ export struct SettingsSheet {
                     .fontColor(this.settings.activePreset === preset ? '#0A0C12' : this.theme().textSecondary)
                     .maxLines(1)
                 }
-                .layoutWeight(1)
+                .flexGrow(1)
+                .flexShrink(0)
+                .margin(2)
+                .padding({ left: 7, right: 7 })
                 .height(34)
                 .backgroundColor(this.settings.activePreset === preset ? SELECTION_GRADIENT_START : Color.Transparent)
                 .borderRadius(9)
@@ -278,7 +281,7 @@ export struct SettingsSheet {
           Column({ space: 11 }) {
             this.sectionHeader(this.languageStore.text(this.language, 'ui.settingsDrawer.sectionStage'))
 
-            Row({ space: 4 }) {
+            Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(['classic', 'performer', 'cinematic'] as UiCameraPreset[], (preset: UiCameraPreset) => {
                 Button({ type: ButtonType.Normal }) {
                   Text(this.languageStore.text(this.language, `ui.settingsDrawer.cameraChoices.${preset}.label`))
@@ -287,7 +290,10 @@ export struct SettingsSheet {
                     .fontColor(this.settings.cameraPreset === preset ? '#0A0C12' : this.theme().textSecondary)
                     .maxLines(1)
                 }
-                .layoutWeight(1)
+                .flexGrow(1)
+                .flexShrink(0)
+                .margin(2)
+                .padding({ left: 7, right: 7 })
                 .height(32)
                 .backgroundColor(this.settings.cameraPreset === preset ? SELECTION_GRADIENT_START : Color.Transparent)
                 .borderRadius(8)
@@ -344,11 +350,11 @@ export struct SettingsSheet {
           .backgroundColor(this.theme().surface)
           .border({ width: 0.8, color: this.theme().borderHairline, radius: 14 })
 
-          // Notation & display section (with single-row segmented badges + Pedal & Dynamics)
+          // Notation & display section (with wrapping segmented badges + Pedal & Dynamics)
           Column({ space: 10 }) {
             this.sectionHeader(this.languageStore.text(this.language, 'ui.settingsDrawer.sectionNotation'))
 
-            Row({ space: 3 }) {
+            Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(['finger', 'solfege', 'note', 'jianpu', 'none'] as UiNoteBadgeMode[], (mode: UiNoteBadgeMode) => {
                 Button({ type: ButtonType.Normal }) {
                   Text(
@@ -366,9 +372,10 @@ export struct SettingsSheet {
                     .fontWeight(this.settings.noteBadgeMode === mode ? FontWeight.Bold : FontWeight.Medium)
                     .fontColor(this.settings.noteBadgeMode === mode ? '#0A0C12' : this.theme().textSecondary)
                     .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
                 }
-                .layoutWeight(1)
+                .flexGrow(1)
+                .flexShrink(0)
+                .margin(2)
                 .height(30)
                 .padding({ left: 3, right: 3 })
                 .backgroundColor(this.settings.noteBadgeMode === mode ? SELECTION_GRADIENT_START : Color.Transparent)
@@ -382,7 +389,7 @@ export struct SettingsSheet {
             .backgroundColor(this.theme().isDark ? '#5C000000' : '#0F000000')
             .border({ width: 0.8, color: this.theme().borderHairline, radius: 10 })
 
-            Row({ space: 4 }) {
+            Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(['note', 'solfege', 'none'] as UiKeyLabelMode[], (mode: UiKeyLabelMode) => {
                 Button({ type: ButtonType.Normal }) {
                   Text(this.languageStore.text(this.language, `ui.settingsDrawer.keyLabelChoices.${mode}.label`))
@@ -391,7 +398,10 @@ export struct SettingsSheet {
                     .fontColor(this.settings.keyLabelMode === mode ? '#0A0C12' : this.theme().textSecondary)
                     .maxLines(1)
                 }
-                .layoutWeight(1)
+                .flexGrow(1)
+                .flexShrink(0)
+                .margin(2)
+                .padding({ left: 7, right: 7 })
                 .height(30)
                 .backgroundColor(this.settings.keyLabelMode === mode ? SELECTION_GRADIENT_START : Color.Transparent)
                 .borderRadius(8)
@@ -436,7 +446,7 @@ export struct SettingsSheet {
               (v: boolean) => this.onChangeShowLyricsBar(v)
             )
 
-            Row({ space: 4 }) {
+            Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(['fixed', 'movable'] as UiSolfegeSystem[], (sys: UiSolfegeSystem) => {
                 Button({ type: ButtonType.Normal }) {
                   Text(
@@ -448,7 +458,10 @@ export struct SettingsSheet {
                     .fontWeight(this.settings.solfegeSystem === sys ? FontWeight.Bold : FontWeight.Medium)
                     .fontColor(this.settings.solfegeSystem === sys ? '#0A0C12' : this.theme().textSecondary)
                 }
-                .layoutWeight(1)
+                .flexGrow(1)
+                .flexShrink(0)
+                .margin(2)
+                .padding({ left: 7, right: 7 })
                 .height(30)
                 .backgroundColor(this.settings.solfegeSystem === sys ? SELECTION_GRADIENT_START : Color.Transparent)
                 .borderRadius(8)
@@ -460,7 +473,7 @@ export struct SettingsSheet {
             .backgroundColor(this.theme().isDark ? '#5C000000' : '#0F000000')
             .border({ width: 0.8, color: this.theme().borderHairline, radius: 10 })
 
-            Row({ space: 4 }) {
+            Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(['off', 'fixed', 'movable'] as UiVocalMode[], (mode: UiVocalMode) => {
                 Button({ type: ButtonType.Normal }) {
                   Text(
@@ -474,7 +487,10 @@ export struct SettingsSheet {
                     .fontWeight(this.settings.vocalMode === mode ? FontWeight.Bold : FontWeight.Medium)
                     .fontColor(this.settings.vocalMode === mode ? '#0A0C12' : this.theme().textSecondary)
                 }
-                .layoutWeight(1)
+                .flexGrow(1)
+                .flexShrink(0)
+                .margin(2)
+                .padding({ left: 7, right: 7 })
                 .height(30)
                 .backgroundColor(this.settings.vocalMode === mode ? SELECTION_GRADIENT_START : Color.Transparent)
                 .borderRadius(8)
@@ -512,7 +528,7 @@ export struct SettingsSheet {
               Text(this.languageStore.text(this.language, 'ui.settingsDrawer.engineModeLabel'))
                 .fontSize(13)
                 .fontColor(this.theme().textPrimary)
-              Blank()
+                .layoutWeight(1)
               Text(
                 this.samplesLoaded >= this.samplesTotal
                   ? this.languageStore.text(this.language, 'ui.settingsDrawer.engineSalamander')
@@ -525,6 +541,8 @@ export struct SettingsSheet {
                 .fontSize(12)
                 .fontWeight(FontWeight.Medium)
                 .fontColor(this.theme().emerald)
+                .layoutWeight(1)
+                .textAlign(TextAlign.End)
             }
             .width('100%')
 
@@ -620,8 +638,8 @@ export struct SettingsSheet {
               .width('100%')
             }
             .width('100%')
-            .height(36)
-            .padding({ left: 12, right: 12 })
+            .constraintSize({ minHeight: 36 })
+            .padding({ left: 12, right: 12, top: 6, bottom: 6 })
             .backgroundColor(this.theme().goldSoft)
             .border({ width: 0.8, color: this.theme().borderGold, radius: 10 })
             .id('settings.openLibraryManagerBtn')
@@ -696,7 +714,6 @@ export struct SettingsSheet {
                           .fontSize(11.5)
                           .fontWeight(FontWeight.Medium)
                           .fontColor(this.theme().textPrimary)
-                          .maxLines(1)
                         if (src.license.length > 0) {
                           Text(src.license)
                             .fontSize(10)

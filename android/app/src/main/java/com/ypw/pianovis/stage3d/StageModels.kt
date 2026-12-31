@@ -93,6 +93,8 @@ data class StageHandPose(
     val palmYaw: Float = 0f,
     val pedalRelaxed: Boolean = false,
     val motion: Float = 0f,
+    val spreadX: Float = 1.0f,
+    val blackShift: Float = 0.0f,
     val fingers: List<StageHandFingerTarget> = emptyList()
 )
 

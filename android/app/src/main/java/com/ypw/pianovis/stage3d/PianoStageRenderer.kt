@@ -2069,10 +2069,8 @@ class PianoStageRenderer(
 
         if (progHandDepth == 0 || progHandCrystal == 0) return
 
-        fun renderHand(ctrl: HandRigController?, glBuf: HandGlBuffers?, isRight: Boolean) {
-            if (ctrl == null || glBuf == null || ctrl.opacity < 0.02f) return
-            val stride = 16 * 4
-
+        val stride = 16 * 4
+        fun bindHandMesh(glBuf: HandGlBuffers) {
             GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, glBuf.vbo)
             GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, glBuf.ibo)
             GLES30.glEnableVertexAttribArray(0)
@@ -2085,30 +2083,66 @@ class PianoStageRenderer(
             GLES30.glVertexAttribPointer(2, 2, GLES30.GL_FLOAT, false, stride, 24)
             GLES30.glVertexAttribPointer(3, 4, GLES30.GL_FLOAT, false, stride, 32)
             GLES30.glVertexAttribPointer(4, 4, GLES30.GL_FLOAT, false, stride, 48)
+        }
 
-            // Pass 1: Depth-only prepass so translucent fingers never reveal overlapping internal polygons
-            GLES30.glUseProgram(progHandDepth)
-            GLES30.glUniformMatrix4fv(uHandDepthProjView, 1, false, projViewMatrix, 0)
-            GLES30.glUniformMatrix4fv(uHandDepthArmature, 1, false, ctrl.armatureToWorld, 0)
+        fun unbindHandAttribs() {
+            GLES30.glDisableVertexAttribArray(0)
+            GLES30.glDisableVertexAttribArray(1)
+            GLES30.glDisableVertexAttribArray(2)
+            GLES30.glDisableVertexAttribArray(3)
+            GLES30.glDisableVertexAttribArray(4)
+        }
+
+        val lGl = leftHandGl
+        val rGl = rightHandGl
+        val drawLeft = lCtrl != null && lGl != null && lCtrl.opacity >= 0.02f
+        val drawRight = rCtrl != null && rGl != null && rCtrl.opacity >= 0.02f
+        if (!drawLeft && !drawRight) return
+
+        // Outward winding verified on both left.glb and right.glb; cull back faces to match iOS `isDoubleSided = false`
+        GLES30.glEnable(GLES30.GL_CULL_FACE)
+        GLES30.glCullFace(GLES30.GL_BACK)
+
+        // Pass 1: Depth-only prepass for BOTH hands so overlapping translucent fingers share clean depth occlusion
+        GLES30.glUseProgram(progHandDepth)
+        GLES30.glUniformMatrix4fv(uHandDepthProjView, 1, false, projViewMatrix, 0)
+        GLES30.glColorMask(false, false, false, false)
+        GLES30.glDepthMask(true)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        if (drawLeft) {
+            bindHandMesh(lGl!!)
+            GLES30.glUniformMatrix4fv(uHandDepthArmature, 1, false, lCtrl!!.armatureToWorld, 0)
             if (uHandDepthJoints >= 0) {
-                GLES30.glUniformMatrix4fv(uHandDepthJoints, GLBHandLoader.MAX_JOINTS, false, ctrl.skinMatricesFlat, 0)
+                GLES30.glUniformMatrix4fv(uHandDepthJoints, GLBHandLoader.MAX_JOINTS, false, lCtrl.skinMatricesFlat, 0)
             }
-            GLES30.glColorMask(false, false, false, false)
-            GLES30.glDepthMask(true)
-            GLES30.glDrawElements(GLES30.GL_TRIANGLES, glBuf.indexCount, GLES30.GL_UNSIGNED_SHORT, 0)
-            GLES30.glColorMask(true, true, true, true)
+            GLES30.glDrawElements(GLES30.GL_TRIANGLES, lGl.indexCount, GLES30.GL_UNSIGNED_SHORT, 0)
+        }
+        if (drawRight) {
+            bindHandMesh(rGl!!)
+            GLES30.glUniformMatrix4fv(uHandDepthArmature, 1, false, rCtrl!!.armatureToWorld, 0)
+            if (uHandDepthJoints >= 0) {
+                GLES30.glUniformMatrix4fv(uHandDepthJoints, GLBHandLoader.MAX_JOINTS, false, rCtrl.skinMatricesFlat, 0)
+            }
+            GLES30.glDrawElements(GLES30.GL_TRIANGLES, rGl.indexCount, GLES30.GL_UNSIGNED_SHORT, 0)
+        }
+        GLES30.glColorMask(true, true, true, true)
 
-            // Pass 2: Fresnel crystal translucent pass
-            GLES30.glEnable(GLES30.GL_BLEND)
-            GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
-            GLES30.glDepthMask(false)
-            GLES30.glUseProgram(progHandCrystal)
-            GLES30.glUniformMatrix4fv(uHandCrystalProjView, 1, false, projViewMatrix, 0)
+        // Pass 2: Fresnel crystal translucent pass for BOTH hands
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glDepthMask(false)
+        GLES30.glUseProgram(progHandCrystal)
+        GLES30.glUniformMatrix4fv(uHandCrystalProjView, 1, false, projViewMatrix, 0)
+        GLES30.glUniform3fv(uHandCrystalCamPos, 1, camPosArr, 0)
+        GLES30.glUniform1f(uHandCrystalInteriorAlpha, if (dark) 0.36f else 0.42f)
+        GLES30.glUniform1f(uHandCrystalExposure, if (dark) 1.15f else 1.08f)
+
+        fun drawCrystal(ctrl: HandRigController, glBuf: HandGlBuffers, isRight: Boolean) {
+            bindHandMesh(glBuf)
             GLES30.glUniformMatrix4fv(uHandCrystalArmature, 1, false, ctrl.armatureToWorld, 0)
             if (uHandCrystalJoints >= 0) {
                 GLES30.glUniformMatrix4fv(uHandCrystalJoints, GLBHandLoader.MAX_JOINTS, false, ctrl.skinMatricesFlat, 0)
             }
-            GLES30.glUniform3fv(uHandCrystalCamPos, 1, camPosArr, 0)
             val bright = if (isRight) handRhBrightCol else handLhBrightCol
             val base = if (isRight) handRhBaseCol else handLhBaseCol
             val rim = if (dark) {
@@ -2119,23 +2153,18 @@ class PianoStageRenderer(
             GLES30.glUniform3fv(uHandCrystalBrightColor, 1, bright, 0)
             GLES30.glUniform3fv(uHandCrystalBaseColor, 1, base, 0)
             GLES30.glUniform3fv(uHandCrystalRimColor, 1, rim, 0)
-            GLES30.glUniform1f(uHandCrystalInteriorAlpha, if (dark) 0.36f else 0.42f)
             GLES30.glUniform1f(uHandCrystalOpacity, ctrl.opacity)
             GLES30.glUniform1f(uHandCrystalRimBoost, ctrl.rimBoost)
-            GLES30.glUniform1f(uHandCrystalExposure, if (dark) 1.15f else 1.08f)
             GLES30.glDrawElements(GLES30.GL_TRIANGLES, glBuf.indexCount, GLES30.GL_UNSIGNED_SHORT, 0)
-
-            GLES30.glDepthMask(true)
-            GLES30.glDisable(GLES30.GL_BLEND)
-            GLES30.glDisableVertexAttribArray(0)
-            GLES30.glDisableVertexAttribArray(1)
-            GLES30.glDisableVertexAttribArray(2)
-            GLES30.glDisableVertexAttribArray(3)
-            GLES30.glDisableVertexAttribArray(4)
         }
 
-        renderHand(leftHandCtrl, leftHandGl, false)
-        renderHand(rightHandCtrl, rightHandGl, true)
+        if (drawLeft) drawCrystal(lCtrl!!, lGl!!, false)
+        if (drawRight) drawCrystal(rCtrl!!, rGl!!, true)
+
+        unbindHandAttribs()
+        GLES30.glDepthMask(true)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glDisable(GLES30.GL_CULL_FACE)
     }
 
     private fun drawBillboards(

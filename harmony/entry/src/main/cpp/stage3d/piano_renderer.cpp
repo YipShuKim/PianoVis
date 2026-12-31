@@ -280,13 +280,14 @@ void main() {
         uJoints[j2] * aWeights.z +
         uJoints[j3] * aWeights.w;
 
-    vec4 skinnedPos = skinMat * vec4(aPos, 1.0);
-    vec4 wp = uModel * skinnedPos;
+    mat4 fullMat = uModel * skinMat;
+    vec4 wp = fullMat * vec4(aPos, 1.0);
     vWorldPos = wp.xyz;
 
-    mat3 skinRot = mat3(skinMat);
-    vec3 wn = mat3(uModel) * (skinRot * aNormal);
-    vWorldNormal = normalize(wn);
+    mat3 m3 = mat3(fullMat);
+    float det = determinant(m3);
+    mat3 normMat = abs(det) > 1e-8 ? transpose(inverse(m3)) : m3;
+    vWorldNormal = normalize(normMat * aNormal);
     vWristFade = clamp(aUv.x, 0.0, 1.0);
     gl_Position = uViewProj * wp;
 }
@@ -1367,9 +1368,8 @@ void PianoRenderer::renderFrame(float dt) {
     // 7. LED front contact strips + expanding strike ripple rings
     drawRipplesAndStrips(isDark);
 
-    // 8. Translucent skinned 3D crystal hands (depth prepass + Fresnel translucent pass)
-    drawHands(hands_.leftState(), leftRig_, leftHandGL_.vao, leftHandGL_.vbo, leftHandGL_.ebo, leftHandGL_.indexCount, isDark);
-    drawHands(hands_.rightState(), rightRig_, rightHandGL_.vao, rightHandGL_.vbo, rightHandGL_.ebo, rightHandGL_.indexCount, isDark);
+    // 8. Translucent skinned 3D crystal hands (shared depth prepass + Fresnel translucent pass)
+    drawHandsPair(isDark);
 
     glBindVertexArray(0);
 }
@@ -1667,45 +1667,55 @@ void PianoRenderer::drawRipplesAndStrips(bool isDark) {
     }
 }
 
-void PianoRenderer::drawHands(
-    const HandRuntimeState& hand, const HandRigData& rig,
-    GLuint vao, GLuint /*vbo*/, GLuint /*ebo*/, GLsizei indexCount, bool isDark
-) {
-    if (!vao || indexCount <= 0 || hand.opacity < 0.01f) return;
+void PianoRenderer::drawHandsPair(bool isDark) {
+    const auto& lState = hands_.leftState();
+    const auto& rState = hands_.rightState();
+    bool drawL = (leftHandGL_.vao != 0 && leftHandGL_.indexCount > 0 && lState.opacity >= 0.02f);
+    bool drawR = (rightHandGL_.vao != 0 && rightHandGL_.indexCount > 0 && rState.opacity >= 0.02f);
+    if (!drawL && !drawR) return;
+
     Mat4 vp = projMatrix_ * viewMatrix_;
-
     glUseProgram(handProg_);
-    glUniformMatrix4fv(glGetUniformLocation(handProg_, "uModel"), 1, GL_FALSE, hand.rootModelMatrix.m.data());
     glUniformMatrix4fv(glGetUniformLocation(handProg_, "uViewProj"), 1, GL_FALSE, vp.m.data());
-    glUniformMatrix4fv(glGetUniformLocation(handProg_, "uJoints"), kMaxHandJoints, GL_FALSE,
-                       hand.skinningMatrices[0].m.data());
     glUniform3f(glGetUniformLocation(handProg_, "uCamPos"), currentCamPos_.x, currentCamPos_.y, currentCamPos_.z);
-
-    Vec3 bright = rig.isRight ? SrgbToLinear({0.992f, 0.878f, 0.525f}) : SrgbToLinear({0.490f, 0.827f, 0.988f});
-    Vec3 rim = isDark
-        ? (rig.isRight ? SrgbToLinear({1.0f, 0.922f, 0.675f}) : SrgbToLinear({0.761f, 0.914f, 0.996f}))
-        : (rig.isRight ? SrgbToLinear({0.984f, 0.859f, 0.510f}) : SrgbToLinear({0.549f, 0.851f, 0.988f}));
-
-    glUniform3f(glGetUniformLocation(handProg_, "uBrightCol"), bright.x, bright.y, bright.z);
-    glUniform3f(glGetUniformLocation(handProg_, "uRimCol"), rim.x, rim.y, rim.z);
-    glUniform1f(glGetUniformLocation(handProg_, "uOpacity"), hand.opacity);
-    glUniform1f(glGetUniformLocation(handProg_, "uRimBoost"), hand.rimBoost);
     glUniform1f(glGetUniformLocation(handProg_, "uInteriorAlpha"), isDark ? 0.36f : 0.42f);
     glUniform1f(glGetUniformLocation(handProg_, "uExposure"), isDark ? 1.15f : 1.08f);
 
-    glBindVertexArray(vao);
-    // Pass 1: depth-only prepass to prevent awkward self-occlusion on translucent fingers
+    glEnable(GL_CULL_FACE);
+    glCullFace(GL_BACK);
+
+    auto drawPass = [&](const HandRuntimeState& hand, const HandRigData& rig, GLuint vao, GLsizei indexCount, bool colorPass) {
+        glUniformMatrix4fv(glGetUniformLocation(handProg_, "uModel"), 1, GL_FALSE, hand.rootModelMatrix.m.data());
+        glUniformMatrix4fv(glGetUniformLocation(handProg_, "uJoints"), kMaxHandJoints, GL_FALSE,
+                           hand.skinningMatrices[0].m.data());
+        if (colorPass) {
+            Vec3 bright = rig.isRight ? SrgbToLinear({0.992f, 0.878f, 0.525f}) : SrgbToLinear({0.490f, 0.827f, 0.988f});
+            Vec3 rim = isDark
+                ? (rig.isRight ? SrgbToLinear({1.0f, 0.922f, 0.675f}) : SrgbToLinear({0.761f, 0.914f, 0.996f}))
+                : (rig.isRight ? SrgbToLinear({0.984f, 0.859f, 0.510f}) : SrgbToLinear({0.549f, 0.851f, 0.988f}));
+            glUniform3f(glGetUniformLocation(handProg_, "uBrightCol"), bright.x, bright.y, bright.z);
+            glUniform3f(glGetUniformLocation(handProg_, "uRimCol"), rim.x, rim.y, rim.z);
+            glUniform1f(glGetUniformLocation(handProg_, "uOpacity"), hand.opacity);
+            glUniform1f(glGetUniformLocation(handProg_, "uRimBoost"), hand.rimBoost);
+        }
+        glBindVertexArray(vao);
+        glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_SHORT, nullptr);
+    };
+
+    // Pass 1: depth-only prepass for BOTH hands to prevent overlapping internal polygons
     glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
-    glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_SHORT, nullptr);
+    if (drawL) drawPass(lState, leftRig_, leftHandGL_.vao, leftHandGL_.indexCount, false);
+    if (drawR) drawPass(rState, rightRig_, rightHandGL_.vao, rightHandGL_.indexCount, false);
 
-    // Pass 2: Crystal Fresnel glass pass
+    // Pass 2: Crystal Fresnel glass pass for BOTH hands
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glDepthMask(GL_FALSE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_SHORT, nullptr);
+    if (drawL) drawPass(lState, leftRig_, leftHandGL_.vao, leftHandGL_.indexCount, true);
+    if (drawR) drawPass(rState, rightRig_, rightHandGL_.vao, rightHandGL_.indexCount, true);
 
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);

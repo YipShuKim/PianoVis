@@ -608,30 +608,87 @@ function sampleHandPose(poses: ReadonlyArray<HandPoseFrame>, beat: number): Stag
   if (poses.length === 0) {
     return undefined;
   }
-  let chosen = poses[0];
+  let idx = 0;
   for (let i = 0; i < poses.length; i++) {
     if (poses[i].beat <= beat) {
-      chosen = poses[i];
+      idx = i;
     } else {
       break;
     }
   }
+  const chosen = poses[idx];
+  const next = (idx + 1 < poses.length) ? poses[idx + 1] : undefined;
+  let x = chosen.x;
+  let spread = chosen.spread;
+  let blackShift = chosen.blackShift;
+  if (next !== undefined) {
+    const leadIn = Math.max(0.08, Math.min(0.55, chosen.travel > 0 ? chosen.travel : (next.beat - chosen.beat) * 0.45));
+    const moveStart = Math.max(chosen.beat, next.beat - leadIn);
+    if (beat > moveStart && next.beat > moveStart + 1e-4) {
+      const u = Math.max(0, Math.min(1, (beat - moveStart) / (next.beat - moveStart)));
+      const t = u * u * (3 - 2 * u);
+      x = chosen.x + (next.x - chosen.x) * t;
+      spread = chosen.spread + (next.spread - chosen.spread) * t;
+      blackShift = chosen.blackShift + (next.blackShift - chosen.blackShift) * t;
+    }
+  }
+
   const fingerMidis: number[] = [-1, -1, -1, -1, -1];
   const fingerPress: number[] = [0, 0, 0, 0, 0];
+  let hasActive = false;
+  let anyBlack = false;
+  let thumbBlack = false;
+  let thumbWhite = false;
+  let minActiveX = Number.POSITIVE_INFINITY;
+  let maxActiveX = Number.NEGATIVE_INFINITY;
   for (let i = 0; i < chosen.notes.length; i++) {
     const n = chosen.notes[i];
     const f = Math.max(1, Math.min(5, n.finger)) - 1;
     fingerMidis[f] = n.midi;
-    fingerPress[f] = (beat >= n.startBeat && beat < n.release) ? 1 : 0;
+    const isPressed = (beat >= n.startBeat && beat < n.release);
+    fingerPress[f] = isPressed ? 1 : 0;
+    if (isPressed) {
+      hasActive = true;
+      const kx = MusicTheory.keyCenterX(n.midi);
+      if (kx < minActiveX) minActiveX = kx;
+      if (kx > maxActiveX) maxActiveX = kx;
+      if (MusicTheory.isBlackKey(n.midi)) {
+        anyBlack = true;
+        if (f === 0) thumbBlack = true;
+      } else if (f === 0) {
+        thumbWhite = true;
+      }
+    }
   }
+
+  const clampedSpread = Math.max(1.0, Math.min(1.28, spread));
+  const wideT = Math.max(0.0, Math.min(1.0, (clampedSpread - 1.0) / 0.22));
+  const blackShiftZ = Math.max(-0.50, Math.min(0.0, blackShift));
+  const blackLiftY = Math.max(0.0, Math.min(1.0, (-blackShiftZ - 0.04) / 0.14)) * 0.20 * 0.72;
+  const restLiftY = hasActive ? 0.0 : 0.10;
+  const whiteTopY = 0.22;
+  const keyFrontZ = 0.74;
+  const wristY = Math.max(whiteTopY + 0.37, whiteTopY + 0.40 - wideT * 0.04 + blackLiftY + restLiftY) + (chosen.isPedalRelaxed && !hasActive ? 0.08 : 0.0);
+  let wristZ = keyFrontZ + 1.20 - wideT * 0.10 + blackShiftZ;
+  if (hasActive) {
+    if (thumbBlack) {
+      wristZ = Math.min(wristZ, keyFrontZ + 1.20 - 0.50);
+    } else if (anyBlack) {
+      const isWide = (maxActiveX - minActiveX) >= 0.242 * 4.2;
+      wristZ = Math.min(wristZ, keyFrontZ + 1.20 - (isWide ? 0.24 : 0.18));
+    } else if (thumbWhite) {
+      wristZ = Math.min(wristZ, keyFrontZ + 1.20);
+    }
+  }
+
   return {
     present: true,
-    wristX: chosen.x,
-    wristY: chosen.isPedalRelaxed ? 0.86 : 0.78,
-    wristZ: 0.96 - chosen.blackShift * 0.14,
-    spread: chosen.spread,
-    blackShift: chosen.blackShift,
-    pedalRelaxed: chosen.isPedalRelaxed,
+    wristX: x,
+    wristY: wristY,
+    wristZ: wristZ,
+    spread: clampedSpread,
+    blackShift: blackShiftZ,
+    pedalRelaxed: chosen.isPedalRelaxed && !hasActive,
     fingerMidis: fingerMidis,
     fingerPress: fingerPress
   };

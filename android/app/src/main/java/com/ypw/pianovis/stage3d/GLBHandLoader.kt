@@ -497,18 +497,59 @@ internal class HandRigController(val asset: GLBHandLoader.LoadedHandAsset) {
     private val tempAlignMat = FloatArray(16)
     private val tempPalmMat = FloatArray(16)
     private val tempScaleMat = FloatArray(16)
+    private val tempSpreadMat = FloatArray(16)
+    private val tempOffsetMat = FloatArray(16)
+    private val tempWorkMat = FloatArray(16)
 
     // Exposed flat uniform buffer: 25 * 16 floats (column-major)
     val skinMatricesFlat = FloatArray(GLBHandLoader.MAX_JOINTS * 16)
     val armatureToWorld = FloatArray(16)
 
     // Smoothed world-space palm position & rotation
-    private var palmPos = Vec3(sign * 1.45f, StageMetrics.WHITE_KEY_TOP_Y + 0.56f, StageMetrics.KEY_FRONT_Z + 1.05f)
-    private var palmPitch = 0f
+    private var palmPos = Vec3(sign * 1.45f, StageMetrics.WHITE_KEY_TOP_Y + 0.50f, StageMetrics.KEY_FRONT_Z + 1.20f)
+    private var palmPitch = 0.06f
     private var palmYaw = 0f
     private var palmRoll = 0f
+    private var currentSpreadX = 1.0f
     private var currentOpacity = 0.92f
     private var currentRimBoost = 0.12f
+    private var poseInitialized = false
+
+    companion object {
+        private const val IDLE_HOVER_MARGIN_BASE = 0.030f
+        private const val PALM_MIN_Y_OFFSET = 0.37f
+        private val whiteStrikeZOffset = floatArrayOf(0f, -0.14f, -0.34f, -0.38f, -0.34f, -0.24f)
+        private val activeTipYPad = floatArrayOf(0f, 0.090f, 0.080f, 0.090f, 0.085f, 0.068f)
+        private val fingerTipSkinRadius = floatArrayOf(0f, 0.105f, 0.094f, 0.105f, 0.100f, 0.078f)
+        private val idleMaxSplayRad = floatArrayOf(
+            0f,
+            32f * PI.toFloat() / 180f,
+            14f * PI.toFloat() / 180f,
+            12f * PI.toFloat() / 180f,
+            14f * PI.toFloat() / 180f,
+            18f * PI.toFloat() / 180f
+        )
+        private val activeMaxSplayRad = floatArrayOf(
+            0f,
+            50f * PI.toFloat() / 180f,
+            27f * PI.toFloat() / 180f,
+            26f * PI.toFloat() / 180f,
+            27f * PI.toFloat() / 180f,
+            33f * PI.toFloat() / 180f
+        )
+        private val restCurveLocal = arrayOf(
+            Vec3.ZERO,
+            Vec3(0.016f, -0.006f, -0.077f),
+            Vec3(-0.004f, -0.014f, -0.068f),
+            Vec3(-0.007f, -0.017f, -0.073f),
+            Vec3(-0.014f, -0.014f, -0.068f),
+            Vec3(-0.014f, -0.010f, -0.056f)
+        )
+        private val blackKeyXs: FloatArray = StageMetrics.allKeySpecs
+            .filter { it.isBlack }
+            .map { it.x }
+            .toFloatArray()
+    }
 
     var opacity: Float
         get() = currentOpacity
@@ -521,19 +562,14 @@ internal class HandRigController(val asset: GLBHandLoader.LoadedHandAsset) {
             currentRimBoost = value
         }
 
+    internal val currentPalmPos: Vec3 get() = palmPos
+    internal val currentFingerTipWorld: Array<Vec3> = Array(6) { Vec3.ZERO }
+
     init {
         for (i in 0 until GLBHandLoader.MAX_JOINTS) {
             Mat4.setIdentity(tempBoneMat)
             System.arraycopy(tempBoneMat, 0, skinMatricesFlat, i * 16, 16)
         }
-
-        val restCurves = mapOf(
-            1 to Vec3(0.014f, -0.014f, -0.056f),
-            2 to Vec3(0.004f, -0.018f, -0.072f),
-            3 to Vec3(0.000f, -0.020f, -0.076f),
-            4 to Vec3(-0.003f, -0.018f, -0.070f),
-            5 to Vec3(-0.006f, -0.015f, -0.056f)
-        )
 
         val alignQ = asset.restAlignQuat
         val wristP = asset.wristRestPos
@@ -576,7 +612,7 @@ internal class HandRigController(val asset: GLBHandLoader.LoadedHandAsset) {
                 val ay = -(l1 * sin(uk) + l2 * sin(uk2))
                 lut[k] = hypot(ax, ay)
             }
-            val curve = restCurves[f] ?: Vec3(0f, -0.014f, -0.068f)
+            val curve = restCurveLocal[f]
             val initTip = Vec3(
                 rPosAligned[0].x + curve.x * (-sign),
                 rPosAligned[0].y + curve.y,
@@ -587,7 +623,83 @@ internal class HandRigController(val asset: GLBHandLoader.LoadedHandAsset) {
             )
         }
         chains = built
+        updateArmatureMatrix(Quat.fromEulerXYZ(palmPitch, palmYaw, palmRoll))
         commitSkinMatrices()
+    }
+
+    private fun worldToAlignedLocal(worldPoint: Vec3, invPalmQuat: Quat, spreadX: Float): Vec3 {
+        val localScene = invPalmQuat.rotate(worldPoint - palmPos)
+        val scale = GLBHandLoader.HAND_SCALE
+        return Vec3(
+            localScene.x / (scale * max(0.5f, spreadX)),
+            localScene.y / scale,
+            localScene.z / scale
+        )
+    }
+
+    private fun alignedLocalToWorld(localPoint: Vec3, palmQuat: Quat, spreadX: Float): Vec3 {
+        val scale = GLBHandLoader.HAND_SCALE
+        val scaled = Vec3(
+            localPoint.x * scale * spreadX,
+            localPoint.y * scale,
+            localPoint.z * scale
+        )
+        return palmPos + palmQuat.rotate(scaled)
+    }
+
+    private fun keySurfaceHeightAt(x: Float, z: Float, radiusX: Float = 0.085f, radiusZ: Float = 0.095f): Float {
+        val featherX = 0.06f
+        val featherZ = 0.14f
+        if (x < StageMetrics.keyMinX - radiusX - featherX || x > StageMetrics.keyMaxX + radiusX + featherX) {
+            return 0f
+        }
+        if (z < StageMetrics.KEY_BACK_Z - radiusZ - featherZ || z > StageMetrics.KEY_FRONT_Z + radiusZ + featherZ) {
+            return 0f
+        }
+        val zHard = StageMetrics.BLACK_KEY_FRONT_Z + radiusZ
+        val zSoft = zHard + featherZ
+        val wz = when {
+            z <= zHard -> 1f
+            z < zSoft -> {
+                val t = 1f - (z - zHard) / featherZ
+                t * t * (3f - 2f * t)
+            }
+            else -> 0f
+        }
+        if (wz > 0f) {
+            val xHard = StageMetrics.BLACK_KEY_WIDTH * 0.5f + radiusX
+            val xSoft = xHard + featherX
+            var maxW = 0f
+            for (bx in blackKeyXs) {
+                if (bx - x > xSoft) break
+                val dx = abs(x - bx)
+                if (dx <= xHard) {
+                    maxW = 1f
+                    break
+                }
+                if (dx < xSoft) {
+                    val t = 1f - (dx - xHard) / featherX
+                    val wx = t * t * (3f - 2f * t)
+                    if (wx > maxW) maxW = wx
+                }
+            }
+            if (maxW > 0f) {
+                return StageMetrics.WHITE_KEY_TOP_Y + StageMetrics.BLACK_KEY_HEIGHT * (maxW * wz)
+            }
+        }
+        return StageMetrics.WHITE_KEY_TOP_Y
+    }
+
+    private fun updateArmatureMatrix(palmQuat: Quat) {
+        val scale = GLBHandLoader.HAND_SCALE
+        val alignQ = asset.restAlignQuat
+        // armatureToWorld = T(palmPos) * R(palmQuat) * S(spreadX, 1, 1) * T(alignQ(-wristRestPos * scale)) * R(alignQ) * S(scale)
+        Mat4.setTRS(tempPalmMat, palmPos, palmQuat, Vec3(1f, 1f, 1f))
+        Mat4.setTRS(tempSpreadMat, Vec3.ZERO, Quat.IDENTITY, Vec3(currentSpreadX, 1f, 1f))
+        val alignedOffset = alignQ.rotate(-asset.wristRestPos * scale)
+        Mat4.setTRS(tempOffsetMat, alignedOffset, alignQ, Vec3(scale, scale, scale))
+        Mat4.multiply(tempWorkMat, tempPalmMat, tempSpreadMat)
+        Mat4.multiply(armatureToWorld, tempWorkMat, tempOffsetMat)
     }
 
     fun update(
@@ -600,33 +712,39 @@ internal class HandRigController(val asset: GLBHandLoader.LoadedHandAsset) {
         visible: Boolean
     ): Float {
         val targetOpacity = if (visible) 1.0f else 0.0f
-        currentOpacity += (targetOpacity - currentOpacity) * (1f - exp(-dt / 0.14f))
+        if (!poseInitialized && visible) {
+            currentOpacity = targetOpacity
+        } else {
+            currentOpacity += (targetOpacity - currentOpacity) * (1f - exp(-dt / 0.14f))
+        }
         if (!visible && currentOpacity < 0.01f) {
             return palmPos.x
         }
-
-        val scale = GLBHandLoader.HAND_SCALE
-        val invScale = 1f / scale
 
         // Filter active keys belonging to this hand (used when explicit pose is absent)
         val handKeys = activeKeys.filter { it.hand == asset.hand }
         val pedalRelax = (pose?.pedalRelaxed == true) || (pedalActive && handKeys.isEmpty() && pose == null)
 
         var targetWristX = sign * 1.45f
-        var targetWristY = StageMetrics.WHITE_KEY_TOP_Y + if (pedalRelax) 0.64f else 0.56f
-        var targetWristZ = StageMetrics.KEY_FRONT_Z + 1.12f
-        var targetPitch = if (pedalRelax) 0.06f else 0.0f
+        var targetWristY = StageMetrics.WHITE_KEY_TOP_Y + if (pedalRelax) 0.58f else 0.50f
+        var targetWristZ = StageMetrics.KEY_FRONT_Z + 1.20f
+        var targetPitch = if (pedalRelax) 0.06f else 0.06f
         var targetYaw = 0f
-        var targetRoll = -sign * 0.05f
+        var targetRoll = 0f
+        var targetSpreadX = 1.0f
         var anyPressed = false
 
         if (pose != null) {
             targetWristX = pose.wristX
-            targetWristY = pose.wristY + if (pose.pedalRelaxed) 0.08f else 0f
-            targetWristZ = pose.wristZ
+            targetWristY = max(
+                StageMetrics.WHITE_KEY_TOP_Y + PALM_MIN_Y_OFFSET,
+                pose.wristY + if (pose.pedalRelaxed) 0.08f else 0f
+            )
+            targetWristZ = pose.wristZ.coerceIn(StageMetrics.KEY_BACK_Z + 0.90f, StageMetrics.KEY_FRONT_Z + 1.24f)
             targetPitch = pose.palmPitch
             targetYaw = pose.palmYaw
             targetRoll = pose.palmRoll
+            targetSpreadX = pose.spreadX.coerceIn(1.0f, 1.28f)
             anyPressed = pose.fingers.any { it.isActive }
         } else if (handKeys.isNotEmpty()) {
             anyPressed = true
@@ -640,30 +758,35 @@ internal class HandRigController(val asset: GLBHandLoader.LoadedHandAsset) {
             val avgX = sumX / handKeys.size
             val blackBias = blackHits.toFloat() / handKeys.size
             targetWristX = avgX - sign * 0.06f
-            targetWristY = StageMetrics.WHITE_KEY_TOP_Y + 0.50f + blackBias * 0.14f
-            targetWristZ = StageMetrics.KEY_FRONT_Z + 0.88f - blackBias * 0.44f
-            targetPitch = -0.04f
-            targetRoll = -sign * 0.04f
+            targetWristY = max(
+                StageMetrics.WHITE_KEY_TOP_Y + PALM_MIN_Y_OFFSET,
+                StageMetrics.WHITE_KEY_TOP_Y + 0.44f + blackBias * 0.14f
+            )
+            targetWristZ = StageMetrics.KEY_FRONT_Z + 1.20f - blackBias * 0.40f
+            targetPitch = 0.02f + blackBias * 0.04f
+            targetRoll = 0f
         }
 
         // Prevent two hands from overlapping horizontally
         if (otherHandX != null) {
-            val minSep = 1.15f
-            if (asset.hand == StageHandSide.LEFT && targetWristX > otherHandX - minSep * 0.5f) {
-                targetWristX = otherHandX - minSep * 0.5f
-            } else if (asset.hand == StageHandSide.RIGHT && targetWristX < otherHandX + minSep * 0.5f) {
-                targetWristX = otherHandX + minSep * 0.5f
+            val minSep = StageMetrics.WHITE_KEY_PITCH * 6.8f
+            if (asset.hand == StageHandSide.LEFT && targetWristX > otherHandX - minSep) {
+                targetWristX = otherHandX - minSep
+            } else if (asset.hand == StageHandSide.RIGHT && targetWristX < otherHandX + minSep) {
+                targetWristX = otherHandX + minSep
             }
         }
 
-        val wristRate = 1f - exp(-dt / (if (anyPressed) 0.045f else 0.10f))
+        val snapNow = !poseInitialized
+        val wristRate = if (snapNow) 1f else (1f - exp(-dt / (if (anyPressed) 0.045f else 0.10f)))
         palmPos = Vec3.lerp(palmPos, Vec3(targetWristX, targetWristY, targetWristZ), wristRate)
         palmPitch += (targetPitch - palmPitch) * wristRate
         palmYaw += (targetYaw - palmYaw) * wristRate
         palmRoll += (targetRoll - palmRoll) * wristRate
+        currentSpreadX += (targetSpreadX - currentSpreadX) * wristRate
 
         val targetRim = if (anyPressed) 0.36f else 0.10f
-        currentRimBoost += (targetRim - currentRimBoost) * (1f - exp(-dt / 0.08f))
+        currentRimBoost += (targetRim - currentRimBoost) * (if (snapNow) 1f else (1f - exp(-dt / 0.08f)))
 
         val palmQuat = Quat.fromEulerXYZ(palmPitch, palmYaw, palmRoll)
         val palmInv = palmQuat.inverse()
@@ -681,13 +804,14 @@ internal class HandRigController(val asset: GLBHandLoader.LoadedHandAsset) {
         }
 
         val explicitTargets = pose?.fingers?.associateBy { it.finger }
-        val tipRate = 1f - exp(-dt / 0.032f)
-        val restRate = 1f - exp(-dt / 0.085f)
+        val tipRate = if (snapNow) 1f else 1f
+        val restRate = if (snapNow) 1f else (1f - exp(-dt / 0.060f))
+        val restFactor = if (anyPressed) 0f else 1f
 
         for (chain in chains) {
-            val expT = explicitTargets?.get(chain.finger)
-            val autoKey = assignedKeys[chain.finger]
-            val restBase = chain.restPosAligned[0]
+            val f = chain.finger
+            val expT = explicitTargets?.get(f)
+            val autoKey = assignedKeys[f]
 
             val targetLocal: Vec3
             val active: Boolean
@@ -700,64 +824,76 @@ internal class HandRigController(val asset: GLBHandLoader.LoadedHandAsset) {
                     expT.midi != null -> {
                         val spec = StageMetrics.keySpec(expT.midi)
                         val yBase = if (spec.isBlack) StageMetrics.BLACK_KEY_TOP_Y else StageMetrics.WHITE_KEY_TOP_Y
-                        val zPos = if (spec.isBlack) StageMetrics.BLACK_KEY_CENTER_Z + 0.14f else StageMetrics.KEY_FRONT_Z - 0.36f
-                        Vec3(spec.x, yBase + keyDipY(expT.midi) + 0.045f, zPos)
+                        val zPos = if (spec.isBlack) {
+                            if (chain.isThumb) StageMetrics.KEY_BACK_Z + StageMetrics.BLACK_KEY_DEPTH - 0.07f
+                            else StageMetrics.BLACK_KEY_CENTER_Z + 0.10f
+                        } else {
+                            StageMetrics.KEY_FRONT_Z + whiteStrikeZOffset[f]
+                        }
+                        Vec3(spec.x, yBase + keyDipY(expT.midi) + activeTipYPad[f], zPos)
                     }
                     else -> null
                 }
                 targetLocal = if (worldPt != null) {
-                    palmInv.rotate(worldPt - palmPos) * invScale
+                    worldToAlignedLocal(worldPt, palmInv, currentSpreadX)
                 } else {
-                    restCurveLocal(chain.finger, restBase, pedalRelax)
+                    restCurveLocalFor(chain, restFactor)
                 }
             } else if (autoKey != null) {
                 active = true
                 val spec = StageMetrics.keySpec(autoKey.midi)
                 val yBase = if (spec.isBlack) StageMetrics.BLACK_KEY_TOP_Y else StageMetrics.WHITE_KEY_TOP_Y
-                val zPos = if (spec.isBlack) StageMetrics.BLACK_KEY_CENTER_Z + 0.14f else StageMetrics.KEY_FRONT_Z - 0.36f
-                val worldPt = Vec3(spec.x, yBase + keyDipY(autoKey.midi) + 0.045f, zPos)
-                targetLocal = palmInv.rotate(worldPt - palmPos) * invScale
+                val zPos = if (spec.isBlack) {
+                    if (chain.isThumb) StageMetrics.KEY_BACK_Z + StageMetrics.BLACK_KEY_DEPTH - 0.07f
+                    else StageMetrics.BLACK_KEY_CENTER_Z + 0.10f
+                } else {
+                    StageMetrics.KEY_FRONT_Z + whiteStrikeZOffset[f]
+                }
+                val worldPt = Vec3(spec.x, yBase + keyDipY(autoKey.midi) + activeTipYPad[f], zPos)
+                targetLocal = worldToAlignedLocal(worldPt, palmInv, currentSpreadX)
             } else {
                 active = false
-                targetLocal = restCurveLocal(chain.finger, restBase, pedalRelax)
+                targetLocal = restCurveLocalFor(chain, restFactor)
             }
 
             chain.isActive = active
             val rate = if (active) tipRate else restRate
             chain.currentTipLocal = Vec3.lerp(chain.currentTipLocal, targetLocal, rate)
-            solveFingerIK(chain, chain.currentTipLocal)
+            if (!active) {
+                val world = alignedLocalToWorld(chain.currentTipLocal, palmQuat, currentSpreadX)
+                val surface = keySurfaceHeightAt(world.x, world.z)
+                val minY = surface + fingerTipSkinRadius[f] + IDLE_HOVER_MARGIN_BASE
+                if (world.y < minY) {
+                    chain.currentTipLocal = worldToAlignedLocal(Vec3(world.x, minY, world.z), palmInv, currentSpreadX)
+                }
+            }
+            val tipAligned = solveFingerIK(chain, chain.currentTipLocal)
+            currentFingerTipWorld[f] = alignedLocalToWorld(tipAligned, palmQuat, currentSpreadX)
         }
 
-        // Update armatureToWorld = T(palmPos) * R(palmQuat) * R(restAlign) * T(-wristRestPos * scale) * S(scale)
-        val alignQ = asset.restAlignQuat
-        val armPos = palmPos + palmQuat.rotate(alignQ.rotate(-asset.wristRestPos * scale))
-        val armQuat = (palmQuat * alignQ).normalized()
-        Mat4.setTRS(armatureToWorld, armPos, armQuat, Vec3(scale, scale, scale))
-
+        poseInitialized = true
+        updateArmatureMatrix(palmQuat)
         commitSkinMatrices()
         return palmPos.x
     }
 
-    private fun restCurveLocal(finger: Int, j0: Vec3, pedalRelax: Boolean): Vec3 {
-        val drop = if (pedalRelax) -0.008f else -0.017f
-        val xOff = when (finger) {
-            1 -> -sign * 0.018f
-            2 -> -sign * 0.004f
-            3 -> 0f
-            4 -> sign * 0.004f
-            else -> sign * 0.010f
+    private fun restCurveLocalFor(chain: FingerChain, restFactor: Float): Vec3 {
+        val f = chain.finger
+        val base = chain.restPosAligned[0]
+        val curve = restCurveLocal[f]
+        var ox = -sign * curve.x
+        var oy = curve.y + restFactor * 0.008f
+        var oz = curve.z
+        if (!chain.isThumb) {
+            val ratio = if (f == 5) 0.868f else 0.860f
+            val length = (chain.l0 + chain.l1 + chain.l2) * ratio
+            val z2 = length * length - ox * ox - oy * oy
+            if (z2 > 0.00048f) oz = -sqrt(z2)
         }
-        val zOff = when (finger) {
-            1 -> -0.056f
-            2 -> -0.072f
-            3 -> -0.076f
-            4 -> -0.070f
-            else -> -0.056f
-        }
-        return Vec3(j0.x + xOff, j0.y + drop, j0.z + zOff)
+        return Vec3(base.x + ox, base.y + oy, base.z + oz)
     }
 
-    private fun solveFingerIK(chain: FingerChain, targetTipAligned: Vec3) {
+    private fun solveFingerIK(chain: FingerChain, targetTipAligned: Vec3): Vec3 {
         val j0 = chain.restPosAligned[0]
         var delta = targetTipAligned - j0
         val l0 = chain.l0
@@ -778,11 +914,13 @@ internal class HandRigController(val asset: GLBHandLoader.LoadedHandAsset) {
         } else {
             if (chain.isActive) 0f else chain.restYaw
         }
-        val maxSplay = if (chain.isActive) 0.45f else 0.24f
+        val maxSplay = if (chain.isActive) activeMaxSplayRad[chain.finger] else idleMaxSplayRad[chain.finger]
         val yawDiff = rawYaw - chain.restYaw
         val yaw = chain.restYaw + atan2(sin(yawDiff), cos(yawDiff)).coerceIn(-maxSplay, maxSplay)
 
-        val forwardDir = Vec3(sin(yaw), 0f, -cos(yaw))
+        val sinY = sin(yaw)
+        val cosY = cos(yaw)
+        val forwardDir = Vec3(sinY, 0f, -cosY)
         var sFwd = delta.dot(forwardDir)
         if (!chain.isThumb) {
             val minFwd = if (chain.isActive) 0.008f else 0.022f
@@ -800,6 +938,9 @@ internal class HandRigController(val asset: GLBHandLoader.LoadedHandAsset) {
             rTotal = maxTotal
         } else if (rTotal < minTotal) {
             if ((chain.isActive || sUp < 0f) && abs(sUp) < minTotal * 0.95f) {
+                sFwd = sqrt(max(1e-6f, minTotal * minTotal - sUp * sUp))
+            } else if (!chain.isActive && sUp < 0f) {
+                sUp = -minTotal * 0.95f
                 sFwd = sqrt(max(1e-6f, minTotal * minTotal - sUp * sUp))
             } else if (rTotal < 1e-4f) {
                 sFwd = minTotal * 0.85f; sUp = -minTotal * 0.52f
@@ -842,7 +983,10 @@ internal class HandRigController(val asset: GLBHandLoader.LoadedHandAsset) {
         val theta1 = theta0 - u
         val theta2 = theta0 - u2
 
-        val j1 = j0 + forwardDir * (l0 * cos(theta0)) + Vec3.UP * (l0 * sin(theta0))
+        var j1 = j0 + forwardDir * (l0 * cos(theta0)) + Vec3.UP * (l0 * sin(theta0))
+        if (chain.isThumb && !chain.isActive) {
+            j1 -= Vec3(cosY, 0f, sinY) * (sign * 0.002f)
+        }
         val j2 = j1 + forwardDir * (l1 * cos(theta1)) + Vec3.UP * (l1 * sin(theta1))
         val tip = j2 + forwardDir * (l2 * cos(theta2)) + Vec3.UP * (l2 * sin(theta2))
 
@@ -854,6 +998,7 @@ internal class HandRigController(val asset: GLBHandLoader.LoadedHandAsset) {
         applyBone(chain, 1, j1, d1)
         applyBone(chain, 2, j2, d2)
         applyBone(chain, 3, tip, d2)
+        return tip
     }
 
     private fun applyBone(chain: FingerChain, localIdx: Int, posAligned: Vec3, deltaAligned: Quat) {
@@ -871,5 +1016,40 @@ internal class HandRigController(val asset: GLBHandLoader.LoadedHandAsset) {
             Mat4.multiply(tempAlignMat, tempBoneMat, bone.inverseBindMatrix)
             System.arraycopy(tempAlignMat, 0, skinMatricesFlat, i * 16, 16)
         }
+    }
+
+    /**
+     * CPU mirror of `HAND_VS` linear-blend skinning for deterministic geometry & clearance tests.
+     * Returns packed `(x, y, z)` world coordinates for every vertex in `asset`.
+     */
+    internal fun sampleSkinnedVerticesWorld(): FloatArray {
+        val out = FloatArray(asset.vertexCount * 3)
+        val model = FloatArray(16)
+        val skin = FloatArray(16)
+        for (i in 0 until asset.vertexCount) {
+            val o = i * 16
+            val px = asset.vertices[o + 0]
+            val py = asset.vertices[o + 1]
+            val pz = asset.vertices[o + 2]
+            val j0 = asset.vertices[o + 8].toInt().coerceIn(0, GLBHandLoader.MAX_JOINTS - 1)
+            val j1 = asset.vertices[o + 9].toInt().coerceIn(0, GLBHandLoader.MAX_JOINTS - 1)
+            val j2 = asset.vertices[o + 10].toInt().coerceIn(0, GLBHandLoader.MAX_JOINTS - 1)
+            val j3 = asset.vertices[o + 11].toInt().coerceIn(0, GLBHandLoader.MAX_JOINTS - 1)
+            val w0 = asset.vertices[o + 12]
+            val w1 = asset.vertices[o + 13]
+            val w2 = asset.vertices[o + 14]
+            val w3 = asset.vertices[o + 15]
+            for (k in 0 until 16) {
+                skin[k] = w0 * skinMatricesFlat[j0 * 16 + k] +
+                    w1 * skinMatricesFlat[j1 * 16 + k] +
+                    w2 * skinMatricesFlat[j2 * 16 + k] +
+                    w3 * skinMatricesFlat[j3 * 16 + k]
+            }
+            Mat4.multiply(model, armatureToWorld, skin)
+            out[i * 3 + 0] = model[0] * px + model[4] * py + model[8] * pz + model[12]
+            out[i * 3 + 1] = model[1] * px + model[5] * py + model[9] * pz + model[13]
+            out[i * 3 + 2] = model[2] * px + model[6] * py + model[10] * pz + model[14]
+        }
+        return out
     }
 }

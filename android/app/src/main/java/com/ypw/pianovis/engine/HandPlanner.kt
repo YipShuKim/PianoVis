@@ -562,8 +562,32 @@ object HandPlanner {
                 val f = if (k < state.fingers.size) state.fingers[k] else c.finger
                 c.copy(finger = f)
             }
-            val anyBlack = updatedNotes.any { MusicTheory.isBlackKey(it.midi) }
-            val blackShift = if (anyBlack) -0.45f else 0f
+            val pitch = MusicTheory.WHITE_KEY_PITCH
+            val thumbNeedsBlack = updatedNotes.any { it.finger == 1 && MusicTheory.isBlackKey(it.midi) }
+            val needsBlackReach = updatedNotes.any { MusicTheory.isBlackKey(it.midi) }
+            val pinkyNeedsBlack = updatedNotes.any { it.finger == 5 && MusicTheory.isBlackKey(it.midi) }
+            var hasInnerSemitonePair = false
+            if (needsBlackReach && !thumbNeedsBlack && !pinkyNeedsBlack && updatedNotes.size >= 2) {
+                for (k in 1 until updatedNotes.size) {
+                    val xA = MusicTheory.keyCenterX(updatedNotes[k - 1].midi)
+                    val xB = MusicTheory.keyCenterX(updatedNotes[k].midi)
+                    val bA = MusicTheory.isBlackKey(updatedNotes[k - 1].midi)
+                    val bB = MusicTheory.isBlackKey(updatedNotes[k].midi)
+                    if (abs(xB - xA) < 0.17f && bA != bB && abs(updatedNotes[k].finger - updatedNotes[k - 1].finger) == 1) {
+                        hasInnerSemitonePair = true
+                        break
+                    }
+                }
+            }
+            val activeSpanX = MusicTheory.keyCenterX(updatedNotes.last().midi) - MusicTheory.keyCenterX(updatedNotes.first().midi)
+            val isWideBlackChord = needsBlackReach && activeSpanX >= pitch * 4.2f
+            val blackShift = when {
+                thumbNeedsBlack -> -0.50f
+                isWideBlackChord -> -0.24f
+                hasInnerSemitonePair -> -0.04f
+                needsBlackReach -> -0.18f
+                else -> 0.0f
+            }
             val travel = if (pi + 1 < poses.size) {
                 min(0.65, (poses[pi + 1].beat - pose.beat) * 0.45)
             } else {

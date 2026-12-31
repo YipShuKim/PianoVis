@@ -435,7 +435,10 @@ void main() {
     mat4 model = uArmatureToWorld * skin;
     vec4 wp = model * vec4(aPos, 1.0);
     vWorldPos = wp.xyz;
-    vNormal = normalize(mat3(model) * aNormal);
+    mat3 m3 = mat3(model);
+    float det = determinant(m3);
+    mat3 normMat = abs(det) > 1e-8 ? transpose(inverse(m3)) : m3;
+    vNormal = normalize(normMat * aNormal);
     vWristFade = clamp(aUV.x, 0.0, 1.0);
     gl_Position = uProjView * wp;
 }

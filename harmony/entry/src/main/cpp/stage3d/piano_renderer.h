@@ -89,7 +89,7 @@ private:
                      const Vec3& emission, float emissionIntensity, bool useVertexColor, bool isDark);
     void drawWaterfall(float dt, const StageSnapshot& snap, const StageSettings& settings, bool isDark);
     void drawRipplesAndStrips(bool isDark);
-    void drawHands(const HandRuntimeState& hand, const HandRigData& rig, GLuint vao, GLuint vbo, GLuint ebo, GLsizei indexCount, bool isDark);
+    void drawHandsPair(bool isDark);
     void refreshDynamicBadgeAtlasIfNeeded(const StageSnapshot& snap, const StageSettings& settings);
     void drawTexturedQuads(GLuint tex, const std::vector<TexturedVertex>& verts,
                            const std::vector<uint32_t>& indices, bool additive, bool depthWrite,

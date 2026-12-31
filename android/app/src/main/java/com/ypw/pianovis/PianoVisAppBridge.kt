@@ -1030,19 +1030,65 @@ object MobileBridgeMappers {
                 targetX = midi?.let { StageMetrics.keySpec(it).x },
             )
         }
+        val hasActive = activeByFinger.isNotEmpty()
+        val sign = if (side == StageHandSide.RIGHT) 1f else -1f
+        val spread = (plannedPose?.spread ?: 1.0f).coerceIn(1.0f, 1.28f)
+        val wideT = ((spread - 1.0f) / 0.22f).coerceIn(0f, 1f)
+        val blackShiftZ = blackShift.coerceIn(-0.50f, 0.0f)
+        val blackLiftY = (((-blackShiftZ - 0.04f) / 0.14f).coerceIn(0f, 1f)) * StageMetrics.BLACK_KEY_HEIGHT * 0.72f
+        val restLiftY = if (hasActive) 0f else 0.10f
         // Keep base wristY here; GLBHandLoader applies the single +0.08f pedalRelaxed lift.
-        val wristY = 0.78f
-        val wristZ = 0.96f - blackShift * 0.14f
+        val wristY = max(
+            StageMetrics.WHITE_KEY_TOP_Y + 0.37f,
+            StageMetrics.WHITE_KEY_TOP_Y + 0.40f - wideT * 0.04f + blackLiftY + restLiftY,
+        )
+        var wristZ = StageMetrics.KEY_FRONT_Z + 1.20f - wideT * 0.10f + blackShiftZ
+
+        var blackCount = 0
+        var anyBlack = false
+        var thumbBlack = false
+        var thumbWhite = false
+        var minActiveX = Float.POSITIVE_INFINITY
+        var maxActiveX = Float.NEGATIVE_INFINITY
+        for ((f, midi) in activeByFinger) {
+            val spec = StageMetrics.keySpec(midi)
+            if (spec.x < minActiveX) minActiveX = spec.x
+            if (spec.x > maxActiveX) maxActiveX = spec.x
+            if (spec.isBlack) {
+                anyBlack = true
+                blackCount += 1
+                if (f == 1) thumbBlack = true
+            } else if (f == 1) {
+                thumbWhite = true
+            }
+        }
+        if (hasActive) {
+            if (thumbBlack) {
+                wristZ = min(wristZ, StageMetrics.KEY_FRONT_Z + 1.20f - 0.50f)
+            } else if (anyBlack) {
+                val isWide = maxActiveX - minActiveX >= StageMetrics.WHITE_KEY_PITCH * 4.2f
+                wristZ = min(wristZ, StageMetrics.KEY_FRONT_Z + 1.20f - (if (isWide) 0.24f else 0.18f))
+            } else if (thumbWhite) {
+                wristZ = min(wristZ, StageMetrics.KEY_FRONT_Z + 1.20f)
+            }
+        }
+        val blackRatio = if (hasActive) blackCount.toFloat() / activeByFinger.size else 0f
+        val chordSpanX = if (activeByFinger.size > 1) maxActiveX - minActiveX else 0f
+        val palmPitch = if (hasActive) 0.02f + blackRatio * 0.04f else 0.06f
+        val palmRoll = if (hasActive) sign * min(0.08f, chordSpanX * 0.03f) else 0f
+
         return StageHandPose(
             hand = side,
             wristX = wristX,
             wristY = wristY,
             wristZ = wristZ,
-            palmRoll = 0f,
-            palmPitch = 0f,
+            palmRoll = palmRoll,
+            palmPitch = palmPitch,
             palmYaw = 0f,
             pedalRelaxed = pedalRelaxed,
             motion = if (plannedPose != null && plannedPose.travel > 0.0) min(1f, plannedPose.travel.toFloat()) else 0f,
+            spreadX = spread,
+            blackShift = blackShiftZ,
             fingers = fingers,
         )
     }

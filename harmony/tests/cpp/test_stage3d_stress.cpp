@@ -228,6 +228,141 @@ int main(int argc, char** argv) {
     std::printf("[stage3d] HandKinematicsSolver 500 extreme steps complete\n");
 
     // -----------------------------------------------------------------------
+    // 2b. Deterministic CPU-skinning envelope & black-key clearance checks
+    // -----------------------------------------------------------------------
+    PianoGeometry freshPiano;
+    auto verifySkinnedHand = [&](const char* label, const HandRuntimeState& st, const HandRigData& rig,
+                                 bool idleHand, const std::vector<int>& activeMidis) {
+        Check(!rig.isProceduralFallback, (std::string(label) + ": real GLB expected").c_str());
+        Check(st.wristPos.z >= 1.30f && st.wristPos.z <= 2.05f,
+              (std::string(label) + ": wristZ in natural front range [1.30, 2.05]").c_str());
+        Check(st.wristPos.y >= PianoMetrics::kWhiteKeyTopY + 0.36f,
+              (std::string(label) + ": wristY above minimum palm height").c_str());
+
+        float maxDist = 0.0f;
+        float minZ = 1e9f;
+        float minIdleBlackZoneY = 1e9f;
+        const float blackTopY = PianoMetrics::kWhiteKeyTopY + PianoMetrics::kBlackKeyHeight;
+
+        for (const auto& v : rig.vertices) {
+            Mat4 skin{};
+            for (int k = 0; k < 16; ++k) {
+                skin.m[k] = v.w0 * st.skinningMatrices[v.j0].m[k]
+                          + v.w1 * st.skinningMatrices[v.j1].m[k]
+                          + v.w2 * st.skinningMatrices[v.j2].m[k]
+                          + v.w3 * st.skinningMatrices[v.j3].m[k];
+            }
+            Mat4 model = st.rootModelMatrix * skin;
+            Vec3 wp = model.TransformPoint({v.px, v.py, v.pz});
+            Check(std::isfinite(wp.x) && std::isfinite(wp.y) && std::isfinite(wp.z),
+                  (std::string(label) + ": finite skinned vertex").c_str());
+            maxDist = std::max(maxDist, Length(wp - st.wristPos));
+            minZ = std::min(minZ, wp.z);
+            if (idleHand && wp.z >= PianoMetrics::kKeyBackZ - 0.05f && wp.z <= PianoMetrics::kBlackKeyFrontZ + 0.02f) {
+                minIdleBlackZoneY = std::min(minIdleBlackZoneY, wp.y);
+            }
+        }
+        Check(maxDist < 2.50f, (std::string(label) + ": zero spiky outlier vertices").c_str());
+        Check(minZ > PianoMetrics::kKeyBackZ - 0.15f, (std::string(label) + ": does not poke behind fallboard").c_str());
+        if (idleHand && minIdleBlackZoneY < 1e8f) {
+            if (minIdleBlackZoneY < blackTopY - 0.03f) {
+                std::fprintf(stderr, "[FAIL] %s: idle hand sinks into black keys (minY=%.3f < %.3f)\n",
+                             label, minIdleBlackZoneY, blackTopY - 0.03f);
+                ++gFailures;
+            }
+        }
+        for (int midi : activeMidis) {
+            const auto& sp = PianoMetrics::SpecForMidi(midi);
+            float expectedY = sp.isBlack ? blackTopY : PianoMetrics::kWhiteKeyTopY;
+            float bestDx = 1e9f;
+            float bestY = 0.0f;
+            for (int f = 0; f < 5; ++f) {
+                float dx = std::fabs(st.fingerTipWorld[f].x - sp.x);
+                if (dx < bestDx) { bestDx = dx; bestY = st.fingerTipWorld[f].y; }
+            }
+            if (bestDx >= 0.08f || bestY < expectedY || bestY > expectedY + 0.14f) {
+                std::fprintf(stderr, "[FAIL] %s: active midi=%d tip dx=%.3f y=%.3f (expected y in [%.3f, %.3f])\n",
+                             label, midi, bestDx, bestY, expectedY, expectedY + 0.14f);
+                ++gFailures;
+            }
+        }
+    };
+
+    if (!leftRig.isProceduralFallback && !rightRig.isProceduralFallback) {
+        // (a) Idle rest pose
+        {
+            HandKinematicsSolver s;
+            s.configure(leftRig, rightRig);
+            StageSnapshot idleSnap;
+            StageSettings st;
+            st.showHands = true;
+            s.update(1.0f / 60.0f, idleSnap, st, freshPiano);
+            verifySkinnedHand("IdleLH", s.leftState(), leftRig, true, {});
+            verifySkinnedHand("IdleRH", s.rightState(), rightRig, true, {});
+        }
+        // (b) Fur Elise opening: RH E5(76) f4, LH resting around A2(45)
+        {
+            HandKinematicsSolver s;
+            s.configure(leftRig, rightRig);
+            StageSnapshot fe;
+            fe.hasExternalHandPoses = true;
+            fe.rightHand.present = true;
+            fe.rightHand.wristX = PianoMetrics::SpecForMidi(76).x - 0.15f;
+            fe.rightHand.fingerMidis = {-1, -1, -1, 76, -1};
+            fe.rightHand.fingerPress = {0, 0, 0, 1, 0};
+            fe.leftHand.present = true;
+            fe.leftHand.wristX = PianoMetrics::SpecForMidi(45).x + 0.25f;
+            fe.leftHand.fingerMidis = {-1, -1, -1, -1, -1};
+            StageSettings st;
+            st.showHands = true;
+            s.update(1.0f / 60.0f, fe, st, freshPiano);
+            verifySkinnedHand("FurEliseRH", s.rightState(), rightRig, false, {76});
+            verifySkinnedHand("FurEliseLH", s.leftState(), leftRig, true, {});
+        }
+        // (c) Black-key chords with thumb on black key
+        {
+            HandKinematicsSolver s;
+            s.configure(leftRig, rightRig);
+            StageSnapshot bc;
+            bc.hasExternalHandPoses = true;
+            bc.rightHand.present = true;
+            bc.rightHand.wristX = PianoMetrics::SpecForMidi(70).x;
+            bc.rightHand.spread = 1.08f;
+            bc.rightHand.blackShift = -0.50f;
+            bc.rightHand.fingerMidis = {66, -1, 70, -1, 73};
+            bc.rightHand.fingerPress = {1, 0, 1, 0, 1};
+            bc.leftHand.present = true;
+            bc.leftHand.wristX = PianoMetrics::SpecForMidi(49).x;
+            bc.leftHand.spread = 1.12f;
+            bc.leftHand.blackShift = -0.50f;
+            bc.leftHand.fingerMidis = {54, 49, -1, -1, 42};
+            bc.leftHand.fingerPress = {1, 1, 0, 0, 1};
+            StageSettings st;
+            st.showHands = true;
+            s.update(1.0f / 60.0f, bc, st, freshPiano);
+            verifySkinnedHand("BlackChordRH", s.rightState(), rightRig, false, {66, 70, 73});
+            verifySkinnedHand("BlackChordLH", s.leftState(), leftRig, false, {42, 49, 54});
+        }
+        // (d) Wide octave C4-C5
+        {
+            HandKinematicsSolver s;
+            s.configure(leftRig, rightRig);
+            StageSnapshot oc;
+            oc.hasExternalHandPoses = true;
+            oc.rightHand.present = true;
+            oc.rightHand.wristX = 0.5f * (PianoMetrics::SpecForMidi(60).x + PianoMetrics::SpecForMidi(72).x);
+            oc.rightHand.spread = 1.20f;
+            oc.rightHand.fingerMidis = {60, -1, -1, -1, 72};
+            oc.rightHand.fingerPress = {1, 0, 0, 0, 1};
+            StageSettings st;
+            st.showHands = true;
+            s.update(1.0f / 60.0f, oc, st, freshPiano);
+            verifySkinnedHand("WideOctaveRH", s.rightState(), rightRig, false, {60, 72});
+        }
+        std::printf("[stage3d] Real-GLB skinning & black-key clearance checks complete\n");
+    }
+
+    // -----------------------------------------------------------------------
     // 3. REAL PianoRenderer camera / projection / orbit / ray-pick across ALL 6 form factors
     // -----------------------------------------------------------------------
     struct FormFactor {

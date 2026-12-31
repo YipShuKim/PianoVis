@@ -360,52 +360,157 @@ final class SheetA4ExportTests: XCTestCase {
             }
         }
 
-        // Verify SwiftUI SheetExportSheet + SongInfoSheet in Dark/Light & iPhone/Duo
+        // Verify responsive split-layout breakpoint across key form factors
+        XCTAssertFalse(SheetExportSheet.usesSplitLayout(for: CGSize(width: 393, height: 852)))
+        XCTAssertFalse(SheetExportSheet.usesSplitLayout(for: CGSize(width: 466, height: 678)))
+        XCTAssertFalse(SheetExportSheet.usesSplitLayout(for: CGSize(width: 669, height: 951)))
+        XCTAssertTrue(SheetExportSheet.usesSplitLayout(for: CGSize(width: 951, height: 669)))
+        XCTAssertTrue(SheetExportSheet.usesSplitLayout(for: CGSize(width: 852, height: 393)))
+        XCTAssertTrue(SheetExportSheet.usesSplitLayout(for: CGSize(width: 1194, height: 834)))
+        XCTAssertTrue(SheetExportSheet.usesSplitLayout(for: CGSize(width: 834, height: 1194)))
+
+        // Verify SwiftUI SheetExportSheet + SongInfoSheet across Dark/Light/Duo/Landscape
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let vmDefaults = UserDefaults(suiteName: "pianovis.a4.export.test")!
         vmDefaults.removePersistentDomain(forName: "pianovis.a4.export.test")
         defer { vmDefaults.removePersistentDomain(forName: "pianovis.a4.export.test") }
         let vm = AppViewModel(defaults: vmDefaults)
         vm.language = .simplifiedChinese
-        let cases: [(String, CGSize, Bool, AnyView)] = [
-            ("ios_a4_info_entry.png", CGSize(width: 393, height: 852), true,
-             AnyView(SongInfoSheet(song: song, language: .simplifiedChinese, appVM: vm).environment(\.pianoTheme, .dark))),
-            ("ios_a4_sheet_ui_dark.png", CGSize(width: 393, height: 852), true,
-             AnyView(NavigationStack { SheetExportSheet(song: song, initialSettings: VisualizerSettings(), language: .simplifiedChinese) }.environment(\.pianoTheme, .dark))),
-            ("ios_a4_sheet_ui_light.png", CGSize(width: 393, height: 852), false,
-             AnyView(NavigationStack { SheetExportSheet(song: song, initialSettings: VisualizerSettings(), language: .simplifiedChinese) }.environment(\.pianoTheme, .light))),
-            ("ios_a4_sheet_ui_duo.png", CGSize(width: 951, height: 669), true,
-             AnyView(NavigationStack { SheetExportSheet(song: song, initialSettings: VisualizerSettings(), language: .simplifiedChinese) }.environment(\.pianoTheme, .dark))),
+        struct SheetCase {
+            let name: String
+            let size: CGSize
+            let isDark: Bool
+            let xRange: ClosedRange<Double>?
+            let maxTopRatio: Double?
+            let minBottomRatio: Double?
+            let minSpanRatio: Double?
+            let view: AnyView
+        }
+        let cases: [SheetCase] = [
+            SheetCase(
+                name: "ios_a4_info_entry.png",
+                size: CGSize(width: 393, height: 852),
+                isDark: true,
+                xRange: nil, maxTopRatio: nil, minBottomRatio: nil, minSpanRatio: nil,
+                view: AnyView(SongInfoSheet(song: song, language: .simplifiedChinese, appVM: vm).environment(\.pianoTheme, .dark))
+            ),
+            SheetCase(
+                name: "ios_a4_sheet_ui_dark.png",
+                size: CGSize(width: 393, height: 852),
+                isDark: true,
+                xRange: 0.25...0.75, maxTopRatio: 0.23, minBottomRatio: 0.94, minSpanRatio: 0.74,
+                view: AnyView(NavigationStack { SheetExportSheet(song: song, initialSettings: VisualizerSettings(), language: .simplifiedChinese) }.environment(\.pianoTheme, .dark))
+            ),
+            SheetCase(
+                name: "ios_a4_sheet_ui_light.png",
+                size: CGSize(width: 393, height: 852),
+                isDark: false,
+                xRange: 0.25...0.75, maxTopRatio: 0.23, minBottomRatio: 0.94, minSpanRatio: 0.74,
+                view: AnyView(NavigationStack { SheetExportSheet(song: song, initialSettings: VisualizerSettings(), language: .simplifiedChinese) }.environment(\.pianoTheme, .light))
+            ),
+            SheetCase(
+                name: "ios_a4_sheet_ui_duo.png",
+                size: CGSize(width: 951, height: 669),
+                isDark: true,
+                xRange: 0.44...0.82, maxTopRatio: 0.22, minBottomRatio: 0.94, minSpanRatio: 0.76,
+                view: AnyView(NavigationStack { SheetExportSheet(song: song, initialSettings: VisualizerSettings(), language: .simplifiedChinese) }.environment(\.pianoTheme, .dark))
+            ),
+            SheetCase(
+                name: "ios_a4_sheet_ui_duo_outer.png",
+                size: CGSize(width: 466, height: 678),
+                isDark: true,
+                xRange: 0.25...0.75, maxTopRatio: 0.28, minBottomRatio: 0.94, minSpanRatio: 0.68,
+                view: AnyView(NavigationStack { SheetExportSheet(song: song, initialSettings: VisualizerSettings(), language: .simplifiedChinese) }.environment(\.pianoTheme, .dark))
+            ),
+            SheetCase(
+                name: "ios_a4_sheet_ui_landscape.png",
+                size: CGSize(width: 852, height: 393),
+                isDark: true,
+                xRange: 0.44...0.82, maxTopRatio: nil, minBottomRatio: 0.92, minSpanRatio: nil,
+                view: AnyView(NavigationStack { SheetExportSheet(song: song, initialSettings: VisualizerSettings(), language: .simplifiedChinese) }.environment(\.pianoTheme, .dark))
+            ),
         ]
-        for (name, size, isDark, view) in cases {
+        for item in cases {
             let window = UIWindow(windowScene: scene)
-            window.frame = CGRect(origin: .zero, size: size)
-            window.overrideUserInterfaceStyle = isDark ? .dark : .light
-            let host = UIHostingController(rootView: view)
-            host.overrideUserInterfaceStyle = isDark ? .dark : .light
+            window.frame = CGRect(origin: .zero, size: item.size)
+            window.overrideUserInterfaceStyle = item.isDark ? .dark : .light
+            let host = UIHostingController(rootView: item.view)
+            host.overrideUserInterfaceStyle = item.isDark ? .dark : .light
             window.rootViewController = host
             window.isHidden = false
-            host.view.frame = CGRect(origin: .zero, size: size)
+            host.view.frame = CGRect(origin: .zero, size: item.size)
             host.view.setNeedsLayout()
             host.view.layoutIfNeeded()
-            try await Task.sleep(nanoseconds: 800_000_000)
+            try await Task.sleep(nanoseconds: 850_000_000)
             host.view.layoutIfNeeded()
             let fmt = UIGraphicsImageRendererFormat()
             fmt.scale = 2
-            let img = UIGraphicsImageRenderer(size: size, format: fmt).image { _ in
-                host.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
+            let img = UIGraphicsImageRenderer(size: item.size, format: fmt).image { _ in
+                host.view.drawHierarchy(in: CGRect(origin: .zero, size: item.size), afterScreenUpdates: true)
             }
             window.isHidden = true
             window.rootViewController = nil
-            if name.contains("sheet_ui"), let cg = img.cgImage {
-                let stats = try paperAndInkStats(cg, region: CGRect(x: 0.25, y: 0.35, width: 0.5, height: 0.4))
-                XCTAssertGreaterThan(stats.paperLuminance, 0.85, "\(name) A4 paper card must remain bright white even in Dark mode")
-                XCTAssertGreaterThan(stats.inkRatio, 0.005, "\(name) A4 paper card must contain rendered music ink")
+            if let xRange = item.xRange, let cg = img.cgImage {
+                let sampleRegion = CGRect(
+                    x: xRange.lowerBound,
+                    y: 0.35,
+                    width: xRange.upperBound - xRange.lowerBound,
+                    height: 0.4
+                )
+                let stats = try paperAndInkStats(cg, region: sampleRegion)
+                XCTAssertGreaterThan(stats.paperLuminance, 0.85, "\(item.name) A4 paper card must remain bright white even in Dark mode")
+                XCTAssertGreaterThan(stats.inkRatio, 0.005, "\(item.name) A4 paper card must contain rendered music ink")
+
+                let bounds = try measurePaperVerticalBounds(cg, xRange: xRange)
+                print(String(format: "[A4_LAYOUT_METRICS] %@ top=%.3f bottom=%.3f span=%.3f", item.name, bounds.topRatio, bounds.bottomRatio, bounds.visibleSpanRatio))
+                if let maxTop = item.maxTopRatio {
+                    XCTAssertLessThanOrEqual(bounds.topRatio, maxTop, "\(item.name) top chrome too tall: \(bounds.topRatio)")
+                }
+                if let minBottom = item.minBottomRatio {
+                    XCTAssertGreaterThanOrEqual(bounds.bottomRatio, minBottom, "\(item.name) bottom chrome encroaches: \(bounds.bottomRatio)")
+                }
+                if let minSpan = item.minSpanRatio {
+                    XCTAssertGreaterThanOrEqual(bounds.visibleSpanRatio, minSpan, "\(item.name) paper visible height too small: \(bounds.visibleSpanRatio)")
+                }
             }
             if shouldDump, let data = img.pngData() {
-                try data.write(to: dumpDir.appendingPathComponent(name))
+                try data.write(to: dumpDir.appendingPathComponent(item.name))
             }
         }
+    }
+
+    private func measurePaperVerticalBounds(_ image: CGImage, xRange: ClosedRange<Double>) throws -> (topRatio: Double, bottomRatio: Double, visibleSpanRatio: Double) {
+        let w = image.width, h = image.height
+        let rgb = CGColorSpaceCreateDeviceRGB()
+        let info = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        let ctx = try XCTUnwrap(CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: rgb, bitmapInfo: info))
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let ptr = try XCTUnwrap(ctx.data).assumingMemoryBound(to: UInt8.self)
+        let x0 = Int(xRange.lowerBound * CGFloat(w))
+        let x1 = Int(xRange.upperBound * CGFloat(w))
+        let step = 4
+        let sampleCount = max(1, (x1 - x0 + step - 1) / step)
+        var firstY = -1
+        var lastY = -1
+        for y in 0..<h {
+            var whiteCount = 0
+            var x = x0
+            while x < x1 {
+                let i = (y * w + x) * 4
+                if ptr[i] >= 253 && ptr[i + 1] >= 253 && ptr[i + 2] >= 253 { whiteCount += 1 }
+                x += step
+            }
+            if Double(whiteCount) / Double(sampleCount) >= 0.55 {
+                if firstY == -1 { firstY = y }
+                lastY = y
+            }
+        }
+        guard firstY >= 0, lastY >= firstY else {
+            return (1.0, 0.0, 0.0)
+        }
+        let top = Double(firstY) / Double(h)
+        let bottom = Double(lastY + 1) / Double(h)
+        return (top, bottom, bottom - top)
     }
 
     private func paperAndInkStats(_ image: CGImage, region: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1)) throws -> (paperLuminance: Double, inkRatio: Double) {

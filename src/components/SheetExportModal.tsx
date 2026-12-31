@@ -263,147 +263,17 @@ export const SheetExportModal: React.FC<SheetExportModalProps> = ({
               {t.summary(doc.totalPages, doc.totalMeasures)}
             </span>
           </div>
-          <button
-            type="button"
-            className="btn-icon"
-            onClick={onClose}
-            aria-label={t.closeAria}
-          >
-            <X size={18} />
-          </button>
-        </header>
-
-        <div className="sheet-export-toolbar">
-          <div className="sheet-export-group" role="group" aria-label={ui.controlBar.badgeModeAria}>
-            {badgeChoices.map((choice) => (
-              <button
-                key={choice.value}
-                type="button"
-                className={`sheet-export-pill ${noteBadgeMode === choice.value ? 'active' : ''}`}
-                aria-pressed={noteBadgeMode === choice.value}
-                onClick={() => handleSelectBadgeMode(choice.value)}
-              >
-                {choice.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="sheet-export-group" role="group" aria-label={ui.controlBar.handsAria}>
-            {handChoices.map((choice) => (
-              <button
-                key={choice.value}
-                type="button"
-                className={`sheet-export-pill ${handMode === choice.value ? 'active' : ''}`}
-                aria-pressed={handMode === choice.value}
-                onClick={() => setHandMode(choice.value)}
-              >
-                {choice.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="sheet-export-group" role="group" aria-label={t.densityLabel}>
-            {densityChoices.map((choice) => (
-              <button
-                key={choice.value}
-                type="button"
-                className={`sheet-export-pill ${density === choice.value ? 'active' : ''}`}
-                aria-pressed={density === choice.value}
-                onClick={() => setDensity(choice.value)}
-              >
-                {choice.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="sheet-export-group sheet-export-toggles">
-            {hasPedals && (
-              <button
-                type="button"
-                className={`sheet-export-pill ${showPedal ? 'active' : ''}`}
-                aria-pressed={showPedal}
-                onClick={() => setShowPedal((v) => !v)}
-              >
-                {t.togglePedal}
-              </button>
-            )}
-            {hasDynamics && (
-              <button
-                type="button"
-                className={`sheet-export-pill ${showDynamics ? 'active' : ''}`}
-                aria-pressed={showDynamics}
-                onClick={() => setShowDynamics((v) => !v)}
-              >
-                {t.toggleDynamics}
-              </button>
-            )}
-            <button
-              type="button"
-              className={`sheet-export-pill ${showChords ? 'active' : ''}`}
-              aria-pressed={showChords}
-              onClick={() => setShowChords((v) => !v)}
-            >
-              {t.toggleChords}
-            </button>
-            <button
-              type="button"
-              className={`sheet-export-pill ${showRests ? 'active' : ''}`}
-              aria-pressed={showRests}
-              onClick={() => setShowRests((v) => !v)}
-            >
-              {t.toggleRests}
-            </button>
-            <button
-              type="button"
-              className={`sheet-export-pill ${showMeasureNumbers ? 'active' : ''}`}
-              aria-pressed={showMeasureNumbers}
-              onClick={() => setShowMeasureNumbers((v) => !v)}
-            >
-              {t.toggleMeasureNumbers}
-            </button>
-            {noteBadgeMode === 'finger' && (
-              <button
-                type="button"
-                className={`sheet-export-pill ${showShiftAndCrossover ? 'active' : ''}`}
-                aria-pressed={showShiftAndCrossover}
-                onClick={() => setShowShiftAndCrossover((v) => !v)}
-              >
-                {t.toggleShiftCrossover}
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="sheet-export-preview-scroll">
-          {pageSvgs.map((markup, idx) => (
-            <div key={idx} className="sheet-export-page-wrap">
-              <div
-                className="sheet-export-page-card"
-                data-page-number={idx + 1}
-                dangerouslySetInnerHTML={{ __html: markup }}
-              />
-              <span className="sheet-export-page-caption">
-                {t.pageCounter(idx + 1, doc.totalPages)}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <footer className="sheet-export-footer">
-          {exportError && (
-            <span className="sheet-export-error" role="alert">
-              {exportError}
-            </span>
-          )}
-          <div className="sheet-export-actions">
+          <div className="sheet-export-header-actions">
             <button
               type="button"
               className="sheet-export-btn-secondary"
               disabled={isBusy}
+              title={t.printVector}
+              aria-label={t.printVector}
               onClick={() => void handlePrint()}
             >
               <Printer size={15} aria-hidden="true" />
-              <span>{t.printVector}</span>
+              <span className="sheet-export-btn-label-print">{t.printVector}</span>
             </button>
             <button
               type="button"
@@ -423,8 +293,140 @@ export const SheetExportModal: React.FC<SheetExportModalProps> = ({
                 </>
               )}
             </button>
+            <button
+              type="button"
+              className="btn-icon"
+              onClick={onClose}
+              aria-label={t.closeAria}
+            >
+              <X size={18} />
+            </button>
           </div>
-        </footer>
+        </header>
+
+        {exportError && (
+          <div className="sheet-export-error" role="alert">
+            {exportError}
+          </div>
+        )}
+
+        <div className="sheet-export-body">
+          <div className="sheet-export-toolbar">
+            <div className="sheet-export-group" role="group" aria-label={ui.controlBar.badgeModeAria}>
+              {badgeChoices.map((choice) => (
+                <button
+                  key={choice.value}
+                  type="button"
+                  className={`sheet-export-pill ${noteBadgeMode === choice.value ? 'active' : ''}`}
+                  aria-pressed={noteBadgeMode === choice.value}
+                  onClick={() => handleSelectBadgeMode(choice.value)}
+                >
+                  {choice.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="sheet-export-group" role="group" aria-label={ui.controlBar.handsAria}>
+              {handChoices.map((choice) => (
+                <button
+                  key={choice.value}
+                  type="button"
+                  className={`sheet-export-pill ${handMode === choice.value ? 'active' : ''}`}
+                  aria-pressed={handMode === choice.value}
+                  onClick={() => setHandMode(choice.value)}
+                >
+                  {choice.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="sheet-export-group" role="group" aria-label={t.densityLabel}>
+              {densityChoices.map((choice) => (
+                <button
+                  key={choice.value}
+                  type="button"
+                  className={`sheet-export-pill ${density === choice.value ? 'active' : ''}`}
+                  aria-pressed={density === choice.value}
+                  onClick={() => setDensity(choice.value)}
+                >
+                  {choice.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="sheet-export-group sheet-export-toggles">
+              {hasPedals && (
+                <button
+                  type="button"
+                  className={`sheet-export-pill ${showPedal ? 'active' : ''}`}
+                  aria-pressed={showPedal}
+                  onClick={() => setShowPedal((v) => !v)}
+                >
+                  {t.togglePedal}
+                </button>
+              )}
+              {hasDynamics && (
+                <button
+                  type="button"
+                  className={`sheet-export-pill ${showDynamics ? 'active' : ''}`}
+                  aria-pressed={showDynamics}
+                  onClick={() => setShowDynamics((v) => !v)}
+                >
+                  {t.toggleDynamics}
+                </button>
+              )}
+              <button
+                type="button"
+                className={`sheet-export-pill ${showChords ? 'active' : ''}`}
+                aria-pressed={showChords}
+                onClick={() => setShowChords((v) => !v)}
+              >
+                {t.toggleChords}
+              </button>
+              <button
+                type="button"
+                className={`sheet-export-pill ${showRests ? 'active' : ''}`}
+                aria-pressed={showRests}
+                onClick={() => setShowRests((v) => !v)}
+              >
+                {t.toggleRests}
+              </button>
+              <button
+                type="button"
+                className={`sheet-export-pill ${showMeasureNumbers ? 'active' : ''}`}
+                aria-pressed={showMeasureNumbers}
+                onClick={() => setShowMeasureNumbers((v) => !v)}
+              >
+                {t.toggleMeasureNumbers}
+              </button>
+              {noteBadgeMode === 'finger' && (
+                <button
+                  type="button"
+                  className={`sheet-export-pill ${showShiftAndCrossover ? 'active' : ''}`}
+                  aria-pressed={showShiftAndCrossover}
+                  onClick={() => setShowShiftAndCrossover((v) => !v)}
+                >
+                  {t.toggleShiftCrossover}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="sheet-export-preview-scroll">
+            {pageSvgs.map((markup, idx) => (
+              <div key={idx} className="sheet-export-page-wrap">
+                <div
+                  className="sheet-export-page-card"
+                  data-page-number={idx + 1}
+                  dangerouslySetInnerHTML={{ __html: markup }}
+                />
+                <span className="sheet-export-page-caption">
+                  {t.pageCounter(idx + 1, doc.totalPages)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

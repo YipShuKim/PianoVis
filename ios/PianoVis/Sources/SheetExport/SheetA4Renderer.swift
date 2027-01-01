@@ -99,13 +99,7 @@ enum SheetA4Renderer {
     }
 
     private static func drawAccidental(_ symbol: String, x: CGFloat, y: CGFloat, in cg: CGContext) {
-        let glyph: SmuflGlyph
-        switch symbol {
-        case "♯": glyph = .accidentalSharp
-        case "♭": glyph = .accidentalFlat
-        default: glyph = .accidentalNatural
-        }
-        BravuraSmuflGlyphs.draw(glyph, at: CGPoint(x: x, y: y), scaleX: 0.82, scaleY: 0.82, centerX: true, color: ink11, in: cg)
+        BravuraSmuflGlyphs.drawAccidental(symbol, at: CGPoint(x: x, y: y), scale: 0.82, color: ink11, in: cg)
     }
 
     private static let rgbSpace = CGColorSpaceCreateDeviceRGB()
@@ -271,10 +265,10 @@ enum SheetA4Renderer {
         // Initial time signature (Bravura SMuFL digits)
         if sys.showInitialTimeSig {
             let tx = sys.initialTimeSigX
-            BravuraSmuflGlyphs.drawTimeSignature(sys.initialTimeSig.numerator, centerX: tx, centerY: sys.trebleTopY + 10, scale: 1, color: ink11, in: cg)
-            BravuraSmuflGlyphs.drawTimeSignature(sys.initialTimeSig.denominator, centerX: tx, centerY: sys.trebleTopY + 30, scale: 1, color: ink11, in: cg)
-            BravuraSmuflGlyphs.drawTimeSignature(sys.initialTimeSig.numerator, centerX: tx, centerY: sys.bassTopY + 10, scale: 1, color: ink11, in: cg)
-            BravuraSmuflGlyphs.drawTimeSignature(sys.initialTimeSig.denominator, centerX: tx, centerY: sys.bassTopY + 30, scale: 1, color: ink11, in: cg)
+            BravuraSmuflGlyphs.drawTimeSignature(sys.initialTimeSig.numerator, centerX: tx, centerY: sys.trebleTopY + BravuraSmuflGlyphs.timeSigNumOffsetY, scale: BravuraSmuflGlyphs.timeSigInitialScale, color: ink11, in: cg)
+            BravuraSmuflGlyphs.drawTimeSignature(sys.initialTimeSig.denominator, centerX: tx, centerY: sys.trebleTopY + BravuraSmuflGlyphs.timeSigDenOffsetY, scale: BravuraSmuflGlyphs.timeSigInitialScale, color: ink11, in: cg)
+            BravuraSmuflGlyphs.drawTimeSignature(sys.initialTimeSig.numerator, centerX: tx, centerY: sys.bassTopY + BravuraSmuflGlyphs.timeSigNumOffsetY, scale: BravuraSmuflGlyphs.timeSigInitialScale, color: ink11, in: cg)
+            BravuraSmuflGlyphs.drawTimeSignature(sys.initialTimeSig.denominator, centerX: tx, centerY: sys.bassTopY + BravuraSmuflGlyphs.timeSigDenOffsetY, scale: BravuraSmuflGlyphs.timeSigInitialScale, color: ink11, in: cg)
         }
 
         // Barlines, italic editorial measure numbers, inline time signatures
@@ -305,10 +299,10 @@ enum SheetA4Renderer {
                 cg.setFillColor(whiteColor)
                 cg.fill(CGRect(x: sx - hw, y: sys.trebleTopY - 1, width: hw * 2, height: A4PageMetrics.staffHeight + 2))
                 cg.fill(CGRect(x: sx - hw, y: sys.bassTopY - 1, width: hw * 2, height: A4PageMetrics.staffHeight + 2))
-                BravuraSmuflGlyphs.drawTimeSignature(ts.numerator, centerX: sx, centerY: sys.trebleTopY + 10, scale: 0.92, color: ink11, in: cg)
-                BravuraSmuflGlyphs.drawTimeSignature(ts.denominator, centerX: sx, centerY: sys.trebleTopY + 30, scale: 0.92, color: ink11, in: cg)
-                BravuraSmuflGlyphs.drawTimeSignature(ts.numerator, centerX: sx, centerY: sys.bassTopY + 10, scale: 0.92, color: ink11, in: cg)
-                BravuraSmuflGlyphs.drawTimeSignature(ts.denominator, centerX: sx, centerY: sys.bassTopY + 30, scale: 0.92, color: ink11, in: cg)
+                BravuraSmuflGlyphs.drawTimeSignature(ts.numerator, centerX: sx, centerY: sys.trebleTopY + BravuraSmuflGlyphs.timeSigNumOffsetY, scale: BravuraSmuflGlyphs.timeSigInlineScale, color: ink11, in: cg)
+                BravuraSmuflGlyphs.drawTimeSignature(ts.denominator, centerX: sx, centerY: sys.trebleTopY + BravuraSmuflGlyphs.timeSigDenOffsetY, scale: BravuraSmuflGlyphs.timeSigInlineScale, color: ink11, in: cg)
+                BravuraSmuflGlyphs.drawTimeSignature(ts.numerator, centerX: sx, centerY: sys.bassTopY + BravuraSmuflGlyphs.timeSigNumOffsetY, scale: BravuraSmuflGlyphs.timeSigInlineScale, color: ink11, in: cg)
+                BravuraSmuflGlyphs.drawTimeSignature(ts.denominator, centerX: sx, centerY: sys.bassTopY + BravuraSmuflGlyphs.timeSigDenOffsetY, scale: BravuraSmuflGlyphs.timeSigInlineScale, color: ink11, in: cg)
             }
         }
 
@@ -338,6 +332,7 @@ enum SheetA4Renderer {
         if !sys.pedals.isEmpty {
             cg.setStrokeColor(ink22)
             cg.setLineWidth(1.05)
+            cg.setLineJoin(.miter)
             for p in sys.pedals {
                 if p.isCompactBracket {
                     cg.move(to: CGPoint(x: p.x1, y: p.y - 5))
@@ -352,11 +347,12 @@ enum SheetA4Renderer {
                     BravuraSmuflGlyphs.draw(.keyboardPedalPed, at: CGPoint(x: p.x1, y: p.y + 1.5), scaleX: A4PageMetrics.pedalScale, scaleY: A4PageMetrics.pedalScale, color: ink22, in: cg)
                 }
                 if p.x2 > lineStart + 1 {
-                    cg.move(to: CGPoint(x: lineStart, y: p.y + 2))
-                    cg.addLine(to: CGPoint(x: p.x2, y: p.y + 2))
+                    let bracket = CGMutablePath()
+                    BravuraSmuflGlyphs.addPedalBracket(to: bracket, start: lineStart, end: p.x2,
+                                                       baseline: p.y + 2, hookHeight: p.hasReleaseHook ? 7 : 0)
+                    cg.addPath(bracket)
                     cg.strokePath()
-                }
-                if p.hasReleaseHook {
+                } else if p.hasReleaseHook {
                     cg.move(to: CGPoint(x: p.x2, y: p.y + 2))
                     cg.addLine(to: CGPoint(x: p.x2, y: p.y - 5))
                     cg.strokePath()
@@ -409,30 +405,19 @@ enum SheetA4Renderer {
             cg.strokePath()
         }
 
-        // Beams + tuplet '3' labels (Bravura SMuFL)
-        cg.setStrokeColor(ink11)
-        cg.setLineCap(.butt)
+        // Beams (vertical-edged parallelograms matching stem width) + tuplet '3' labels (Bravura SMuFL)
+        cg.setFillColor(ink11)
+        func fillBeam(_ seg: A4BeamSegment, thickness: CGFloat) {
+            cg.addPath(BravuraSmuflGlyphs.beamPolygonPath(
+                x1: seg.x1, y1: seg.y1, x2: seg.x2, y2: seg.y2,
+                thickness: thickness, halfStem: 0.625, stub: seg.stub
+            ))
+            cg.fillPath()
+        }
         for b in sys.beams {
-            cg.setLineWidth(3.6)
-            cg.move(to: CGPoint(x: b.primary.x1, y: b.primary.y1))
-            cg.addLine(to: CGPoint(x: b.primary.x2, y: b.primary.y2))
-            cg.strokePath()
-            if !b.secondary.isEmpty {
-                cg.setLineWidth(2.9)
-                for sec in b.secondary {
-                    cg.move(to: CGPoint(x: sec.x1, y: sec.y1))
-                    cg.addLine(to: CGPoint(x: sec.x2, y: sec.y2))
-                }
-                cg.strokePath()
-            }
-            if !b.tertiary.isEmpty {
-                cg.setLineWidth(2.5)
-                for tert in b.tertiary {
-                    cg.move(to: CGPoint(x: tert.x1, y: tert.y1))
-                    cg.addLine(to: CGPoint(x: tert.x2, y: tert.y2))
-                }
-                cg.strokePath()
-            }
+            fillBeam(b.primary, thickness: 3.6)
+            for sec in b.secondary { fillBeam(sec, thickness: 2.9) }
+            for tert in b.tertiary { fillBeam(tert, thickness: 2.5) }
             if let lbl = b.tupletLabel {
                 BravuraSmuflGlyphs.draw(.tuplet3, at: CGPoint(x: lbl.x, y: lbl.y), scaleX: 0.68, scaleY: 0.68,
                                         centerX: true, color: ink11, in: cg)

@@ -17,6 +17,10 @@ import {
   drawBravuraGlyphCanvas,
   drawBravuraGrandBraceCanvas,
   drawBravuraTimeSigCanvas,
+  TIME_SIG_DEN_OFFSET_Y,
+  TIME_SIG_INITIAL_SCALE,
+  TIME_SIG_INLINE_SCALE,
+  TIME_SIG_NUM_OFFSET_Y,
   smuflTupletGlyph,
   drawArpeggioCanvas,
   accidentalGlyph,
@@ -36,6 +40,7 @@ import {
   TREBLE_FLAT_STEPS,
   TREBLE_SHARP_STEPS,
   buildTiePath,
+  fillBeamQuad,
   staffStepToY,
 } from './sheetEngraving';
 
@@ -143,10 +148,10 @@ function drawSystemOnCanvas(
   // Initial time signature (Bravura SMuFL digits)
   if (sys.showInitialTimeSig) {
     const tx = sys.initialTimeSigX;
-    drawBravuraTimeSigCanvas(ctx, sys.initialTimeSig.numerator, tx, sys.trebleTopY + 10, 1, '#111111');
-    drawBravuraTimeSigCanvas(ctx, sys.initialTimeSig.denominator, tx, sys.trebleTopY + 30, 1, '#111111');
-    drawBravuraTimeSigCanvas(ctx, sys.initialTimeSig.numerator, tx, sys.bassTopY + 10, 1, '#111111');
-    drawBravuraTimeSigCanvas(ctx, sys.initialTimeSig.denominator, tx, sys.bassTopY + 30, 1, '#111111');
+    drawBravuraTimeSigCanvas(ctx, sys.initialTimeSig.numerator, tx, sys.trebleTopY + TIME_SIG_NUM_OFFSET_Y, TIME_SIG_INITIAL_SCALE, '#111111');
+    drawBravuraTimeSigCanvas(ctx, sys.initialTimeSig.denominator, tx, sys.trebleTopY + TIME_SIG_DEN_OFFSET_Y, TIME_SIG_INITIAL_SCALE, '#111111');
+    drawBravuraTimeSigCanvas(ctx, sys.initialTimeSig.numerator, tx, sys.bassTopY + TIME_SIG_NUM_OFFSET_Y, TIME_SIG_INITIAL_SCALE, '#111111');
+    drawBravuraTimeSigCanvas(ctx, sys.initialTimeSig.denominator, tx, sys.bassTopY + TIME_SIG_DEN_OFFSET_Y, TIME_SIG_INITIAL_SCALE, '#111111');
   }
 
   // Barlines, measure numbers, inline time signatures
@@ -184,10 +189,10 @@ function drawSystemOnCanvas(
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(sx - hw, sys.trebleTopY - 1, hw * 2, A4_STAFF_HEIGHT + 2);
       ctx.fillRect(sx - hw, sys.bassTopY - 1, hw * 2, A4_STAFF_HEIGHT + 2);
-      drawBravuraTimeSigCanvas(ctx, ts.numerator, sx, sys.trebleTopY + 10, 0.92, '#111111');
-      drawBravuraTimeSigCanvas(ctx, ts.denominator, sx, sys.trebleTopY + 30, 0.92, '#111111');
-      drawBravuraTimeSigCanvas(ctx, ts.numerator, sx, sys.bassTopY + 10, 0.92, '#111111');
-      drawBravuraTimeSigCanvas(ctx, ts.denominator, sx, sys.bassTopY + 30, 0.92, '#111111');
+      drawBravuraTimeSigCanvas(ctx, ts.numerator, sx, sys.trebleTopY + TIME_SIG_NUM_OFFSET_Y, TIME_SIG_INLINE_SCALE, '#111111');
+      drawBravuraTimeSigCanvas(ctx, ts.denominator, sx, sys.trebleTopY + TIME_SIG_DEN_OFFSET_Y, TIME_SIG_INLINE_SCALE, '#111111');
+      drawBravuraTimeSigCanvas(ctx, ts.numerator, sx, sys.bassTopY + TIME_SIG_NUM_OFFSET_Y, TIME_SIG_INLINE_SCALE, '#111111');
+      drawBravuraTimeSigCanvas(ctx, ts.denominator, sx, sys.bassTopY + TIME_SIG_DEN_OFFSET_Y, TIME_SIG_INLINE_SCALE, '#111111');
     }
   }
 
@@ -246,6 +251,7 @@ function drawSystemOnCanvas(
   if (sys.pedals.length > 0) {
     ctx.strokeStyle = '#222222';
     ctx.lineWidth = 1.05;
+    ctx.lineJoin = 'miter';
     for (const p of sys.pedals) {
       if (p.isCompactBracket) {
         ctx.beginPath();
@@ -264,9 +270,9 @@ function drawSystemOnCanvas(
         ctx.beginPath();
         ctx.moveTo(lineStart, p.y + 2);
         ctx.lineTo(p.x2, p.y + 2);
+        if (p.hasReleaseHook) ctx.lineTo(p.x2, p.y - 5);
         ctx.stroke();
-      }
-      if (p.hasReleaseHook) {
+      } else if (p.hasReleaseHook) {
         ctx.beginPath();
         ctx.moveTo(p.x2, p.y + 2);
         ctx.lineTo(p.x2, p.y - 5);
@@ -319,32 +325,15 @@ function drawSystemOnCanvas(
     }
   }
 
-  // Beams
-  ctx.strokeStyle = '#111111';
-  ctx.lineCap = 'butt';
+  // Beams (vertical-edged parallelograms matching stem width)
+  ctx.fillStyle = '#111111';
   for (const b of sys.beams) {
-    ctx.lineWidth = 3.6;
-    ctx.beginPath();
-    ctx.moveTo(b.primary.x1, b.primary.y1);
-    ctx.lineTo(b.primary.x2, b.primary.y2);
-    ctx.stroke();
-    if (b.secondary.length > 0) {
-      ctx.lineWidth = 2.9;
-      ctx.beginPath();
-      for (const sec of b.secondary) {
-        ctx.moveTo(sec.x1, sec.y1);
-        ctx.lineTo(sec.x2, sec.y2);
-      }
-      ctx.stroke();
+    fillBeamQuad(ctx, b.primary, 3.6, 0.625);
+    for (const sec of b.secondary) {
+      fillBeamQuad(ctx, sec, 2.9, 0.625);
     }
-    if (b.tertiary.length > 0) {
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      for (const tert of b.tertiary) {
-        ctx.moveTo(tert.x1, tert.y1);
-        ctx.lineTo(tert.x2, tert.y2);
-      }
-      ctx.stroke();
+    for (const tert of b.tertiary) {
+      fillBeamQuad(ctx, tert, 2.5, 0.625);
     }
     if (b.tupletLabel) {
       const tupGlyph = smuflTupletGlyph(b.tupletLabel.text);

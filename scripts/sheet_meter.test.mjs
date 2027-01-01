@@ -283,3 +283,64 @@ test('SMuFL arpeggios, tie direction and adaptive ties follow grand-staff engrav
   assert.ok(cyLong > cyShort, `expected longer tie bulge (${cyLong}) > shorter tie bulge (${cyShort})`);
   assert.ok(cyLong - 104 >= 17, `expected 450px tie bulge near 18px, got ${cyLong - 104}`);
 });
+
+test('beam quads keep vertical edges, stem overlap and free stub ends', () => {
+  const { computeBeamQuad, buildBeamPolygonPath } = engravingMod;
+  const q = computeBeamQuad({ x1: 100, y1: 80, x2: 140, y2: 72 }, 3.8, 0.65);
+  assert.equal(q[0][0], q[3][0], 'left edge must be strictly vertical');
+  assert.equal(q[1][0], q[2][0], 'right edge must be strictly vertical');
+  assert.ok(Math.abs(q[0][0] - 99.35) < 1e-6);
+  assert.ok(Math.abs(q[1][0] - 140.65) < 1e-6);
+  assert.ok(Math.abs((q[3][1] - q[0][1]) - 3.8) < 1e-6);
+  assert.ok(Math.abs((q[2][1] - q[1][1]) - 3.8) < 1e-6);
+  const slope = (72 - 80) / (140 - 100);
+  assert.ok(Math.abs((q[1][1] - q[0][1]) / (q[1][0] - q[0][0]) - slope) < 1e-6);
+
+  const stubR = computeBeamQuad({ x1: 100, y1: 80, x2: 109.2, y2: 78.16, stub: 'right' }, 2.9, 0.625);
+  assert.ok(Math.abs(stubR[0][0] - 99.375) < 1e-6, 'stem end extends by halfStemWidth');
+  assert.ok(Math.abs(stubR[1][0] - 109.2) < 1e-6, 'free right stub end does not overshoot');
+  const path = buildBeamPolygonPath({ x1: 100, y1: 80, x2: 140, y2: 72 }, 3.6, 0.625);
+  assert.match(path, /^M 99\.375 .* L 140\.625 .* L 140\.625 .* L 99\.375 .* Z$/);
+  for (const dx of [0, 1e-9]) {
+    const tiny = computeBeamQuad({ x1: 2, y1: 5, x2: 2 + dx, y2: 5 }, 3, 0.65);
+    assert.ok(tiny.flat().every(Number.isFinite));
+    assert.equal(tiny[1][1], 3.5);
+  }
+  for (const stemDir of [1, -1]) {
+    for (const side of ['left', 'right']) {
+      const i = side === 'left' ? 1 : 0;
+      const group = [0, 1].map(j => ({ x: 100 + 6 * j, flags: i === j ? 2 : 1, stemDir, noteYs: [70 + j] }));
+      const geom = engravingMod.computeBeamGroupGeometry(group);
+      const [stub] = geom.secondary;
+      assert.equal(stub.stub, side);
+      assert.ok(Math.abs(stub.y1 - geom.stemTipYs[i] + stemDir * 5.2) < 1e-6);
+      assert.ok(Math.abs(stub.x2 - stub.x1) <= 3);
+      const quad = computeBeamQuad(stub, 3, 0.65);
+      assert.equal(quad[i][0], stub.x1 + (i ? 0.65 : -0.65));
+      assert.equal(quad[1 - i][0], stub.x2);
+    }
+  }
+});
+
+test('Bravura meters keep a clear middle-line gap', async () => {
+  const {
+    BRAVURA_GLYPHS,
+    TIME_SIG_INITIAL_SCALE,
+    TIME_SIG_INLINE_SCALE,
+    TIME_SIG_NUM_OFFSET_Y,
+    TIME_SIG_DEN_OFFSET_Y,
+  } = await loadBundledModule('src/utils/bravuraSmufl.ts', 'glyphs-meter.mjs');
+  assert.deepEqual([TIME_SIG_INITIAL_SCALE, TIME_SIG_INLINE_SCALE, TIME_SIG_NUM_OFFSET_Y, TIME_SIG_DEN_OFFSET_Y],
+    [0.92, 0.86, 9.5, 30.5]);
+  for (const [num, den] of [[2, 4], [3, 8], [2, 8], [4, 4], [6, 8]]) {
+    const gn = BRAVURA_GLYPHS[`timeSig${num}`];
+    const gd = BRAVURA_GLYPHS[`timeSig${den}`];
+    const numTop = TIME_SIG_NUM_OFFSET_Y + gn.y0 * TIME_SIG_INITIAL_SCALE;
+    const numBot = TIME_SIG_NUM_OFFSET_Y + gn.y1 * TIME_SIG_INITIAL_SCALE;
+    const denTop = TIME_SIG_DEN_OFFSET_Y + gd.y0 * TIME_SIG_INITIAL_SCALE;
+    const denBot = TIME_SIG_DEN_OFFSET_Y + gd.y1 * TIME_SIG_INITIAL_SCALE;
+    assert.ok(numTop >= -0.05, `${num}/${den} numerator top clipped: ${numTop}`);
+    assert.ok(denBot <= 40.05, `${num}/${den} denominator bottom clipped: ${denBot}`);
+    assert.ok(denTop - numBot >= 2.0, `${num}/${den} middle-line gap too tight: ${denTop - numBot}`);
+  }
+});

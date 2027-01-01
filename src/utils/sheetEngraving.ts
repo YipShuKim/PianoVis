@@ -318,13 +318,73 @@ export interface BeamGroupChordInput {
   noteYs: readonly number[];
 }
 
+export interface BeamSegment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  stub?: 'left' | 'right';
+}
+
 export interface ComputedBeamGroupGeometry {
   stemDir: 1 | -1;
   stemXs: number[];
   stemBaseYs: number[];
   stemTipYs: number[];
-  primary: { x1: number; y1: number; x2: number; y2: number };
-  secondary: { x1: number; y1: number; x2: number; y2: number }[];
+  primary: BeamSegment;
+  secondary: BeamSegment[];
+}
+
+export function computeBeamQuad(
+  seg: BeamSegment,
+  thickness: number,
+  halfStemWidth: number,
+): [[number, number], [number, number], [number, number], [number, number]] {
+  const swap = seg.x1 > seg.x2;
+  const ax = swap ? seg.x2 : seg.x1;
+  const ay = swap ? seg.y2 : seg.y1;
+  const bx = swap ? seg.x1 : seg.x2;
+  const by = swap ? seg.y1 : seg.y2;
+  const dx = bx - ax;
+  const slope = Math.abs(dx) > 1e-6 ? (by - ay) / dx : 0;
+  const extL = seg.stub === 'left' ? 0 : halfStemWidth;
+  const extR = seg.stub === 'right' ? 0 : halfStemWidth;
+  const lx = ax - extL;
+  const rx = bx + extR;
+  const ly = ay + slope * (lx - ax);
+  const ry = by + slope * (rx - bx);
+  const halfT = thickness * 0.5;
+  return [
+    [lx, ly - halfT],
+    [rx, ry - halfT],
+    [rx, ry + halfT],
+    [lx, ly + halfT],
+  ];
+}
+
+export function buildBeamPolygonPath(
+  seg: BeamSegment,
+  thickness: number,
+  halfStemWidth: number,
+): string {
+  const q = computeBeamQuad(seg, thickness, halfStemWidth);
+  return `M ${q[0].join(' ')} L ${q[1].join(' ')} L ${q[2].join(' ')} L ${q[3].join(' ')} Z`;
+}
+
+export function fillBeamQuad(
+  ctx: CanvasRenderingContext2D,
+  seg: BeamSegment,
+  thickness: number,
+  halfStemWidth: number,
+): void {
+  const q = computeBeamQuad(seg, thickness, halfStemWidth);
+  ctx.beginPath();
+  ctx.moveTo(...q[0]);
+  ctx.lineTo(...q[1]);
+  ctx.lineTo(...q[2]);
+  ctx.lineTo(...q[3]);
+  ctx.closePath();
+  ctx.fill();
 }
 
 export function computeBeamGroupGeometry(
@@ -381,10 +441,10 @@ export function computeBeamGroupGeometry(
     stemTipYs.push(baseAtFirst + slope * (c.x - first.x));
   }
 
-  const secondary: { x1: number; y1: number; x2: number; y2: number }[] = [];
+  const secondary: BeamSegment[] = [];
   const secOffset = stemDir === -1 ? secondaryGap : -secondaryGap;
   for (let i = 0; i < group.length; i++) {
-    if (group[i].flags < 2) continue;
+    if (group.length < 2 || group[i].flags < 2) continue;
     if (i + 1 < group.length && group[i + 1].flags >= 2) {
       secondary.push({
         x1: stemXs[i],
@@ -395,12 +455,13 @@ export function computeBeamGroupGeometry(
     } else if (i === 0 || group[i - 1].flags < 2) {
       const dir = i + 1 < group.length ? 1 : -1;
       const x1 = stemXs[i];
-      const x2 = x1 + dir * stubLength;
+      const x2 = x1 + dir * Math.min(stubLength, Math.abs(stemXs[i + dir] - x1) / 2);
       secondary.push({
         x1,
         y1: stemTipYs[i] + secOffset,
         x2,
         y2: stemTipYs[i] + secOffset + slope * (x2 - x1),
+        stub: dir > 0 ? 'right' : 'left',
       });
     }
   }

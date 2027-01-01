@@ -21,6 +21,9 @@ import type {
 import {
   drawBravuraDynamicCanvas,
   drawBravuraTimeSigCanvas,
+  TIME_SIG_DEN_OFFSET_Y,
+  TIME_SIG_INLINE_SCALE,
+  TIME_SIG_NUM_OFFSET_Y,
   drawBravuraGlyphCanvas,
   drawArpeggioCanvas,
   accidentalGlyph,
@@ -31,10 +34,12 @@ import {
 } from './bravuraSmufl';
 import {
   buildTiePath,
+  fillBeamQuad,
   computeLedgerLines,
   staffStepToY,
   STAFF_STEP_PX,
   type AccidentalSymbol,
+  type BeamSegment,
 } from './sheetEngraving';
 
 export const SHEET_TREBLE_TOP_Y = 62;
@@ -99,8 +104,8 @@ export interface SheetRenderBeam {
   key: string;
   hand: Hand;
   stemDir: 1 | -1;
-  primary: { x1: number; y1: number; x2: number; y2: number };
-  secondary: { x1: number; y1: number; x2: number; y2: number }[];
+  primary: BeamSegment;
+  secondary: BeamSegment[];
   chordKeys: Set<string>;
 }
 
@@ -440,8 +445,8 @@ export function renderSheetTileToCanvas(
 
       ctx.globalAlpha = 1;
       for (const top of [SHEET_TREBLE_TOP_Y, SHEET_BASS_TOP_Y]) {
-        drawBravuraTimeSigCanvas(ctx, ts.numerator, sigX, top + 10, 0.92, '#1c1d22');
-        drawBravuraTimeSigCanvas(ctx, ts.denominator, sigX, top + 30, 0.92, '#1c1d22');
+        drawBravuraTimeSigCanvas(ctx, ts.numerator, sigX, top + TIME_SIG_NUM_OFFSET_Y, TIME_SIG_INLINE_SCALE, '#1c1d22');
+        drawBravuraTimeSigCanvas(ctx, ts.denominator, sigX, top + TIME_SIG_DEN_OFFSET_Y, TIME_SIG_INLINE_SCALE, '#1c1d22');
       }
     }
 
@@ -570,30 +575,18 @@ export function renderSheetTileToCanvas(
     }
   }
 
-  // 10. Beams
+  // 10. Beams (vertical-edged parallelograms matching stem width)
   const beams = engraved.beams;
   if (beams.length > 0) {
-    ctx.strokeStyle = '#1d1f26';
-    ctx.lineCap = 'butt';
+    ctx.fillStyle = '#1d1f26';
     for (let i = 0; i < beams.length; i++) {
       const b = beams[i];
       if (b.primary.x2 < winMinX - 24 || b.primary.x1 > winMaxX + 24) continue;
       ctx.globalAlpha = handMode !== 'both' && handMode !== b.hand ? 0.25 : 0.96;
-      ctx.lineWidth = 3.8;
-      ctx.beginPath();
-      ctx.moveTo(b.primary.x1, b.primary.y1);
-      ctx.lineTo(b.primary.x2, b.primary.y2);
-      ctx.stroke();
+      fillBeamQuad(ctx, b.primary, 3.8, 0.65);
 
-      if (b.secondary.length > 0) {
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        for (let j = 0; j < b.secondary.length; j++) {
-          const sec = b.secondary[j];
-          ctx.moveTo(sec.x1, sec.y1);
-          ctx.lineTo(sec.x2, sec.y2);
-        }
-        ctx.stroke();
+      for (let j = 0; j < b.secondary.length; j++) {
+        fillBeamQuad(ctx, b.secondary[j], 3.0, 0.65);
       }
     }
   }

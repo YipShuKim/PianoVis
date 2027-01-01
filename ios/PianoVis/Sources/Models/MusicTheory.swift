@@ -278,6 +278,10 @@ public enum MusicTheory {
             return midiToSolfege(note.midi, keySignature: keySignature, system: solfegeSystem)
         case .note:
             let preferFlats = (keySignature?.sharps ?? 0) < 0
+            if let sp = explicitSpelling(midi: note.midi, accidental: note.accidental) {
+                let letters = ["C", "D", "E", "F", "G", "A", "B"]
+                return "\(letters[sp.letterIndex])\(sp.alteration == 0 ? "" : sp.symbol)\(sp.octave)"
+            }
             return noteName(note.midi, preferFlats: preferFlats)
                 .replacingOccurrences(of: "#", with: "♯")
                 .replacingOccurrences(of: "b", with: "♭")
@@ -305,25 +309,35 @@ public enum MusicTheory {
         return alts
     }
 
-    private static func findSpelling(
-        midi: Int,
-        alteration: Int
-    ) -> (letterIndex: Int, octave: Int, alteration: Int)? {
-        let baseOctave = Int(floor(Double(midi) / 12.0)) - 1
-        for octOffset in -1...1 {
-            let octave = baseOctave + octOffset
-            for letterIndex in 0..<7 {
-                let naturalMidi = (octave + 1) * 12 + letterBasePc[letterIndex]
-                if naturalMidi + alteration == midi {
-                    return (letterIndex, octave, alteration)
-                }
-            }
+    struct PitchSpelling {
+        let letterIndex: Int
+        let octave: Int
+        let alteration: Int
+        var symbol: String { ["𝄫", "♭", "♮", "♯", "𝄪"][alteration + 2] }
+    }
+
+    private static func findSpelling(midi: Int, alteration: Int) -> PitchSpelling? {
+        let natural = midi - alteration
+        guard let index = letterBasePc.firstIndex(of: positiveMod(natural, 12)) else { return nil }
+        return PitchSpelling(letterIndex: index, octave: Int(floor(Double(natural) / 12)) - 1, alteration: alteration)
+    }
+
+    static func explicitSpelling(midi: Int, accidental: String?) -> PitchSpelling? {
+        guard let accidental else { return nil }
+        let alteration: Int
+        switch accidental.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "sharp", "#", "♯": alteration = 1
+        case "flat", "b", "♭": alteration = -1
+        case "natural", "n", "♮": alteration = 0
+        case "double-sharp", "##", "x", "♯♯", "𝄪": alteration = 2
+        case "double-flat", "bb", "♭♭", "𝄫": alteration = -2
+        default: return nil
         }
-        return nil
+        return findSpelling(midi: midi, alteration: alteration)
     }
 
     /// Maps a MIDI note under a key signature to diatonic step (`C4 = 0`, `D4 = 1`, `B3 = -1`)
-    /// and any explicit accidental symbol (`"♯"`, `"♭"`, `"♮"`, or `nil` when covered by key signature).
+    /// and its accidental symbol, or `nil` when covered by the key signature.
     public static func midiToStaffStep(
         _ midi: Int,
         keySignature: KeySignature,
@@ -333,18 +347,8 @@ public enum MusicTheory {
         let sigAlts = keySignatureAlterations(sharps: keySignature.sharps)
         let preferFlats = keySignature.sharps < 0
 
-        var spelling: (letterIndex: Int, octave: Int, alteration: Int)? = nil
-        if accidental == "sharp" {
-            spelling = findSpelling(midi: midi, alteration: 1)
-        } else if accidental == "flat" {
-            spelling = findSpelling(midi: midi, alteration: -1)
-        } else if accidental == "natural" {
-            spelling = findSpelling(midi: midi, alteration: 0)
-        }
-
-        if spelling == nil {
-            spelling = findSpelling(midi: midi, alteration: 0)
-        }
+        var spelling = explicitSpelling(midi: midi, accidental: accidental)
+            ?? findSpelling(midi: midi, alteration: 0)
 
         if spelling == nil {
             let sharpSpell = findSpelling(midi: midi, alteration: 1)
@@ -365,16 +369,7 @@ public enum MusicTheory {
 
         let diatonicStep = (resolved.octave - 4) * 7 + resolved.letterIndex
         let sigAlt = sigAlts[resolved.letterIndex]
-        var symbol: String? = nil
-        if resolved.alteration != sigAlt {
-            if resolved.alteration == 1 {
-                symbol = "♯"
-            } else if resolved.alteration == -1 {
-                symbol = "♭"
-            } else {
-                symbol = "♮"
-            }
-        }
+        let symbol = resolved.alteration == sigAlt ? nil : resolved.symbol
         return StaffPosition(diatonicStep: diatonicStep, accidentalSymbol: symbol)
     }
 

@@ -28,6 +28,7 @@ import {
   flagGlyph,
   noteheadGlyph,
   LIVE_PEDAL_SCALE,
+  TIME_SIG_INLINE_SCALE,
   livePedalBracket,
 
 } from '../utils/bravuraSmufl';
@@ -38,6 +39,8 @@ import {
   TREBLE_FLAT_STEPS,
   TREBLE_SHARP_STEPS,
   buildTiePath,
+  buildBeamPolygonPath,
+  type BeamSegment,
   classifyDurationBeats,
   computeBeamGroupGeometry,
   computeChordNoteheadOffsets,
@@ -203,8 +206,8 @@ interface BeamSpan {
   key: string;
   hand: Hand;
   stemDir: 1 | -1;
-  primary: { x1: number; y1: number; x2: number; y2: number };
-  secondary: { x1: number; y1: number; x2: number; y2: number }[];
+  primary: BeamSegment;
+  secondary: BeamSegment[];
   chordKeys: Set<string>;
 }
 
@@ -799,8 +802,8 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
                       fill="#faf7f0"
                       opacity="0.92"
                     />
-                    <StaffMeter meter={ts} x={sigX} top={TREBLE_TOP_Y} scale={0.92} />
-                    <StaffMeter meter={ts} x={sigX} top={BASS_TOP_Y} scale={0.92} />
+                    <StaffMeter meter={ts} x={sigX} top={TREBLE_TOP_Y} scale={TIME_SIG_INLINE_SCALE} />
+                    <StaffMeter meter={ts} x={sigX} top={BASS_TOP_Y} scale={TIME_SIG_INLINE_SCALE} />
                   </g>
                 )}
                 {m.measureNumber > 0 && (
@@ -860,17 +863,11 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
                     transform={`translate(${x1}, ${engraved.pedalY + 1.5}) scale(${LIVE_PEDAL_SCALE})`}
                   />
                 )}
-                <line
-                  x1={bracket.start}
-                  x2={bracket.end}
-                  y1={engraved.pedalY + 2}
-                  y2={engraved.pedalY + 2}
-                />
-                <line
-                  x1={bracket.end}
-                  x2={bracket.end}
-                  y1={engraved.pedalY + 2}
-                  y2={engraved.pedalY - 5}
+                <path
+                  className="sheet-pedal-bracket"
+                  d={`M ${bracket.start} ${engraved.pedalY + 2} L ${bracket.end} ${engraved.pedalY + 2} L ${bracket.end} ${engraved.pedalY - 5}`}
+                  fill="none"
+                  strokeLinejoin="miter"
                 />
               </g>
             );
@@ -986,25 +983,15 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
             const beamColor = '#1d1f26';
             return (
               <g key={beam.key} opacity={mutedHand ? 0.25 : 0.96}>
-                <line
-                  x1={beam.primary.x1}
-                  y1={beam.primary.y1}
-                  x2={beam.primary.x2}
-                  y2={beam.primary.y2}
-                  stroke={beamColor}
-                  strokeWidth="3.8"
-                  strokeLinecap="butt"
+                <path
+                  d={buildBeamPolygonPath(beam.primary, 3.8, 0.65)}
+                  fill={beamColor}
                 />
                 {beam.secondary.map((sec, sIdx) => (
-                  <line
+                  <path
                     key={sIdx}
-                    x1={sec.x1}
-                    y1={sec.y1}
-                    x2={sec.x2}
-                    y2={sec.y2}
-                    stroke={beamColor}
-                    strokeWidth="3"
-                    strokeLinecap="butt"
+                    d={buildBeamPolygonPath(sec, 3, 0.65)}
+                    fill={beamColor}
                   />
                 ))}
               </g>
@@ -1061,6 +1048,7 @@ const SheetChord = React.memo(
         {chord.hasStem && (
           <line
             className="sheet-chord-stem"
+            data-beamed={isBeamed || undefined}
             x1={chord.stemX}
             x2={chord.stemX}
             y1={chord.stemBaseY}
@@ -2437,15 +2425,25 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         }
         const segStart = Math.max(bx0, start);
         const segEnd = Math.min(bx1, rawEnd);
-        if (segEnd > segStart) {
+        const showHook = rawEnd >= bx0 && rawEnd <= bx1;
+        if (segEnd > segStart && showHook) {
+          const br = createSvgEl('path');
+          br.setAttribute('class', 'sheet-pedal-bracket');
+          br.setAttribute(
+            'd',
+            `M ${segStart} ${engraved.pedalY + 2} L ${segEnd} ${engraved.pedalY + 2} L ${segEnd} ${engraved.pedalY - 5}`,
+          );
+          br.setAttribute('fill', 'none');
+          br.setAttribute('stroke-linejoin', 'miter');
+          g.appendChild(br);
+        } else if (segEnd > segStart) {
           const hLine = createSvgEl('line');
           hLine.setAttribute('x1', String(segStart));
           hLine.setAttribute('x2', String(segEnd));
           hLine.setAttribute('y1', String(engraved.pedalY + 2));
           hLine.setAttribute('y2', String(engraved.pedalY + 2));
           g.appendChild(hLine);
-        }
-        if (rawEnd >= bx0 && rawEnd <= bx1) {
+        } else if (showHook) {
           const vLine = createSvgEl('line');
           vLine.setAttribute('x1', String(rawEnd));
           vLine.setAttribute('x2', String(rawEnd));
@@ -2499,6 +2497,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         if (chord.hasStem) {
           const stem = createSvgEl('line');
           stem.setAttribute('class', 'sheet-chord-stem');
+          if (isBeamed) stem.setAttribute('data-beamed', 'true');
           stem.setAttribute('x1', String(chord.stemX));
           stem.setAttribute('x2', String(chord.stemX));
           stem.setAttribute('y1', String(chord.stemBaseY));

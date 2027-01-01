@@ -30,13 +30,22 @@ import {
   getBeatsPerMeasure,
 } from '../utils/musicTheory';
 import { StaffGlyph, StaffMeter } from './StaffGlyph';
-import { BRAVURA_GLYPHS, flagGlyph, noteheadGlyph, accidentalGlyph, smuflDynamicGlyph } from '../utils/bravuraSmufl';
+import {
+  BRAVURA_GLYPHS,
+  TIME_SIG_INLINE_SCALE,
+  flagGlyph,
+  noteheadGlyph,
+  accidentalGlyph,
+  smuflDynamicGlyph,
+} from '../utils/bravuraSmufl';
 import {
   ACCIDENTAL_GLYPHS,
   STAFF_STEP_PX,
   TREBLE_FLAT_STEPS,
   TREBLE_SHARP_STEPS,
   buildTiePath,
+  buildBeamPolygonPath,
+  type BeamSegment,
   classifyDurationBeats,
   computeBeamGroupGeometry,
   computeChordNoteheadOffsets,
@@ -332,8 +341,8 @@ export interface GuitarChordItem {
 interface GuitarBeamSpan {
   key: string;
   stemDir: 1 | -1;
-  primary: { x1: number; y1: number; x2: number; y2: number };
-  secondary: { x1: number; y1: number; x2: number; y2: number }[];
+  primary: BeamSegment;
+  secondary: BeamSegment[];
 }
 
 interface GuitarTieArc {
@@ -1169,7 +1178,7 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
             )}
 
             {showStaff && ts && ml.sigX !== undefined && (
-              <StaffMeter meter={ts} x={ml.sigX} top={staffTop} fill={palette.ink} scale={0.92} maxWidth={24} />
+              <StaffMeter meter={ts} x={ml.sigX} top={staffTop} fill={palette.ink} scale={TIME_SIG_INLINE_SCALE} maxWidth={24} />
             )}
 
             {isLastInSys && !showFinalDouble && (
@@ -1261,25 +1270,15 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
 
           {sys.beams.map((beam) => (
             <g key={beam.key}>
-              <line
-                x1={beam.primary.x1}
-                y1={beam.primary.y1}
-                x2={beam.primary.x2}
-                y2={beam.primary.y2}
-                stroke={palette.ink}
-                strokeWidth="3.6"
-                strokeLinecap="butt"
+              <path
+                d={buildBeamPolygonPath(beam.primary, 3.6, 0.65)}
+                fill={palette.ink}
               />
               {beam.secondary.map((sec, sIdx) => (
-                <line
+                <path
                   key={sIdx}
-                  x1={sec.x1}
-                  y1={sec.y1}
-                  x2={sec.x2}
-                  y2={sec.y2}
-                  stroke={palette.ink}
-                  strokeWidth="2.8"
-                  strokeLinecap="butt"
+                  d={buildBeamPolygonPath(sec, 2.8, 0.65)}
+                  fill={palette.ink}
                 />
               ))}
             </g>
@@ -1300,7 +1299,7 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
                     y1={chord.stemBaseY}
                     y2={chord.stemTipY}
                     stroke={strokeColor}
-                    strokeWidth={isChordActive ? 1.85 : 1.3}
+                    strokeWidth={isChordActive && !isBeamed ? 1.85 : 1.3}
                   />
                 )}
                 {!isBeamed && chord.flags >= 1 && (

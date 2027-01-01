@@ -185,6 +185,24 @@ enum BravuraSmuflGlyphs {
         cg.restoreGState()
     }
 
+    static func drawAccidental(_ symbol: String, at point: CGPoint, scale: CGFloat,
+                               color: CGColor, locked: Bool = false, in cg: CGContext) {
+        let glyph: SmuflGlyph
+        switch symbol {
+        case "♯", "𝄪": glyph = .accidentalSharp
+        case "♭", "𝄫": glyph = .accidentalFlat
+        default: glyph = .accidentalNatural
+        }
+        // Keep paired signs inside the same accidental column.
+        let count = symbol == "𝄪" || symbol == "𝄫" ? 2 : 1
+        let sx = scale / CGFloat(count)
+        for i in 0..<count {
+            let dx = (CGFloat(i) - CGFloat(count - 1) / 2) * metrics(for: glyph).adv * sx
+            draw(glyph, at: CGPoint(x: point.x + dx, y: point.y), scaleX: sx, scaleY: scale,
+                 centerX: true, color: color, locked: locked, in: cg)
+        }
+    }
+
     static func drawGrandBrace(
         rightX: CGFloat,
         topY: CGFloat,
@@ -241,6 +259,50 @@ enum BravuraSmuflGlyphs {
         case .f: return .dynamicForte
         case .ff: return .dynamicFF
         }
+    }
+
+    static let timeSigInitialScale: CGFloat = 0.92
+    static let timeSigInlineScale: CGFloat = 0.86
+    static let timeSigNumOffsetY: CGFloat = 9.5
+    static let timeSigDenOffsetY: CGFloat = 30.5
+
+    static func addPedalBracket(to path: CGMutablePath, start: CGFloat, end: CGFloat,
+                                baseline: CGFloat, hookHeight: CGFloat) {
+        path.move(to: CGPoint(x: start, y: baseline))
+        path.addLine(to: CGPoint(x: end, y: baseline))
+        if hookHeight > 0 {
+            path.addLine(to: CGPoint(x: end, y: baseline - hookHeight))
+        }
+    }
+
+    static func beamPolygonPath(
+        x1: CGFloat,
+        y1: CGFloat,
+        x2: CGFloat,
+        y2: CGFloat,
+        thickness: CGFloat,
+        halfStem: CGFloat,
+        stub: BeamStubSide? = nil
+    ) -> CGPath {
+        let swap = x1 > x2
+        let ax = swap ? x2 : x1
+        let ay = swap ? y2 : y1
+        let bx = swap ? x1 : x2
+        let by = swap ? y1 : y2
+        let dx = bx - ax
+        let slope = abs(dx) > 1e-6 ? (by - ay) / dx : 0
+        let lx = ax - (stub == .left ? 0 : halfStem)
+        let rx = bx + (stub == .right ? 0 : halfStem)
+        let ly = ay + slope * (lx - ax)
+        let ry = by + slope * (rx - bx)
+        let halfT = thickness * 0.5
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: lx, y: ly - halfT))
+        path.addLine(to: CGPoint(x: rx, y: ry - halfT))
+        path.addLine(to: CGPoint(x: rx, y: ry + halfT))
+        path.addLine(to: CGPoint(x: lx, y: ly + halfT))
+        path.closeSubpath()
+        return path
     }
 
     // MARK: - Absolute SVG Path Parser (M/L/H/V/C/Q/Z)

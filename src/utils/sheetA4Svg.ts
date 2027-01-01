@@ -15,6 +15,10 @@ import {
 } from './sheetA4Layout';
 import {
   BRAVURA_GLYPHS,
+  TIME_SIG_DEN_OFFSET_Y,
+  TIME_SIG_INITIAL_SCALE,
+  TIME_SIG_INLINE_SCALE,
+  TIME_SIG_NUM_OFFSET_Y,
   escapeXml,
   renderBravuraDefs,
   renderBravuraDynamicSvg,
@@ -33,6 +37,7 @@ import {
   BASS_SHARP_STEPS,
   TREBLE_FLAT_STEPS,
   TREBLE_SHARP_STEPS,
+  buildBeamPolygonPath,
   buildTiePath,
   staffStepToY,
 } from './sheetEngraving';
@@ -147,10 +152,10 @@ function renderSystemSvg(
   if (sys.showInitialTimeSig) {
     const tx = sys.initialTimeSigX;
     out.push(
-      renderBravuraTimeSigSvg(sys.initialTimeSig.numerator, tx, sys.trebleTopY + 10, 1, '#111111', prefix, usedDefs),
-      renderBravuraTimeSigSvg(sys.initialTimeSig.denominator, tx, sys.trebleTopY + 30, 1, '#111111', prefix, usedDefs),
-      renderBravuraTimeSigSvg(sys.initialTimeSig.numerator, tx, sys.bassTopY + 10, 1, '#111111', prefix, usedDefs),
-      renderBravuraTimeSigSvg(sys.initialTimeSig.denominator, tx, sys.bassTopY + 30, 1, '#111111', prefix, usedDefs),
+      renderBravuraTimeSigSvg(sys.initialTimeSig.numerator, tx, sys.trebleTopY + TIME_SIG_NUM_OFFSET_Y, TIME_SIG_INITIAL_SCALE, '#111111', prefix, usedDefs),
+      renderBravuraTimeSigSvg(sys.initialTimeSig.denominator, tx, sys.trebleTopY + TIME_SIG_DEN_OFFSET_Y, TIME_SIG_INITIAL_SCALE, '#111111', prefix, usedDefs),
+      renderBravuraTimeSigSvg(sys.initialTimeSig.numerator, tx, sys.bassTopY + TIME_SIG_NUM_OFFSET_Y, TIME_SIG_INITIAL_SCALE, '#111111', prefix, usedDefs),
+      renderBravuraTimeSigSvg(sys.initialTimeSig.denominator, tx, sys.bassTopY + TIME_SIG_DEN_OFFSET_Y, TIME_SIG_INITIAL_SCALE, '#111111', prefix, usedDefs),
     );
   }
 
@@ -178,10 +183,10 @@ function renderSystemSvg(
       out.push(
         `<rect x="${fmt(sx - hw)}" y="${fmt(sys.trebleTopY - 1)}" width="${fmt(hw * 2)}" height="${fmt(A4_STAFF_HEIGHT + 2)}" fill="#ffffff"/>`,
         `<rect x="${fmt(sx - hw)}" y="${fmt(sys.bassTopY - 1)}" width="${fmt(hw * 2)}" height="${fmt(A4_STAFF_HEIGHT + 2)}" fill="#ffffff"/>`,
-        renderBravuraTimeSigSvg(ts.numerator, sx, sys.trebleTopY + 10, 0.92, '#111111', prefix, usedDefs),
-        renderBravuraTimeSigSvg(ts.denominator, sx, sys.trebleTopY + 30, 0.92, '#111111', prefix, usedDefs),
-        renderBravuraTimeSigSvg(ts.numerator, sx, sys.bassTopY + 10, 0.92, '#111111', prefix, usedDefs),
-        renderBravuraTimeSigSvg(ts.denominator, sx, sys.bassTopY + 30, 0.92, '#111111', prefix, usedDefs),
+        renderBravuraTimeSigSvg(ts.numerator, sx, sys.trebleTopY + TIME_SIG_NUM_OFFSET_Y, TIME_SIG_INLINE_SCALE, '#111111', prefix, usedDefs),
+        renderBravuraTimeSigSvg(ts.denominator, sx, sys.trebleTopY + TIME_SIG_DEN_OFFSET_Y, TIME_SIG_INLINE_SCALE, '#111111', prefix, usedDefs),
+        renderBravuraTimeSigSvg(ts.numerator, sx, sys.bassTopY + TIME_SIG_NUM_OFFSET_Y, TIME_SIG_INLINE_SCALE, '#111111', prefix, usedDefs),
+        renderBravuraTimeSigSvg(ts.denominator, sx, sys.bassTopY + TIME_SIG_DEN_OFFSET_Y, TIME_SIG_INLINE_SCALE, '#111111', prefix, usedDefs),
       );
     }
   }
@@ -239,7 +244,7 @@ function renderSystemSvg(
   for (const p of sys.pedals) {
     if (p.isCompactBracket) {
       out.push(
-        `<path d="M ${fmt(p.x1)} ${fmt(p.y - 5)} L ${fmt(p.x1)} ${fmt(p.y + 2)} L ${fmt(p.x2)} ${fmt(p.y + 2)}${p.hasReleaseHook ? ` L ${fmt(p.x2)} ${fmt(p.y - 5)}` : ''}" fill="none" stroke="#222222" stroke-width="1.05"/>`,
+        `<path d="M ${fmt(p.x1)} ${fmt(p.y - 5)} L ${fmt(p.x1)} ${fmt(p.y + 2)} L ${fmt(p.x2)} ${fmt(p.y + 2)}${p.hasReleaseHook ? ` L ${fmt(p.x2)} ${fmt(p.y - 5)}` : ''}" fill="none" stroke="#222222" stroke-width="1.05" stroke-linejoin="miter"/>`,
       );
       continue;
     }
@@ -257,10 +262,9 @@ function renderSystemSvg(
     }
     if (p.x2 > lineStart + 1) {
       out.push(
-        `<line x1="${fmt(lineStart)}" x2="${fmt(p.x2)}" y1="${fmt(p.y + 2)}" y2="${fmt(p.y + 2)}" stroke="#222222" stroke-width="1.05"/>`,
+        `<path d="M ${fmt(lineStart)} ${fmt(p.y + 2)} L ${fmt(p.x2)} ${fmt(p.y + 2)}${p.hasReleaseHook ? ` L ${fmt(p.x2)} ${fmt(p.y - 5)}` : ''}" fill="none" stroke="#222222" stroke-width="1.05" stroke-linejoin="miter"/>`,
       );
-    }
-    if (p.hasReleaseHook) {
+    } else if (p.hasReleaseHook) {
       out.push(
         `<line x1="${fmt(p.x2)}" x2="${fmt(p.x2)}" y1="${fmt(p.y + 2)}" y2="${fmt(p.y - 5)}" stroke="#222222" stroke-width="1.05"/>`,
       );
@@ -291,16 +295,16 @@ function renderSystemSvg(
   // Beams (primary, secondary, tertiary for 32nd notes, plus SMuFL tuplet labels)
   for (const b of sys.beams) {
     out.push(
-      `<line x1="${fmt(b.primary.x1)}" y1="${fmt(b.primary.y1)}" x2="${fmt(b.primary.x2)}" y2="${fmt(b.primary.y2)}" stroke="#111111" stroke-width="3.6" stroke-linecap="butt"/>`,
+      `<path d="${buildBeamPolygonPath(b.primary, 3.6, 0.625)}" fill="#111111"/>`,
     );
     for (const sec of b.secondary) {
       out.push(
-        `<line x1="${fmt(sec.x1)}" y1="${fmt(sec.y1)}" x2="${fmt(sec.x2)}" y2="${fmt(sec.y2)}" stroke="#111111" stroke-width="2.9" stroke-linecap="butt"/>`,
+        `<path d="${buildBeamPolygonPath(sec, 2.9, 0.625)}" fill="#111111"/>`,
       );
     }
     for (const tert of b.tertiary) {
       out.push(
-        `<line x1="${fmt(tert.x1)}" y1="${fmt(tert.y1)}" x2="${fmt(tert.x2)}" y2="${fmt(tert.y2)}" stroke="#111111" stroke-width="2.5" stroke-linecap="butt"/>`,
+        `<path d="${buildBeamPolygonPath(tert, 2.5, 0.625)}" fill="#111111"/>`,
       );
     }
     if (b.tupletLabel) {
@@ -327,7 +331,7 @@ function renderSystemSvg(
   for (const c of sys.chords) {
     if (c.hasStem) {
       out.push(
-        `<line x1="${fmt(c.stemX)}" x2="${fmt(c.stemX)}" y1="${fmt(c.stemBaseY)}" y2="${fmt(c.stemTipY)}" stroke="#111111" stroke-width="1.25"/>`,
+        `<line x1="${c.stemX}" x2="${c.stemX}" y1="${fmt(c.stemBaseY)}" y2="${fmt(c.stemTipY)}" stroke="#111111" stroke-width="1.25"/>`,
       );
     }
     if (!c.isBeamed && c.flags >= 1) {

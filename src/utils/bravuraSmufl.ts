@@ -270,6 +270,11 @@ export function renderBravuraGrandBraceSvg(
   return renderBravuraGlyphSvg('brace', tx, ty, { scaleX: sx, scaleY: sy, fill, useDefsPrefix }, usedDefs);
 }
 
+export const TIME_SIG_INITIAL_SCALE = 0.92;
+export const TIME_SIG_INLINE_SCALE = 0.86;
+export const TIME_SIG_NUM_OFFSET_Y = 9.5;
+export const TIME_SIG_DEN_OFFSET_Y = 30.5;
+
 export function timeSigPositions(value: number, centerX: number, scale: number, maxWidth = 28) {
   const digits = String(Math.max(0, Math.round(value)));
   const kern = 1.2;

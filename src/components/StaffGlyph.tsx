@@ -1,5 +1,12 @@
 import type { TimeSignature } from '../types/piano';
-import { BRAVURA_GLYPHS, timeSigPositions, type SmuflGlyphName } from '../utils/bravuraSmufl';
+import {
+  BRAVURA_GLYPHS,
+  TIME_SIG_DEN_OFFSET_Y,
+  TIME_SIG_INITIAL_SCALE,
+  TIME_SIG_NUM_OFFSET_Y,
+  timeSigPositions,
+  type SmuflGlyphName,
+} from '../utils/bravuraSmufl';
 
 interface GlyphProps {
   name: SmuflGlyphName;
@@ -34,7 +41,7 @@ interface MeterProps {
   maxWidth?: number;
 }
 
-export function StaffMeter({ meter, x, top, fill = '#1c1d22', scale = 1, maxWidth }: MeterProps) {
+export function StaffMeter({ meter, x, top, fill = '#1c1d22', scale = TIME_SIG_INITIAL_SCALE, maxWidth }: MeterProps) {
   return (
     <g fill={fill} aria-label={`${meter.numerator}/${meter.denominator}`}>
       {[meter.numerator, meter.denominator].map((value, row) =>
@@ -43,7 +50,7 @@ export function StaffMeter({ meter, x, top, fill = '#1c1d22', scale = 1, maxWidt
             key={i}
             data-glyph={name}
             d={BRAVURA_GLYPHS[name].d}
-            transform={`translate(${left}, ${top + 10 + row * 20}) scale(${scaleX}, ${scale})`}
+            transform={`translate(${left}, ${top + (row === 0 ? TIME_SIG_NUM_OFFSET_Y : TIME_SIG_DEN_OFFSET_Y)}) scale(${scaleX}, ${scale})`}
           />
         )),
       )}

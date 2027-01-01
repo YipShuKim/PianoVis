@@ -139,11 +139,17 @@ struct A4TupletLabelLayout: Sendable {
     let stemDir: Int // 1 = down, -1 = up
 }
 
+enum BeamStubSide: Sendable {
+    case left
+    case right
+}
+
 struct A4BeamSegment: Sendable {
     let x1: CGFloat
     let y1: CGFloat
     let x2: CGFloat
     let y2: CGFloat
+    var stub: BeamStubSide? = nil
 }
 
 struct A4ChordLayout: Sendable {
@@ -1136,7 +1142,8 @@ enum SheetA4LayoutBuilder {
             x1: stemXs[0], y1: stemTipYs[0],
             x2: stemXs[stemXs.count - 1], y2: stemTipYs[stemTipYs.count - 1]
         )
-        let effSlope = (primary.y2 - primary.y1) / max(1, primary.x2 - primary.x1)
+        let dx = primary.x2 - primary.x1
+        let effSlope = abs(dx) > 1e-6 ? (primary.y2 - primary.y1) / dx : 0
         let secOffset = stemDir == -1 ? secondaryGap : -secondaryGap
         let tertOffset = stemDir == -1 ? secondaryGap * 2 : -secondaryGap * 2
         let subBeatOf: (Double) -> Int = { Int(floor((($0 - measureStartBeat) + 1e-4) / 0.5)) }
@@ -1156,12 +1163,13 @@ enum SheetA4LayoutBuilder {
                     ))
                 } else if !joinedPrev {
                     let hasNextInSub = i + 1 < run.count && (!hasTriple || subBeatOf(run[i + 1].startBeat) == bCur)
-                    let dir: CGFloat = hasNextInSub ? 1 : -1
+                    let dir = i == 0 || hasNextInSub ? 1 : -1
                     let x1 = stemXs[i]
-                    let x2 = x1 + dir * stubLen
+                    let x2 = x1 + CGFloat(dir) * min(stubLen, abs(stemXs[i + dir] - x1) / 2)
                     out.append(A4BeamSegment(
                         x1: x1, y1: stemTipYs[i] + offset,
-                        x2: x2, y2: stemTipYs[i] + offset + effSlope * (x2 - x1)
+                        x2: x2, y2: stemTipYs[i] + offset + effSlope * (x2 - x1),
+                        stub: dir > 0 ? .right : .left
                     ))
                 }
             }

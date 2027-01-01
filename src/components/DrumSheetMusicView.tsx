@@ -26,9 +26,17 @@ import {
   getBeatsPerMeasure,
 } from '../utils/musicTheory';
 import { StaffGlyph, StaffMeter } from './StaffGlyph';
-import { BRAVURA_GLYPHS, flagGlyph, noteheadGlyph, type SmuflGlyphName } from '../utils/bravuraSmufl';
+import {
+  BRAVURA_GLYPHS,
+  TIME_SIG_INLINE_SCALE,
+  flagGlyph,
+  noteheadGlyph,
+  type SmuflGlyphName,
+} from '../utils/bravuraSmufl';
 import {
   STAFF_STEP_PX,
+  buildBeamPolygonPath,
+  type BeamSegment,
   classifyDurationBeats,
   computeBeamGroupGeometry,
   getMeasureBeamUnit,
@@ -306,8 +314,8 @@ interface DrumVoiceChord {
 interface DrumBeamSpan {
   key: string;
   voice: DrumVoice;
-  primary: { x1: number; y1: number; x2: number; y2: number };
-  secondary: { x1: number; y1: number; x2: number; y2: number }[];
+  primary: BeamSegment;
+  secondary: BeamSegment[];
 }
 
 interface DrumSystemMeasureLayout {
@@ -690,9 +698,8 @@ function engraveDrumSystems(
             y2: geom.primary.y2 + shiftY,
           },
           secondary: geom.secondary.map((sec) => ({
-            x1: sec.x1,
+            ...sec,
             y1: sec.y1 + shiftY,
-            x2: sec.x2,
             y2: sec.y2 + shiftY,
           })),
         });
@@ -928,7 +935,7 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
               )}
 
               {ts && ml.sigX !== undefined && (
-                <StaffMeter meter={ts} x={ml.sigX} top={staffTop} fill={palette.ink} scale={0.92} maxWidth={24} />
+                <StaffMeter meter={ts} x={ml.sigX} top={staffTop} fill={palette.ink} scale={TIME_SIG_INLINE_SCALE} maxWidth={24} />
               )}
 
               {/* Subtle whole-bar rest if hands or feet voice is silent */}
@@ -976,25 +983,15 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
         <g transform={`translate(0, ${sys.topShift})`}>
           {sys.beams.map((beam) => (
             <g key={beam.key}>
-              <line
-                x1={beam.primary.x1}
-                y1={beam.primary.y1}
-                x2={beam.primary.x2}
-                y2={beam.primary.y2}
-                stroke={palette.ink}
-                strokeWidth="3.4"
-                strokeLinecap="butt"
+              <path
+                d={buildBeamPolygonPath(beam.primary, 3.4, 0.625)}
+                fill={palette.ink}
               />
               {beam.secondary.map((sec, sIdx) => (
-                <line
+                <path
                   key={sIdx}
-                  x1={sec.x1}
-                  y1={sec.y1}
-                  x2={sec.x2}
-                  y2={sec.y2}
-                  stroke={palette.ink}
-                  strokeWidth="2.6"
-                  strokeLinecap="butt"
+                  d={buildBeamPolygonPath(sec, 2.6, 0.625)}
+                  fill={palette.ink}
                 />
               ))}
             </g>
@@ -1050,7 +1047,7 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
                     y1={chord.stemBaseY}
                     y2={chord.stemTipY}
                     stroke={strokeColor}
-                    strokeWidth={isChordActive ? 1.8 : 1.25}
+                    strokeWidth={isChordActive && !isBeamed ? 1.8 : 1.25}
                   />
                 )}
                 {!isBeamed && chord.flags >= 1 && (

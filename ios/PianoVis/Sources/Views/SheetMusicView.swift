@@ -82,7 +82,6 @@ private struct BeamGroup: Sendable {
     let minDiatonicStep: Int
     let maxDiatonicStep: Int
     let stemUp: Bool
-    let isSixteenth: Bool
 }
 
 /// 谱面分段保留原始音符。滚奏共用谱面横坐标，亮起时间仍由每个音自己的起拍决定。
@@ -92,6 +91,7 @@ struct SheetSegment: Sendable {
     let endBeat: Double
     let step: Int
     let rolled: Bool
+    let accidentalSymbol: String?
     var chord: Range<Int> = 0..<0
     var stemUp = false
     var duration = 0.0
@@ -123,7 +123,9 @@ struct SheetSegment: Sendable {
         var result: [SheetSegment] = []
         result.reserveCapacity(sortedNotes.count)
         for note in sortedNotes {
-            let step = CachedScoreLayout.diatonicStep(midi: note.midi, accidental: note.accidental, usesFlats: key.sharps < 0)
+            let explicit = MusicTheory.explicitSpelling(midi: note.midi, accidental: note.accidental)
+            let step = explicit.map { $0.octave * 7 + $0.letterIndex }
+                ?? (28 + MusicTheory.midiToStaffStep(note.midi, keySignature: key).diatonicStep)
             var cursor = note.startBeat
             while cursor < note.endBeat - 0.005 {
                 let bar = nextBar(cursor)
@@ -136,7 +138,7 @@ struct SheetSegment: Sendable {
                 }
                 let anchor = cursor == note.startBeat ? anchors[note.id] : nil
                 result.append(SheetSegment(note: note, beat: anchor ?? cursor, endBeat: end,
-                                           step: step, rolled: anchor != nil))
+                                           step: step, rolled: anchor != nil, accidentalSymbol: explicit?.symbol))
                 cursor = end
             }
         }
@@ -165,7 +167,7 @@ struct SheetSegment: Sendable {
                 if i > start, result[i].step - result[i - 1].step == 1, result[i - 1].headOffset == 0 {
                     result[i].headOffset = stemUp ? 0.96 : -0.96
                 }
-                if !result[i].continuation && result[i].note.accidental != nil {
+                if !result[i].continuation && result[i].accidentalSymbol != nil {
                     result[i].accidentalOffset = min(0, result[i].headOffset) - 1.2 - CGFloat(lane % 2) * 0.95
                     lane += 1
                 }
@@ -204,8 +206,6 @@ struct SheetSegment: Sendable {
 }
 
 private final class CachedScoreLayout: @unchecked Sendable {
-    private static let pitchClassToDiatonic = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6]
-
     private static let layoutCache: NSCache<NSString, CachedScoreLayout> = {
         let cache = NSCache<NSString, CachedScoreLayout>()
         cache.countLimit = 12
@@ -303,18 +303,6 @@ private final class CachedScoreLayout: @unchecked Sendable {
         return low
     }
 
-    static func diatonicStep(midi: Int, accidental: String?, usesFlats: Bool) -> Int {
-        let octave = (midi / 12) - 1
-        let pc = ((midi % 12) + 12) % 12
-        var base = pitchClassToDiatonic[pc]
-        if accidental == "flat" || (accidental == nil && usesFlats && MusicTheory.isBlackKey(midi)) {
-            if MusicTheory.isBlackKey(midi) {
-                base += 1
-            }
-        }
-        return octave * 7 + base
-    }
-
     private static func buildLayout(for song: SongDefinition, mode: HandPracticeMode) -> CachedScoreLayout {
         let notes = HandPlanner.plannedHands(for: song, mode: mode).displayNotes.sorted { lhs, rhs in
             if lhs.startBeat != rhs.startBeat {
@@ -377,7 +365,6 @@ private final class CachedScoreLayout: @unchecked Sendable {
             var stepSum = 0
             var minStep = Int.max
             var maxStep = Int.min
-            var isSixteenth = true
             for i in onsetRepresentatives {
                 let chord = segments[i].chord
                 let low = segments[i].step
@@ -385,7 +372,6 @@ private final class CachedScoreLayout: @unchecked Sendable {
                 stepSum += (high + low) / 2
                 minStep = min(minStep, low)
                 maxStep = max(maxStep, high)
-                if segments[i].duration > 0.3 { isSixteenth = false }
             }
             let avgStep = Double(stepSum) / Double(onsetRepresentatives.count)
             let centerStep: Double = hand == .right ? 34.0 : 22.0
@@ -400,8 +386,7 @@ private final class CachedScoreLayout: @unchecked Sendable {
                     lastStartBeat: lastStartBeat,
                     minDiatonicStep: minStep,
                     maxDiatonicStep: maxStep,
-                    stemUp: stemUp,
-                    isSixteenth: isSixteenth
+                    stemUp: stemUp
                 )
             )
         }
@@ -767,15 +752,6 @@ private enum SheetTileRenderer {
         cg.restoreGState()
     }
 
-    private static func accidentalGlyph(for note: NoteEvent) -> SmuflGlyph? {
-        switch note.accidental {
-        case "sharp": return .accidentalSharp
-        case "flat": return .accidentalFlat
-        case "natural": return .accidentalNatural
-        default: return nil
-        }
-    }
-
     // MARK: Static Background / Staff / Playhead / Header / Active Sprites
 
     private static func drawAnnotations(
@@ -1080,12 +1056,13 @@ private enum SheetTileRenderer {
             }
 
             // Time signature (Bravura SMuFL digits)
-            let tsScale = 0.95 * unit
+            let meterUnit = metrics.lineSpacing / 10
+            let tsScale = BravuraSmuflGlyphs.timeSigInitialScale * meterUnit
             let tsX = min(headerWidth - 16, max(54, nextX))
-            BravuraSmuflGlyphs.drawTimeSignature(song.meta.timeSignature.numerator, centerX: tsX, centerY: metrics.trebleTop + metrics.lineSpacing * 1.0, scale: tsScale, color: SheetPalette.timeSigInk, in: cg)
-            BravuraSmuflGlyphs.drawTimeSignature(song.meta.timeSignature.denominator, centerX: tsX, centerY: metrics.trebleTop + metrics.lineSpacing * 3.0, scale: tsScale, color: SheetPalette.timeSigInk, in: cg)
-            BravuraSmuflGlyphs.drawTimeSignature(song.meta.timeSignature.numerator, centerX: tsX, centerY: metrics.bassTop + metrics.lineSpacing * 1.0, scale: tsScale, color: SheetPalette.timeSigInk, in: cg)
-            BravuraSmuflGlyphs.drawTimeSignature(song.meta.timeSignature.denominator, centerX: tsX, centerY: metrics.bassTop + metrics.lineSpacing * 3.0, scale: tsScale, color: SheetPalette.timeSigInk, in: cg)
+            BravuraSmuflGlyphs.drawTimeSignature(song.meta.timeSignature.numerator, centerX: tsX, centerY: metrics.trebleTop + BravuraSmuflGlyphs.timeSigNumOffsetY * meterUnit, scale: tsScale, color: SheetPalette.timeSigInk, in: cg)
+            BravuraSmuflGlyphs.drawTimeSignature(song.meta.timeSignature.denominator, centerX: tsX, centerY: metrics.trebleTop + BravuraSmuflGlyphs.timeSigDenOffsetY * meterUnit, scale: tsScale, color: SheetPalette.timeSigInk, in: cg)
+            BravuraSmuflGlyphs.drawTimeSignature(song.meta.timeSignature.numerator, centerX: tsX, centerY: metrics.bassTop + BravuraSmuflGlyphs.timeSigNumOffsetY * meterUnit, scale: tsScale, color: SheetPalette.timeSigInk, in: cg)
+            BravuraSmuflGlyphs.drawTimeSignature(song.meta.timeSignature.denominator, centerX: tsX, centerY: metrics.bassTop + BravuraSmuflGlyphs.timeSigDenOffsetY * meterUnit, scale: tsScale, color: SheetPalette.timeSigInk, in: cg)
         }
         return image.cgImage
     }
@@ -1294,9 +1271,8 @@ private enum SheetTileRenderer {
                             }
                             let bracketStartX = showLabel ? x1 + metrics.pedalLabelWidth : x1
                             if x2 > bracketStartX + 4 {
-                                pedPath.move(to: CGPoint(x: bracketStartX, y: metrics.pedY + 2))
-                                pedPath.addLine(to: CGPoint(x: x2, y: metrics.pedY + 2))
-                                pedPath.addLine(to: CGPoint(x: x2, y: metrics.pedY - 3))
+                                BravuraSmuflGlyphs.addPedalBracket(to: pedPath, start: bracketStartX, end: x2,
+                                                                   baseline: metrics.pedY + 2, hookHeight: 5)
                             }
                         }
                     }
@@ -1306,6 +1282,7 @@ private enum SheetTileRenderer {
                     cg.addPath(pedPath)
                     cg.setStrokeColor(SheetPalette.pedalInk)
                     cg.setLineWidth(1.05)
+                    cg.setLineJoin(.miter)
                     BitmapPathRenderer.draw { cg.strokePath() }
                 }
             }
@@ -1416,13 +1393,11 @@ private enum SheetTileRenderer {
                 }
 
                 // Accidental (Bravura SMuFL)
-                if !seg.continuation, let accGlyph = accidentalGlyph(for: note) {
-                    BravuraSmuflGlyphs.draw(
-                        accGlyph,
+                if !seg.continuation, let symbol = seg.accidentalSymbol {
+                    BravuraSmuflGlyphs.drawAccidental(
+                        symbol,
                         at: CGPoint(x: center + seg.accidentalOffset * metrics.lineSpacing, y: y),
-                        scaleX: 0.78 * unit,
-                        scaleY: 0.78 * unit,
-                        centerX: true,
+                        scale: 0.78 * unit,
                         color: fillColor,
                         locked: true,
                         in: cg
@@ -1527,21 +1502,18 @@ private enum SheetTileRenderer {
                 let color: CGColor = handMatches ? SheetPalette.beamInk : SheetPalette.noteInkDim
 
                 let stemOffsetX: CGFloat = beam.stemUp ? noteRx * 0.88 : -noteRx * 0.88
+                let beamStemHeight = beam.noteIndices.contains { cached.segments[$0].duration <= 0.15 }
+                    ? max(18, stemHeight) : stemHeight
                 let extremeY = beam.stemUp
-                    ? metrics.yForDiatonic(beam.maxDiatonicStep, hand: beam.hand) - stemHeight
-                    : metrics.yForDiatonic(beam.minDiatonicStep, hand: beam.hand) + stemHeight
+                    ? metrics.yForDiatonic(beam.maxDiatonicStep, hand: beam.hand) - beamStemHeight
+                    : metrics.yForDiatonic(beam.minDiatonicStep, hand: beam.hand) + beamStemHeight
 
                 let stemsPath = CGMutablePath()
-                var firstStemX: CGFloat = 0
-                var lastStemX: CGFloat = 0
-                let lastPos = beam.noteIndices.count - 1
-                for (pos, noteIdx) in beam.noteIndices.enumerated() {
+                let stemXs = beam.noteIndices.map { localX(cached.noteStartBeats[$0]) + stemOffsetX }
+                for (sx, noteIdx) in zip(stemXs, beam.noteIndices) {
                     let group = cached.segments[noteIdx].chord
                     let base = beam.stemUp ? group.lowerBound : group.upperBound - 1
                     let ny = metrics.yForDiatonic(cached.segments[base].step, hand: beam.hand)
-                    let sx = localX(cached.noteStartBeats[noteIdx]) + stemOffsetX
-                    if pos == 0 { firstStemX = sx }
-                    if pos == lastPos { lastStemX = sx }
                     stemsPath.move(to: CGPoint(x: sx, y: ny))
                     stemsPath.addLine(to: CGPoint(x: sx, y: extremeY))
                 }
@@ -1551,20 +1523,35 @@ private enum SheetTileRenderer {
                 cg.setLineWidth(1.3)
                 BitmapPathRenderer.draw { cg.strokePath() }
 
-                cg.setStrokeColor(color)
-                cg.setLineWidth(3.2)
-                cg.move(to: CGPoint(x: firstStemX, y: extremeY))
-                cg.addLine(to: CGPoint(x: lastStemX, y: extremeY))
-                BitmapPathRenderer.draw { cg.strokePath() }
-
-                if beam.isSixteenth {
-                    let offset2: CGFloat = beam.stemUp ? 4.8 : -4.8
-                    cg.setStrokeColor(color)
-                    cg.setLineWidth(2.4)
-                    cg.move(to: CGPoint(x: firstStemX, y: extremeY + offset2))
-                    cg.addLine(to: CGPoint(x: lastStemX, y: extremeY + offset2))
-                    BitmapPathRenderer.draw { cg.strokePath() }
+                cg.setFillColor(color)
+                let last = stemXs.count - 1
+                cg.addPath(BravuraSmuflGlyphs.beamPolygonPath(
+                    x1: stemXs[0], y1: extremeY, x2: stemXs[last], y2: extremeY,
+                    thickness: 3.2, halfStem: 0.65
+                ))
+                // 混合时值中，只有一根符干的次级符杠朝相邻符干伸出。
+                for (level, duration) in [0.3, 0.15].enumerated() {
+                    let y = extremeY + (beam.stemUp ? 4.8 : -4.8) * CGFloat(level + 1)
+                    var i = 0
+                    while i <= last {
+                        guard cached.segments[beam.noteIndices[i]].duration <= duration else { i += 1; continue }
+                        let start = i
+                        while i < last && cached.segments[beam.noteIndices[i + 1]].duration <= duration { i += 1 }
+                        var endX = stemXs[i]
+                        var stub: BeamStubSide?
+                        if i == start {
+                            let dir = i < last ? 1 : -1
+                            endX += CGFloat(dir) * min(9.2, abs(stemXs[i + dir] - endX) / 2)
+                            stub = dir > 0 ? .right : .left
+                        }
+                        cg.addPath(BravuraSmuflGlyphs.beamPolygonPath(
+                            x1: stemXs[start], y1: y, x2: endX, y2: y,
+                            thickness: 2.4, halfStem: 0.65, stub: stub
+                        ))
+                        i += 1
+                    }
                 }
+                BitmapPathRenderer.draw { cg.fillPath() }
 
                 beamIdx += 1
             }
@@ -1648,8 +1635,7 @@ private final class SheetMusicHostView: UIView {
     private let tilesLeftFadeLayer = CAGradientLayer()
     private let activeOverlayContainer = CALayer()
     private let activePedalLabelLayer = CALayer()
-    private let activePedalLineLayer = CALayer()
-    private let activePedalEndTickLayer = CALayer()
+    private let activePedalLineLayer = CAShapeLayer()
     private let headerLayer = CALayer()
     private let topVignetteLayer = CAGradientLayer()
     private let bottomVignetteLayer = CAGradientLayer()
@@ -1786,10 +1772,11 @@ private final class SheetMusicHostView: UIView {
         activePedalLabelLayer.contentsGravity = .resize
         activePedalLabelLayer.isHidden = true
 
-        activePedalLineLayer.backgroundColor = SheetPalette.pedalActiveInk
+        activePedalLineLayer.fillColor = nil
+        activePedalLineLayer.strokeColor = SheetPalette.pedalActiveInk
+        activePedalLineLayer.lineWidth = 1.6
+        activePedalLineLayer.lineJoin = .miter
         activePedalLineLayer.isHidden = true
-        activePedalEndTickLayer.backgroundColor = SheetPalette.pedalActiveInk
-        activePedalEndTickLayer.isHidden = true
 
         topVignetteLayer.colors = [SheetPalette.topVignette, SheetPalette.blackClear]
         topVignetteLayer.startPoint = CGPoint(x: 0.5, y: 0.0)
@@ -1806,7 +1793,6 @@ private final class SheetMusicHostView: UIView {
         scrollClipLayer.addSublayer(tilesLeftFadeLayer)
         scrollClipLayer.addSublayer(activeOverlayContainer)
         activeOverlayContainer.addSublayer(activePedalLineLayer)
-        activeOverlayContainer.addSublayer(activePedalEndTickLayer)
         activeOverlayContainer.addSublayer(activePedalLabelLayer)
         layer.addSublayer(playheadLayer)
         layer.addSublayer(headerLayer)
@@ -2070,6 +2056,7 @@ private final class SheetMusicHostView: UIView {
                 1.0,
             ]
             activeOverlayContainer.frame = CGRect(origin: .zero, size: clipRect.size)
+            activePedalLineLayer.frame = activeOverlayContainer.bounds
 
             if let pedSprite = SheetTileRenderer.renderActivePedalSprite(metrics: metrics, scale: scale) {
                 activePedalLabelLayer.contents = pedSprite.image
@@ -2416,7 +2403,6 @@ private final class SheetMusicHostView: UIView {
         guard config.showPedal && metrics.pedY > metrics.bassBottom + metrics.lineSpacing * 1.8 else {
             activePedalLabelLayer.isHidden = true
             activePedalLineLayer.isHidden = true
-            activePedalEndTickLayer.isHidden = true
             return
         }
 
@@ -2437,7 +2423,6 @@ private final class SheetMusicHostView: UIView {
         guard let pedal = activePedal else {
             activePedalLabelLayer.isHidden = true
             activePedalLineLayer.isHidden = true
-            activePedalEndTickLayer.isHidden = true
             return
         }
 
@@ -2449,7 +2434,6 @@ private final class SheetMusicHostView: UIView {
         guard x2 - x1 > 8 else {
             activePedalLabelLayer.isHidden = true
             activePedalLineLayer.isHidden = true
-            activePedalEndTickLayer.isHidden = true
             return
         }
 
@@ -2466,30 +2450,11 @@ private final class SheetMusicHostView: UIView {
         activePedalLabelLayer.isHidden = !showLabel
 
         let bracketStartX = showLabel ? localX1 + metrics.pedalLabelWidth : localX1
-        if localX2 > bracketStartX + 4 {
-            let lineWidth: CGFloat = 1.6
-            activePedalLineLayer.frame = CGRect(
-                x: bracketStartX,
-                y: pedY + 2 - lineWidth * 0.5,
-                width: localX2 - bracketStartX,
-                height: lineWidth
-            )
-            activePedalLineLayer.isHidden = false
-            if rawX2 <= metrics.size.width - 6 {
-                activePedalEndTickLayer.frame = CGRect(
-                    x: localX2 - lineWidth * 0.5,
-                    y: pedY - 3,
-                    width: lineWidth,
-                    height: 5 + lineWidth * 0.5
-                )
-                activePedalEndTickLayer.isHidden = false
-            } else {
-                activePedalEndTickLayer.isHidden = true
-            }
-        } else {
-            activePedalLineLayer.isHidden = true
-            activePedalEndTickLayer.isHidden = true
-        }
+        let path = CGMutablePath()
+        BravuraSmuflGlyphs.addPedalBracket(to: path, start: bracketStartX, end: localX2,
+                                           baseline: pedY + 2, hookHeight: rawX2 <= metrics.size.width - 6 ? 5 : 0)
+        activePedalLineLayer.path = path
+        activePedalLineLayer.isHidden = false
     }
 
     // MARK: Interactive Tap & Drag-to-Seek

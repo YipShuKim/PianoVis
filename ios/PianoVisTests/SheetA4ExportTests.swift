@@ -93,6 +93,100 @@ final class SheetA4ExportTests: XCTestCase {
         }
     }
 
+    func testBeamPolygonVerticalEdgesAndTimeSigGap() {
+        let quad = BravuraSmuflGlyphs.beamPolygonPath(
+            x1: 100, y1: 80, x2: 140, y2: 72,
+            thickness: 3.6, halfStem: 0.625
+        )
+        let box = quad.boundingBoxOfPath
+        XCTAssertEqual(box.minX, 99.375, accuracy: 1e-4)
+        XCTAssertEqual(box.maxX, 140.625, accuracy: 1e-4)
+        var pts: [CGPoint] = []
+        quad.applyWithBlock { elem in
+            if elem.pointee.type == .moveToPoint || elem.pointee.type == .addLineToPoint {
+                pts.append(elem.pointee.points[0])
+            }
+        }
+        guard pts.count == 4 else { return XCTFail("Expected four corners") }
+        XCTAssertEqual(pts[0].x, pts[3].x, accuracy: 1e-4)
+        XCTAssertEqual(pts[1].x, pts[2].x, accuracy: 1e-4)
+        XCTAssertEqual(pts[3].y - pts[0].y, 3.6, accuracy: 1e-4)
+        XCTAssertEqual(pts[2].y - pts[1].y, 3.6, accuracy: 1e-4)
+
+        XCTAssertEqual(pts[0].y, 78.325, accuracy: 1e-4)
+        for side in [BeamStubSide.left, .right] {
+            let left = side == .left
+            let stub = BravuraSmuflGlyphs.beamPolygonPath(
+                x1: 100, y1: 80, x2: left ? 91 : 109, y2: left ? 81.8 : 78.2,
+                thickness: 2.9, halfStem: 0.625, stub: side
+            ).boundingBoxOfPath
+            XCTAssertEqual(stub.minX, left ? 91 : 99.375)
+            XCTAssertEqual(stub.maxX, left ? 100.625 : 109)
+        }
+        let tiny = BravuraSmuflGlyphs.beamPolygonPath(
+            x1: 30, y1: 10, x2: 30, y2: 10, thickness: 3, halfStem: 0.65
+        ).boundingBoxOfPath
+        XCTAssertEqual(tiny.width, 1.3, accuracy: 1e-6)
+        XCTAssertEqual(tiny.height, 3)
+
+        let scale = BravuraSmuflGlyphs.timeSigInitialScale
+        XCTAssertEqual(scale, 0.92)
+        XCTAssertEqual(BravuraSmuflGlyphs.timeSigInlineScale, 0.86)
+        XCTAssertEqual(BravuraSmuflGlyphs.timeSigNumOffsetY, 9.5)
+        XCTAssertEqual(BravuraSmuflGlyphs.timeSigDenOffsetY, 30.5)
+        for (numGlyph, denGlyph) in [(SmuflGlyph.timeSig2, SmuflGlyph.timeSig4), (.timeSig2, .timeSig8), (.timeSig3, .timeSig8), (.timeSig4, .timeSig4)] {
+            let numBox = BravuraSmuflGlyphs.path(for: numGlyph).boundingBoxOfPath
+            let denBox = BravuraSmuflGlyphs.path(for: denGlyph).boundingBoxOfPath
+            let numTop = BravuraSmuflGlyphs.timeSigNumOffsetY + numBox.minY * scale
+            let numBot = BravuraSmuflGlyphs.timeSigNumOffsetY + numBox.maxY * scale
+            let denTop = BravuraSmuflGlyphs.timeSigDenOffsetY + denBox.minY * scale
+            let denBot = BravuraSmuflGlyphs.timeSigDenOffsetY + denBox.maxY * scale
+            XCTAssertGreaterThanOrEqual(numTop, -0.05)
+            XCTAssertLessThanOrEqual(denBot, 40.05)
+            XCTAssertGreaterThanOrEqual(denTop - numBot, 2.0, "\(numGlyph.rawValue)/\(denGlyph.rawValue) gap too tight")
+        }
+    }
+
+    func testPedalReleaseCornerAndClippedContinuation() {
+        for height: CGFloat in [0, 5, 7] {
+            let path = CGMutablePath()
+            BravuraSmuflGlyphs.addPedalBracket(to: path, start: 10, end: 50, baseline: 20, hookHeight: height)
+            let ink = path.copy(strokingWithWidth: 2, lineCap: .butt, lineJoin: .miter, miterLimit: 10)
+            XCTAssertTrue(ink.contains(CGPoint(x: 25, y: 20)))
+            XCTAssertEqual(ink.contains(CGPoint(x: 50.8, y: 20.8)), height > 0)
+            XCTAssertEqual(path.boundingBoxOfPath.minY, 20 - height)
+        }
+    }
+
+    func testAccidentalSpellingMatchesLiveAndPrintedStaff() throws {
+        let fMajor = KeySignature(tonic: "F", mode: "major", sharps: -1, labelZh: "F 大调", labelEn: "F Major")
+        let cases: [(Int, [String?], KeySignature, String, Int, String?)] = [
+            (70, ["flat", " B ", "♭"], .cMajor, "B♭4", 6, "♭"),
+            (66, ["sharp", "Sharp", "#", "♯"], fMajor, "F♯4", 3, "♯"),
+            (71, ["natural", "N", "♮"], fMajor, "B4", 6, "♮"),
+            (60, ["#"], .cMajor, "B♯3", -1, "♯"),
+            (59, ["b"], .cMajor, "C♭4", 0, "♭"),
+            (61, ["##", "x", "X", "𝄪", "♯♯", "double-sharp"], fMajor, "B𝄪3", -1, "𝄪"),
+            (58, ["bb", "𝄫", "♭♭", "double-flat"], .cMajor, "C𝄫4", 0, "𝄫"),
+            (70, [nil, "", "  ", "?", "n", "flat"], fMajor, "B♭4", 6, nil)
+        ]
+        for (midi, spellings, key, badge, step, symbol) in cases {
+            for raw in spellings {
+                let note = NoteEvent(id: "a", midi: midi, startBeat: 0, durationBeats: 1,
+                                     velocity: 0.8, hand: .right, finger: 3, accidental: raw)
+                XCTAssertEqual(MusicTheory.formatNoteBadge(note: note, mode: .note, keySignature: key,
+                                                           solfegeSystem: .fixed), badge, raw ?? "nil")
+                let printed = MusicTheory.midiToStaffStep(midi, keySignature: key, accidental: raw)
+                XCTAssertEqual(printed.diatonicStep, step)
+                XCTAssertEqual(printed.accidentalSymbol, symbol)
+                let live = try XCTUnwrap(SheetSegment.layout(sortedNotes: [note], bars: [0], meter: .commonTime,
+                                                            changes: [], key: key).first)
+                XCTAssertEqual(live.step, 28 + step)
+                XCTAssertEqual(live.accidentalSymbol, raw == "flat" ? "♭" : symbol)
+            }
+        }
+    }
+
     func testQuarterRestHasZeroSelfIntersections() {
         let pts = SheetA4Renderer.sampledQuarterRestVertices()
         XCTAssertGreaterThan(pts.count, 10)

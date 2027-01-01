@@ -16,6 +16,7 @@ import {
   STAFF_STEP_PX,
   classifyDurationBeats,
   computeBeamGroupGeometry,
+  type BeamSegment,
   computeChordNoteheadOffsets,
   computeLedgerLines,
   computeTieCurveDirection,
@@ -174,9 +175,9 @@ export interface A4BeamLayout {
   key: string;
   hand: Hand;
   stemDir: 1 | -1;
-  primary: { x1: number; y1: number; x2: number; y2: number };
-  secondary: { x1: number; y1: number; x2: number; y2: number }[];
-  tertiary: { x1: number; y1: number; x2: number; y2: number }[];
+  primary: BeamSegment;
+  secondary: BeamSegment[];
+  tertiary: BeamSegment[];
   tupletLabel?: A4TupletLabelLayout;
 }
 
@@ -526,9 +527,9 @@ function computeBeamWithLedgerClearance(
   stemXs: number[];
   stemBaseYs: number[];
   stemTipYs: number[];
-  primary: { x1: number; y1: number; x2: number; y2: number };
-  secondary: { x1: number; y1: number; x2: number; y2: number }[];
-  tertiary: { x1: number; y1: number; x2: number; y2: number }[];
+  primary: BeamSegment;
+  secondary: BeamSegment[];
+  tertiary: BeamSegment[];
   maxStemLen: number;
 } {
   const hasTriple = run.some((r) => r.flags >= 3);
@@ -600,19 +601,20 @@ function computeBeamWithLedgerClearance(
     x2: geom.primary.x2,
     y2: geom.primary.y2 + shiftY,
   };
-  const slope = (primary.y2 - primary.y1) / Math.max(1, primary.x2 - primary.x1);
+  const dx = primary.x2 - primary.x1;
+  const slope = Math.abs(dx) > 1e-6 ? (primary.y2 - primary.y1) / dx : 0;
   const secOffset = geom.stemDir === -1 ? secondaryGap : -secondaryGap;
   const tertOffset = geom.stemDir === -1 ? secondaryGap * 2 : -secondaryGap * 2;
   const subBeatOf = (beat: number) => Math.floor(((beat - measureStartBeat) + 1e-4) / 0.5);
 
   // Build secondary/tertiary beams, breaking sub-beams at 0.5-beat boundaries for 32nd-note runs
   // while keeping the primary beam continuous across the measure.
-  const secondary: { x1: number; y1: number; x2: number; y2: number }[] = [];
-  const tertiary: { x1: number; y1: number; x2: number; y2: number }[] = [];
+  const secondary: BeamSegment[] = [];
+  const tertiary: BeamSegment[] = [];
   const buildLevel = (
     level: 2 | 3,
     offset: number,
-    out: { x1: number; y1: number; x2: number; y2: number }[],
+    out: BeamSegment[],
     stubLen: number,
   ) => {
     for (let i = 0; i < run.length; i++) {
@@ -635,14 +637,15 @@ function computeBeamWithLedgerClearance(
         });
       } else if (!joinedPrev) {
         const hasNextInSub = i + 1 < run.length && (!hasTriple || subBeatOf(run[i + 1].startBeat) === bCur);
-        const dir = hasNextInSub ? 1 : -1;
+        const dir = i === 0 || hasNextInSub ? 1 : -1;
         const x1 = geom.stemXs[i];
-        const x2 = x1 + dir * stubLen;
+        const x2 = x1 + dir * Math.min(stubLen, Math.abs(geom.stemXs[i + dir] - x1) / 2);
         out.push({
           x1,
           y1: stemTipYs[i] + offset,
           x2,
           y2: stemTipYs[i] + offset + slope * (x2 - x1),
+          stub: dir > 0 ? 'right' : 'left',
         });
       }
     }

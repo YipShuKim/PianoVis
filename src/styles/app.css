@@ -2936,7 +2936,7 @@ input:focus-visible {
 .sheet-chord-group .sheet-chord-badge {
   fill: #4b463d;
 }
-.sheet-chord-group.is-active .sheet-chord-stem {
+.sheet-chord-group.is-active .sheet-chord-stem:not([data-beamed]) {
   stroke-width: 1.85;
 }
 .sheet-chord-group.is-active[data-hand='right'] .sheet-chord-stem {
@@ -2999,6 +2999,12 @@ input:focus-visible {
 .sheet-pedal-group path {
   fill: #70695c;
 }
+.sheet-pedal-group path.sheet-pedal-bracket {
+  fill: none;
+  stroke: #70695c;
+  stroke-width: 1.1;
+  stroke-linejoin: miter;
+}
 .sheet-pedal-group line {
   stroke: #70695c;
   stroke-width: 1.1;
@@ -3008,6 +3014,12 @@ input:focus-visible {
 }
 .sheet-pedal-group.is-active path {
   fill: #b48216;
+}
+.sheet-pedal-group.is-active path.sheet-pedal-bracket {
+  fill: none;
+  stroke: #b48216;
+  stroke-width: 1.8;
+  stroke-linejoin: miter;
 }
 .sheet-pedal-group.is-active line {
   stroke: #b48216;

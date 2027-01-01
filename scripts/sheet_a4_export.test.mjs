@@ -160,6 +160,24 @@ test('Für Elise A4 layout: exact geometry, no overflow, no system overlap acros
 
       const markup = svg.renderA4PageToSvgMarkup(doc, page);
       assert.ok(markup.startsWith('<svg ') && markup.endsWith('</svg>'));
+      const beams = page.systems.flatMap(s => s.beams.flatMap(b => [b.primary, ...b.secondary, ...b.tertiary]));
+      const polygons = [...markup.matchAll(/<path d="M ([^"]+?) L ([^"]+?) L ([^"]+?) L ([^"]+?) Z" fill="#111111"\/>/g)];
+      assert.equal(polygons.length, beams.length);
+      for (const [i, seg] of beams.entries()) {
+        const xs = polygons[i].slice(1).map(pair => parseFloat(pair));
+        const left = Math.min(seg.x1, seg.x2) - (seg.stub === 'left' ? 0 : 0.625);
+        const right = Math.max(seg.x1, seg.x2) + (seg.stub === 'right' ? 0 : 0.625);
+        assert.deepEqual(xs, [left, right, right, left]);
+      }
+      const fmt = n => Number(n.toFixed(2));
+      for (const p of page.systems.flatMap(s => s.pedals)) {
+        const start = p.showLabel ? p.x1 + layout.A4_PEDAL_LABEL_WIDTH : p.x1;
+        if (p.x2 <= start + 1 && !p.isCompactBracket) continue;
+        const points = [`${fmt(start)} ${fmt(p.y + 2)}`, `${fmt(p.x2)} ${fmt(p.y + 2)}`];
+        if (p.isCompactBracket) points.unshift(`${fmt(p.x1)} ${fmt(p.y - 5)}`);
+        if (p.hasReleaseHook) points.push(`${fmt(p.x2)} ${fmt(p.y - 5)}`);
+        assert.ok(markup.includes(`<path d="M ${points.join(' L ')}" fill="none" stroke="#222222" stroke-width="1.05" stroke-linejoin="miter"/>`));
+      }
       if (page.titleBlock) {
         assert.doesNotMatch(markup, /[♩♪]/);
         assert.ok(markup.includes('= 60') && markup.includes('= 120'));

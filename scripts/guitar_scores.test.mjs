@@ -636,8 +636,8 @@ test('GuitarSheetMusicView engraves synchronized Treble-8vb + 6-line TAB, multi-
       }),
     );
     assert.ok(html.includes('<svg'), `${slug}: expected rendered SVG`);
-    assert.ok(html.includes('>8<') || html.includes('8vb') || html.includes('treble'), `${slug}: expected Treble-8vb clef cue`);
-    assert.ok(html.includes('>T<') && html.includes('>A<') && html.includes('>B<'), `${slug}: expected 6-line TAB clef`);
+    assert.ok(html.includes('data-glyph="gClef8vb"'), `${slug}: expected Treble-8vb clef cue`);
+    assert.ok(html.includes('data-glyph="tabClef"'), `${slug}: expected 6-line TAB clef`);
 
     const wideSystems = engraveGuitarSystems(song, planMap, { ...DEFAULT_GUITAR_SETTINGS, sheetMode: 'both' }, 1040);
     assert.ok(wideSystems.length > 0);

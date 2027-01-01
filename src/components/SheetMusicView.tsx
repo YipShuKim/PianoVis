@@ -19,18 +19,24 @@ import {
   getBeatsPerMeasure,
   getPedalLabel,
 } from '../utils/musicTheory';
+import { StaffMeter } from './StaffGlyph';
 import {
-  ACCIDENTAL_GLYPHS,
-  BASS_CLEF_PATH,
+  BRAVURA_GLYPHS,
+  smuflDynamicGlyph,
+  arpeggioTransforms,
+  accidentalGlyph,
+  flagGlyph,
+  noteheadGlyph,
+  LIVE_PEDAL_SCALE,
+  livePedalBracket,
+
+} from '../utils/bravuraSmufl';
+import {
   BASS_FLAT_STEPS,
   BASS_SHARP_STEPS,
   STAFF_STEP_PX,
-  TREBLE_CLEF_PATHS,
   TREBLE_FLAT_STEPS,
   TREBLE_SHARP_STEPS,
-  buildArpeggioPath,
-  buildGrandBracePath,
-  buildPianoFlagPath,
   buildTiePath,
   classifyDurationBeats,
   computeBeamGroupGeometry,
@@ -334,50 +340,39 @@ export function buildMeasureTimeline(
 }
 
 const TrebleClefGlyph: React.FC<{ x: number; topY: number }> = ({ x, topY }) => (
-  <g transform={`translate(${x}, ${topY - 7}) scale(0.92)`} fill="none">
-    <path
-      d={TREBLE_CLEF_PATHS.spiral}
-      stroke="#1c1d22"
-      strokeWidth="3.1"
-      strokeLinecap="round"
-    />
-    <path
-      d={TREBLE_CLEF_PATHS.spine}
-      stroke="#1c1d22"
-      strokeWidth="2.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <path
-      d={TREBLE_CLEF_PATHS.tail}
-      stroke="#1c1d22"
-      strokeWidth="2.6"
-      strokeLinecap="round"
-    />
-    <circle cx={TREBLE_CLEF_PATHS.dotCx} cy={TREBLE_CLEF_PATHS.dotCy} r="3.4" fill="#1c1d22" />
-  </g>
+  <path
+    d={BRAVURA_GLYPHS.gClef.d}
+    transform={`translate(${x + 4}, ${topY + 30})`}
+    fill="#1c1d22"
+  />
 );
 
 const BassClefGlyph: React.FC<{ x: number; topY: number }> = ({ x, topY }) => (
-  <g transform={`translate(${x}, ${topY - 1})`} fill="#1c1d22">
-    <circle cx="10" cy="11" r="4.5" />
-    <path
-      d={BASS_CLEF_PATH}
-      fill="none"
-      stroke="#1c1d22"
-      strokeWidth="3.2"
-      strokeLinecap="round"
-    />
-    <circle cx="33.5" cy="6.2" r="2.2" />
-    <circle cx="33.5" cy="15.8" r="2.2" />
-  </g>
+  <path
+    d={BRAVURA_GLYPHS.fClef.d}
+    transform={`translate(${x + 2}, ${topY + 10})`}
+    fill="#1c1d22"
+  />
 );
 
 const GrandBraceGlyph: React.FC<{ x: number; topY: number; bottomY: number }> = ({
   x,
   topY,
   bottomY,
-}) => <path d={buildGrandBracePath(x, topY, bottomY)} fill="#1c1d22" />;
+}) => {
+  const g = BRAVURA_GLYPHS.brace;
+  const sy = Math.max(10, bottomY - topY) / (g.y1 - g.y0);
+  const sx = Math.min(2.8, sy);
+  const tx = (x + 12) - g.x1 * sx;
+  const ty = bottomY - g.y1 * sy;
+  return (
+    <path
+      d={g.d}
+      transform={`translate(${tx}, ${ty}) scale(${sx}, ${sy})`}
+      fill="#1c1d22"
+    />
+  );
+};
 
 interface SheetSymbol {
   anchorId: string;
@@ -804,26 +799,8 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
                       fill="#faf7f0"
                       opacity="0.92"
                     />
-                    <g
-                      fill="#1c1d22"
-                      fontFamily="var(--font-serif)"
-                      fontWeight="700"
-                      fontSize="24"
-                      textAnchor="middle"
-                    >
-                      <text x={sigX} y={TREBLE_TOP_Y + 18}>
-                        {ts.numerator}
-                      </text>
-                      <text x={sigX} y={TREBLE_TOP_Y + 38}>
-                        {ts.denominator}
-                      </text>
-                      <text x={sigX} y={BASS_TOP_Y + 18}>
-                        {ts.numerator}
-                      </text>
-                      <text x={sigX} y={BASS_TOP_Y + 38}>
-                        {ts.denominator}
-                      </text>
-                    </g>
+                    <StaffMeter meter={ts} x={sigX} top={TREBLE_TOP_Y} scale={0.92} />
+                    <StaffMeter meter={ts} x={sigX} top={BASS_TOP_Y} scale={0.92} />
                   </g>
                 )}
                 {m.measureNumber > 0 && (
@@ -868,6 +845,7 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
           {visiblePedals.map((p, idx) => {
             const x1 = engraved.beatToX(p.startBeat);
             const x2 = engraved.beatToX(p.endBeat);
+            const bracket = livePedalBracket(x1, x2);
             return (
               <g
                 key={`ped-${p.startBeat}-${idx}`}
@@ -876,25 +854,21 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
                 data-end={p.endBeat}
               >
                 <title>{getPedalLabel('sustain', lang, true)}</title>
-                <text
-                  x={x1}
-                  y={engraved.pedalY + 4}
-                  fontFamily="var(--font-serif)"
-                  fontStyle="italic"
-                  fontWeight="700"
-                  fontSize="12"
-                >
-                  Ped.
-                </text>
+                {bracket.showLabel && (
+                  <path
+                    d={BRAVURA_GLYPHS.keyboardPedalPed.d}
+                    transform={`translate(${x1}, ${engraved.pedalY + 1.5}) scale(${LIVE_PEDAL_SCALE})`}
+                  />
+                )}
                 <line
-                  x1={x1 + 26}
-                  x2={Math.max(x1 + 30, x2 - 4)}
+                  x1={bracket.start}
+                  x2={bracket.end}
                   y1={engraved.pedalY + 2}
                   y2={engraved.pedalY + 2}
                 />
                 <line
-                  x1={Math.max(x1 + 30, x2 - 4)}
-                  x2={Math.max(x1 + 30, x2 - 4)}
+                  x1={bracket.end}
+                  x2={bracket.end}
                   y1={engraved.pedalY + 2}
                   y2={engraved.pedalY - 5}
                 />
@@ -902,24 +876,43 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
             );
           })}
 
-          {/* Dynamic Markings */}
-          {visibleDynamics.map(({ d, idx, dx, nextBeat }) => (
-            <text
-              key={`${d.beat}-${idx}`}
-              className="sheet-dynamic-mark"
-              data-start={d.beat}
-              data-end={nextBeat}
-              x={dx}
-              y={engraved.dynamicYForBeat(d.beat)}
-              fontFamily="var(--font-serif)"
-              fontStyle="italic"
-              fontWeight="700"
-              textAnchor="middle"
-            >
-              <title>{dynamicToLabel(d.marking, lang)}</title>
-              {d.marking}
-            </text>
-          ))}
+          {/* Dynamic Markings (Bravura SMuFL) */}
+          {visibleDynamics.map(({ d, idx, dx, nextBeat }) => {
+            const dg = smuflDynamicGlyph(d.marking);
+            const dy = engraved.dynamicYForBeat(d.beat);
+            if (dg) {
+              const gm = BRAVURA_GLYPHS[dg];
+              return (
+                <path
+                  key={`${d.beat}-${idx}`}
+                  className="sheet-dynamic-mark"
+                  data-start={d.beat}
+                  data-end={nextBeat}
+                  d={gm.d}
+                  transform={`translate(${dx - gm.cx * 0.62}, ${dy}) scale(0.62)`}
+                >
+                  <title>{dynamicToLabel(d.marking, lang)}</title>
+                </path>
+              );
+            }
+            return (
+              <text
+                key={`${d.beat}-${idx}`}
+                className="sheet-dynamic-mark"
+                data-start={d.beat}
+                data-end={nextBeat}
+                x={dx}
+                y={dy}
+                fontFamily="var(--font-serif)"
+                fontStyle="italic"
+                fontWeight="700"
+                textAnchor="middle"
+              >
+                <title>{dynamicToLabel(d.marking, lang)}</title>
+                {d.marking}
+              </text>
+            );
+          })}
 
           {/* Expressive Tempo Markings (rit., a tempo, Presto, ...) */}
           {visibleTempoLabels.map((t, idx) => (
@@ -940,27 +933,21 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
             </text>
           ))}
 
-          {/* Fermata Glyphs (upright above treble, inverted below bass) */}
+          {/* Fermata Glyphs (Bravura SMuFL) */}
           {visibleFermatas.map((f, idx) => {
             const muted = handMode !== 'both' && handMode !== f.hand;
+            const fg = BRAVURA_GLYPHS[f.inverted ? 'fermataBelow' : 'fermataAbove'];
             return (
-              <g
+              <path
                 key={`fermata-${f.beat}-${f.hand}-${idx}`}
                 className="sheet-fermata-mark"
                 data-beat={f.beat}
                 data-hand={f.hand}
-                transform={`translate(${f.x}, ${f.y})`}
+                d={fg.d}
+                transform={`translate(${f.x - fg.cx * 0.78}, ${f.y}) scale(0.78)`}
+                fill="#1c1d22"
                 opacity={muted ? 0.25 : 0.92}
-              >
-                <path
-                  d={f.inverted ? 'M -8.5 0 Q 0 10.5 8.5 0' : 'M -8.5 0 Q 0 -10.5 8.5 0'}
-                  fill="none"
-                  stroke="#1c1d22"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                />
-                <circle cx="0" cy={f.inverted ? 2.2 : -2.2} r="1.55" fill="#1c1d22" />
-              </g>
+              />
             );
           })}
 
@@ -1081,31 +1068,27 @@ const SheetChord = React.memo(
           />
         )}
 
-        {!isBeamed && chord.flags >= 1 && (
-          <path
-            className="sheet-chord-flag"
-            d={buildPianoFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 1)}
-          />
-        )}
-        {!isBeamed && chord.flags >= 2 && (
-          <path
-            className="sheet-chord-flag"
-            d={buildPianoFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2)}
-          />
-        )}
+        {!isBeamed && chord.flags >= 1 && (() => {
+          const flagName = flagGlyph(chord.flags, chord.stemDir);
+          return (
+            <path
+              className="sheet-chord-flag"
+              d={BRAVURA_GLYPHS[flagName].d}
+              transform={`translate(${chord.stemX - 0.6}, ${chord.stemTipY})`}
+            />
+          );
+        })()}
 
         {chord.isRolled && chord.arpeggioX !== undefined && chord.segments.length >= 2 && (
-          <path
-            className="sheet-chord-arpeggio"
-            d={buildArpeggioPath(
+          <g className="sheet-chord-arpeggio">
+            {arpeggioTransforms(
               chord.arpeggioX,
               Math.min(...chord.segments.map((s) => s.y)),
               Math.max(...chord.segments.map((s) => s.y)),
-            )}
-            fill="none"
-            strokeWidth="1.45"
-            strokeLinecap="round"
-          />
+            ).map((transform, i) => (
+              <path key={i} d={BRAVURA_GLYPHS.wiggleArpeggiatoUp.d} transform={transform} />
+            ))}
+          </g>
         )}
 
         {chord.segments.map((seg) => {
@@ -1119,7 +1102,6 @@ const SheetChord = React.memo(
               className="sheet-note-seg"
               data-note-id={seg.note.id}
               data-hand={chord.hand}
-              data-hollow={chord.isHollow ? '1' : '0'}
             >
               {ledgers.map((ls) => {
                 const ly = stepToY(ls, chord.hand);
@@ -1145,37 +1127,41 @@ const SheetChord = React.memo(
                 transform={`rotate(-18 ${nx} ${ny})`}
               />
 
-              {seg.accidentalSymbol && (
-                <text
-                  className="sheet-note-accidental"
-                  x={nx + seg.accidentalOffsetX}
-                  y={ny + 4.8}
-                  fontSize="14.5"
-                  fontWeight="700"
-                  textAnchor="middle"
-                >
-                  {seg.accidentalSymbol}
-                </text>
-              )}
+              {seg.accidentalSymbol && (() => {
+                const ag = BRAVURA_GLYPHS[accidentalGlyph(seg.accidentalSymbol)];
+                return (
+                  <path
+                    className="sheet-note-accidental"
+                    d={ag.d}
+                    transform={`translate(${nx + seg.accidentalOffsetX - ag.cx * 0.82}, ${ny}) scale(0.82)`}
+                  />
+                );
+              })()}
 
-              <ellipse
-                className="sheet-note-head"
-                cx={nx}
-                cy={ny}
-                rx={5.7}
-                ry={4.1}
-                transform={`rotate(-18 ${nx} ${ny})`}
-                strokeWidth={chord.isHollow ? 1.85 : 1}
-              />
+              {(() => {
+                const headName = noteheadGlyph(chord.isHollow, chord.hasStem);
+                const hg = BRAVURA_GLYPHS[headName];
+                const hScale = headName === 'noteheadWhole' ? 0.92 : 1;
+                return (
+                  <path
+                    className="sheet-note-head"
+                    d={hg.d}
+                    transform={`translate(${nx - hg.cx * hScale}, ${ny}) scale(${hScale})`}
+                  />
+                );
+              })()}
 
-              {chord.hasDot && (
-                <circle
-                  className="sheet-note-dot"
-                  cx={nx + 9.5}
-                  cy={ny % 10 === 8 || ny % 10 === 2 ? ny - 3 : ny}
-                  r="1.9"
-                />
-              )}
+              {chord.hasDot && (() => {
+                const dg = BRAVURA_GLYPHS.augmentationDot;
+                const dotY = ny % 10 === 8 || ny % 10 === 2 ? ny - 3 : ny;
+                return (
+                  <path
+                    className="sheet-note-dot"
+                    d={dg.d}
+                    transform={`translate(${nx + 9.5 - dg.cx * 0.95}, ${dotY}) scale(0.95)`}
+                  />
+                );
+              })()}
             </g>
           );
         })}
@@ -2442,20 +2428,14 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         const p = activePedals[i];
         const g = createSvgEl('g');
         g.setAttribute('class', 'sheet-pedal-group is-active');
-        if (p.x1 >= bx0 - 4 && p.x1 <= bx1 + 4) {
-          const txt = createSvgEl('text');
-          txt.setAttribute('x', String(p.x1));
-          txt.setAttribute('y', String(engraved.pedalY + 4));
-          txt.setAttribute('font-family', fonts.serif);
-          txt.setAttribute('font-style', 'italic');
-          txt.setAttribute('font-weight', '700');
-          txt.setAttribute('font-size', '12');
-          txt.textContent = 'Ped.';
-          applyTextBacking(txt);
-          g.appendChild(txt);
+        const { showLabel, start, end: rawEnd } = livePedalBracket(p.x1, p.x2);
+        if (showLabel && p.x1 >= bx0 - 4 && p.x1 <= bx1 + 4) {
+          const ped = createSvgEl('path');
+          ped.setAttribute('d', BRAVURA_GLYPHS.keyboardPedalPed.d);
+          ped.setAttribute('transform', `translate(${p.x1}, ${engraved.pedalY + 1.5}) scale(${LIVE_PEDAL_SCALE})`);
+          g.appendChild(ped);
         }
-        const rawEnd = Math.max(p.x1 + 30, p.x2 - 4);
-        const segStart = Math.max(bx0, p.x1 + 26);
+        const segStart = Math.max(bx0, start);
         const segEnd = Math.min(bx1, rawEnd);
         if (segEnd > segStart) {
           const hLine = createSvgEl('line');
@@ -2476,20 +2456,30 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         rootG.appendChild(g);
       }
 
-      // Active dynamic markings
+      // Active dynamic markings (Bravura SMuFL)
       for (let i = 0; i < activeDynamics.length; i++) {
         const d = activeDynamics[i];
-        const txt = createSvgEl('text');
-        txt.setAttribute('class', 'sheet-dynamic-mark is-active');
-        txt.setAttribute('x', String(d.dx));
-        txt.setAttribute('y', String(d.dy));
-        txt.setAttribute('font-family', fonts.serif);
-        txt.setAttribute('font-style', 'italic');
-        txt.setAttribute('font-weight', '700');
-        txt.setAttribute('text-anchor', 'middle');
-        txt.textContent = d.marking;
-        applyTextBacking(txt);
-        rootG.appendChild(txt);
+        const dgName = smuflDynamicGlyph(d.marking);
+        if (dgName) {
+          const dg = BRAVURA_GLYPHS[dgName];
+          const pathEl = createSvgEl('path');
+          pathEl.setAttribute('class', 'sheet-dynamic-mark is-active');
+          pathEl.setAttribute('d', dg.d);
+          pathEl.setAttribute('transform', `translate(${d.dx - dg.cx * 0.62}, ${d.dy}) scale(0.62)`);
+          rootG.appendChild(pathEl);
+        } else {
+          const txt = createSvgEl('text');
+          txt.setAttribute('class', 'sheet-dynamic-mark is-active');
+          txt.setAttribute('x', String(d.dx));
+          txt.setAttribute('y', String(d.dy));
+          txt.setAttribute('font-family', fonts.serif);
+          txt.setAttribute('font-style', 'italic');
+          txt.setAttribute('font-weight', '700');
+          txt.setAttribute('text-anchor', 'middle');
+          txt.textContent = d.marking;
+          applyTextBacking(txt);
+          rootG.appendChild(txt);
+        }
       }
 
       // Active chords & notes
@@ -2517,16 +2507,12 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         }
 
         if (!isBeamed && chord.flags >= 1) {
+          const flagName = flagGlyph(chord.flags, chord.stemDir);
           const f1 = createSvgEl('path');
           f1.setAttribute('class', 'sheet-chord-flag');
-          f1.setAttribute('d', buildPianoFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 1));
+          f1.setAttribute('d', BRAVURA_GLYPHS[flagName].d);
+          f1.setAttribute('transform', `translate(${chord.stemX - 0.6}, ${chord.stemTipY})`);
           cg.appendChild(f1);
-        }
-        if (!isBeamed && chord.flags >= 2) {
-          const f2 = createSvgEl('path');
-          f2.setAttribute('class', 'sheet-chord-flag');
-          f2.setAttribute('d', buildPianoFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2));
-          cg.appendChild(f2);
         }
 
         if (chord.isRolled && chord.arpeggioX !== undefined && chord.segments.length >= 2) {
@@ -2537,13 +2523,13 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             if (sy < minY) minY = sy;
             if (sy > maxY) maxY = sy;
           }
-          const arp = createSvgEl('path');
-          arp.setAttribute('class', 'sheet-chord-arpeggio');
-          arp.setAttribute('d', buildArpeggioPath(chord.arpeggioX, minY, maxY));
-          arp.setAttribute('fill', 'none');
-          arp.setAttribute('stroke-width', '1.45');
-          arp.setAttribute('stroke-linecap', 'round');
-          cg.appendChild(arp);
+          for (const transform of arpeggioTransforms(chord.arpeggioX, minY, maxY)) {
+            const arp = createSvgEl('path');
+            arp.setAttribute('class', 'sheet-chord-arpeggio');
+            arp.setAttribute('d', BRAVURA_GLYPHS.wiggleArpeggiatoUp.d);
+            arp.setAttribute('transform', transform);
+            cg.appendChild(arp);
+          }
         }
 
         for (let sIdx = 0; sIdx < chord.segments.length; sIdx++) {
@@ -2555,7 +2541,6 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           ng.setAttribute('class', 'sheet-note-seg is-active');
           ng.setAttribute('data-note-id', seg.note.id);
           ng.setAttribute('data-hand', chord.hand);
-          ng.setAttribute('data-hollow', chord.isHollow ? '1' : '0');
 
           const halo = createSvgEl('ellipse');
           halo.setAttribute('class', 'sheet-note-halo');
@@ -2567,34 +2552,30 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           ng.appendChild(halo);
 
           if (seg.accidentalSymbol) {
-            const acc = createSvgEl('text');
+            const ag = BRAVURA_GLYPHS[accidentalGlyph(seg.accidentalSymbol)];
+            const acc = createSvgEl('path');
             acc.setAttribute('class', 'sheet-note-accidental');
-            acc.setAttribute('x', String(nx + seg.accidentalOffsetX));
-            acc.setAttribute('y', String(ny + 4.8));
-            acc.setAttribute('font-size', '14.5');
-            acc.setAttribute('font-weight', '700');
-            acc.setAttribute('text-anchor', 'middle');
-            acc.textContent = seg.accidentalSymbol;
-            applyTextBacking(acc);
+            acc.setAttribute('d', ag.d);
+            acc.setAttribute('transform', `translate(${nx + seg.accidentalOffsetX - ag.cx * 0.82}, ${ny}) scale(0.82)`);
             ng.appendChild(acc);
           }
 
-          const head = createSvgEl('ellipse');
+          const headName = noteheadGlyph(chord.isHollow, chord.hasStem);
+          const hg = BRAVURA_GLYPHS[headName];
+          const hScale = headName === 'noteheadWhole' ? 0.92 : 1;
+          const head = createSvgEl('path');
           head.setAttribute('class', 'sheet-note-head');
-          head.setAttribute('cx', String(nx));
-          head.setAttribute('cy', String(ny));
-          head.setAttribute('rx', '5.7');
-          head.setAttribute('ry', '4.1');
-          head.setAttribute('transform', `rotate(-18 ${nx} ${ny})`);
-          head.setAttribute('stroke-width', chord.isHollow ? '1.85' : '1');
+          head.setAttribute('d', hg.d);
+          head.setAttribute('transform', `translate(${nx - hg.cx * hScale}, ${ny}) scale(${hScale})`);
           ng.appendChild(head);
 
           if (chord.hasDot) {
-            const dot = createSvgEl('circle');
+            const dg = BRAVURA_GLYPHS.augmentationDot;
+            const dotY = ny % 10 === 8 || ny % 10 === 2 ? ny - 3 : ny;
+            const dot = createSvgEl('path');
             dot.setAttribute('class', 'sheet-note-dot');
-            dot.setAttribute('cx', String(nx + 9.5));
-            dot.setAttribute('cy', String(ny % 10 === 8 || ny % 10 === 2 ? ny - 3 : ny));
-            dot.setAttribute('r', '1.9');
+            dot.setAttribute('d', dg.d);
+            dot.setAttribute('transform', `translate(${nx + 9.5 - dg.cx * 0.95}, ${dotY}) scale(0.95)`);
             ng.appendChild(dot);
           }
 
@@ -3357,7 +3338,6 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   })();
 
   const sharpsCount = song.keySignature.sharps;
-  const sigSymbol = sharpsCount >= 0 ? ACCIDENTAL_GLYPHS.sharp : ACCIDENTAL_GLYPHS.flat;
   const sigCount = Math.abs(sharpsCount);
   const trebleSigSteps = sharpsCount >= 0 ? TREBLE_SHARP_STEPS : TREBLE_FLAT_STEPS;
   const bassSigSteps = sharpsCount >= 0 ? BASS_SHARP_STEPS : BASS_FLAT_STEPS;
@@ -3470,60 +3450,35 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             <TrebleClefGlyph x={17} topY={TREBLE_TOP_Y} />
             <BassClefGlyph x={20} topY={BASS_TOP_Y} />
 
-            {/* Key Signature Accidentals */}
+            {/* Key Signature Accidentals (Bravura SMuFL) */}
             {Array.from({ length: sigCount }).map((_, idx) => {
               const ax = 56 + idx * 11.5;
-              const ty = stepToY(trebleSigSteps[idx], 'right') + 6.4;
-              const by = stepToY(bassSigSteps[idx], 'left') + 6.4;
+              const ty = stepToY(trebleSigSteps[idx], 'right');
+              const by = stepToY(bassSigSteps[idx], 'left');
+              const ag = BRAVURA_GLYPHS[sharpsCount >= 0 ? 'accidentalSharp' : 'accidentalFlat'];
               return (
                 <React.Fragment key={idx}>
-                  <text
-                    x={ax}
-                    y={ty}
-                    fontSize="18.5"
-                    fontWeight="700"
+                  <path
+                    d={ag.d}
+                    transform={`translate(${ax - ag.cx * 0.82}, ${ty}) scale(0.82)`}
                     fill="#1c1d22"
-                    textAnchor="middle"
-                  >
-                    {sigSymbol}
-                  </text>
-                  <text
-                    x={ax}
-                    y={by}
-                    fontSize="18.5"
-                    fontWeight="700"
+                  />
+                  <path
+                    d={ag.d}
+                    transform={`translate(${ax - ag.cx * 0.82}, ${by}) scale(0.82)`}
                     fill="#1c1d22"
-                    textAnchor="middle"
-                  >
-                    {sigSymbol}
-                  </text>
+                  />
                 </React.Fragment>
               );
             })}
 
-            {/* Stacked Time Signature */}
+            {/* Stacked Time Signature (Bravura SMuFL) */}
             {(() => {
               const tsX = 72 + sigCount * 11.5;
               return (
-                <g
-                  fill="#1c1d22"
-                  fontFamily="var(--font-serif)"
-                  fontWeight="700"
-                  fontSize="24"
-                  textAnchor="middle"
-                >
-                  <text x={tsX} y={TREBLE_TOP_Y + 18}>
-                    {song.timeSignature.numerator}
-                  </text>
-                  <text x={tsX} y={TREBLE_TOP_Y + 38}>
-                    {song.timeSignature.denominator}
-                  </text>
-                  <text x={tsX} y={BASS_TOP_Y + 18}>
-                    {song.timeSignature.numerator}
-                  </text>
-                  <text x={tsX} y={BASS_TOP_Y + 38}>
-                    {song.timeSignature.denominator}
-                  </text>
+                <g>
+                  <StaffMeter meter={song.timeSignature} x={tsX} top={TREBLE_TOP_Y} />
+                  <StaffMeter meter={song.timeSignature} x={tsX} top={BASS_TOP_Y} />
                 </g>
               );
             })()}

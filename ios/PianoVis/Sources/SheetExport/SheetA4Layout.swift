@@ -15,8 +15,9 @@ enum A4PageMetrics {
     static let staffHeight: CGFloat = 40
     static let stepPx: CGFloat = 5 // 5px per diatonic step -> 10px between staff lines
     static let secondOffsetPx: CGFloat = 11.0 // zero rotated-ellipse + stroke overlap
-    static let pedalLabelWidth: CGFloat = 21
-    static let pedalMinLabelSliceWidth: CGFloat = 28
+    static let pedalScale: CGFloat = 0.68
+    static let pedalLabelWidth = ceil(BravuraSmuflGlyphs.metrics(for: .keyboardPedalPed).x1 * pedalScale) + 2
+    static let pedalMinLabelSliceWidth = pedalLabelWidth + 7
 }
 
 enum A4SheetDensity: String, CaseIterable, Identifiable, Sendable {
@@ -213,7 +214,7 @@ struct A4PedalSliceLayout: Sendable {
 
 struct A4DynamicLayout: Sendable {
     let id: String
-    let marking: String
+    let marking: DynamicMarking
     var x: CGFloat
     var y: CGFloat
 }
@@ -2114,7 +2115,7 @@ enum SheetA4LayoutBuilder {
                     let mStartX = sysMeasureStartX[mIdx] ?? headerEndX
                     let dx = max(mStartX + 12, min(localWidth - 10, bx))
                     let dy = max(trebleMaxRelY + 11, min(bassTopY + bassMinRelY - 5, dynamicsMidY))
-                    dynamics.append(A4DynamicLayout(id: "dyn-\(sysIdx)-\(di)", marking: d.marking.rawValue, x: dx, y: dy))
+                    dynamics.append(A4DynamicLayout(id: "dyn-\(sysIdx)-\(di)", marking: d.marking, x: dx, y: dy))
                 }
                 dynamics.sort { $0.x < $1.x }
                 if dynamics.count > 1 {

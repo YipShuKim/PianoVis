@@ -1,3 +1,4 @@
+import { BRAVURA_GLYPHS } from './bravuraSmufl';
 import type {
   Hand,
   HandPracticeMode,
@@ -39,8 +40,21 @@ export const A4_TREBLE_TOP_Y = 0; // local treble staff top (F5 = 0, bottom E4 =
 export const A4_STAFF_HEIGHT = 40;
 export const A4_STEP_PX = STAFF_STEP_PX; // 5px per diatonic step
 export const A4_NOTEHEAD_SECOND_OFFSET_PX = 11.0; // rotated-ellipse + stroke zero-overlap separation
-export const A4_PEDAL_LABEL_WIDTH = 21; // rendered width of italic bold "Ped."
-export const A4_PEDAL_MIN_LABEL_SLICE_WIDTH = 28; // switch shorter pedal slices to compact bracket
+export const A4_METRONOME_SCALE = 0.3;
+
+export function a4MetaRuns(line: string, measure: (text: string) => number) {
+  let x = A4_MARGIN_X;
+  return line.split(/([♩♪])/).filter(Boolean).map((text) => {
+    const glyph = text === '♩' ? 'metNoteQuarterUp' as const : text === '♪' ? 'metNote8thUp' as const : null;
+    const run = { x, text, glyph };
+    x += glyph ? BRAVURA_GLYPHS[glyph].adv * A4_METRONOME_SCALE : measure(text);
+    return run;
+  });
+}
+
+export const A4_PEDAL_SCALE = 0.68;
+export const A4_PEDAL_LABEL_WIDTH = Math.ceil(BRAVURA_GLYPHS.keyboardPedalPed.x1 * A4_PEDAL_SCALE) + 2;
+export const A4_PEDAL_MIN_LABEL_SLICE_WIDTH = A4_PEDAL_LABEL_WIDTH + 7;
 
 export type A4SheetDensity = 'compact' | 'standard' | 'large';
 

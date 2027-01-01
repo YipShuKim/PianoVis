@@ -6,209 +6,8 @@ import UIKit
 enum SheetA4Renderer {
     /// ISO 216 A4 portrait dimensions in PDF points (72 pt/in).
     static let pdfPageRect = CGRect(x: 0, y: 0, width: 595.28, height: 841.89)
-    private static let noteheadRotationRad = CGFloat(-18.0 * .pi / 180.0)
 
-    // MARK: - Shared Vector Paths (1:1 parity with Web sheetA4Svg / sheetEngraving)
-
-    static let sharpPath: CGPath = {
-        let p = CGMutablePath()
-        p.addRect(CGRect(x: -2.25, y: -7.6, width: 1.1, height: 16.4))
-        p.addRect(CGRect(x: 1.15, y: -8.8, width: 1.1, height: 16.4))
-        p.move(to: CGPoint(x: -4.1, y: -2.1))
-        p.addLine(to: CGPoint(x: 4.1, y: -4.4))
-        p.addLine(to: CGPoint(x: 4.1, y: -2.1))
-        p.addLine(to: CGPoint(x: -4.1, y: 0.2))
-        p.closeSubpath()
-        p.move(to: CGPoint(x: -4.1, y: 2.1))
-        p.addLine(to: CGPoint(x: 4.1, y: -0.2))
-        p.addLine(to: CGPoint(x: 4.1, y: 2.1))
-        p.addLine(to: CGPoint(x: -4.1, y: 4.4))
-        p.closeSubpath()
-        return p
-    }()
-
-    static let flatPath: CGPath = {
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: -3.4, y: -13.2))
-        p.addLine(to: CGPoint(x: -2.1, y: -13.2))
-        p.addLine(to: CGPoint(x: -2.1, y: -1.8))
-        p.addCurve(to: CGPoint(x: 3.7, y: -2.4), control1: CGPoint(x: -0.4, y: -4.1), control2: CGPoint(x: 2.6, y: -4.5))
-        p.addCurve(to: CGPoint(x: -3.4, y: 4.8), control1: CGPoint(x: 4.7, y: -0.5), control2: CGPoint(x: 3.6, y: 2.8))
-        p.closeSubpath()
-        // Counter hole rendered with even-odd rule.
-        p.move(to: CGPoint(x: -2.1, y: -0.3))
-        p.addCurve(to: CGPoint(x: 1.8, y: -0.8), control1: CGPoint(x: -0.6, y: -2.3), control2: CGPoint(x: 1.4, y: -2.3))
-        p.addCurve(to: CGPoint(x: -2.1, y: 3.4), control1: CGPoint(x: 2.1, y: 0.5), control2: CGPoint(x: 1.1, y: 2.2))
-        p.closeSubpath()
-        return p
-    }()
-
-    static let naturalPath: CGPath = {
-        let p = CGMutablePath()
-        p.addRect(CGRect(x: -2.95, y: -10.5, width: 1.2, height: 15.7))
-        p.addRect(CGRect(x: 1.75, y: -5.2, width: 1.2, height: 15.7))
-        p.move(to: CGPoint(x: -2.95, y: -2.6))
-        p.addLine(to: CGPoint(x: 2.95, y: -5.2))
-        p.addLine(to: CGPoint(x: 2.95, y: -2.9))
-        p.addLine(to: CGPoint(x: -2.95, y: -0.3))
-        p.closeSubpath()
-        p.move(to: CGPoint(x: -2.95, y: 2.9))
-        p.addLine(to: CGPoint(x: 2.95, y: 0.3))
-        p.addLine(to: CGPoint(x: 2.95, y: 2.6))
-        p.addLine(to: CGPoint(x: -2.95, y: 5.2))
-        p.closeSubpath()
-        return p
-    }()
-
-    /// Strictly non-self-intersecting closed quarter-rest silhouette.
-    static let quarterRestPath: CGPath = {
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: -2.0, y: -13.2))
-        p.addLine(to: CGPoint(x: 4.2, y: -5.8))
-        p.addLine(to: CGPoint(x: -0.4, y: 0.2))
-        p.addLine(to: CGPoint(x: 4.2, y: 6.2))
-        p.addCurve(to: CGPoint(x: -2.6, y: 8.2), control1: CGPoint(x: 1.2, y: 4.6), control2: CGPoint(x: -2.0, y: 5.6))
-        p.addCurve(to: CGPoint(x: 0.3, y: 14.0), control1: CGPoint(x: -3.0, y: 10.4), control2: CGPoint(x: -1.8, y: 12.6))
-        p.addLine(to: CGPoint(x: -0.8, y: 14.8))
-        p.addCurve(to: CGPoint(x: -3.6, y: 4.8), control1: CGPoint(x: -4.4, y: 12.8), control2: CGPoint(x: -5.6, y: 8.4))
-        p.addCurve(to: CGPoint(x: 0.8, y: 4.0), control1: CGPoint(x: -2.6, y: 3.2), control2: CGPoint(x: -0.6, y: 3.0))
-        p.addLine(to: CGPoint(x: -4.2, y: -1.4))
-        p.addLine(to: CGPoint(x: 0.6, y: -7.0))
-        p.addLine(to: CGPoint(x: -2.8, y: -12.5))
-        p.closeSubpath()
-        return p
-    }()
-
-    static let eighthRestPath: CGPath = {
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: -3.5, y: -3.6))
-        p.addCurve(to: CGPoint(x: 0.0, y: -5.1), control1: CGPoint(x: -3.5, y: -5.8), control2: CGPoint(x: -1.2, y: -6.5))
-        p.addCurve(to: CGPoint(x: -0.7, y: -2.4), control1: CGPoint(x: 0.7, y: -4.2), control2: CGPoint(x: 0.3, y: -2.9))
-        p.addCurve(to: CGPoint(x: 4.1, y: -5.2), control1: CGPoint(x: 1.2, y: -2.2), control2: CGPoint(x: 2.8, y: -3.1))
-        p.addLine(to: CGPoint(x: 4.8, y: -5.0))
-        p.addLine(to: CGPoint(x: -0.3, y: 9.2))
-        p.addLine(to: CGPoint(x: -2.3, y: 9.2))
-        p.addLine(to: CGPoint(x: 2.2, y: -2.6))
-        p.addCurve(to: CGPoint(x: -3.5, y: -3.6), control1: CGPoint(x: 0.5, y: -1.4), control2: CGPoint(x: -3.5, y: -1.0))
-        p.closeSubpath()
-        return p
-    }()
-
-    static let sixteenthRestPath: CGPath = {
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: -1.8, y: -8.0))
-        p.addCurve(to: CGPoint(x: 1.5, y: -9.3), control1: CGPoint(x: -1.8, y: -9.9), control2: CGPoint(x: 0.4, y: -10.5))
-        p.addCurve(to: CGPoint(x: 0.9, y: -6.8), control1: CGPoint(x: 2.1, y: -8.6), control2: CGPoint(x: 1.8, y: -7.3))
-        p.addCurve(to: CGPoint(x: 5.0, y: -9.0), control1: CGPoint(x: 2.5, y: -6.5), control2: CGPoint(x: 3.9, y: -7.2))
-        p.addLine(to: CGPoint(x: 5.8, y: -8.8))
-        p.addLine(to: CGPoint(x: 0.5, y: 12.2))
-        p.addLine(to: CGPoint(x: -1.5, y: 12.2))
-        p.addLine(to: CGPoint(x: 1.1, y: 2.0))
-        p.addCurve(to: CGPoint(x: -4.6, y: 1.4), control1: CGPoint(x: -0.4, y: 3.4), control2: CGPoint(x: -4.6, y: 3.8))
-        p.addCurve(to: CGPoint(x: -1.3, y: 0.1), control1: CGPoint(x: -4.6, y: -0.5), control2: CGPoint(x: -2.4, y: -1.1))
-        p.addCurve(to: CGPoint(x: -1.9, y: 2.4), control1: CGPoint(x: -0.7, y: 0.8), control2: CGPoint(x: -1.0, y: 2.0))
-        p.addCurve(to: CGPoint(x: 1.6, y: 0.4), control1: CGPoint(x: -0.2, y: 2.4), control2: CGPoint(x: 0.8, y: 1.7))
-        p.addLine(to: CGPoint(x: 3.3, y: -5.6))
-        p.addCurve(to: CGPoint(x: -1.8, y: -8.0), control1: CGPoint(x: 1.6, y: -4.0), control2: CGPoint(x: -1.8, y: -5.4))
-        p.closeSubpath()
-        return p
-    }()
-
-    static let trebleSpiralPath: CGPath = {
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: 21, y: 56))
-        p.addCurve(to: CGPoint(x: 9, y: 41), control1: CGPoint(x: 13, y: 56), control2: CGPoint(x: 8, y: 49))
-        p.addCurve(to: CGPoint(x: 27, y: 25), control1: CGPoint(x: 10, y: 32), control2: CGPoint(x: 19, y: 25))
-        p.addCurve(to: CGPoint(x: 38, y: 36), control1: CGPoint(x: 34, y: 25), control2: CGPoint(x: 38, y: 30))
-        p.addCurve(to: CGPoint(x: 25, y: 48), control1: CGPoint(x: 38, y: 43), control2: CGPoint(x: 32, y: 48))
-        p.addCurve(to: CGPoint(x: 16, y: 39), control1: CGPoint(x: 19, y: 48), control2: CGPoint(x: 16, y: 44))
-        p.addCurve(to: CGPoint(x: 23, y: 32), control1: CGPoint(x: 16, y: 35), control2: CGPoint(x: 19, y: 32))
-        p.addCurve(to: CGPoint(x: 28, y: 37), control1: CGPoint(x: 26, y: 32), control2: CGPoint(x: 28, y: 34))
-        return p
-    }()
-
-    static let trebleSpinePath: CGPath = {
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: 25, y: 63))
-        p.addCurve(to: CGPoint(x: 23, y: 7), control1: CGPoint(x: 25, y: 63), control2: CGPoint(x: 23, y: 14))
-        p.addCurve(to: CGPoint(x: 33, y: -5), control1: CGPoint(x: 23, y: -2), control2: CGPoint(x: 29, y: -7))
-        p.addCurve(to: CGPoint(x: 25, y: 18), control1: CGPoint(x: 37, y: -2), control2: CGPoint(x: 35, y: 9))
-        p.addCurve(to: CGPoint(x: 9, y: 43), control1: CGPoint(x: 16, y: 26), control2: CGPoint(x: 9, y: 33))
-        p.addCurve(to: CGPoint(x: 24, y: 57), control1: CGPoint(x: 9, y: 52), control2: CGPoint(x: 16, y: 58))
-        p.addCurve(to: CGPoint(x: 38, y: 39), control1: CGPoint(x: 32, y: 56), control2: CGPoint(x: 38, y: 48))
-        return p
-    }()
-
-    static let trebleTailPath: CGPath = {
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: 25, y: 57))
-        p.addLine(to: CGPoint(x: 25, y: 68))
-        p.addCurve(to: CGPoint(x: 16, y: 75), control1: CGPoint(x: 25, y: 73), control2: CGPoint(x: 21, y: 76))
-        p.addCurve(to: CGPoint(x: 13, y: 68), control1: CGPoint(x: 12, y: 74), control2: CGPoint(x: 11, y: 70))
-        return p
-    }()
-
-    static let bassClefPath: CGPath = {
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: 9, y: 9))
-        p.addCurve(to: CGPoint(x: 26, y: 8), control1: CGPoint(x: 11, y: 2), control2: CGPoint(x: 22, y: 0))
-        p.addCurve(to: CGPoint(x: 10, y: 35), control1: CGPoint(x: 30, y: 16), control2: CGPoint(x: 24, y: 29))
-        return p
-    }()
-
-    static func grandBracePath(x: CGFloat, topY: CGFloat, bottomY: CGFloat) -> CGPath {
-        let mid = (topY + bottomY) * 0.5
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: x + 12, y: topY))
-        p.addCurve(to: CGPoint(x: x + 6, y: mid - 18), control1: CGPoint(x: x + 2, y: topY + 4), control2: CGPoint(x: x + 2, y: topY + 26))
-        p.addCurve(to: CGPoint(x: x, y: mid), control1: CGPoint(x: x + 8, y: mid - 8), control2: CGPoint(x: x + 3, y: mid - 2))
-        p.addCurve(to: CGPoint(x: x + 6, y: mid + 18), control1: CGPoint(x: x + 3, y: mid + 2), control2: CGPoint(x: x + 8, y: mid + 8))
-        p.addCurve(to: CGPoint(x: x + 12, y: bottomY), control1: CGPoint(x: x + 2, y: bottomY - 26), control2: CGPoint(x: x + 2, y: bottomY - 4))
-        p.addCurve(to: CGPoint(x: x + 10, y: mid + 18), control1: CGPoint(x: x + 6, y: bottomY - 6), control2: CGPoint(x: x + 7, y: bottomY - 26))
-        p.addCurve(to: CGPoint(x: x + 3, y: mid), control1: CGPoint(x: x + 12, y: mid + 6), control2: CGPoint(x: x + 7, y: mid + 1))
-        p.addCurve(to: CGPoint(x: x + 10, y: mid - 18), control1: CGPoint(x: x + 7, y: mid - 1), control2: CGPoint(x: x + 12, y: mid - 6))
-        p.addCurve(to: CGPoint(x: x + 12, y: topY), control1: CGPoint(x: x + 7, y: topY + 26), control2: CGPoint(x: x + 6, y: topY + 6))
-        p.closeSubpath()
-        return p
-    }
-
-    static func pianoFlagPath(stemX: CGFloat, stemTipY: CGFloat, stemDir: Int, flagIndex: Int) -> CGPath {
-        let y = stemTipY - CGFloat(stemDir) * (flagIndex == 1 ? 0 : 7)
-        let d = CGFloat(-stemDir)
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: stemX - 0.6, y: y))
-        p.addLine(to: CGPoint(x: stemX + 0.6, y: y))
-        p.addCurve(
-            to: CGPoint(x: stemX + 7.6, y: y + 21 * d),
-            control1: CGPoint(x: stemX + 1.6, y: y + 7 * d),
-            control2: CGPoint(x: stemX + 13.6, y: y + 8 * d)
-        )
-        p.addCurve(
-            to: CGPoint(x: stemX - 0.6, y: y + 6 * d),
-            control1: CGPoint(x: stemX + 9.6, y: y + 10 * d),
-            control2: CGPoint(x: stemX + 3.6, y: y + 10 * d)
-        )
-        p.closeSubpath()
-        return p
-    }
-
-    static func arpeggioPath(x: CGFloat, topY: CGFloat, bottomY: CGFloat) -> CGPath {
-        let yStart = topY - 4
-        let yEnd = bottomY + 4
-        let span = max(16.5, yEnd - yStart)
-        let halfWaves = max(3, Int((span / 5.5).rounded()))
-        let stepY = span / CGFloat(halfWaves)
-        let amp: CGFloat = 2.1
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: x, y: yStart))
-        for i in 0..<halfWaves {
-            let dir: CGFloat = i.isMultiple(of: 2) ? -1 : 1
-            let cy = yStart + (CGFloat(i) + 0.5) * stepY
-            let ny = yStart + CGFloat(i + 1) * stepY
-            p.addQuadCurve(to: CGPoint(x: x, y: ny), control: CGPoint(x: x + dir * amp, y: cy))
-        }
-        return p
-    }
+    // MARK: - Shared Vector Paths (Arpeggio, Ties & SMuFL Quarter Rest Sampler)
 
     static func tiePath(x1: CGFloat, y1: CGFloat, x2: CGFloat, y2: CGFloat, curveDir: Int) -> CGPath {
         let dir = CGFloat(curveDir)
@@ -227,7 +26,7 @@ enum SheetA4Renderer {
     static func sampledQuarterRestVertices() -> [CGPoint] {
         var pts: [CGPoint] = []
         var cur = CGPoint.zero
-        quarterRestPath.applyWithBlock { elemPtr in
+        BravuraSmuflGlyphs.path(for: .restQuarter).applyWithBlock { elemPtr in
             let el = elemPtr.pointee
             switch el.type {
             case .moveToPoint:
@@ -272,6 +71,7 @@ enum SheetA4Renderer {
         return CTFontCreateWithFontDescriptor(desc, size, nil)
     }
 
+    @discardableResult
     private static func drawText(
         _ text: String,
         x: CGFloat,
@@ -279,29 +79,9 @@ enum SheetA4Renderer {
         font: CTFont,
         color: CGColor,
         align: TextAlign = .left,
-        knockoutWhite: Bool = false,
         in cg: CGContext
-    ) {
-        guard !text.isEmpty else { return }
-        if knockoutWhite {
-            let strokeAttrs: [NSAttributedString.Key: Any] = [
-                NSAttributedString.Key(kCTFontAttributeName as String): font,
-                NSAttributedString.Key(kCTStrokeColorAttributeName as String): UIColor.white.cgColor,
-                NSAttributedString.Key(kCTStrokeWidthAttributeName as String): NSNumber(value: 22.0),
-            ]
-            let strokeLine = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: strokeAttrs))
-            let width = CGFloat(CTLineGetTypographicBounds(strokeLine, nil, nil, nil))
-            let drawX: CGFloat = align == .center ? x - width * 0.5 : (align == .right ? x - width : x)
-            cg.saveGState()
-            cg.setLineJoin(.round)
-            cg.setLineCap(.round)
-            cg.textMatrix = .identity
-            cg.translateBy(x: drawX, y: baselineY)
-            cg.scaleBy(x: 1, y: -1)
-            CTLineDraw(strokeLine, cg)
-            cg.restoreGState()
-        }
-
+    ) -> CGFloat {
+        guard !text.isEmpty else { return 0 }
         let attrs: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): color,
@@ -315,24 +95,17 @@ enum SheetA4Renderer {
         cg.scaleBy(x: 1, y: -1)
         CTLineDraw(line, cg)
         cg.restoreGState()
+        return width
     }
 
     private static func drawAccidental(_ symbol: String, x: CGFloat, y: CGFloat, in cg: CGContext) {
-        cg.saveGState()
-        cg.translateBy(x: x, y: y)
-        cg.setFillColor(ink11)
+        let glyph: SmuflGlyph
         switch symbol {
-        case "♯":
-            cg.addPath(sharpPath)
-            cg.fillPath()
-        case "♭":
-            cg.addPath(flatPath)
-            cg.fillPath(using: .evenOdd)
-        default:
-            cg.addPath(naturalPath)
-            cg.fillPath()
+        case "♯": glyph = .accidentalSharp
+        case "♭": glyph = .accidentalFlat
+        default: glyph = .accidentalNatural
         }
-        cg.restoreGState()
+        BravuraSmuflGlyphs.draw(glyph, at: CGPoint(x: x, y: y), scaleX: 0.82, scaleY: 0.82, centerX: true, color: ink11, in: cg)
     }
 
     private static let rgbSpace = CGColorSpaceCreateDeviceRGB()
@@ -396,7 +169,19 @@ enum SheetA4Renderer {
                 subOffset = 18
             }
             let metaY = tb.topY + 48 + subOffset
-            drawText(tb.metaLine, x: A4PageMetrics.marginX, baselineY: metaY, font: makeFont(size: 10.5, serif: false, weight: .semibold), color: ink3A, align: .left, in: cg)
+            let metaFont = makeFont(size: 10.5, serif: false, weight: .semibold)
+            var metaX = A4PageMetrics.marginX
+            var text = ""
+            for ch in tb.metaLine {
+                guard ch == "♩" || ch == "♪" else { text.append(ch); continue }
+                metaX += drawText(text, x: metaX, baselineY: metaY, font: metaFont, color: ink3A, in: cg)
+                text = ""
+                let note: SmuflGlyph = ch == "♩" ? .metNoteQuarterUp : .metNote8thUp
+                BravuraSmuflGlyphs.draw(note, at: CGPoint(x: metaX, y: metaY - 1.5),
+                                        scaleX: 0.3, scaleY: 0.3, color: ink3A, in: cg)
+                metaX += BravuraSmuflGlyphs.metrics(for: note).adv * 0.3
+            }
+            drawText(text, x: metaX, baselineY: metaY, font: metaFont, color: ink3A, in: cg)
             drawText(tb.composer, x: A4PageMetrics.pageWidth - A4PageMetrics.marginX, baselineY: metaY, font: makeFont(size: 12.5, serif: true, weight: .semibold), color: ink11, align: .right, in: cg)
             cg.setStrokeColor(ruleD4)
             cg.setLineWidth(0.9)
@@ -444,10 +229,8 @@ enum SheetA4Renderer {
         let badgeLineGap: CGFloat = doc.noteBadgeMode == .jianpu ? 9.8 : 9.0
         let badgeFont = makeFont(size: badgeFontSize, serif: doc.noteBadgeMode == .finger, weight: .bold)
 
-        // Grand brace + left barline
-        cg.setFillColor(ink11)
-        cg.addPath(grandBracePath(x: -14, topY: sys.trebleTopY, bottomY: sys.bassBottomY))
-        cg.fillPath()
+        // Grand brace (Bravura SMuFL) + left barline
+        BravuraSmuflGlyphs.drawGrandBrace(rightX: -3.5, topY: sys.trebleTopY, bottomY: sys.bassBottomY, color: ink11, in: cg)
         cg.setStrokeColor(ink11)
         cg.setLineWidth(1.3)
         cg.move(to: CGPoint(x: 0, y: sys.trebleTopY))
@@ -467,41 +250,11 @@ enum SheetA4Renderer {
         }
         cg.strokePath()
 
-        // Treble clef
-        cg.saveGState()
-        cg.translateBy(x: sys.clefX - 4, y: sys.trebleTopY - 7)
-        cg.scaleBy(x: 0.92, y: 0.92)
-        cg.setStrokeColor(ink11)
-        cg.setFillColor(ink11)
-        cg.setLineCap(.round)
-        cg.setLineJoin(.round)
-        cg.setLineWidth(3.1)
-        cg.addPath(trebleSpiralPath)
-        cg.strokePath()
-        cg.setLineWidth(2.8)
-        cg.addPath(trebleSpinePath)
-        cg.strokePath()
-        cg.setLineWidth(2.6)
-        cg.addPath(trebleTailPath)
-        cg.strokePath()
-        cg.fillEllipse(in: CGRect(x: 13.5 - 3.4, y: 69 - 3.4, width: 6.8, height: 6.8))
-        cg.restoreGState()
+        // Treble & Bass clefs (Bravura SMuFL anchored directly on G4 / F3 lines)
+        BravuraSmuflGlyphs.draw(.gClef, at: CGPoint(x: sys.clefX + 3, y: sys.trebleTopY + 30), color: ink11, in: cg)
+        BravuraSmuflGlyphs.draw(.fClef, at: CGPoint(x: sys.clefX + 3, y: sys.bassTopY + 10), color: ink11, in: cg)
 
-        // Bass clef
-        cg.saveGState()
-        cg.translateBy(x: sys.clefX - 2, y: sys.bassTopY - 1)
-        cg.setFillColor(ink11)
-        cg.setStrokeColor(ink11)
-        cg.setLineCap(.round)
-        cg.setLineWidth(3.2)
-        cg.fillEllipse(in: CGRect(x: 10 - 4.5, y: 11 - 4.5, width: 9.0, height: 9.0))
-        cg.addPath(bassClefPath)
-        cg.strokePath()
-        cg.fillEllipse(in: CGRect(x: 33.5 - 2.2, y: 6.2 - 2.2, width: 4.4, height: 4.4))
-        cg.fillEllipse(in: CGRect(x: 33.5 - 2.2, y: 15.8 - 2.2, width: 4.4, height: 4.4))
-        cg.restoreGState()
-
-        // Key signature (vector paths)
+        // Key signature (Bravura SMuFL)
         if sharps != 0 {
             let isSharp = sharps > 0
             let count = min(7, abs(sharps))
@@ -515,21 +268,17 @@ enum SheetA4Renderer {
             }
         }
 
-        // Initial time signature
+        // Initial time signature (Bravura SMuFL digits)
         if sys.showInitialTimeSig {
             let tx = sys.initialTimeSigX
-            let num = String(sys.initialTimeSig.numerator)
-            let den = String(sys.initialTimeSig.denominator)
-            let font = makeFont(size: 24, serif: true, weight: .bold)
-            drawText(num, x: tx, baselineY: sys.trebleTopY + 18, font: font, color: ink11, align: .center, in: cg)
-            drawText(den, x: tx, baselineY: sys.trebleTopY + 38, font: font, color: ink11, align: .center, in: cg)
-            drawText(num, x: tx, baselineY: sys.bassTopY + 18, font: font, color: ink11, align: .center, in: cg)
-            drawText(den, x: tx, baselineY: sys.bassTopY + 38, font: font, color: ink11, align: .center, in: cg)
+            BravuraSmuflGlyphs.drawTimeSignature(sys.initialTimeSig.numerator, centerX: tx, centerY: sys.trebleTopY + 10, scale: 1, color: ink11, in: cg)
+            BravuraSmuflGlyphs.drawTimeSignature(sys.initialTimeSig.denominator, centerX: tx, centerY: sys.trebleTopY + 30, scale: 1, color: ink11, in: cg)
+            BravuraSmuflGlyphs.drawTimeSignature(sys.initialTimeSig.numerator, centerX: tx, centerY: sys.bassTopY + 10, scale: 1, color: ink11, in: cg)
+            BravuraSmuflGlyphs.drawTimeSignature(sys.initialTimeSig.denominator, centerX: tx, centerY: sys.bassTopY + 30, scale: 1, color: ink11, in: cg)
         }
 
         // Barlines, italic editorial measure numbers, inline time signatures
         let barNumFont = makeFont(size: 10.5, serif: true, weight: .semibold, italic: true)
-        let inlineTsFont = makeFont(size: 22, serif: true, weight: .bold)
         for m in sys.measures {
             if m.showMeasureNumber {
                 drawText(String(m.measureNumber), x: m.measureNumberX, baselineY: sys.measureNumberY, font: barNumFont, color: ink44, align: .left, in: cg)
@@ -556,10 +305,10 @@ enum SheetA4Renderer {
                 cg.setFillColor(whiteColor)
                 cg.fill(CGRect(x: sx - hw, y: sys.trebleTopY - 1, width: hw * 2, height: A4PageMetrics.staffHeight + 2))
                 cg.fill(CGRect(x: sx - hw, y: sys.bassTopY - 1, width: hw * 2, height: A4PageMetrics.staffHeight + 2))
-                drawText(String(ts.numerator), x: sx, baselineY: sys.trebleTopY + 17, font: inlineTsFont, color: ink11, align: .center, in: cg)
-                drawText(String(ts.denominator), x: sx, baselineY: sys.trebleTopY + 37, font: inlineTsFont, color: ink11, align: .center, in: cg)
-                drawText(String(ts.numerator), x: sx, baselineY: sys.bassTopY + 17, font: inlineTsFont, color: ink11, align: .center, in: cg)
-                drawText(String(ts.denominator), x: sx, baselineY: sys.bassTopY + 37, font: inlineTsFont, color: ink11, align: .center, in: cg)
+                BravuraSmuflGlyphs.drawTimeSignature(ts.numerator, centerX: sx, centerY: sys.trebleTopY + 10, scale: 0.92, color: ink11, in: cg)
+                BravuraSmuflGlyphs.drawTimeSignature(ts.denominator, centerX: sx, centerY: sys.trebleTopY + 30, scale: 0.92, color: ink11, in: cg)
+                BravuraSmuflGlyphs.drawTimeSignature(ts.numerator, centerX: sx, centerY: sys.bassTopY + 10, scale: 0.92, color: ink11, in: cg)
+                BravuraSmuflGlyphs.drawTimeSignature(ts.denominator, centerX: sx, centerY: sys.bassTopY + 30, scale: 0.92, color: ink11, in: cg)
             }
         }
 
@@ -578,15 +327,15 @@ enum SheetA4Renderer {
             drawText(s.symbol, x: s.x, baselineY: s.y + s.fontSize * 0.35, font: makeFont(size: s.fontSize, serif: false, weight: .bold), color: chordText, align: .center, in: cg)
         }
 
-        // Dynamics with crisp white knockout halo
-        let dynFont = makeFont(size: 13.5, serif: true, weight: .bold, italic: true)
+        // Dynamics (Bravura SMuFL) with crisp white knockout halo
         for d in sys.dynamics {
-            drawText(d.marking, x: d.x, baselineY: d.y, font: dynFont, color: ink11, align: .center, knockoutWhite: true, in: cg)
+            BravuraSmuflGlyphs.draw(BravuraSmuflGlyphs.dynamicGlyph(d.marking), at: CGPoint(x: d.x, y: d.y),
+                                    scaleX: 0.62, scaleY: 0.62, centerX: true, color: ink11,
+                                    haloColor: whiteColor, haloWidth: 4.8, in: cg)
         }
 
-        // Sustain pedals
+        // Sustain pedals (Bravura SMuFL Ped.)
         if !sys.pedals.isEmpty {
-            let pedFont = makeFont(size: 11.2, serif: true, weight: .bold, italic: true)
             cg.setStrokeColor(ink22)
             cg.setLineWidth(1.05)
             for p in sys.pedals {
@@ -600,7 +349,7 @@ enum SheetA4Renderer {
                 }
                 let lineStart = p.showLabel ? p.x1 + A4PageMetrics.pedalLabelWidth : p.x1
                 if p.showLabel {
-                    drawText("Ped.", x: p.x1, baselineY: p.y + 4, font: pedFont, color: ink22, align: .left, in: cg)
+                    BravuraSmuflGlyphs.draw(.keyboardPedalPed, at: CGPoint(x: p.x1, y: p.y + 1.5), scaleX: A4PageMetrics.pedalScale, scaleY: A4PageMetrics.pedalScale, color: ink22, in: cg)
                 }
                 if p.x2 > lineStart + 1 {
                     cg.move(to: CGPoint(x: lineStart, y: p.y + 2))
@@ -631,23 +380,22 @@ enum SheetA4Renderer {
             cg.restoreGState()
         }
 
-        // Rests
-        cg.setFillColor(ink11)
+        // Rests (Bravura SMuFL)
         for r in sys.rests {
             switch r.kind {
             case .whole:
-                cg.fill(CGRect(x: r.x - 6.5, y: r.y - 10, width: 13, height: 5))
+                BravuraSmuflGlyphs.draw(.restWhole, at: CGPoint(x: r.x, y: r.y - 10), centerX: true, color: ink11, in: cg)
             case .half:
-                cg.fill(CGRect(x: r.x - 6.5, y: r.y - 5, width: 13, height: 5))
-            case .quarter, .eighth, .sixteenth:
-                cg.saveGState()
-                cg.translateBy(x: r.x, y: r.y)
-                cg.addPath(r.kind == .quarter ? quarterRestPath : (r.kind == .eighth ? eighthRestPath : sixteenthRestPath))
-                cg.fillPath()
-                cg.restoreGState()
+                BravuraSmuflGlyphs.draw(.restHalf, at: CGPoint(x: r.x, y: r.y), centerX: true, color: ink11, in: cg)
+            case .quarter:
+                BravuraSmuflGlyphs.draw(.restQuarter, at: CGPoint(x: r.x, y: r.y), centerX: true, color: ink11, in: cg)
+            case .eighth:
+                BravuraSmuflGlyphs.draw(.rest8th, at: CGPoint(x: r.x, y: r.y), centerX: true, color: ink11, in: cg)
+            case .sixteenth:
+                BravuraSmuflGlyphs.draw(.rest16th, at: CGPoint(x: r.x, y: r.y), centerX: true, color: ink11, in: cg)
             }
             if r.hasDot {
-                cg.fillEllipse(in: CGRect(x: r.x + 9.2 - 1.9, y: r.y - 4.5 - 1.9, width: 3.8, height: 3.8))
+                BravuraSmuflGlyphs.draw(.augmentationDot, at: CGPoint(x: r.x + 9.2, y: r.y - 4.5), scaleX: 0.95, scaleY: 0.95, centerX: true, color: ink11, in: cg)
             }
         }
 
@@ -661,8 +409,7 @@ enum SheetA4Renderer {
             cg.strokePath()
         }
 
-        // Beams + tuplet '3' labels
-        let tupletFont = makeFont(size: 10.5, serif: true, weight: .bold, italic: true)
+        // Beams + tuplet '3' labels (Bravura SMuFL)
         cg.setStrokeColor(ink11)
         cg.setLineCap(.butt)
         for b in sys.beams {
@@ -687,7 +434,8 @@ enum SheetA4Renderer {
                 cg.strokePath()
             }
             if let lbl = b.tupletLabel {
-                drawText(lbl.text, x: lbl.x, baselineY: lbl.y, font: tupletFont, color: ink11, align: .center, in: cg)
+                BravuraSmuflGlyphs.draw(.tuplet3, at: CGPoint(x: lbl.x, y: lbl.y), scaleX: 0.68, scaleY: 0.68,
+                                        centerX: true, color: ink11, in: cg)
             }
         }
 
@@ -702,26 +450,20 @@ enum SheetA4Renderer {
                 cg.strokePath()
             }
             if !c.isBeamed && c.flags >= 1 {
-                cg.setFillColor(ink11)
-                cg.addPath(pianoFlagPath(stemX: c.stemX, stemTipY: c.stemTipY, stemDir: c.stemDir, flagIndex: 1))
-                if c.flags >= 2 {
-                    cg.addPath(pianoFlagPath(stemX: c.stemX, stemTipY: c.stemTipY, stemDir: c.stemDir, flagIndex: 2))
-                }
+                let isUp = c.stemDir == -1
+                let flagGlyph: SmuflGlyph
                 if c.flags >= 3 {
-                    let yOff = CGFloat(-c.stemDir * 14)
-                    cg.addPath(pianoFlagPath(stemX: c.stemX, stemTipY: c.stemTipY + yOff, stemDir: c.stemDir, flagIndex: 1))
+                    flagGlyph = isUp ? .flag32ndUp : .flag32ndDown
+                } else if c.flags == 2 {
+                    flagGlyph = isUp ? .flag16thUp : .flag16thDown
+                } else {
+                    flagGlyph = isUp ? .flag8thUp : .flag8thDown
                 }
-                cg.fillPath()
+                BravuraSmuflGlyphs.draw(flagGlyph, at: CGPoint(x: c.stemX - 0.6, y: c.stemTipY), color: ink11, in: cg)
             }
             if c.isRolled, let arpX = c.arpeggioX, c.segments.count >= 2 {
                 let ys = c.segments.map(\.y)
-                cg.saveGState()
-                cg.setStrokeColor(ink11)
-                cg.setLineWidth(1.4)
-                cg.setLineCap(.round)
-                cg.addPath(arpeggioPath(x: arpX, topY: ys.min() ?? 0, bottomY: ys.max() ?? 0))
-                cg.strokePath()
-                cg.restoreGState()
+                BravuraSmuflGlyphs.drawArpeggio(x: arpX, top: ys.min() ?? 0, bottom: ys.max() ?? 0, color: ink11, in: cg)
             }
             if !c.mergedLedgers.isEmpty {
                 cg.setStrokeColor(ink1C)
@@ -738,21 +480,13 @@ enum SheetA4Renderer {
                 if let sym = seg.accidentalSymbol {
                     drawAccidental(sym, x: nx + seg.accidentalOffsetX, y: ny, in: cg)
                 }
-                cg.saveGState()
-                cg.translateBy(x: nx, y: ny)
-                cg.rotate(by: noteheadRotationRad)
-                let rect = CGRect(x: -5.6, y: -4.0, width: 11.2, height: 8.0)
-                cg.setFillColor(c.isHollow ? whiteColor : ink11)
-                cg.fillEllipse(in: rect)
-                cg.setStrokeColor(ink11)
-                cg.setLineWidth(c.isHollow ? 1.8 : 0.9)
-                cg.strokeEllipse(in: rect)
-                cg.restoreGState()
+                let headGlyph: SmuflGlyph = c.isHollow ? (c.hasStem ? .noteheadHalf : .noteheadWhole) : .noteheadBlack
+                let headScale: CGFloat = headGlyph == .noteheadWhole ? 0.92 : 1.0
+                BravuraSmuflGlyphs.draw(headGlyph, at: CGPoint(x: nx, y: ny), scaleX: headScale, scaleY: headScale, centerX: true, color: ink11, in: cg)
             }
             if !c.dots.isEmpty {
-                cg.setFillColor(ink11)
                 for dot in c.dots {
-                    cg.fillEllipse(in: CGRect(x: dot.x - 1.85, y: dot.y - 1.85, width: 3.7, height: 3.7))
+                    BravuraSmuflGlyphs.draw(.augmentationDot, at: CGPoint(x: dot.x, y: dot.y), scaleX: 0.95, scaleY: 0.95, centerX: true, color: ink11, in: cg)
                 }
             }
             if c.hasCrossover {

@@ -19,8 +19,17 @@ import type {
   TimeSignature,
 } from '../types/piano';
 import {
-  buildArpeggioPath,
-  buildPianoFlagPath,
+  drawBravuraDynamicCanvas,
+  drawBravuraTimeSigCanvas,
+  drawBravuraGlyphCanvas,
+  drawArpeggioCanvas,
+  accidentalGlyph,
+  flagGlyph,
+  noteheadGlyph,
+  LIVE_PEDAL_SCALE,
+  livePedalBracket,
+} from './bravuraSmufl';
+import {
   buildTiePath,
   computeLedgerLines,
   staffStepToY,
@@ -175,7 +184,6 @@ const DEFAULT_SERIF_FONT =
   "'HarmonyOS Sans SC', Georgia, 'Songti SC', serif";
 const DEFAULT_SANS_FONT =
   "'HarmonyOS Sans SC', 'HarmonyOS Sans', -apple-system, BlinkMacSystemFont, 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
-const NOTEHEAD_ROT_RAD = (-18 * Math.PI) / 180;
 const DASH_BEAT: number[] = [2, 5];
 const DASH_CROSSOVER: number[] = [3, 3];
 const DASH_EMPTY: number[] = [];
@@ -195,7 +203,7 @@ export function canUseSheetCanvasTiles(): boolean {
     typeof document === 'undefined' ||
     typeof HTMLCanvasElement === 'undefined' ||
     typeof CanvasRenderingContext2D === 'undefined' ||
-    typeof Path2D === 'undefined'
+    typeof Path2D !== 'function'
   ) {
     cachedCanvasSupport = false;
     return false;
@@ -279,7 +287,7 @@ export function renderSheetTileToCanvas(
   params: SheetTileCanvasParams,
 ): void {
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx || typeof Path2D !== 'function') return;
 
   const {
     song,
@@ -431,15 +439,10 @@ export function renderSheetTileToCanvas(
       ctx.fill();
 
       ctx.globalAlpha = 1;
-      ctx.fillStyle = '#1c1d22';
-      ctx.font = `700 24px ${fonts.serif}`;
-      ctx.textAlign = 'center';
-      const numStr = String(ts.numerator);
-      const denStr = String(ts.denominator);
-      ctx.fillText(numStr, sigX, SHEET_TREBLE_TOP_Y + 18);
-      ctx.fillText(denStr, sigX, SHEET_TREBLE_TOP_Y + 38);
-      ctx.fillText(numStr, sigX, SHEET_BASS_TOP_Y + 18);
-      ctx.fillText(denStr, sigX, SHEET_BASS_TOP_Y + 38);
+      for (const top of [SHEET_TREBLE_TOP_Y, SHEET_BASS_TOP_Y]) {
+        drawBravuraTimeSigCanvas(ctx, ts.numerator, sigX, top + 10, 0.92, '#1c1d22');
+        drawBravuraTimeSigCanvas(ctx, ts.denominator, sigX, top + 30, 0.92, '#1c1d22');
+      }
     }
 
     if (m.measureNumber > 0) {
@@ -472,28 +475,27 @@ export function renderSheetTileToCanvas(
   // 6. Sustain pedal markings
   if (showPedal && song.pedalEvents.length > 0) {
     ctx.globalAlpha = 0.72;
-    ctx.fillStyle = '#70695c';
     ctx.strokeStyle = '#70695c';
     ctx.lineWidth = 1.1;
-    ctx.font = `italic 700 12px ${fonts.serif}`;
-    ctx.textAlign = 'left';
     const py = engraved.pedalY;
     for (let i = 0; i < song.pedalEvents.length; i++) {
       const p = song.pedalEvents[i];
       const x1 = engraved.beatToX(p.startBeat);
       const x2 = engraved.beatToX(p.endBeat);
       if (x2 < winMinX - 8 || x1 > winMaxX + 8) continue;
-      ctx.fillText('Ped.', x1, py + 4);
-      const lineEnd = Math.max(x1 + 30, x2 - 4);
+      const { showLabel, start, end: lineEnd } = livePedalBracket(x1, x2);
+      if (showLabel) {
+        drawBravuraGlyphCanvas(ctx, 'keyboardPedalPed', x1, py + 1.5, { scale: LIVE_PEDAL_SCALE, fill: '#70695c' });
+      }
       ctx.beginPath();
-      ctx.moveTo(x1 + 26, py + 2);
+      ctx.moveTo(start, py + 2);
       ctx.lineTo(lineEnd, py + 2);
       ctx.lineTo(lineEnd, py - 5);
       ctx.stroke();
     }
   }
 
-  // 7. Dynamic markings
+  // 7. Dynamic markings (Bravura SMuFL)
   if (showDynamics && song.dynamics.length > 0) {
     ctx.globalAlpha = 0.85;
     ctx.fillStyle = '#2f2d28';
@@ -503,7 +505,10 @@ export function renderSheetTileToCanvas(
       const d = song.dynamics[i];
       const dx = engraved.beatToX(d.beat);
       if (dx < winMinX - 40 || dx > winMaxX + 40) continue;
-      ctx.fillText(d.marking, dx, engraved.dynamicYForBeat?.(d.beat) ?? SHEET_DYNAMICS_Y);
+      const dy = engraved.dynamicYForBeat?.(d.beat) ?? SHEET_DYNAMICS_Y;
+      if (!drawBravuraDynamicCanvas(ctx, d.marking, dx, dy, { scale: 0.62, fill: '#2f2d28' })) {
+        ctx.fillText(d.marking, dx, dy);
+      }
     }
   }
 
@@ -520,27 +525,18 @@ export function renderSheetTileToCanvas(
     }
   }
 
-  // 7c. Fermata glyphs (upright above treble, inverted below bass)
+  // 7c. Fermata glyphs (Bravura SMuFL)
   if (engraved.fermatas && engraved.fermatas.length > 0) {
-    ctx.strokeStyle = '#1c1d22';
-    ctx.fillStyle = '#1c1d22';
-    ctx.lineWidth = 1.75;
-    ctx.lineCap = 'round';
     for (let i = 0; i < engraved.fermatas.length; i++) {
       const f = engraved.fermatas[i];
       if (f.x < winMinX - 24 || f.x > winMaxX + 24) continue;
       ctx.globalAlpha = handMode !== 'both' && handMode !== f.hand ? 0.25 : 0.92;
-      const arcTipY = f.inverted ? f.y + 10.5 : f.y - 10.5;
-      const dotY = f.inverted ? f.y + 2.2 : f.y - 2.2;
-      ctx.beginPath();
-      ctx.moveTo(f.x - 8.5, f.y);
-      ctx.quadraticCurveTo(f.x, arcTipY, f.x + 8.5, f.y);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(f.x, dotY, 1.55, 0, Math.PI * 2);
-      ctx.fill();
+      drawBravuraGlyphCanvas(ctx, f.inverted ? 'fermataBelow' : 'fermataAbove', f.x, f.y, {
+        scale: 0.78,
+        centerX: true,
+        fill: '#1c1d22',
+      });
     }
-    ctx.lineCap = 'butt';
   }
 
   // 8. Crossover handoff connectors
@@ -626,13 +622,10 @@ export function renderSheetTileToCanvas(
       ctx.stroke();
     }
 
-    // Un-beamed flags
+    // Un-beamed flags (Bravura SMuFL)
     if (!isBeamed && chord.flags >= 1) {
-      ctx.fillStyle = '#1d1f26';
-      ctx.fill(new Path2D(buildPianoFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 1)));
-      if (chord.flags >= 2) {
-        ctx.fill(new Path2D(buildPianoFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2)));
-      }
+      const flagName = flagGlyph(chord.flags, chord.stemDir);
+      drawBravuraGlyphCanvas(ctx, flagName, chord.stemX - 0.6, chord.stemTipY, { scale: 1, fill: '#1d1f26' });
     }
 
     // Vertical wavy arpeggio sign for rolled chords
@@ -644,11 +637,7 @@ export function renderSheetTileToCanvas(
         if (sy < minY) minY = sy;
         if (sy > maxY) maxY = sy;
       }
-      ctx.strokeStyle = '#1d1f26';
-      ctx.lineWidth = 1.45;
-      ctx.lineCap = 'round';
-      ctx.stroke(new Path2D(buildArpeggioPath(chord.arpeggioX, minY, maxY)));
-      ctx.lineCap = 'butt';
+      drawArpeggioCanvas(ctx, chord.arpeggioX, minY, maxY, '#1d1f26');
     }
 
     // Noteheads, ledger lines, accidentals, dots
@@ -672,26 +661,28 @@ export function renderSheetTileToCanvas(
       }
 
       if (seg.accidentalSymbol) {
-        ctx.fillStyle = '#1c1d22';
-        ctx.font = `700 14.5px ${fonts.sans}`;
-        ctx.textAlign = 'center';
-        ctx.fillText(seg.accidentalSymbol, nx + seg.accidentalOffsetX, ny + 4.8);
+        const accGlyph = accidentalGlyph(seg.accidentalSymbol);
+        drawBravuraGlyphCanvas(ctx, accGlyph, nx + seg.accidentalOffsetX, ny, {
+          scale: 0.82,
+          centerX: true,
+          fill: '#1c1d22',
+        });
       }
 
-      ctx.beginPath();
-      ctx.ellipse(nx, ny, 5.7, 4.1, NOTEHEAD_ROT_RAD, 0, Math.PI * 2);
-      ctx.fillStyle = chord.isHollow ? '#faf7f0' : '#1c1d22';
-      ctx.fill();
-      ctx.strokeStyle = '#1c1d22';
-      ctx.lineWidth = chord.isHollow ? 1.85 : 1;
-      ctx.stroke();
+      const headGlyph = noteheadGlyph(chord.isHollow, chord.hasStem);
+      drawBravuraGlyphCanvas(ctx, headGlyph, nx, ny, {
+        scale: headGlyph === 'noteheadWhole' ? 0.92 : 1,
+        centerX: true,
+        fill: '#1c1d22',
+      });
 
       if (chord.hasDot) {
         const dotY = ny % 10 === 8 || ny % 10 === 2 ? ny - 3 : ny;
-        ctx.fillStyle = '#1c1d22';
-        ctx.beginPath();
-        ctx.arc(nx + 9.5, dotY, 1.9, 0, Math.PI * 2);
-        ctx.fill();
+        drawBravuraGlyphCanvas(ctx, 'augmentationDot', nx + 9.5, dotY, {
+          scale: 0.95,
+          centerX: true,
+          fill: '#1c1d22',
+        });
       }
     }
 

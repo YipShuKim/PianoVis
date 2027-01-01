@@ -29,13 +29,13 @@ import {
   formatTempoMarking,
   getBeatsPerMeasure,
 } from '../utils/musicTheory';
+import { StaffGlyph, StaffMeter } from './StaffGlyph';
+import { BRAVURA_GLYPHS, flagGlyph, noteheadGlyph, accidentalGlyph, smuflDynamicGlyph } from '../utils/bravuraSmufl';
 import {
   ACCIDENTAL_GLYPHS,
   STAFF_STEP_PX,
-  TREBLE_CLEF_PATHS,
   TREBLE_FLAT_STEPS,
   TREBLE_SHARP_STEPS,
-  buildStemFlagPath,
   buildTiePath,
   classifyDurationBeats,
   computeBeamGroupGeometry,
@@ -389,43 +389,12 @@ const Treble8vbClefGlyph: React.FC<{ x: number; topY: number; color: string }> =
   topY,
   color,
 }) => (
-  <g>
-    <g transform={`translate(${x}, ${topY - 7}) scale(0.88)`} fill="none">
-      <path
-        d={TREBLE_CLEF_PATHS.spiral}
-        stroke={color}
-        strokeWidth="3.0"
-        strokeLinecap="round"
-      />
-      <path
-        d={TREBLE_CLEF_PATHS.spine}
-        stroke={color}
-        strokeWidth="2.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d={TREBLE_CLEF_PATHS.tail}
-        stroke={color}
-        strokeWidth="2.5"
-        strokeLinecap="round"
-      />
-      <circle cx={TREBLE_CLEF_PATHS.dotCx} cy={TREBLE_CLEF_PATHS.dotCy} r="3.2" fill={color} />
-    </g>
-    {/* Sub-octave '8' marking for authentic classical guitar treble-8vb notation */}
-    <text
-      x={x + 17.5}
-      y={topY + 63}
-      fontSize="10.2"
-      fontFamily="var(--font-serif, Georgia, serif)"
-      fontStyle="italic"
-      fontWeight="700"
-      fill={color}
-      textAnchor="middle"
-    >
-      8
-    </text>
-  </g>
+  <path
+    data-glyph="gClef8vb"
+    d={BRAVURA_GLYPHS.gClef8vb.d}
+    transform={`translate(${x + 4}, ${topY + 30})`}
+    fill={color}
+  />
 );
 
 const TabClefGlyph: React.FC<{ x: number; tabTopY: number; color: string }> = ({
@@ -433,18 +402,7 @@ const TabClefGlyph: React.FC<{ x: number; tabTopY: number; color: string }> = ({
   tabTopY,
   color,
 }) => (
-  <g
-    fill={color}
-    fontFamily="ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif"
-    fontWeight="800"
-    fontSize="14.5"
-    textAnchor="middle"
-    letterSpacing="0.04em"
-  >
-    <text x={x} y={tabTopY + 15.5}>T</text>
-    <text x={x} y={tabTopY + 33.5}>A</text>
-    <text x={x} y={tabTopY + 51.5}>B</text>
-  </g>
+  <StaffGlyph name="tabClef" x={x} y={tabTopY + 2.5 * TAB_LINE_GAP} scale={0.85} fill={color} />
 );
 
 export function engraveGuitarSystems(
@@ -784,18 +742,14 @@ export function engraveGuitarSystems(
             : strumSeg?.rightHandFinger === 'strum-up'
               ? 'up'
               : undefined);
-        const rhMarkLabel = strumDirection === 'down'
-          ? '↓'
-          : strumDirection === 'up'
-            ? '↑'
-            : arranged.length === 1
-              ? arranged[0].rightHandFinger
-              : arranged
-                  .slice()
-                  .sort((a, b) => a.stringIndex - b.stringIndex)
-                  .slice(0, 3)
-                  .map((s) => s.rightHandFinger)
-                  .join('');
+        const rhMarkLabel = strumDirection ? '' : arranged.length === 1
+          ? arranged[0].rightHandFinger
+          : arranged
+              .slice()
+              .sort((a, b) => a.stringIndex - b.stringIndex)
+              .slice(0, 3)
+              .map((s) => s.rightHandFinger)
+              .join('');
 
         const showRhMark = !isCont && settings.showRightHandMarks && x - lastRhX >= 14;
         if (showRhMark) lastRhX = x;
@@ -1130,33 +1084,11 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
           ))}
           <Treble8vbClefGlyph x={13} topY={staffTop} color={palette.ink} />
           {Array.from({ length: sigCount }).map((_, idx) => (
-            <text
-              key={`ks-${idx}`}
-              x={51 + idx * 10.8}
-              y={stepToBaseY(trebleSigSteps[idx]) + sys.topShift + 6.2}
-              fontSize="17"
-              fontWeight="700"
-              fill={palette.ink}
-              textAnchor="middle"
-            >
-              {sigSymbol}
-            </text>
+            <StaffGlyph key={idx} name={accidentalGlyph(sigSymbol)} x={51 + idx * 10.8}
+              y={stepToBaseY(trebleSigSteps[idx]) + sys.topShift} scale={0.82} fill={palette.ink} />
           ))}
           {sys.systemIndex === 0 && (
-            <g
-              fill={palette.ink}
-              fontFamily="var(--font-serif, Georgia, serif)"
-              fontWeight="700"
-              fontSize="21.5"
-              textAnchor="middle"
-            >
-              <text x={68 + sigCount * 10.8} y={staffTop + 17.5}>
-                {sys.measures[0].spec.timeSignature.numerator}
-              </text>
-              <text x={68 + sigCount * 10.8} y={staffTop + 37.5}>
-                {sys.measures[0].spec.timeSignature.denominator}
-              </text>
-            </g>
+            <StaffMeter meter={sys.measures[0].spec.timeSignature} x={68 + sigCount * 10.8} top={staffTop} fill={palette.ink} />
           )}
         </g>
       )}
@@ -1237,20 +1169,7 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
             )}
 
             {showStaff && ts && ml.sigX !== undefined && (
-              <g
-                fill={palette.ink}
-                fontFamily="var(--font-serif, Georgia, serif)"
-                fontWeight="700"
-                fontSize="20.5"
-                textAnchor="middle"
-              >
-                <text x={ml.sigX} y={staffTop + 17.5}>
-                  {ts.numerator}
-                </text>
-                <text x={ml.sigX} y={staffTop + 37.5}>
-                  {ts.denominator}
-                </text>
-              </g>
+              <StaffMeter meter={ts} x={ml.sigX} top={staffTop} fill={palette.ink} scale={0.92} maxWidth={24} />
             )}
 
             {isLastInSys && !showFinalDouble && (
@@ -1386,24 +1305,14 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
                 )}
                 {!isBeamed && chord.flags >= 1 && (
                   <path
-                    d={buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 1)}
-                    fill="none"
-                    stroke={strokeColor}
-                    strokeWidth="1.85"
-                    strokeLinecap="round"
-                  />
-                )}
-                {!isBeamed && chord.flags >= 2 && (
-                  <path
-                    d={buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2)}
-                    fill="none"
-                    stroke={strokeColor}
-                    strokeWidth="1.75"
-                    strokeLinecap="round"
+                    d={BRAVURA_GLYPHS[flagGlyph(chord.flags, chord.stemDir)].d}
+                    transform={`translate(${chord.stemX - 0.6}, ${chord.stemTipY}) scale(0.85, 0.66)`}
+                    fill={strokeColor}
                   />
                 )}
                 {chord.segments.map((seg) => {
                   const segActive = isCurrentSystem && activeNoteIds.has(seg.note.id);
+                  const ink = segActive ? palette.activeInk : palette.ink;
                   const nx = chord.x + seg.headOffsetX;
                   const ny = seg.baseY;
                   const ledgers = computeLedgerLines(seg.diatonicStep, 'treble');
@@ -1436,40 +1345,14 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
                         />
                       )}
                       {seg.accidentalSymbol && (
-                        <text
-                          x={nx + seg.accidentalOffsetX}
-                          y={ny + 4.6}
-                          fontSize="14"
-                          fontWeight="700"
-                          fill={segActive ? palette.activeInk : palette.ink}
-                          textAnchor="middle"
-                        >
-                          {seg.accidentalSymbol}
-                        </text>
+                        <StaffGlyph name={accidentalGlyph(seg.accidentalSymbol)} x={nx + seg.accidentalOffsetX}
+                          y={ny} scale={0.82} fill={ink} />
                       )}
-                      <ellipse
-                        cx={nx}
-                        cy={ny}
-                        rx={5.3}
-                        ry={3.9}
-                        transform={`rotate(-18 ${nx} ${ny})`}
-                        fill={
-                          chord.isHollow
-                            ? palette.background
-                            : segActive
-                              ? palette.activeInk
-                              : palette.ink
-                        }
-                        stroke={segActive ? palette.activeInk : palette.ink}
-                        strokeWidth={chord.isHollow ? 1.8 : 1}
-                      />
+                      <StaffGlyph name={noteheadGlyph(chord.isHollow, chord.hasStem)} x={nx} y={ny}
+                        scale={chord.hasStem ? 1 : 0.92} fill={ink} />
                       {chord.hasDot && (
-                        <circle
-                          cx={nx + 9.2}
-                          cy={seg.diatonicStep % 2 === 0 ? ny - 2.6 : ny}
-                          r="1.8"
-                          fill={segActive ? palette.activeInk : palette.ink}
-                        />
+                        <StaffGlyph name="augmentationDot" x={nx + 9.4} y={seg.diatonicStep % 2 === 0 ? ny - 3 : ny}
+                          scale={0.9} fill={ink} />
                       )}
                     </g>
                   );
@@ -1539,19 +1422,16 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
                     const y1 = tabTop + topRow * TAB_LINE_GAP - 1;
                     const y2 = tabTop + botRow * TAB_LINE_GAP + 1;
                     const tipY = chord.strumDirection === 'down' ? y2 + 2 : y1 - 2;
-                    const arrowDir = chord.strumDirection === 'down' ? -1 : 1;
+                    const ink = isChordActive ? palette.activeInk : palette.barreInk;
+                    const down = chord.strumDirection === 'down';
                     return (
-                      <g stroke={isChordActive ? palette.activeInk : palette.barreInk} strokeWidth="1.25">
-                        <line x1={ax} x2={ax} y1={y1} y2={y2} />
-                        <path
-                          d={`M ${ax - 2.6} ${tipY + arrowDir * 3.8} L ${ax} ${tipY} L ${ax + 2.6} ${tipY + arrowDir * 3.8}`}
-                          fill="none"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
+                      <g>
+                        <line x1={ax} x2={ax} y1={y1} y2={y2} stroke={ink} strokeWidth="1.25" />
+                        <StaffGlyph name={down ? 'arrowheadOpenDown' : 'arrowheadOpenUp'} x={ax}
+                          y={down ? tipY : tipY + 6} scale={0.6} scaleY={0.54} fill={ink} />
                       </g>
                     );
-                  })()
+                })()
                 )}
 
                 {/* Fret numbers per string with crisp background cutouts */}
@@ -1605,25 +1485,22 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
                 })}
 
                 {/* Right-hand p/i/m/a or strum indicator below the TAB staff */}
-                {showRightHandMarks && chord.showRhMark && (
+                {showRightHandMarks && chord.showRhMark && (chord.strumDirection ? (
+                  <StaffGlyph name={chord.strumDirection === 'down' ? 'arrowOpenDown' : 'arrowOpenUp'}
+                    x={chord.x} y={tabBottom + 14} scale={0.44} fill={isChordActive ? palette.activeInk : palette.barreInk} />
+                ) : (
                   <text
                     x={chord.x}
                     y={tabBottom + 13}
-                    fontSize={chord.strumDirection ? '10.8' : '9.2'}
+                    fontSize="9.2"
                     fontWeight="700"
                     fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                    fill={
-                      isChordActive
-                        ? palette.activeInk
-                        : chord.strumDirection
-                          ? palette.barreInk
-                          : palette.rhInk
-                    }
+                    fill={isChordActive ? palette.activeInk : palette.rhInk}
                     textAnchor="middle"
                   >
                     {chord.rhMarkLabel}
                   </text>
-                )}
+                ))}
               </g>
             );
           })}
@@ -1634,21 +1511,12 @@ const GuitarSystemSvg = React.memo(function GuitarSystemSvg({
       {sys.dynamics.map((d, dIdx) => {
         const isCurrentDyn =
           isCurrentSystem && activeBeat >= d.beat - 1e-6 && activeBeat < d.nextBeat - 1e-6;
+        const glyph = smuflDynamicGlyph(d.marking);
+        if (!glyph) return null;
         return (
-          <text
-            key={`dyn-${d.beat}-${dIdx}`}
-            x={d.x}
-            y={d.y}
-            fontFamily="var(--font-serif, Georgia, serif)"
-            fontStyle="italic"
-            fontWeight="700"
-            fontSize={isCurrentDyn ? '14.5' : '12.8'}
-            fill={isCurrentDyn ? palette.dynamicActiveInk : palette.dynamicInk}
-            textAnchor="middle"
-          >
-            <title>{dynamicToLabel(d.marking, lang)}</title>
-            {d.marking}
-          </text>
+          <StaffGlyph key={`dyn-${d.beat}-${dIdx}`} name={glyph} x={d.x} y={d.y}
+            scale={isCurrentDyn ? 0.7 : 0.62} title={dynamicToLabel(d.marking, lang)}
+            fill={isCurrentDyn ? palette.dynamicActiveInk : palette.dynamicInk} />
         );
       })}
 

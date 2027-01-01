@@ -113,7 +113,7 @@ function makeBaseOptions(overrides = {}) {
     title: '致爱丽丝',
     subtitle: 'Für Elise',
     composer: '路德维希·凡·贝多芬',
-    metaLine: 'a 小调 · 3/8 · 60 BPM · Poco moto',
+    metaLine: 'a 小调 · 3/8 · ♩ = 60 (♪ = 120) · Poco moto',
     pageFooterLeft: 'PianoVis · piano.ypw.io',
     pageNumberFormatter: (p, total) => `第 ${p} / ${total} 页`,
     crossoverTag: '跨手',
@@ -160,6 +160,11 @@ test('Für Elise A4 layout: exact geometry, no overflow, no system overlap acros
 
       const markup = svg.renderA4PageToSvgMarkup(doc, page);
       assert.ok(markup.startsWith('<svg ') && markup.endsWith('</svg>'));
+      if (page.titleBlock) {
+        assert.doesNotMatch(markup, /[♩♪]/);
+        assert.ok(markup.includes('= 60') && markup.includes('= 120'));
+        assert.equal((markup.match(/scale\(0\.3\)" fill="#3a3a3a"/g) ?? []).length, 2);
+      }
       assert.ok(markup.includes('viewBox="0 0 794 1123"'));
       assert.ok(!markup.includes('NaN'), `NaN leaked in SVG markup on page ${page.pageNumber}`);
       assert.ok(!markup.includes('undefined'), `undefined leaked in SVG markup on page ${page.pageNumber}`);
@@ -168,6 +173,9 @@ test('Für Elise A4 layout: exact geometry, no overflow, no system overlap acros
     assert.equal(prevBarCount, 106);
 
     const html = svg.buildA4PrintHtmlDocument(doc, '致爱丽丝 - A4琴谱');
+    const ids = [...html.matchAll(/<path id="([^"]+)"/g)].map(match => match[1]);
+    assert.ok(ids.length > 0);
+    assert.equal(new Set(ids).size, ids.length, 'glyph IDs must be unique across printed pages');
     assert.ok(html.includes('@page { size: A4 portrait; margin: 0; }'));
     assert.ok(html.includes('210mm'));
     assert.ok(html.includes('297mm'));
@@ -364,8 +372,18 @@ test('Synthetic edge cases: meter change, sharp/flat key sigs, rolled chord, fer
   assert.ok(allSys.some((s) => s.tempoLabels.some((t) => t.label === 'rit.')));
   assert.ok(allSys.some((s) => s.fermatas.length > 0));
   assert.ok(allSys.flatMap((s) => s.pedals).filter((p) => !p.showLabel).length >= 1);
+  const injected = '"><script>alert(1)</script>';
+  doc.pages[0].titleBlock.title = injected;
+  allSys[0].dynamics[0].marking = 'constructor';
+  const first = svg.renderA4PageToSvgMarkup(doc, doc.pages[0], { serif: injected, sans: injected });
+  assert.ok(first.includes('&lt;script&gt;') && !first.includes('<script>'));
+  assert.ok(first.includes('>constructor</text>'));
+  assert.match(first, /<use href="#sm-1-keyboardPedalPed"/);
+  assert.match(first, /<use href="#sm-1-wiggleArpeggiatoUp"/);
   for (const page of doc.pages) {
     const m = svg.renderA4PageToSvgMarkup(doc, page);
+    const defs = new Set([...m.matchAll(/<path id="([^"]+)"/g)].map(match => match[1]));
+    for (const [, id] of m.matchAll(/<use href="#([^"]+)"/g)) assert.ok(defs.has(id), id);
     assert.ok(!m.includes('NaN') && !m.includes('undefined'));
   }
 });

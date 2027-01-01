@@ -73,6 +73,26 @@ final class SheetA4ExportTests: XCTestCase {
         return (u * u) / (rx * rx) + (v * v) / (ry * ry) <= 1.0
     }
 
+    func testAllSmuflGlyphsParseToValidPaths() {
+        XCTAssertNotNil(Bundle.main.url(forResource: "BRAVURA_OFL", withExtension: "txt"))
+        let pedal = BravuraSmuflGlyphs.path(for: .keyboardPedalPed).boundingBoxOfPath
+        XCTAssertGreaterThanOrEqual(A4PageMetrics.pedalLabelWidth - pedal.maxX * A4PageMetrics.pedalScale, 2)
+        for glyph in SmuflGlyph.allCases {
+            let p = BravuraSmuflGlyphs.path(for: glyph)
+            let m = BravuraSmuflGlyphs.metrics(for: glyph)
+            XCTAssertEqual(p.boundingBoxOfPath.minX, m.x0, accuracy: 0.011, glyph.rawValue)
+            XCTAssertEqual(p.boundingBoxOfPath.maxX, m.x1, accuracy: 0.011, glyph.rawValue)
+            XCTAssertEqual(p.boundingBoxOfPath.minY, m.y0, accuracy: 0.011, glyph.rawValue)
+            XCTAssertEqual(p.boundingBoxOfPath.maxY, m.y1, accuracy: 0.011, glyph.rawValue)
+            XCTAssertFalse(p.isEmpty, "Glyph \(glyph.rawValue) parsed to empty CGPath")
+            let box = p.boundingBoxOfPath
+            XCTAssertTrue(box.origin.x.isFinite && box.origin.y.isFinite && box.width.isFinite && box.height.isFinite,
+                          "Glyph \(glyph.rawValue) has non-finite bounds: \(box)")
+            XCTAssertGreaterThan(box.width, 0.5, "Glyph \(glyph.rawValue) has degenerate width")
+            XCTAssertGreaterThan(box.height, 0.5, "Glyph \(glyph.rawValue) has degenerate height")
+        }
+    }
+
     func testQuarterRestHasZeroSelfIntersections() {
         let pts = SheetA4Renderer.sampledQuarterRestVertices()
         XCTAssertGreaterThan(pts.count, 10)

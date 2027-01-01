@@ -29,64 +29,6 @@ export const BASS_SHARP_STEPS = [-4, -7, -3, -6, -9, -5, -8] as const; // F3 C3 
 export const TREBLE_FLAT_STEPS = [6, 9, 5, 8, 4, 7, 3] as const; // B4 E5 A4 D5 G4 C5 F4
 export const BASS_FLAT_STEPS = [-8, -5, -9, -6, -10, -7, -11] as const; // B2 E3 A2 D3 G2 C3 F2
 
-// Shared SVG clef & brace vector paths
-export const TREBLE_CLEF_PATHS = {
-  spiral:
-    'M21 56 C13 56 8 49 9 41 C10 32 19 25 27 25 C34 25 38 30 38 36 C38 43 32 48 25 48 C19 48 16 44 16 39 C16 35 19 32 23 32 C26 32 28 34 28 37',
-  spine:
-    'M25 63 C25 63 23 14 23 7 C23 -2 29 -7 33 -5 C37 -2 35 9 25 18 C16 26 9 33 9 43 C9 52 16 58 24 57 C32 56 38 48 38 39',
-  tail: 'M25 57 L25 68 C25 73 21 76 16 75 C12 74 11 70 13 68',
-  dotCx: 13.5,
-  dotCy: 69,
-} as const;
-
-export const TREBLE_CLEF_PATH = TREBLE_CLEF_PATHS.spine;
-export const BASS_CLEF_PATH = 'M9 9 C11 2 22 0 26 8 C30 16 24 29 10 35';
-
-export function buildGrandBracePath(x: number, topY: number, bottomY: number): string {
-  const mid = (topY + bottomY) / 2;
-  return `M ${x + 12} ${topY}
-          C ${x + 2} ${topY + 4}, ${x + 2} ${topY + 26}, ${x + 6} ${mid - 18}
-          C ${x + 8} ${mid - 8}, ${x + 3} ${mid - 2}, ${x} ${mid}
-          C ${x + 3} ${mid + 2}, ${x + 8} ${mid + 8}, ${x + 6} ${mid + 18}
-          C ${x + 2} ${bottomY - 26}, ${x + 2} ${bottomY - 4}, ${x + 12} ${bottomY}
-          C ${x + 6} ${bottomY - 6}, ${x + 7} ${bottomY - 26}, ${x + 10} ${mid + 18}
-          C ${x + 12} ${mid + 6}, ${x + 7} ${mid + 1}, ${x + 3} ${mid}
-          C ${x + 7} ${mid - 1}, ${x + 12} ${mid - 6}, ${x + 10} ${mid - 18}
-          C ${x + 7} ${topY + 26}, ${x + 6} ${topY + 6}, ${x + 12} ${topY} Z`;
-}
-
-// Piano flags have a thick root at the stem tip and taper to an open end.
-// Both directions extend to the right. Mirror only the vertical coordinates.
-export function buildPianoFlagPath(
-  stemX: number,
-  stemTipY: number,
-  stemDir: 1 | -1,
-  flagIndex: 1 | 2,
-): string {
-  const y = stemTipY - stemDir * (flagIndex === 1 ? 0 : 7);
-  const d = -stemDir;
-  return `M ${stemX - 0.6} ${y} h 1.2
-    c 1 ${7 * d} 13 ${8 * d} 7 ${21 * d}
-    c 2 ${-11 * d} -4 ${-11 * d} -8.2 ${-15 * d} Z`;
-}
-
-export function buildStemFlagPath(
-  stemX: number,
-  stemTipY: number,
-  stemDir: 1 | -1,
-  flagIndex: 1 | 2,
-): string {
-  if (flagIndex === 1) {
-    return stemDir === -1
-      ? `M ${stemX} ${stemTipY} C ${stemX + 8} ${stemTipY + 5}, ${stemX + 9.8} ${stemTipY + 13.8}, ${stemX + 3.9} ${stemTipY + 20.5}`
-      : `M ${stemX} ${stemTipY} C ${stemX + 8} ${stemTipY - 5}, ${stemX + 9.8} ${stemTipY - 13.8}, ${stemX + 3.9} ${stemTipY - 20.5}`;
-  }
-  return stemDir === -1
-    ? `M ${stemX} ${stemTipY + 6} C ${stemX + 8} ${stemTipY + 11}, ${stemX + 9.8} ${stemTipY + 18.8}, ${stemX + 3.9} ${stemTipY + 25.5}`
-    : `M ${stemX} ${stemTipY - 6} C ${stemX + 8} ${stemTipY - 11}, ${stemX + 9.8} ${stemTipY - 18.8}, ${stemX + 3.9} ${stemTipY - 25.5}`;
-}
-
 /**
  * Returns a map from diatonic letter index (0=C .. 6=B) to the active key-signature accidental.
  */
@@ -544,31 +486,6 @@ export function detectRolledChordAnchors(
     }
   }
   return anchorMap;
-}
-
-/**
- * Builds a vertical wavy arpeggio SVG path spanning `[topY - 4, bottomY + 4]`
- * placed to the left of a rolled chord.
- */
-export function buildArpeggioPath(
-  x: number,
-  topY: number,
-  bottomY: number,
-): string {
-  const yStart = topY - 4;
-  const yEnd = bottomY + 4;
-  const span = Math.max(16.5, yEnd - yStart);
-  const halfWaves = Math.max(3, Math.round(span / 5.5));
-  const stepY = span / halfWaves;
-  const amp = 2.1;
-  let d = `M ${x.toFixed(2)} ${yStart.toFixed(2)}`;
-  for (let i = 0; i < halfWaves; i++) {
-    const dir = i % 2 === 0 ? -1 : 1;
-    const cy = yStart + (i + 0.5) * stepY;
-    const ny = yStart + (i + 1) * stepY;
-    d += ` Q ${(x + dir * amp).toFixed(2)} ${cy.toFixed(2)}, ${x.toFixed(2)} ${ny.toFixed(2)}`;
-  }
-  return d;
 }
 
 /**

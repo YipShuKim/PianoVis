@@ -710,10 +710,8 @@ test('all 340 violin scores obey authentic concert/studio tempos with zero doubl
   }
 });
 
-test('shared sheetEngraving core provides clef paths, key maps, accidental memory, chord offsets, ledger lines, and Bezier arcs', () => {
+test('shared sheetEngraving core provides clef paths, key maps, accidental memory, chord offsets, ledger lines, and Bezier arcs', async () => {
   const {
-    TREBLE_CLEF_PATH,
-    BASS_CLEF_PATH,
     SHARP_ORDER,
     FLAT_ORDER,
     TREBLE_SHARP_STEPS,
@@ -728,8 +726,9 @@ test('shared sheetEngraving core provides clef paths, key maps, accidental memor
     buildTiePath,
   } = engravingMod;
 
-  assert.ok(TREBLE_CLEF_PATH.startsWith('M25 63'));
-  assert.ok(BASS_CLEF_PATH.startsWith('M9 9'));
+  const { BRAVURA_GLYPHS } = await loadBundledModule('src/utils/bravuraSmufl.ts', 'glyphs.mjs');
+  assert.match(BRAVURA_GLYPHS.gClef.d, /^M.+Z$/);
+  assert.match(BRAVURA_GLYPHS.fClef.d, /^M.+Z$/);
   assert.equal(SHARP_ORDER.length, 7);
   assert.equal(FLAT_ORDER.length, 7);
   assert.equal(TREBLE_SHARP_STEPS.length, 7);
@@ -892,7 +891,7 @@ test('ViolinSheetMusicView engraves polyphonic 2/3/4-note chords without collisi
     idx++;
 
     assert.ok(html.includes('<svg'), `${slug}: must render SVG systems`);
-    assert.ok(html.includes('<ellipse'), `${slug}: must render notehead ellipses`);
+    assert.match(html, /<path data-glyph="notehead(Black|Half|Whole)"/, `${slug}: expected vector noteheads`);
 
     const planMap = new Map(plans.map((p) => [p.noteId, p]));
 

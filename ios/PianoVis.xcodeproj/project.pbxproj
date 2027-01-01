@@ -47,6 +47,7 @@
 		65F2291CE704EABDC1C5A677 /* StageLabelRasterizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 590B1EEAA37FA24D5E928B81 /* StageLabelRasterizer.swift */; };
 		41D9966F446AB7B838AC4CA4 /* TranslucentHands3DNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EACCE4081936D93B28CD109 /* TranslucentHands3DNode.swift */; };
 		6C5EFBC54BEC7C80B9D7AB58 /* WaterfallNotes3DNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AD6F17116428BADB2DE2FBA /* WaterfallNotes3DNode.swift */; };
+		A6A16A52CD782D5528E2F6E7 /* BravuraSmuflGlyphs.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2D9354BF96747ECB71B511C /* BravuraSmuflGlyphs.swift */; };
 		7092E5F4F8D77BE73E3B2D0B /* SheetA4Layout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20A1A02000E1482E3ACE5DEC /* SheetA4Layout.swift */; };
 		931BF10799E89ED1C22220AF /* SheetA4Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 022DC682019E2ACA486C65E5 /* SheetA4Renderer.swift */; };
 		C3599BD6EBAD855AAB8C9E54 /* ComposerSongsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10097421A512F87ABDC0C510 /* ComposerSongsView.swift */; };
@@ -92,6 +93,7 @@
 		3514ECD8D9889F94C96241C1 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 21A3ABBE21439CE0FDDF0227 /* PrivacyInfo.xcprivacy */; };
 		62F467D7E23412A86A03DF2A /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 98B1BCAB6C93EA2FF04FC22D /* LaunchScreen.storyboard */; };
 		FC7AEB151D928B4034689ABF /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 99630C4B0E2811873DCC0280 /* InfoPlist.strings */; };
+		015EAD0CC173CA6897C7FAB4 /* BRAVURA_OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 6E9F160A7D038D9AA52B0DED; };
 		33B4FE33D78AF4DD3CAD9692 /* NativeData in Resources */ = {isa = PBXBuildFile; fileRef = F8EA68CA5D37D977CA2B4AC4 /* NativeData */; };
 		DDFEA70C4FDEDCE375289D81 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = B994B4AB36E26C1A357C1ED5 /* libsqlite3.tbd */; };
 		480CCB90C384F46D3FD926CA /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = B994B4AB36E26C1A357C1ED5 /* libsqlite3.tbd */; };
@@ -148,6 +150,7 @@
 		590B1EEAA37FA24D5E928B81 /* StageLabelRasterizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StageLabelRasterizer.swift"; sourceTree = "<group>"; };
 		4EACCE4081936D93B28CD109 /* TranslucentHands3DNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TranslucentHands3DNode.swift"; sourceTree = "<group>"; };
 		3AD6F17116428BADB2DE2FBA /* WaterfallNotes3DNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WaterfallNotes3DNode.swift"; sourceTree = "<group>"; };
+		A2D9354BF96747ECB71B511C /* BravuraSmuflGlyphs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BravuraSmuflGlyphs.swift"; sourceTree = "<group>"; };
 		20A1A02000E1482E3ACE5DEC /* SheetA4Layout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SheetA4Layout.swift"; sourceTree = "<group>"; };
 		022DC682019E2ACA486C65E5 /* SheetA4Renderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SheetA4Renderer.swift"; sourceTree = "<group>"; };
 		10097421A512F87ABDC0C510 /* ComposerSongsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ComposerSongsView.swift"; sourceTree = "<group>"; };
@@ -196,6 +199,7 @@
 		98B1BCAB6C93EA2FF04FC22D /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		313F0B17F1495347FF0B1F7D /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		EF8484794A54A3B30144A7F0 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		6E9F160A7D038D9AA52B0DED /* BRAVURA_OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../../../docs/licenses/BRAVURA_OFL.txt"; sourceTree = "<group>"; };
 		F8EA68CA5D37D977CA2B4AC4 /* NativeData */ = {isa = PBXFileReference; lastKnownFileType = folder; path = NativeData; sourceTree = "<group>"; };
 		B994B4AB36E26C1A357C1ED5 /* libsqlite3.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
 		5FCCABF5F16089CD190711C3 /* PianoVis.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PianoVis.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -250,6 +254,7 @@
 		A024F06580C79B7582C3806A /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				6E9F160A7D038D9AA52B0DED /* BRAVURA_OFL.txt */,
 				F8EA68CA5D37D977CA2B4AC4 /* NativeData */,
 			);
 			path = Resources;
@@ -372,6 +377,7 @@
 		B4D58F6A67BF7134236DA06B /* SheetExport */ = {
 			isa = PBXGroup;
 			children = (
+				A2D9354BF96747ECB71B511C,
 				20A1A02000E1482E3ACE5DEC,
 				022DC682019E2ACA486C65E5,
 			);
@@ -521,6 +527,7 @@
 				3514ECD8D9889F94C96241C1 /* PrivacyInfo.xcprivacy in Resources */,
 				62F467D7E23412A86A03DF2A /* LaunchScreen.storyboard in Resources */,
 				FC7AEB151D928B4034689ABF /* InfoPlist.strings in Resources */,
+				015EAD0CC173CA6897C7FAB4 /* BRAVURA_OFL.txt in Resources */,
 				33B4FE33D78AF4DD3CAD9692 /* NativeData in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -579,6 +586,7 @@
 				65F2291CE704EABDC1C5A677 /* StageLabelRasterizer.swift in Sources */,
 				41D9966F446AB7B838AC4CA4 /* TranslucentHands3DNode.swift in Sources */,
 				6C5EFBC54BEC7C80B9D7AB58 /* WaterfallNotes3DNode.swift in Sources */,
+				A6A16A52CD782D5528E2F6E7 /* BravuraSmuflGlyphs.swift in Sources */,
 				7092E5F4F8D77BE73E3B2D0B /* SheetA4Layout.swift in Sources */,
 				931BF10799E89ED1C22220AF /* SheetA4Renderer.swift in Sources */,
 				C3599BD6EBAD855AAB8C9E54 /* ComposerSongsView.swift in Sources */,

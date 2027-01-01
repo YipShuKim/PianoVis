@@ -237,6 +237,19 @@ def generate_pbxproj(ui_tests: bool = False) -> tuple[str, str, str]:
     )
     resource_build_entries.append(f'{strings_bfile} /* InfoPlist.strings in Resources */')
 
+    license_name = "BRAVURA_OFL.txt"
+    license_ref = stable_id("fref:" + license_name)
+    license_build = stable_id("bfile:" + license_name)
+    license_path = "../../../docs/licenses/" + license_name
+    file_refs.append(
+        f'\t\t{license_ref} /* {license_name} */ = {{isa = PBXFileReference; lastKnownFileType = text; '
+        f'path = "{license_path}"; sourceTree = "<group>"; }};'
+    )
+    build_files.append(
+        f'\t\t{license_build} /* {license_name} in Resources */ = {{isa = PBXBuildFile; fileRef = {license_ref}; }};'
+    )
+    resource_build_entries.append(f'{license_build} /* {license_name} in Resources */')
+
     # NativeData folder reference
     native_data_fref = stable_id("fref:Resources/NativeData")
     native_data_bfile = stable_id("bfile:Resources/NativeData")
@@ -312,6 +325,7 @@ def generate_pbxproj(ui_tests: bool = False) -> tuple[str, str, str]:
         f'\t\t{resources_group_id} /* Resources */ = {{\n'
         f'\t\t\tisa = PBXGroup;\n'
         f'\t\t\tchildren = (\n'
+        f'\t\t\t\t{license_ref} /* {license_name} */,\n'
         f'\t\t\t\t{native_data_fref} /* NativeData */,\n'
         f'\t\t\t);\n'
         f'\t\t\tpath = Resources;\n'

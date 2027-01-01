@@ -1,8 +1,11 @@
 import {
   A4_MARGIN_X,
+  A4_METRONOME_SCALE,
+  a4MetaRuns,
   A4_PAGE_HEIGHT,
   A4_PAGE_WIDTH,
   A4_PEDAL_LABEL_WIDTH,
+  A4_PEDAL_SCALE,
   A4_STAFF_HEIGHT,
   A4_STEP_PX,
   type A4PageLayout,
@@ -11,53 +14,37 @@ import {
   type A4SystemLayout,
 } from './sheetA4Layout';
 import {
-  BASS_CLEF_PATH,
+  BRAVURA_GLYPHS,
+  escapeXml,
+  renderBravuraDefs,
+  renderBravuraDynamicSvg,
+  renderBravuraGlyphSvg,
+  renderBravuraGrandBraceSvg,
+  renderBravuraTimeSigSvg,
+  smuflTupletGlyph,
+  arpeggioTransforms,
+  accidentalGlyph,
+  flagGlyph,
+  noteheadGlyph,
+  type SmuflGlyphName,
+} from './bravuraSmufl';
+import {
   BASS_FLAT_STEPS,
   BASS_SHARP_STEPS,
-  TREBLE_CLEF_PATHS,
   TREBLE_FLAT_STEPS,
   TREBLE_SHARP_STEPS,
-  buildArpeggioPath,
-  buildGrandBracePath,
-  buildPianoFlagPath,
   buildTiePath,
   staffStepToY,
 } from './sheetEngraving';
+
+export { escapeXml };
 
 export const DEFAULT_A4_SERIF_FONT = "'HarmonyOS Sans SC', Georgia, 'Songti SC', serif";
 export const DEFAULT_A4_SANS_FONT =
   "'HarmonyOS Sans SC', 'HarmonyOS Sans', -apple-system, BlinkMacSystemFont, 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
 export const A4_TITLE_LETTER_SPACING_PX = 0;
 
-// Shared vector accidental glyphs centered at (0, 0) for consistent SVG & Canvas rendering.
-export const A4_ACCIDENTAL_PATHS = {
-  sharp:
-    'M -2.25 -7.6 L -1.15 -7.6 L -1.15 8.8 L -2.25 8.8 Z M 1.15 -8.8 L 2.25 -8.8 L 2.25 7.6 L 1.15 7.6 Z M -4.1 -2.1 L 4.1 -4.4 L 4.1 -2.1 L -4.1 0.2 Z M -4.1 2.1 L 4.1 -0.2 L 4.1 2.1 L -4.1 4.4 Z',
-  flat:
-    'M -3.4 -13.2 L -2.1 -13.2 L -2.1 -1.8 C -0.4 -4.1 2.6 -4.5 3.7 -2.4 C 4.7 -0.5 3.6 2.8 -3.4 4.8 Z M -2.1 -0.3 C -0.6 -2.3 1.4 -2.3 1.8 -0.8 C 2.1 0.5 1.1 2.2 -2.1 3.4 Z',
-  natural:
-    'M -2.95 -10.5 L -1.75 -10.5 L -1.75 5.2 L -2.95 5.2 Z M 1.75 -5.2 L 2.95 -5.2 L 2.95 10.5 L 1.75 10.5 Z M -2.95 -2.6 L 2.95 -5.2 L 2.95 -2.9 L -2.95 -0.3 Z M -2.95 2.9 L 2.95 0.3 L 2.95 2.6 L -2.95 5.2 Z',
-} as const;
-
-// Strictly non-self-intersecting closed engraving silhouette for quarter rest.
-export const A4_QUARTER_REST_PATH =
-  'M -2.0 -13.2 L 4.2 -5.8 L -0.4 0.2 L 4.2 6.2 C 1.2 4.6 -2.0 5.6 -2.6 8.2 C -3.0 10.4 -1.8 12.6 0.3 14.0 L -0.8 14.8 C -4.4 12.8 -5.6 8.4 -3.6 4.8 C -2.6 3.2 -0.6 3.0 0.8 4.0 L -4.2 -1.4 L 0.6 -7.0 L -2.8 -12.5 Z';
-
-export const A4_EIGHTH_REST_PATH =
-  'M -3.5 -3.6 C -3.5 -5.8 -1.2 -6.5 0.0 -5.1 C 0.7 -4.2 0.3 -2.9 -0.7 -2.4 C 1.2 -2.2 2.8 -3.1 4.1 -5.2 L 4.8 -5.0 L -0.3 9.2 L -2.3 9.2 L 2.2 -2.6 C 0.5 -1.4 -3.5 -1.0 -3.5 -3.6 Z';
-
-// Sixteenth rest with clearly separated upper (y ≈ -7.8) and lower (y ≈ +2.2) hooks (10px gap).
-export const A4_SIXTEENTH_REST_PATH =
-  'M -1.8 -8.0 C -1.8 -9.9 0.4 -10.5 1.5 -9.3 C 2.1 -8.6 1.8 -7.3 0.9 -6.8 C 2.5 -6.5 3.9 -7.2 5.0 -9.0 L 5.8 -8.8 L 0.5 12.2 L -1.5 12.2 L 1.1 2.0 C -0.4 3.4 -4.6 3.8 -4.6 1.4 C -4.6 -0.5 -2.4 -1.1 -1.3 0.1 C -0.7 0.8 -1.0 2.0 -1.9 2.4 C -0.2 2.4 0.8 1.7 1.6 0.4 L 3.3 -5.6 C 1.6 -4.0 -1.8 -5.4 -1.8 -8.0 Z';
-
-export function escapeXml(raw: string): string {
-  return raw
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+export const A4_QUARTER_REST_PATH = BRAVURA_GLYPHS.restQuarter.d;
 
 function fmt(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, '');
@@ -67,34 +54,32 @@ function renderAccidentalVectorSvg(
   symbol: '♯' | '♭' | '♮',
   x: number,
   y: number,
+  prefix: string,
+  usedDefs: Set<SmuflGlyphName>,
 ): string {
-  const path =
-    symbol === '♯'
-      ? A4_ACCIDENTAL_PATHS.sharp
-      : symbol === '♭'
-        ? A4_ACCIDENTAL_PATHS.flat
-        : A4_ACCIDENTAL_PATHS.natural;
-  const fillRule = symbol === '♭' ? ' fill-rule="evenodd"' : '';
-  return `<path d="${path}" transform="translate(${fmt(x)}, ${fmt(y)})" fill="#111111"${fillRule}/>`;
+  const glyph = accidentalGlyph(symbol);
+  return renderBravuraGlyphSvg(
+    glyph,
+    x,
+    y,
+    { scale: 0.82, centerX: true, fill: '#111111', useDefsPrefix: prefix },
+    usedDefs,
+  );
 }
 
-function renderRestSvg(kind: A4RestKind, x: number, y: number, hasDot: boolean): string {
-  const parts: string[] = [];
-  if (kind === 'whole') {
-    parts.push(`<rect x="${fmt(x - 6.5)}" y="${fmt(y - 10)}" width="13" height="5" fill="#111111"/>`);
-  } else if (kind === 'half') {
-    parts.push(`<rect x="${fmt(x - 6.5)}" y="${fmt(y - 5)}" width="13" height="5" fill="#111111"/>`);
-  } else if (kind === 'quarter') {
-    parts.push(`<path d="${A4_QUARTER_REST_PATH}" transform="translate(${fmt(x)}, ${fmt(y)})" fill="#111111"/>`);
-  } else if (kind === 'eighth') {
-    parts.push(`<path d="${A4_EIGHTH_REST_PATH}" transform="translate(${fmt(x)}, ${fmt(y)})" fill="#111111"/>`);
-  } else {
-    parts.push(`<path d="${A4_SIXTEENTH_REST_PATH}" transform="translate(${fmt(x)}, ${fmt(y)})" fill="#111111"/>`);
-  }
-  if (hasDot) {
-    parts.push(`<circle cx="${fmt(x + 9.2)}" cy="${fmt(y - 4.5)}" r="1.9" fill="#111111"/>`);
-  }
-  return parts.join('');
+function renderRestSvg(
+  kind: A4RestKind,
+  x: number,
+  y: number,
+  hasDot: boolean,
+  prefix: string,
+  usedDefs: Set<SmuflGlyphName>,
+): string {
+  const glyph: SmuflGlyphName = kind === 'whole' ? 'restWhole' : kind === 'half' ? 'restHalf'
+    : kind === 'quarter' ? 'restQuarter' : kind === 'eighth' ? 'rest8th' : 'rest16th';
+  const opts = { centerX: true, useDefsPrefix: prefix };
+  const rest = renderBravuraGlyphSvg(glyph, x, kind === 'whole' ? y - 10 : y, opts, usedDefs);
+  return hasDot ? rest + renderBravuraGlyphSvg('augmentationDot', x + 9.2, y - 4.5, { ...opts, scale: 0.95 }, usedDefs) : rest;
 }
 
 function renderSystemSvg(
@@ -102,6 +87,8 @@ function renderSystemSvg(
   doc: A4ScoreDocument,
   serifFont: string,
   sansFont: string,
+  prefix: string,
+  usedDefs: Set<SmuflGlyphName>,
 ): string {
   const out: string[] = [];
   const sharps = doc.keySignature.sharps;
@@ -116,9 +103,9 @@ function renderSystemSvg(
     `<g transform="translate(0, ${fmt(sys.topPad)})">`,
   );
 
-  // Grand brace + left joining barline
+  // Grand brace (Bravura SMuFL) + left joining barline
   out.push(
-    `<path d="${buildGrandBracePath(-14, sys.trebleTopY, sys.bassBottomY)}" fill="#111111"/>`,
+    renderBravuraGrandBraceSvg(-3.5, sys.trebleTopY, sys.bassBottomY, '#111111', prefix, usedDefs),
     `<line x1="0" x2="0" y1="${fmt(sys.trebleTopY)}" y2="${fmt(sys.bassBottomY)}" stroke="#111111" stroke-width="1.3"/>`,
   );
 
@@ -132,22 +119,13 @@ function renderSystemSvg(
     );
   }
 
-  // Treble & Bass clefs
+  // Treble & Bass clefs (Bravura SMuFL anchored directly on G4 / F3 lines)
   out.push(
-    `<g transform="translate(${fmt(sys.clefX - 4)}, ${fmt(sys.trebleTopY - 7)}) scale(0.92)" fill="none">`,
-    `<path d="${TREBLE_CLEF_PATHS.spiral}" stroke="#111111" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>`,
-    `<path d="${TREBLE_CLEF_PATHS.spine}" stroke="#111111" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`,
-    `<path d="${TREBLE_CLEF_PATHS.tail}" stroke="#111111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
-    `<circle cx="${TREBLE_CLEF_PATHS.dotCx}" cy="${TREBLE_CLEF_PATHS.dotCy}" r="3.4" fill="#111111"/>`,
-    `</g>`,
-    `<g transform="translate(${fmt(sys.clefX - 2)}, ${fmt(sys.bassTopY - 1)})" fill="#111111">`,
-    `<circle cx="10" cy="11" r="4.5"/>`,
-    `<path d="${BASS_CLEF_PATH}" fill="none" stroke="#111111" stroke-width="3.2" stroke-linecap="round"/>`,
-    `<circle cx="33.5" cy="6.2" r="2.2"/><circle cx="33.5" cy="15.8" r="2.2"/>`,
-    `</g>`,
+    renderBravuraGlyphSvg('gClef', sys.clefX + 3, sys.trebleTopY + 30, { scale: 1, fill: '#111111', useDefsPrefix: prefix }, usedDefs),
+    renderBravuraGlyphSvg('fClef', sys.clefX + 3, sys.bassTopY + 10, { scale: 1, fill: '#111111', useDefsPrefix: prefix }, usedDefs),
   );
 
-  // Key signature (vector accidental paths)
+  // Key signature (Bravura SMuFL accidentals)
   if (sharps !== 0) {
     const isSharp = sharps > 0;
     const count = Math.min(7, Math.abs(sharps));
@@ -159,24 +137,20 @@ function renderSystemSvg(
       const ty = staffStepToY(tSteps[i], sys.trebleTopY, 'treble', A4_STEP_PX);
       const by = staffStepToY(bSteps[i], sys.bassTopY, 'bass', A4_STEP_PX);
       out.push(
-        renderAccidentalVectorSvg(glyph, kx, ty),
-        renderAccidentalVectorSvg(glyph, kx, by),
+        renderAccidentalVectorSvg(glyph, kx, ty, prefix, usedDefs),
+        renderAccidentalVectorSvg(glyph, kx, by, prefix, usedDefs),
       );
     }
   }
 
-  // Initial time signature (first system, or when first measure of a line changes meter)
+  // Initial time signature (Bravura SMuFL digits)
   if (sys.showInitialTimeSig) {
     const tx = sys.initialTimeSigX;
-    const num = String(sys.initialTimeSig.numerator);
-    const den = String(sys.initialTimeSig.denominator);
     out.push(
-      `<g fill="#111111" font-family="${escapeXml(serifFont)}" font-weight="700" font-size="24" text-anchor="middle">`,
-      `<text x="${fmt(tx)}" y="${fmt(sys.trebleTopY + 18)}">${num}</text>`,
-      `<text x="${fmt(tx)}" y="${fmt(sys.trebleTopY + 38)}">${den}</text>`,
-      `<text x="${fmt(tx)}" y="${fmt(sys.bassTopY + 18)}">${num}</text>`,
-      `<text x="${fmt(tx)}" y="${fmt(sys.bassTopY + 38)}">${den}</text>`,
-      `</g>`,
+      renderBravuraTimeSigSvg(sys.initialTimeSig.numerator, tx, sys.trebleTopY + 10, 1, '#111111', prefix, usedDefs),
+      renderBravuraTimeSigSvg(sys.initialTimeSig.denominator, tx, sys.trebleTopY + 30, 1, '#111111', prefix, usedDefs),
+      renderBravuraTimeSigSvg(sys.initialTimeSig.numerator, tx, sys.bassTopY + 10, 1, '#111111', prefix, usedDefs),
+      renderBravuraTimeSigSvg(sys.initialTimeSig.denominator, tx, sys.bassTopY + 30, 1, '#111111', prefix, usedDefs),
     );
   }
 
@@ -204,12 +178,10 @@ function renderSystemSvg(
       out.push(
         `<rect x="${fmt(sx - hw)}" y="${fmt(sys.trebleTopY - 1)}" width="${fmt(hw * 2)}" height="${fmt(A4_STAFF_HEIGHT + 2)}" fill="#ffffff"/>`,
         `<rect x="${fmt(sx - hw)}" y="${fmt(sys.bassTopY - 1)}" width="${fmt(hw * 2)}" height="${fmt(A4_STAFF_HEIGHT + 2)}" fill="#ffffff"/>`,
-        `<g fill="#111111" font-family="${escapeXml(serifFont)}" font-weight="700" font-size="22" text-anchor="middle">`,
-        `<text x="${fmt(sx)}" y="${fmt(sys.trebleTopY + 17)}">${ts.numerator}</text>`,
-        `<text x="${fmt(sx)}" y="${fmt(sys.trebleTopY + 37)}">${ts.denominator}</text>`,
-        `<text x="${fmt(sx)}" y="${fmt(sys.bassTopY + 17)}">${ts.numerator}</text>`,
-        `<text x="${fmt(sx)}" y="${fmt(sys.bassTopY + 37)}">${ts.denominator}</text>`,
-        `</g>`,
+        renderBravuraTimeSigSvg(ts.numerator, sx, sys.trebleTopY + 10, 0.92, '#111111', prefix, usedDefs),
+        renderBravuraTimeSigSvg(ts.denominator, sx, sys.trebleTopY + 30, 0.92, '#111111', prefix, usedDefs),
+        renderBravuraTimeSigSvg(ts.numerator, sx, sys.bassTopY + 10, 0.92, '#111111', prefix, usedDefs),
+        renderBravuraTimeSigSvg(ts.denominator, sx, sys.bassTopY + 30, 0.92, '#111111', prefix, usedDefs),
       );
     }
   }
@@ -232,24 +204,38 @@ function renderSystemSvg(
     );
   }
 
-  // Fermatas
+  // Fermatas (Bravura SMuFL)
   for (const f of sys.fermatas) {
     out.push(
-      `<g transform="translate(${fmt(f.x)}, ${fmt(f.y)})">`,
-      `<path d="${f.inverted ? 'M -8.5 0 Q 0 10.5 8.5 0' : 'M -8.5 0 Q 0 -10.5 8.5 0'}" fill="none" stroke="#111111" stroke-width="1.75" stroke-linecap="round"/>`,
-      `<circle cx="0" cy="${f.inverted ? '2.2' : '-2.2'}" r="1.55" fill="#111111"/>`,
-      `</g>`,
+      renderBravuraGlyphSvg(
+        f.inverted ? 'fermataBelow' : 'fermataAbove',
+        f.x,
+        f.y,
+        { scale: 0.78, centerX: true, fill: '#111111', useDefsPrefix: prefix },
+        usedDefs,
+      ),
     );
   }
 
-  // Dynamics (with subtle white knockout so barlines never cut through glyphs)
+  // Dynamics (Bravura SMuFL with subtle white knockout so barlines never cut through glyphs)
   for (const d of sys.dynamics) {
-    out.push(
-      `<text x="${fmt(d.x)}" y="${fmt(d.y)}" font-family="${escapeXml(serifFont)}" font-style="italic" font-weight="700" font-size="13.5" text-anchor="middle" fill="#111111" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" style="paint-order:stroke fill">${escapeXml(d.marking)}</text>`,
+    const dynSvg = renderBravuraDynamicSvg(
+      d.marking,
+      d.x,
+      d.y,
+      { scale: 0.62, fill: '#111111', haloColor: '#ffffff', haloWidth: 4.8, useDefsPrefix: prefix },
+      usedDefs,
     );
+    if (dynSvg) {
+      out.push(dynSvg);
+    } else {
+      out.push(
+        `<text x="${fmt(d.x)}" y="${fmt(d.y)}" font-family="${escapeXml(serifFont)}" font-style="italic" font-weight="700" font-size="13.5" text-anchor="middle" fill="#111111" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" style="paint-order:stroke fill">${escapeXml(d.marking)}</text>`,
+      );
+    }
   }
 
-  // Sustain pedals
+  // Sustain pedals (Bravura SMuFL Ped.)
   for (const p of sys.pedals) {
     if (p.isCompactBracket) {
       out.push(
@@ -260,7 +246,13 @@ function renderSystemSvg(
     const lineStart = p.showLabel ? p.x1 + A4_PEDAL_LABEL_WIDTH : p.x1;
     if (p.showLabel) {
       out.push(
-        `<text x="${fmt(p.x1)}" y="${fmt(p.y + 4)}" font-family="${escapeXml(serifFont)}" font-style="italic" font-weight="700" font-size="11.2" fill="#222222">Ped.</text>`,
+        renderBravuraGlyphSvg(
+          'keyboardPedalPed',
+          p.x1,
+          p.y + 1.5,
+          { scale: A4_PEDAL_SCALE, fill: '#222222', useDefsPrefix: prefix },
+          usedDefs,
+        ),
       );
     }
     if (p.x2 > lineStart + 1) {
@@ -284,9 +276,9 @@ function renderSystemSvg(
     );
   }
 
-  // Rests
+  // Rests (Bravura SMuFL)
   for (const r of sys.rests) {
-    out.push(renderRestSvg(r.kind, r.x, r.y, r.hasDot));
+    out.push(renderRestSvg(r.kind, r.x, r.y, r.hasDot, prefix, usedDefs));
   }
 
   // Ties
@@ -296,7 +288,7 @@ function renderSystemSvg(
     );
   }
 
-  // Beams (primary, secondary, tertiary for 32nd notes, plus tuplet labels)
+  // Beams (primary, secondary, tertiary for 32nd notes, plus SMuFL tuplet labels)
   for (const b of sys.beams) {
     out.push(
       `<line x1="${fmt(b.primary.x1)}" y1="${fmt(b.primary.y1)}" x2="${fmt(b.primary.x2)}" y2="${fmt(b.primary.y2)}" stroke="#111111" stroke-width="3.6" stroke-linecap="butt"/>`,
@@ -312,9 +304,22 @@ function renderSystemSvg(
       );
     }
     if (b.tupletLabel) {
-      out.push(
-        `<text x="${fmt(b.tupletLabel.x)}" y="${fmt(b.tupletLabel.y)}" font-family="${escapeXml(serifFont)}" font-style="italic" font-weight="700" font-size="10.5" text-anchor="middle" fill="#111111">${escapeXml(b.tupletLabel.text)}</text>`,
-      );
+      const tupGlyph = smuflTupletGlyph(b.tupletLabel.text);
+      if (tupGlyph) {
+        out.push(
+          renderBravuraGlyphSvg(
+            tupGlyph,
+            b.tupletLabel.x,
+            b.tupletLabel.y,
+            { scale: 0.68, centerX: true, fill: '#111111', useDefsPrefix: prefix },
+            usedDefs,
+          ),
+        );
+      } else {
+        out.push(
+          `<text x="${fmt(b.tupletLabel.x)}" y="${fmt(b.tupletLabel.y)}" font-family="${escapeXml(serifFont)}" font-style="italic" font-weight="700" font-size="10.5" text-anchor="middle" fill="#111111">${escapeXml(b.tupletLabel.text)}</text>`,
+        );
+      }
     }
   }
 
@@ -326,22 +331,22 @@ function renderSystemSvg(
       );
     }
     if (!c.isBeamed && c.flags >= 1) {
-      out.push(`<path d="${buildPianoFlagPath(c.stemX, c.stemTipY, c.stemDir, 1)}" fill="#111111"/>`);
-      if (c.flags >= 2) {
-        out.push(`<path d="${buildPianoFlagPath(c.stemX, c.stemTipY, c.stemDir, 2)}" fill="#111111"/>`);
-      }
-      if (c.flags >= 3) {
-        const yOff = -c.stemDir * 14;
-        out.push(
-          `<path d="${buildPianoFlagPath(c.stemX, c.stemTipY + yOff, c.stemDir, 1)}" fill="#111111"/>`,
-        );
-      }
+      out.push(
+        renderBravuraGlyphSvg(
+          flagGlyph(c.flags, c.stemDir),
+          c.stemX - 0.6,
+          c.stemTipY,
+          { scale: 1, fill: '#111111', useDefsPrefix: prefix },
+          usedDefs,
+        ),
+      );
     }
     if (c.isRolled && c.arpeggioX !== undefined && c.segments.length >= 2) {
       const ys = c.segments.map((s) => s.y);
-      out.push(
-        `<path d="${buildArpeggioPath(c.arpeggioX, Math.min(...ys), Math.max(...ys))}" fill="none" stroke="#111111" stroke-width="1.4" stroke-linecap="round"/>`,
-      );
+      usedDefs.add('wiggleArpeggiatoUp');
+      for (const transform of arpeggioTransforms(c.arpeggioX, Math.min(...ys), Math.max(...ys))) {
+        out.push(`<use href="#${prefix}wiggleArpeggiatoUp" transform="${transform}" fill="#111111"/>`);
+      }
     }
     for (const led of c.mergedLedgers) {
       out.push(
@@ -352,14 +357,30 @@ function renderSystemSvg(
       const nx = c.x + seg.headOffsetX;
       const ny = seg.y;
       if (seg.accidentalSymbol) {
-        out.push(renderAccidentalVectorSvg(seg.accidentalSymbol, nx + seg.accidentalOffsetX, ny));
+        out.push(renderAccidentalVectorSvg(seg.accidentalSymbol, nx + seg.accidentalOffsetX, ny, prefix, usedDefs));
       }
+      const headGlyph = noteheadGlyph(c.isHollow, c.hasStem);
+      const headScale = headGlyph === 'noteheadWhole' ? 0.92 : 1;
       out.push(
-        `<ellipse cx="${fmt(nx)}" cy="${fmt(ny)}" rx="5.6" ry="4.0" transform="rotate(-18 ${fmt(nx)} ${fmt(ny)})" fill="${c.isHollow ? '#ffffff' : '#111111'}" stroke="#111111" stroke-width="${c.isHollow ? '1.8' : '0.9'}"/>`,
+        renderBravuraGlyphSvg(
+          headGlyph,
+          nx,
+          ny,
+          { scale: headScale, centerX: true, fill: '#111111', useDefsPrefix: prefix },
+          usedDefs,
+        ),
       );
     }
     for (const dot of c.dots) {
-      out.push(`<circle cx="${fmt(dot.x)}" cy="${fmt(dot.y)}" r="1.85" fill="#111111"/>`);
+      out.push(
+        renderBravuraGlyphSvg(
+          'augmentationDot',
+          dot.x,
+          dot.y,
+          { scale: 0.95, centerX: true, fill: '#111111', useDefsPrefix: prefix },
+          usedDefs,
+        ),
+      );
     }
 
     if (c.hasCrossover) {
@@ -415,8 +436,16 @@ export function renderA4PageToSvgMarkup(
 ): string {
   const serifFont = fonts?.serif ?? DEFAULT_A4_SERIF_FONT;
   const sansFont = fonts?.sans ?? DEFAULT_A4_SANS_FONT;
+  const prefix = `sm-${Number(page.pageNumber)}-`;
+  const usedDefs = new Set<SmuflGlyphName>();
+  const systemParts: string[] = [];
+  for (const sys of page.systems) {
+    systemParts.push(renderSystemSvg(sys, doc, serifFont, sansFont, prefix, usedDefs));
+  }
+
   const parts: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${A4_PAGE_WIDTH} ${A4_PAGE_HEIGHT}" width="${A4_PAGE_WIDTH}" height="${A4_PAGE_HEIGHT}" shape-rendering="geometricPrecision">`,
+    renderBravuraDefs(usedDefs, prefix),
     `<rect x="0" y="0" width="${A4_PAGE_WIDTH}" height="${A4_PAGE_HEIGHT}" fill="#ffffff"/>`,
   ];
 
@@ -437,8 +466,15 @@ export function renderA4PageToSvgMarkup(
       subOffset = 18;
     }
     const metaY = tb.topY + 48 + subOffset;
+    const measure = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+    if (measure) measure.font = `600 10.5px ${sansFont}`;
+    const runs = a4MetaRuns(tb.metaLine, t => measure?.measureText(t).width ?? t.replace(/[^\x00-\x7f]/g, 'xx').length * 6);
+    for (const { text, x, glyph } of runs) {
+      parts.push(glyph
+        ? renderBravuraGlyphSvg(glyph, x, metaY - 1.5, { scale: A4_METRONOME_SCALE, fill: '#3a3a3a' })
+        : `<text x="${fmt(x)}" y="${fmt(metaY)}" xml:space="preserve" font-family="${escapeXml(sansFont)}" font-size="10.5" font-weight="600" fill="#3a3a3a">${escapeXml(text)}</text>`);
+    }
     parts.push(
-      `<text x="${A4_MARGIN_X}" y="${fmt(metaY)}" font-family="${escapeXml(sansFont)}" font-size="10.5" font-weight="600" text-anchor="start" fill="#3a3a3a">${escapeXml(tb.metaLine)}</text>`,
       `<text x="${A4_PAGE_WIDTH - A4_MARGIN_X}" y="${fmt(metaY)}" font-family="${escapeXml(serifFont)}" font-size="12.5" font-weight="600" text-anchor="end" fill="#111111">${escapeXml(tb.composer)}</text>`,
       `<line x1="${A4_MARGIN_X}" x2="${A4_PAGE_WIDTH - A4_MARGIN_X}" y1="${fmt(tb.ruleY)}" y2="${fmt(tb.ruleY)}" stroke="#d4d4d4" stroke-width="0.9"/>`,
     );
@@ -455,9 +491,7 @@ export function renderA4PageToSvgMarkup(
   }
 
   // Systems
-  for (const sys of page.systems) {
-    parts.push(renderSystemSvg(sys, doc, serifFont, sansFont));
-  }
+  parts.push(...systemParts);
 
   // Footer
   parts.push(

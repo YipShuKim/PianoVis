@@ -2929,9 +2929,7 @@ input:focus-visible {
   stroke: #1d1f26;
   stroke-width: 1.3;
 }
-.sheet-chord-group .sheet-chord-arpeggio {
-  stroke: #1d1f26;
-}
+.sheet-chord-group .sheet-chord-arpeggio,
 .sheet-chord-group .sheet-chord-flag {
   fill: #1d1f26;
 }
@@ -2941,20 +2939,20 @@ input:focus-visible {
 .sheet-chord-group.is-active .sheet-chord-stem {
   stroke-width: 1.85;
 }
-.sheet-chord-group.is-active[data-hand='right'] .sheet-chord-stem,
-.sheet-chord-group.is-active[data-hand='right'] .sheet-chord-arpeggio {
+.sheet-chord-group.is-active[data-hand='right'] .sheet-chord-stem {
   stroke: #d97706;
 }
+.sheet-chord-group.is-active[data-hand='right'] .sheet-chord-arpeggio,
 .sheet-chord-group.is-active[data-hand='right'] .sheet-chord-flag {
   fill: #d97706;
 }
 .sheet-chord-group.is-active[data-hand='right'] .sheet-chord-badge {
   fill: #d97706;
 }
-.sheet-chord-group.is-active[data-hand='left'] .sheet-chord-stem,
-.sheet-chord-group.is-active[data-hand='left'] .sheet-chord-arpeggio {
+.sheet-chord-group.is-active[data-hand='left'] .sheet-chord-stem {
   stroke: #0284c7;
 }
+.sheet-chord-group.is-active[data-hand='left'] .sheet-chord-arpeggio,
 .sheet-chord-group.is-active[data-hand='left'] .sheet-chord-flag {
   fill: #0284c7;
 }
@@ -2971,10 +2969,7 @@ input:focus-visible {
 }
 .sheet-note-seg .sheet-note-head {
   fill: #1c1d22;
-  stroke: #1c1d22;
-}
-.sheet-note-seg[data-hollow='1'] .sheet-note-head {
-  fill: #faf7f0;
+  stroke: none;
 }
 .sheet-note-seg.is-active .sheet-note-halo {
   opacity: 0.34;
@@ -2989,22 +2984,19 @@ input:focus-visible {
 .sheet-note-seg.is-active[data-hand='right'] .sheet-note-dot,
 .sheet-note-seg.is-active[data-hand='right'] .sheet-note-head {
   fill: #d97706;
-  stroke: #d97706;
+  stroke: none;
 }
 .sheet-note-seg.is-active[data-hand='left'] .sheet-note-accidental,
 .sheet-note-seg.is-active[data-hand='left'] .sheet-note-dot,
 .sheet-note-seg.is-active[data-hand='left'] .sheet-note-head {
   fill: #0284c7;
-  stroke: #0284c7;
-}
-.sheet-note-seg.is-active[data-hollow='1'] .sheet-note-head {
-  fill: #fef3c7;
+  stroke: none;
 }
 
 .sheet-pedal-group {
   opacity: 0.72;
 }
-.sheet-pedal-group text {
+.sheet-pedal-group path {
   fill: #70695c;
 }
 .sheet-pedal-group line {
@@ -3014,7 +3006,7 @@ input:focus-visible {
 .sheet-pedal-group.is-active {
   opacity: 1;
 }
-.sheet-pedal-group.is-active text {
+.sheet-pedal-group.is-active path {
   fill: #b48216;
 }
 .sheet-pedal-group.is-active line {

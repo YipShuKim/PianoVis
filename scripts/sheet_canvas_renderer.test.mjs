@@ -4,7 +4,7 @@
  *  2. HiDPI tile rendering (`dpr` capped at 3, exact `setTransform`, painter's order across
  *     harmony pills, staff lines, beat ticks, barlines, inline meter change, final barline,
  *     pedals, dynamics, crossover curves/pills, ties, beams, flags, ledgers, accidentals,
- *     rotated noteheads, dots, shift rings, and multi-line note badges).
+ *     vector noteheads, dots, shift rings, and multi-line note badges).
  *  3. Tight clamped bounds in `computeActiveOverlayBounds()`.
  */
 import assert from 'node:assert/strict';
@@ -25,7 +25,10 @@ after(() => {
 async function loadRendererModule() {
   const outfile = path.join(tmpDir, 'sheetCanvasRenderer.mjs');
   await build({
-    entryPoints: [path.join(ROOT, 'src/utils/sheetCanvasRenderer.ts')],
+    stdin: {
+      contents: "export * from './sheetCanvasRenderer'; export * from './bravuraSmufl';",
+      resolveDir: path.join(ROOT, 'src/utils'),
+    },
     outfile,
     bundle: true,
     format: 'esm',
@@ -54,7 +57,10 @@ function createMockCtx() {
     setTransform: rec('setTransform'),
     createLinearGradient: () => ({ addColorStop: rec('addColorStop') }),
     fillRect: rec('fillRect'),
+    save: rec('save'),
+    restore: rec('restore'),
     translate: rec('translate'),
+    scale: rec('scale'),
     beginPath: rec('beginPath'),
     closePath: rec('closePath'),
     moveTo: rec('moveTo'),
@@ -73,6 +79,8 @@ function createMockCtx() {
 test('canUseSheetCanvasTiles returns false cleanly in pure Node runtime (SVG fallback)', async () => {
   const mod = await loadRendererModule();
   assert.equal(mod.canUseSheetCanvasTiles(), false);
+  assert.doesNotThrow(() => mod.renderSheetTileToCanvas({ getContext: createMockCtx }, {}));
+  assert.deepEqual(mod.livePedalBracket(10, 28), { showLabel: false, start: 10, end: 24 });
   const fonts = mod.resolveSheetFontStacks();
   assert.ok(fonts.serif.length > 0 && fonts.sans.length > 0);
 });
@@ -284,17 +292,21 @@ test('renderSheetTileToCanvas draws HiDPI tile with all engraving elements match
     const [a, b, c, d, e, f] = transforms[1].args;
     assert.ok(Math.abs(a - 2.4) < 1e-9 && b === 0 && c === 0 && Math.abs(d - 2.4) < 1e-9 && e === 0 && f === 0);
 
-    const ellipses = ctx.calls.filter((c) => c.name === 'ellipse');
-    assert.equal(ellipses.length, 2, 'should draw both solid and hollow noteheads');
-    assert.ok(Math.abs(ellipses[0].args[4] - (-18 * Math.PI) / 180) < 1e-6);
-
+    // Noteheads, accidentals, flags, Ped., dynamics, and fermatas now render via Bravura SMuFL Path2D outlines.
     const texts = ctx.calls.filter((c) => c.name === 'fillText').map((c) => c.args[0]);
-    for (const expected of ['G#m', '1', '2', 'Ped.', 'f', 'rit.', '♯', '交', 'E5', 'D3', 'A2']) {
+    for (const expected of ['G#m', '1', '2', 'rit.', '交', 'E5', 'D3', 'A2']) {
       assert.ok(texts.includes(expected), `missing rendered text "${expected}" in ${JSON.stringify(texts)}`);
     }
-    assert.ok(ctx.calls.filter((c) => c.name === 'arc').length >= 2, 'should draw fermata dots');
-
-    assert.equal(createdPaths.length, 3, 'should construct Path2D for 1 tie + 2 un-beamed flags');
+    for (const name of ['timeSig2', 'timeSig4', 'keyboardPedalPed', 'dynamicForte', 'fermataAbove',
+      'fermataBelow', 'noteheadBlack', 'noteheadHalf', 'flag16thDown', 'accidentalSharp', 'augmentationDot']) {
+      const d = mod.BRAVURA_GLYPHS[name].d;
+      assert.ok(ctx.calls.some(c => c.name === 'fill' && c.args[0]?.d === d), `missing filled glyph ${name}`);
+      assert.equal(createdPaths.filter(path => path === d).length, 1, `expected one cached path for ${name}`);
+    }
+    assert.ok(!texts.some(t => ['Ped.', 'f', '♯', '4'].includes(t)));
+    const start = 24 + mod.LIVE_PEDAL_WIDTH;
+    assert.ok(ctx.calls.some(c => c.name === 'moveTo' && c.args[0] === start && c.args[1] === 242));
+    assert.ok(start - 24 - mod.LIVE_PEDAL_SCALE * mod.BRAVURA_GLYPHS.keyboardPedalPed.x1 >= 2);
     assert.ok(ctx.calls.some((c) => c.name === 'setLineDash' && c.args[0].length === 2));
     assert.ok(ctx.calls.some((c) => c.name === 'quadraticCurveTo'));
     assert.equal(ctx.globalAlpha, 1, 'should restore globalAlpha=1 at end of render');

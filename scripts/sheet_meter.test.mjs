@@ -39,7 +39,6 @@ const catalogMod = await loadBundledModule(
 
 const { buildMeasureTimeline, normalizeTimeSignatureChanges } = sheetMod;
 const {
-  buildArpeggioPath,
   buildTiePath,
   computeTieCurveDirection,
   detectRolledChordAnchors,
@@ -254,12 +253,15 @@ test('detectRolledChordAnchors aligns Fushishanxia Bar 106 rolled Fmaj7 and igno
   assert.deepEqual(tailPedals, [{ startBeat: 422, endBeat: 429.9 }]);
 });
 
-test('buildArpeggioPath, computeTieCurveDirection, and adaptive buildTiePath follow grand-staff engraving', () => {
-  const arp = buildArpeggioPath(40, 87, 112);
-  assert.match(arp, /^M 40\.00 83\.00 Q /);
-  assert.ok(arp.endsWith('40.00 116.00'), `expected arpeggio path to end at y=116.00, got ${arp}`);
-  const qCount = (arp.match(/ Q /g) || []).length;
-  assert.ok(qCount >= 3, `expected at least 3 wavy half-waves, got ${qCount}`);
+test('SMuFL arpeggios, tie direction and adaptive ties follow grand-staff engraving', async () => {
+  const { arpeggioSegments, BRAVURA_GLYPHS } = await loadBundledModule('src/utils/bravuraSmufl.ts', 'glyphs.mjs');
+  const arp = arpeggioSegments(40, 87, 112);
+  assert.equal(arp[0].y, 116);
+  assert.ok(arp.length >= 3);
+  const advance = BRAVURA_GLYPHS.wiggleArpeggiatoUp.adv;
+  for (const [i, seg] of arp.entries()) {
+    assert.ok(Math.abs(seg.y - seg.scaleX * advance - (arp[i + 1]?.y ?? 83)) < 1e-6);
+  }
 
   // C4 (y=112), E4 (y=102), A4 (y=87) sorted ascending by diatonicStep
   const ys = [112, 102, 87];

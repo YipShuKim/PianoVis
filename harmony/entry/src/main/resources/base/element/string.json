@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "PianoVis offline 3D piano visualizer"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "PianoVis main player and score library"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "PianoVis"
+    }
+  ]
+}

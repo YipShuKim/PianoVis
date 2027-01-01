@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pianovis_bg_dark">#080A0F</color>
+    <color name="pianovis_bg_light">#F6F1E7</color>
+    <color name="pianovis_launcher_bg">#0D0F14</color>
+</resources>

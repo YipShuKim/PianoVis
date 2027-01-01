@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "PianoVis 离线三维钢琴可视化演奏"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "PianoVis 主演奏舞台与乐谱曲库"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "PianoVis"
+    }
+  ]
+}

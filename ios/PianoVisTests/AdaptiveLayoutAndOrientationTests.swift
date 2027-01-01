@@ -705,6 +705,30 @@ final class AdaptiveLayoutAndOrientationTests: XCTestCase {
         }
     }
 
+    func testStageOverlaySeparatesRowsBelow840Points() {
+        let narrow = AdaptiveLayoutMetrics(
+            size: CGSize(width: 680, height: 390),
+            safeAreaInsets: EdgeInsets(),
+            horizontalSizeClass: .compact,
+            verticalSizeClass: .compact
+        )
+        let midCompact = AdaptiveLayoutMetrics(
+            size: CGSize(width: 839, height: 390),
+            safeAreaInsets: EdgeInsets(),
+            horizontalSizeClass: .compact,
+            verticalSizeClass: .compact
+        )
+        let wide = AdaptiveLayoutMetrics(
+            size: CGSize(width: 840, height: 600),
+            safeAreaInsets: EdgeInsets(),
+            horizontalSizeClass: .regular,
+            verticalSizeClass: .regular
+        )
+        XCTAssertTrue(narrow.stageOverlayUsesSeparateRows)
+        XCTAssertTrue(midCompact.stageOverlayUsesSeparateRows)
+        XCTAssertFalse(wide.stageOverlayUsesSeparateRows)
+    }
+
     func testOrientationManagerMaskForIPhoneAndIPad() {
         // iPhone masks
         XCTAssertEqual(OrientationManager.mask(for: .auto, isPad: false), .allButUpsideDown)

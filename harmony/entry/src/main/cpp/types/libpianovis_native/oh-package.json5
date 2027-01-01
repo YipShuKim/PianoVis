@@ -1,0 +1,6 @@
+{
+  "name": "libpianovis_native.so",
+  "types": "./index.d.ts",
+  "version": "1.0.0",
+  "description": "PianoVis native NDK bridge for zlib, OHAudio, and OpenGL ES 3.0 rendering"
+}

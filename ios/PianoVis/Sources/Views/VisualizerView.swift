@@ -2144,14 +2144,23 @@ private struct VisualizerStageOverlaysView: View {
     var body: some View {
         let showWaterfallHUD = settings.mode == .waterfall
         let showSolfegeRibbon = showWaterfallHUD && settings.showLyricsBar && !engine.leadMelodyNotes.isEmpty
+        let showRestoreSolfegeButton = showWaterfallHUD && !settings.showLyricsBar && !engine.leadMelodyNotes.isEmpty
+        let availableStageWidth = metrics.size.width - railLeading - railTrailing
+        let useSeparateRows = metrics.stageOverlayUsesSeparateRows
+            || (showSolfegeRibbon && showWaterfallHUD && availableStageWidth < 840)
 
-        if metrics.stageOverlayUsesSeparateRows {
+        if useSeparateRows {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .top, spacing: 8) {
                     stageTopLeftStack(showWaterfallHUD: showWaterfallHUD, compact: true)
                     Spacer(minLength: 4)
-                    if cameraAdjusted {
-                        resetCameraPillButton
+                    HStack(spacing: 6) {
+                        if showRestoreSolfegeButton {
+                            showSolfegePillButton
+                        }
+                        if cameraAdjusted {
+                            resetCameraPillButton
+                        }
                     }
                 }
                 if showSolfegeRibbon {
@@ -2167,7 +2176,7 @@ private struct VisualizerStageOverlaysView: View {
             .padding(.trailing, 10 + railTrailing)
             .padding(.top, 8)
         } else {
-            let ribbonCompact = metrics.isCompactHeight || metrics.size.width < 840
+            let ribbonCompact = metrics.isCompactHeight || availableStageWidth < 920
             let symmetricRibbonInset = max(railLeading, railTrailing) + 14
             ZStack(alignment: .top) {
                 HStack(alignment: .top) {
@@ -2184,6 +2193,9 @@ private struct VisualizerStageOverlaysView: View {
 
                 if showSolfegeRibbon {
                     solfegeRibbonView(compact: ribbonCompact)
+                        .padding(.horizontal, symmetricRibbonInset)
+                } else if showRestoreSolfegeButton {
+                    showSolfegePillButton
                         .padding(.horizontal, symmetricRibbonInset)
                 }
             }
@@ -2252,6 +2264,32 @@ private struct VisualizerStageOverlaysView: View {
                 .frame(width: compact ? 76 : 96, height: 5)
             }
         }
+    }
+
+    private var showSolfegePillButton: some View {
+        Button {
+            HapticsManager.selection()
+            withAnimation(.easeOut(duration: 0.18)) {
+                appVM.updateSettings { $0.showLyricsBar = true }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "music.note")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundColor(theme.gold)
+                Text(language.text("ui.controlBar.badgeSolfege"))
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .foregroundColor(theme.textSecondary)
+            .padding(.horizontal, 9)
+            .frame(height: 26)
+            .glassCapsule(theme: theme)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(language.text("ui.settingsDrawer.showLyricsBarLabel"))
+        .accessibilityIdentifier("visualizer.showSolfegeBar")
     }
 
     private var resetCameraPillButton: some View {

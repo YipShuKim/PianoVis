@@ -551,6 +551,6 @@ struct AdaptiveLayoutMetrics: Equatable {
     }
 
     var stageOverlayUsesSeparateRows: Bool {
-        size.width < 680
+        size.width < 840
     }
 }

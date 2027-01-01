@@ -5,7 +5,6 @@ import {
   A4_PAGE_HEIGHT,
   A4_PAGE_WIDTH,
   A4_PEDAL_LABEL_WIDTH,
-  A4_PEDAL_SCALE,
   A4_STAFF_HEIGHT,
   A4_STEP_PX,
   type A4PageLayout,
@@ -30,6 +29,7 @@ import {
   accidentalGlyph,
   flagGlyph,
   noteheadGlyph,
+  PEDAL_FONT_FAMILY,
   type SmuflGlyphName,
 } from './bravuraSmufl';
 import {
@@ -39,8 +39,10 @@ import {
   TREBLE_SHARP_STEPS,
   buildBeamPolygonPath,
   buildTiePath,
+  FINGER_LINE_GAP,
   staffStepToY,
 } from './sheetEngraving';
+import { formatChordSymbolDisplay } from './chordSymbol';
 
 export { escapeXml };
 
@@ -100,7 +102,7 @@ function renderSystemSvg(
   const lineEnd = sys.localWidth;
   const badgeFontSize =
     doc.noteBadgeMode === 'finger' ? 9.8 : doc.noteBadgeMode === 'jianpu' ? 9.0 : 8.2;
-  const badgeLineGap = doc.noteBadgeMode === 'jianpu' ? 9.8 : 9.0;
+  const badgeLineGap = doc.noteBadgeMode === 'jianpu' ? 9.8 : doc.noteBadgeMode === 'finger' ? FINGER_LINE_GAP : 9.0;
   const badgeFont = doc.noteBadgeMode === 'finger' ? serifFont : sansFont;
 
   out.push(
@@ -191,13 +193,11 @@ function renderSystemSvg(
     }
   }
 
-  // Chord symbols above treble
+  // Chord symbols above treble (pure borderless editorial text with ♯/♭)
   for (const s of sys.chordSymbols) {
-    const h = s.fontSize + 5;
     out.push(
       `<g transform="translate(${fmt(s.x)}, ${fmt(s.y)})">`,
-      `<rect x="${fmt(-s.width * 0.5)}" y="${fmt(-h * 0.5)}" width="${fmt(s.width)}" height="${fmt(h)}" rx="4" fill="#faf6ee" stroke="#9b7b44" stroke-width="0.9"/>`,
-      `<text y="${fmt(s.fontSize * 0.35)}" text-anchor="middle" font-family="${escapeXml(sansFont)}" font-size="${fmt(s.fontSize)}" font-weight="700" fill="#4f2c07">${escapeXml(s.symbol)}</text>`,
+      `<text y="${fmt(s.fontSize * 0.35)}" text-anchor="middle" font-family="${escapeXml(sansFont)}" font-size="${fmt(s.fontSize)}" font-weight="700" fill="#1a1a1a">${escapeXml(formatChordSymbolDisplay(s.symbol))}</text>`,
       `</g>`,
     );
   }
@@ -240,7 +240,7 @@ function renderSystemSvg(
     }
   }
 
-  // Sustain pedals (Bravura SMuFL Ped.)
+  // Sustain pedals
   for (const p of sys.pedals) {
     if (p.isCompactBracket) {
       out.push(
@@ -251,13 +251,7 @@ function renderSystemSvg(
     const lineStart = p.showLabel ? p.x1 + A4_PEDAL_LABEL_WIDTH : p.x1;
     if (p.showLabel) {
       out.push(
-        renderBravuraGlyphSvg(
-          'keyboardPedalPed',
-          p.x1,
-          p.y + 1.5,
-          { scale: A4_PEDAL_SCALE, fill: '#222222', useDefsPrefix: prefix },
-          usedDefs,
-        ),
+        `<text x="${fmt(p.x1 + 1)}" y="${fmt(p.y + 1.5)}" font-family="${escapeXml(PEDAL_FONT_FAMILY)}" font-style="italic" font-weight="700" font-size="11.5" fill="#222222">Ped.</text>`,
       );
     }
     if (p.x2 > lineStart + 1) {
@@ -398,24 +392,25 @@ function renderSystemSvg(
 
     if (doc.noteBadgeMode !== 'none' && c.badgeLines.length > 0) {
       const isShiftFinger = doc.noteBadgeMode === 'finger' && c.hasShift;
-      if (isShiftFinger) {
-        const label = c.badgeLines[0];
-        const ringY = c.badgeAnchorY - badgeFontSize * 0.34;
-        if (label.length <= 1) {
-          out.push(
-            `<circle cx="${fmt(c.x)}" cy="${fmt(ringY)}" r="7.2" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.15"/>`,
-          );
-        } else {
-          const pillW = Math.max(15.0, label.length * 5.8 + 7.2);
-          out.push(
-            `<rect x="${fmt(c.x - pillW * 0.5)}" y="${fmt(ringY - 6.9)}" width="${fmt(pillW)}" height="13.8" rx="6.9" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.15"/>`,
-          );
-        }
-      }
       const baseY =
         c.hand === 'right'
           ? c.badgeAnchorY - (c.badgeLines.length - 1) * badgeLineGap
           : c.badgeAnchorY;
+      if (isShiftFinger) {
+        const topCenterY = baseY - badgeFontSize * 0.34;
+        const botCenterY = baseY + (c.badgeLines.length - 1) * badgeLineGap - badgeFontSize * 0.34;
+        if (c.badgeLines.length === 1 && c.badgeLines[0].length <= 1) {
+          out.push(
+            `<circle cx="${fmt(c.x)}" cy="${fmt(topCenterY)}" r="7.2" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.15"/>`,
+          );
+        } else {
+          const capR = 7.0;
+          const capH = (botCenterY - topCenterY) + capR * 2;
+          out.push(
+            `<rect x="${fmt(c.x - capR)}" y="${fmt(topCenterY - capR)}" width="${fmt(capR * 2)}" height="${fmt(capH)}" rx="${fmt(capR)}" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.15"/>`,
+          );
+        }
+      }
       const fill = isShiftFinger ? '#115e59' : '#2f2f2f';
       out.push(
         `<text x="${fmt(c.x)}" y="${fmt(baseY)}" font-family="${escapeXml(badgeFont)}" font-size="${fmt(badgeFontSize)}" font-weight="700" text-anchor="middle" fill="${fill}">`,

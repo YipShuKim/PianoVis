@@ -2,7 +2,7 @@
  * Focused unit tests for `src/utils/sheetCanvasRenderer.ts`:
  *  1. Node fallback (`canUseSheetCanvasTiles() === false` without browser Canvas2D/Path2D).
  *  2. HiDPI tile rendering (`dpr` capped at 3, exact `setTransform`, painter's order across
- *     harmony pills, staff lines, beat ticks, barlines, inline meter change, final barline,
+ *     harmony symbols, staff lines, beat ticks, barlines, inline meter change, final barline,
  *     pedals, dynamics, crossover curves/pills, ties, beams, flags, ledgers, accidentals,
  *     vector noteheads, dots, shift rings, and multi-line note badges).
  *  3. Tight clamped bounds in `computeActiveOverlayBounds()`.
@@ -26,7 +26,7 @@ async function loadRendererModule() {
   const outfile = path.join(tmpDir, 'sheetCanvasRenderer.mjs');
   await build({
     stdin: {
-      contents: "export * from './sheetCanvasRenderer'; export * from './bravuraSmufl';",
+      contents: "export * from './sheetCanvasRenderer'; export * from './bravuraSmufl'; export { fingerBadgeLines } from './sheetEngraving';",
       resolveDir: path.join(ROOT, 'src/utils'),
     },
     outfile,
@@ -70,7 +70,7 @@ function createMockCtx() {
     ellipse: rec('ellipse'),
     stroke: rec('stroke'),
     fill: rec('fill'),
-    fillText: rec('fillText'),
+    fillText(...args) { calls.push({ name: 'fillText', args, font: this.font }); },
     setLineDash: rec('setLineDash'),
   };
   return ctx;
@@ -292,26 +292,44 @@ test('renderSheetTileToCanvas draws HiDPI tile with all engraving elements match
     const [a, b, c, d, e, f] = transforms[1].args;
     assert.ok(Math.abs(a - 2.4) < 1e-9 && b === 0 && c === 0 && Math.abs(d - 2.4) < 1e-9 && e === 0 && f === 0);
 
-    // Noteheads, accidentals, flags, Ped., dynamics, and fermatas now render via Bravura SMuFL Path2D outlines.
+    // Noteheads, accidentals, flags, dynamics, and fermatas render via Bravura SMuFL Path2D outlines;
+    // chord symbols and "Ped." render as pure editorial text.
     const texts = ctx.calls.filter((c) => c.name === 'fillText').map((c) => c.args[0]);
-    for (const expected of ['G#m', '1', '2', 'rit.', '交', 'E5', 'D3', 'A2']) {
+    for (const expected of ['G♯m', 'Ped.', '1', '2', 'rit.', '交', 'E5', 'D3', 'A2']) {
       assert.ok(texts.includes(expected), `missing rendered text "${expected}" in ${JSON.stringify(texts)}`);
     }
-    for (const name of ['timeSig2', 'timeSig4', 'keyboardPedalPed', 'dynamicForte', 'fermataAbove',
+    assert.equal(texts.includes('G#m'), false, 'chord symbol must format ASCII # as typographic ♯');
+    for (const name of ['timeSig2', 'timeSig4', 'dynamicForte', 'fermataAbove',
       'fermataBelow', 'noteheadBlack', 'noteheadHalf', 'flag16thDown', 'accidentalSharp', 'augmentationDot']) {
       const d = mod.BRAVURA_GLYPHS[name].d;
       assert.ok(ctx.calls.some(c => c.name === 'fill' && c.args[0]?.d === d), `missing filled glyph ${name}`);
       assert.equal(createdPaths.filter(path => path === d).length, 1, `expected one cached path for ${name}`);
     }
-    assert.ok(!texts.some(t => ['Ped.', 'f', '♯', '4'].includes(t)));
+    assert.ok(!texts.some(t => ['f', '♯', '4'].includes(t)));
     const start = 24 + mod.LIVE_PEDAL_WIDTH;
     assert.ok(ctx.calls.some(c => c.name === 'moveTo' && c.args[0] === start && c.args[1] === 242));
-    assert.ok(start - 24 - mod.LIVE_PEDAL_SCALE * mod.BRAVURA_GLYPHS.keyboardPedalPed.x1 >= 2);
+    const ped = ctx.calls.find(c => c.name === 'fillText' && c.args[0] === 'Ped.');
+    assert.deepEqual(ped.args, ['Ped.', 25, 241.5]);
+    assert.match(ped.font, /^italic 700 11px Georgia, .*serif$/);
+    assert.equal(start, 52);
+    assert.equal(mod.livePedalBracket(0, 35).showLabel, false);
+    assert.equal(mod.livePedalBracket(0, 36).showLabel, true);
     assert.ok(ctx.calls.some((c) => c.name === 'setLineDash' && c.args[0].length === 2));
     assert.ok(ctx.calls.some((c) => c.name === 'quadraticCurveTo'));
     assert.equal(ctx.globalAlpha, 1, 'should restore globalAlpha=1 at end of render');
 
-    // Verify skipHarmonySymbols omits chord pills (so SheetMusicView observes them via DOM overlay)
+    // Verify skipHarmonySymbols omits chord symbols (so SheetMusicView observes them via DOM overlay)
+    const template = chordA.segments[0];
+    chordA.segments = [[60, 1], [62, 2], [64, 2], [65, 3], [69, 5]].map(([midi, finger], i) => ({
+      ...template,
+      note: { ...template.note, midi, finger },
+      isContinuation: i === 0,
+    }));
+    const lines = mod.fingerBadgeLines(chordA.segments);
+    assert.deepEqual(lines, ['5', '3', '2']);
+    engraved.chordLayouts.set('right:0', { badgeLines: lines, badgeAnchorY: 34, crossoverY: -5 });
+    engraved.badgeFontSize = 10.2;
+    engraved.badgeLineGap = 9.5;
     const ctx2 = createMockCtx();
     const canvas2 = { width: 0, height: 0, style: { width: '', height: '' }, getContext: () => ctx2 };
     mod.renderSheetTileToCanvas(canvas2, {
@@ -323,7 +341,7 @@ test('renderSheetTileToCanvas draws HiDPI tile with all engraving elements match
       tileCssH: 232,
       sheetScale: 0.8,
       handMode: 'both',
-      noteBadgeMode: 'note',
+      noteBadgeMode: 'finger',
       showPedal: true,
       showDynamics: true,
       crossoverTag: '交',
@@ -333,8 +351,12 @@ test('renderSheetTileToCanvas draws HiDPI tile with all engraving elements match
       sansFont: 'Arial, sans-serif',
     });
     const texts2 = ctx2.calls.filter((c) => c.name === 'fillText').map((c) => c.args[0]);
-    assert.equal(texts2.includes('G#m'), false, 'skipHarmonySymbols should omit harmony chord pill from static Canvas tile');
-    assert.ok(texts2.includes('E5'), 'skipHarmonySymbols must still render note badges');
+    assert.equal(texts2.includes('G♯m'), false, 'skipHarmonySymbols should omit harmony chord symbol from static Canvas tile');
+    const digits = ctx2.calls.filter(c => c.name === 'fillText' && c.args[1] === 100 && lines.includes(c.args[0]));
+    assert.deepEqual(digits.map(c => c.args), [['5', 100, 15], ['3', 100, 24.5], ['2', 100, 34]]);
+    const top = 15 - 10.2 * 0.34 - 7.2;
+    assert.ok(ctx2.calls.some(c => c.name === 'moveTo' && c.args[0] === 100 && Math.abs(c.args[1] - top) < 0.01));
+    assert.ok(top - 1.15 / 2 > -5 + 5.5 + 0.95 / 2);
   } finally {
     globalThis.Path2D = prevPath2D;
   }

@@ -17,6 +17,14 @@ export const ACCIDENTAL_GLYPHS = {
   natural: '♮',
 } as const;
 
+export const FINGER_LINE_GAP = 9.5;
+
+export function fingerBadgeLines(segments: readonly { note: NoteEvent; isContinuation: boolean }[]): string[] {
+  const attacks = segments.filter(s => !s.isContinuation && s.note.finger > 0);
+  attacks.sort((a, b) => b.note.midi - a.note.midi);
+  return [...new Set(attacks.map(s => String(s.note.finger)))];
+}
+
 export const STAFF_STEP_PX = 5; // 5px per diatonic step -> 10px between adjacent staff lines
 
 // Standard circle-of-fifths letter indices (0=C, 1=D, 2=E, 3=F, 4=G, 5=A, 6=B)

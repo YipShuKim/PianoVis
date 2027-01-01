@@ -217,6 +217,7 @@ private final class CachedScoreLayout: @unchecked Sendable {
     let crossedHands: Set<Hand>
     let trebleExtension: CGFloat
     let bassExtension: CGFloat
+    let fingerLaneExtra: [Hand: CGFloat]
     let noteStartBeats: [Double]
     let noteBeamIndex: [Int]
     let maxNoteDuration: Double
@@ -261,6 +262,20 @@ private final class CachedScoreLayout: @unchecked Sendable {
         let low = segments.lazy.filter { $0.note.hand == .left }.map(\.step).min() ?? 18
         trebleExtension = CGFloat(max(0, high - 38)) / 2
         bassExtension = CGFloat(max(0, 18 - low)) / 2
+        // 同一和弦只计一次。加线已经留出的高度可供位置较低的指法使用。
+        var extra: [Hand: CGFloat] = [:]
+        for i in segments.indices where segments[i].chord.lowerBound == i && segments[i].chord.count > 1 {
+            let chord = segments[segments[i].chord]
+            let attacks = chord.filter { !$0.continuation && $0.note.finger > 0 }
+            let count = Set(attacks.map(\.note.finger)).count
+            guard count > 1, let highest = chord.last else { continue }
+            let hand = segments[i].note.hand
+            let steps = hand == .right ? high - max(38, highest.step) : min(18, segments[i].step) - low
+            let cross: CGFloat = attacks.contains { $0.note.isCrossover == true } ? 15 : 0
+            let height = CGFloat(count - 1) * 8 + cross - CGFloat(max(0, steps)) * 1.5
+            extra[hand] = max(extra[hand] ?? 0, height)
+        }
+        fingerLaneExtra = extra
         self.shifts = shifts
         self.crossedHands = Set(segments.lazy.filter { $0.note.isCrossover == true }.map { $0.note.hand })
         self.noteStartBeats = noteStartBeats
@@ -588,11 +603,11 @@ private struct StaffMetrics: Equatable, Sendable {
     let pedY: CGFloat
     let dynY: CGFloat
     let noteRx: CGFloat
-    var pedalScale: CGFloat { min(0.56, lineSpacing * 0.056) }
-    var pedalLabelWidth: CGFloat { ceil(BravuraSmuflGlyphs.metrics(for: .keyboardPedalPed).x1 * pedalScale) + 3 }
+    let pedalLabelWidth: CGFloat = 28
+    var pedalMinLabelWidth: CGFloat { pedalLabelWidth + 8 }
     let stemHeight: CGFloat
 
-    init(size: CGSize, paged: Bool, layout: CachedScoreLayout) {
+    init(size: CGSize, paged: Bool, layout: CachedScoreLayout, badgeMode: NoteBadgeMode) {
         self.size = size
         let isTight = size.height < 210
         let normalScale: CGFloat = size.height < 190 ? 74 : 82
@@ -601,9 +616,18 @@ private struct StaffMetrics: Equatable, Sendable {
         let beatScale = paged ? min(normalScale, max(50, compactScale)) : normalScale
         let upper = layout.trebleExtension
         let lower = layout.bassExtension
-        let topLanePad: CGFloat = isTight ? 24 : 28
-        let bottomPad: CGFloat = 17
+        var topLanePad: CGFloat = isTight ? 24 : 28
+        var bottomPad: CGFloat = 17
         let pedalSpace: CGFloat = layout.pedalEvents.isEmpty ? 0 : 13
+        if badgeMode == .finger {
+            let top = layout.fingerLaneExtra[.right] ?? 0
+            let bottom = layout.fingerLaneExtra[.left] ?? 0
+            let room = size.height - topLanePad - bottomPad - pedalSpace
+            let budget = max(0, min(room * 0.5, room - 3 * (11.8 + upper + lower)))
+            let fraction = min(1, budget / max(1, top + bottom))
+            topLanePad += top * fraction
+            bottomPad += bottom * fraction
+        }
         let available = max(40, size.height - topLanePad - bottomPad - pedalSpace)
         let normalSpacing = min(max(size.height * (isTight ? 0.035 : 0.037), 6.6), 12.2)
         let lineSpacing = min(normalSpacing, max(3.0, available / (11.8 + upper + lower)))
@@ -617,7 +641,8 @@ private struct StaffMetrics: Equatable, Sendable {
         let bassTop = trebleBottom + gapBetweenStaves
         let bassBottom = bassTop + staffHeight
         let fingeringLaneH: CGFloat = max(isTight ? 16.0 : 19.0, lineSpacing * 2.35)
-        let barNumY = max(isTight ? 7.5 : 9.0, min(trebleTop - upper * lineSpacing - fingeringLaneH, isTight ? 10.5 : 13.0))
+        let compactFingers = isTight && badgeMode == .finger && (layout.fingerLaneExtra[.right] ?? 0) > 0
+        let barNumY = compactFingers ? 7.5 : max(isTight ? 7.5 : 9.0, min(trebleTop - upper * lineSpacing - fingeringLaneH, isTight ? 10.5 : 13.0))
 
         self.isTight = isTight
         self.beatScale = beatScale
@@ -728,6 +753,7 @@ private enum SheetTileRenderer {
         font: UIFont,
         color: CGColor,
         at point: CGPoint,
+        leftBaseline: Bool = false,
         in cg: CGContext
     ) {
         let attributes: [NSAttributedString.Key: Any] = [
@@ -738,13 +764,14 @@ private enum SheetTileRenderer {
         let line = CTLineCreateWithAttributedString(attrString)
 
         cg.saveGState()
-        var ascent: CGFloat = 0
-        var descent: CGFloat = 0
-        let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil))
-        let drawX = point.x - width * 0.5
-        let baselineY = point.y + (ascent - descent) * 0.5
-
-        cg.translateBy(x: drawX, y: baselineY)
+        if leftBaseline {
+            cg.translateBy(x: point.x, y: point.y)
+        } else {
+            var ascent: CGFloat = 0
+            var descent: CGFloat = 0
+            let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil))
+            cg.translateBy(x: point.x - width * 0.5, y: point.y + (ascent - descent) * 0.5)
+        }
         cg.scaleBy(x: 1, y: -1)
         cg.textMatrix = .identity
         cg.textPosition = .zero
@@ -765,9 +792,15 @@ private enum SheetTileRenderer {
         let shift = config.badgeMode == .finger && attacks.contains { config.layout.shifts.shiftedNoteIds.contains($0.note.id) }
         var labels: [String] = []
         if config.badgeMode != .none {
-            if config.badgeMode != .finger && attacks.count >= 3,
+            if config.badgeMode == .finger {
+                for seg in attacks.sorted(by: { $0.note.midi > $1.note.midi }) {
+                    let label = MusicTheory.formatNoteBadge(note: seg.note, mode: .finger,
+                                                            keySignature: config.keySignature, solfegeSystem: config.solfegeSystem)
+                    if !label.isEmpty && !labels.contains(label) { labels.append(label) }
+                }
+            } else if attacks.count >= 3,
                let symbol = ChordSymbolDetector.detectChordSymbol(midis: attacks.map { $0.note.midi }, keySignature: config.keySignature) {
-                labels.append(symbol)
+                labels.append(ChordSymbolDetector.formatDisplay(symbol))
             } else {
                 for seg in attacks {
                     let label = MusicTheory.formatNoteBadge(note: seg.note, mode: config.badgeMode,
@@ -776,40 +809,63 @@ private enum SheetTileRenderer {
                 }
             }
         }
-        let badge = labels.joined(separator: "·")
+        let isVerticalFinger = config.badgeMode == .finger
+        let badgeLines = isVerticalFinger || labels.isEmpty ? labels : [labels.joined(separator: "·")]
+        let lineGap: CGFloat = isVerticalFinger ? font.pointSize * 0.98 : 0
+        let stackSpan = CGFloat(max(0, badgeLines.count - 1)) * lineGap
         let sign: CGFloat = first.note.hand == .right ? -1 : 1
         let radius = font.pointSize * 0.76
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: badge, attributes: [
-            NSAttributedString.Key(kCTFontAttributeName as String): font as CTFont,
-        ]))
-        let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
-        let half = shift ? (badge.count == 1 ? radius : max(radius, width * 0.5 + 3.75)) : width * 0.5
+        let half: CGFloat
+        if isVerticalFinger {
+            half = shift ? radius : font.pointSize * 0.36
+        } else {
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: badgeLines.first ?? "", attributes: [
+                NSAttributedString.Key(kCTFontAttributeName as String): font as CTFont,
+            ]))
+            half = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)) * 0.5
+        }
         // 相邻但不能合写为滚奏的音符分别标注，避免两个指法叠在一起。
         let hand = first.note.hand
         let extent = cross ? max(12, half) : half
         let x = max(center, min(center + extent + 4, (labelEnd[hand] ?? -.infinity) + extent + 1.5))
         labelEnd[hand] = x + extent
-        let extra: CGFloat = cross && !badge.isEmpty ? 14 : 0
-        let outerExtent: CGFloat = cross ? (badge.isEmpty ? 6 : extra + 6) : radius
-        let rawY = outerY + sign * (radius + (shift ? 6 : 4))
-        // Reserve the top measure-number lane so high-note fingering and crossover tags never collide with bar numbers.
-        let topFloor: CGFloat = hand == .right ? (config.metrics.barNumBottomLimit + outerExtent) : (radius + extra + 1)
-        let bottomCeil: CGFloat = bottomLimit - outerExtent - 1
-        let y = max(topFloor, min(rawY, max(topFloor, bottomCeil)))
-        if !badge.isEmpty {
+        let stackHalf = stackSpan * 0.5 + radius
+        // Leave 3 pt between outlines before subtracting the two half-strokes.
+        let crossOffset: CGFloat = badgeLines.isEmpty ? 0 : stackHalf + 3 + 6
+        let outerExtent = cross ? crossOffset + 6 : stackHalf
+        let rawY = outerY + sign * (stackHalf + (shift ? 6 : 4))
+        // 窄谱面上整组缩放，避免把竖排指法推回符头或符干上。
+        let edge = hand == .right ? config.metrics.barNumBottomLimit + 1 : bottomLimit - 1
+        let room = (edge - outerY) * sign
+        let required = abs(rawY - outerY) + outerExtent
+        // 跨手标记与指法之间至少保留 1 点空白，不随整组缩小。
+        let fixedGap: CGFloat = cross && room > 1 ? 1 : 0
+        let fit = badgeLines.count > 1 && room > 0 ? min(1, (room - fixedGap) / (required - fixedGap)) : 1
+        if fit < 1 {
+            cg.saveGState()
+            cg.translateBy(x: x, y: outerY)
+            cg.scaleBy(x: fit, y: fit)
+            cg.translateBy(x: -x, y: -outerY)
+        }
+        defer { if fit < 1 { cg.restoreGState() } }
+        let y = fit < 1 ? rawY : (hand == .right ? max(rawY, edge + outerExtent) : min(rawY, edge - outerExtent))
+        if !badgeLines.isEmpty {
             if shift {
-                let rect = CGRect(x: x - half, y: y - radius, width: 2 * half, height: 2 * radius)
-                cg.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
+                let rect = CGRect(x: x - half, y: y - stackHalf, width: 2 * half, height: 2 * stackHalf)
+                cg.addPath(CGPath(roundedRect: rect, cornerWidth: half, cornerHeight: half, transform: nil))
                 cg.setFillColor(SheetPalette.cgColor(0xF0FDFA))
                 cg.setStrokeColor(SheetPalette.cgColor(0x0D9488))
                 cg.setLineWidth(1.15)
                 BitmapPathRenderer.draw { cg.drawPath(using: .fillStroke) }
             }
             let color = shift ? SheetPalette.cgColor(0x115E59) : SheetPalette.noteInk
-            drawText(badge, font: font, color: color, at: CGPoint(x: x, y: y), in: cg)
+            let topY = y - stackSpan * 0.5
+            for (li, text) in badgeLines.enumerated() {
+                drawText(text, font: font, color: color, at: CGPoint(x: x, y: topY + CGFloat(li) * lineGap), in: cg)
+            }
         }
         if cross {
-            let cy = y + sign * extra
+            let cy = y + sign * (crossOffset + fixedGap * (1 / fit - 1))
             let rect = CGRect(x: x - 12, y: cy - 6, width: 24, height: 12)
             cg.addPath(CGPath(roundedRect: rect, cornerWidth: 6, cornerHeight: 6, transform: nil))
             cg.setFillColor(SheetPalette.cgColor(0xF5F3FF))
@@ -942,20 +998,19 @@ private enum SheetTileRenderer {
         return image.cgImage
     }
 
+    private static let pedalFont = CTFontCreateWithName("Georgia-BoldItalic" as CFString, 11, nil) as UIFont
+
+    private static func drawPedalLabel(x: CGFloat, y: CGFloat, color: CGColor, in cg: CGContext) {
+        drawText("Ped.", font: pedalFont, color: color,
+                 at: CGPoint(x: x + 1, y: y + 1.5), leftBaseline: true, in: cg)
+    }
+
     static func renderActivePedalSprite(metrics: StaffMetrics, scale: CGFloat) -> (image: CGImage, size: CGSize)? {
         let size = CGSize(width: metrics.pedalLabelWidth, height: 24)
-        let glyphScale = metrics.pedalScale
         let renderer = UIGraphicsImageRenderer(size: size, format: makeFormat(scale: scale, opaque: false))
         let image = renderer.image { ctx in
             let cg = ctx.cgContext
-            BravuraSmuflGlyphs.draw(
-                .keyboardPedalPed,
-                at: CGPoint(x: 1, y: size.height / 2 + 1.5),
-                scaleX: glyphScale,
-                scaleY: glyphScale,
-                color: SheetPalette.pedalActiveInk,
-                in: cg
-            )
+            drawPedalLabel(x: 0, y: size.height * 0.5, color: SheetPalette.pedalActiveInk, in: cg)
         }
         guard let cgImage = image.cgImage else { return nil }
         return (cgImage, size)
@@ -1257,17 +1312,9 @@ private enum SheetTileRenderer {
                         let x1 = localX(pedal.startBeat)
                         let x2 = localX(pedal.endBeat)
                         if x2 - x1 > 8 {
-                            let showLabel = x2 - x1 > metrics.pedalLabelWidth + 4
+                            let showLabel = x2 - x1 >= metrics.pedalMinLabelWidth
                             if showLabel && x1 >= -36 && x1 <= tileWidth + 8 {
-                                BravuraSmuflGlyphs.draw(
-                                    .keyboardPedalPed,
-                                    at: CGPoint(x: x1 + 1, y: metrics.pedY + 1.5),
-                                    scaleX: metrics.pedalScale,
-                                    scaleY: metrics.pedalScale,
-                                    color: SheetPalette.pedalInk,
-                                    locked: true,
-                                    in: cg
-                                )
+                                drawPedalLabel(x: x1, y: metrics.pedY, color: SheetPalette.pedalInk, in: cg)
                             }
                             let bracketStartX = showLabel ? x1 + metrics.pedalLabelWidth : x1
                             if x2 > bracketStartX + 4 {
@@ -1476,7 +1523,7 @@ private enum SheetTileRenderer {
                     let top = min(metrics.trebleTop, spanTop - (!isWholeNote && up ? height : 0))
                     let bottom = max(metrics.bassBottom, spanBottom + (!isWholeNote && !up ? height : 0))
                     drawAnnotations(chord, at: center, outerY: note.hand == .right ? top : bottom,
-                                    bottomLimit: drawPedal && !cached.pedalEvents.isEmpty ? metrics.pedY - 6 : tileHeight,
+                                    bottomLimit: drawPedal && !cached.pedalEvents.isEmpty ? metrics.pedY - 9 : tileHeight,
                                     labelEnd: &labelEnd, font: badgeFont,
                                     config: config, in: cg)
                 }
@@ -1569,7 +1616,7 @@ struct SheetTileRasterizationFixture: Sendable {
         let layout = CachedScoreLayout.layout(for: song)
         config = TileRenderConfig(
             songId: song.id, keySignature: song.meta.keySignature, layout: layout,
-            metrics: StaffMetrics(size: size, paged: false, layout: layout), renderScale: scale,
+            metrics: StaffMetrics(size: size, paged: false, layout: layout, badgeMode: badgeMode), renderScale: scale,
             handMode: .both, language: .english, badgeMode: badgeMode, solfegeSystem: .fixed,
             showPedal: true, showDynamics: true, cacheKeyPrefix: "raster-test"
         )
@@ -2000,7 +2047,7 @@ private final class SheetMusicHostView: UIView {
         let scale = currentDisplayScale()
         lastRenderScale = scale
         let paged = SheetPages.enabled(bpm: song.meta.bpm, tempoScale: settings.tempoScale)
-        let metrics = StaffMetrics(size: size, paged: paged, layout: cachedLayout)
+        let metrics = StaffMetrics(size: size, paged: paged, layout: cachedLayout, badgeMode: settings.noteBadgeMode)
         let refreshLayers = rebuildStaticSizeLayers || currentMetrics != metrics
         pages = paged ? SheetPages(
             bars: cachedLayout.measureBarBeats,
@@ -2238,7 +2285,7 @@ private final class SheetMusicHostView: UIView {
         )
         updateActivePedalOverlay(
             currentBeat: liveBeat,
-            playheadX: playheadX,
+            playheadX: playheadX + (snappedFirstOriginX - rawFirstOriginX),
             config: config,
             clipMinX: clipMinX
         )
@@ -2446,13 +2493,15 @@ private final class SheetMusicHostView: UIView {
         activePedalLabelLayer.backgroundColor = rawX1 < StaffMetrics.headerWidth
             ? SheetPalette.parchmentBottom
             : nil
-        let showLabel = localX2 - localX1 > metrics.pedalLabelWidth + 4
+        let showLabel = rawX2 - x1 >= metrics.pedalMinLabelWidth
         activePedalLabelLayer.isHidden = !showLabel
 
         let bracketStartX = showLabel ? localX1 + metrics.pedalLabelWidth : localX1
         let path = CGMutablePath()
-        BravuraSmuflGlyphs.addPedalBracket(to: path, start: bracketStartX, end: localX2,
-                                           baseline: pedY + 2, hookHeight: rawX2 <= metrics.size.width - 6 ? 5 : 0)
+        if localX2 > bracketStartX {
+            BravuraSmuflGlyphs.addPedalBracket(to: path, start: bracketStartX, end: localX2,
+                                               baseline: pedY + 2, hookHeight: rawX2 <= metrics.size.width - 6 ? 5 : 0)
+        }
         activePedalLineLayer.path = path
         activePedalLineLayer.isHidden = false
     }

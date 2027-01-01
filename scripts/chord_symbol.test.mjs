@@ -13,6 +13,7 @@ const { outputFiles } = buildSync({
     contents: `
       export {
         detectChordSymbol,
+        formatChordSymbolDisplay,
         buildChordSymbolLookup,
         findTrueBassMidiAtBeat,
       } from './utils/chordSymbol';
@@ -24,7 +25,7 @@ const { outputFiles } = buildSync({
   platform: 'node',
 });
 
-const { detectChordSymbol, buildChordSymbolLookup, findTrueBassMidiAtBeat } = await import(
+const { detectChordSymbol, formatChordSymbolDisplay, buildChordSymbolLookup, findTrueBassMidiAtBeat } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 );
 
@@ -222,4 +223,27 @@ test('representative real scores: yi-qian-nian-yi-hou m5-m8 and mariage-damour p
   for (const expected of ['Gm', 'Cm', 'F']) {
     assert.ok(mdOpening.includes(expected), `missing ${expected} in mariage-damour opening: ${mdOpening}`);
   }
+});
+
+test('formatChordSymbolDisplay replaces ASCII accidentals with typographic sharp and flat symbols', () => {
+  assert.equal(formatChordSymbolDisplay('G#m'), 'G♯m');
+  assert.equal(formatChordSymbolDisplay('Bb'), 'B♭');
+  assert.equal(formatChordSymbolDisplay('Bbm7'), 'B♭m7');
+  assert.equal(formatChordSymbolDisplay('Dm7b5'), 'Dm7♭5');
+  assert.equal(formatChordSymbolDisplay('F#7/A#'), 'F♯7/A♯');
+  assert.equal(formatChordSymbolDisplay('B/D#'), 'B/D♯');
+  assert.equal(formatChordSymbolDisplay('Cmaj7'), 'Cmaj7');
+  for (const [raw, display] of Object.entries({
+    'C7#9': 'C7♯9', Cb: 'C♭', Fb: 'F♭', 'E#': 'E♯', 'B#': 'B♯',
+    'C/Bb': 'C/B♭', 'Bbmaj7/Db': 'B♭maj7/D♭', 'G7b9#11': 'G7♭9♯11',
+    b9: '♭9', '#11': '♯11', m7b5: 'm7♭5',
+  })) {
+    assert.equal(formatChordSymbolDisplay(raw), display);
+    assert.equal(formatChordSymbolDisplay(display), display);
+  }
+  for (const raw of ['C', 'Am', 'Cadd9', 'Cdim', 'Cdim7', 'Caug', 'Csus4', 'G7/B', 'b', 'sub', 'xAb']) {
+    assert.equal(formatChordSymbolDisplay(raw), raw);
+  }
+  assert.equal(detectChordSymbol([61, 65, 68], C_MAJOR), 'C#');
+  assert.equal(detectChordSymbol([58, 62, 65], G_MINOR), 'Bb');
 });

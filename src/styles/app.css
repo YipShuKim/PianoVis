@@ -2996,7 +2996,7 @@ input:focus-visible {
 .sheet-pedal-group {
   opacity: 0.72;
 }
-.sheet-pedal-group path {
+.sheet-pedal-group text {
   fill: #70695c;
 }
 .sheet-pedal-group path.sheet-pedal-bracket {
@@ -3012,7 +3012,7 @@ input:focus-visible {
 .sheet-pedal-group.is-active {
   opacity: 1;
 }
-.sheet-pedal-group.is-active path {
+.sheet-pedal-group.is-active text {
   fill: #b48216;
 }
 .sheet-pedal-group.is-active path.sheet-pedal-bracket {

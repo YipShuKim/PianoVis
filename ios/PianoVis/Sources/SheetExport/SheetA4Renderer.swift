@@ -58,6 +58,8 @@ enum SheetA4Renderer {
 
     private enum TextAlign { case left, center, right }
 
+    static let pedalFont = CTFontCreateWithName("Georgia-BoldItalic" as CFString, 11.5, nil)
+
     private static func makeFont(size: CGFloat, serif: Bool, weight: UIFont.Weight, italic: Bool = false) -> CTFont {
         var desc: UIFontDescriptor
         if serif, let serifDesc = UIFont.systemFont(ofSize: size, weight: weight).fontDescriptor.withDesign(.serif) {
@@ -130,9 +132,6 @@ enum SheetA4Renderer {
     private static let ruleD4 = rgba(0xD4D4D4)
     private static let ruleE5 = rgba(0xE5E5E5)
     private static let ruleEB = rgba(0xEBEBEB)
-    private static let chordFill = rgba(0xFAF6EE)
-    private static let chordStroke = rgba(0x9B7B44)
-    private static let chordText = rgba(0x4F2C07)
     private static let crossStroke = rgba(0x6D28D9, 0.78)
     private static let crossFill = rgba(0xF5F3FF)
     private static let crossText = rgba(0x5B21B6)
@@ -220,7 +219,7 @@ enum SheetA4Renderer {
         let lineEnd = sys.localWidth
         let sharps = doc.keySignature.sharps
         let badgeFontSize: CGFloat = doc.noteBadgeMode == .finger ? 9.8 : (doc.noteBadgeMode == .jianpu ? 9.0 : 8.2)
-        let badgeLineGap: CGFloat = doc.noteBadgeMode == .jianpu ? 9.8 : 9.0
+        let badgeLineGap: CGFloat = doc.noteBadgeMode == .jianpu ? 9.8 : (doc.noteBadgeMode == .finger ? A4PageMetrics.fingerLineGap : 9.0)
         let badgeFont = makeFont(size: badgeFontSize, serif: doc.noteBadgeMode == .finger, weight: .bold)
 
         // Grand brace (Bravura SMuFL) + left barline
@@ -306,19 +305,9 @@ enum SheetA4Renderer {
             }
         }
 
-        // Chord symbols
+        // Chord symbols (pure borderless editorial text with ♯/♭)
         for s in sys.chordSymbols {
-            let h = s.fontSize + 5
-            let rect = CGRect(x: s.x - s.width * 0.5, y: s.y - h * 0.5, width: s.width, height: h)
-            let pill = CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil)
-            cg.setFillColor(chordFill)
-            cg.addPath(pill)
-            cg.fillPath()
-            cg.setStrokeColor(chordStroke)
-            cg.setLineWidth(0.9)
-            cg.addPath(pill)
-            cg.strokePath()
-            drawText(s.symbol, x: s.x, baselineY: s.y + s.fontSize * 0.35, font: makeFont(size: s.fontSize, serif: false, weight: .bold), color: chordText, align: .center, in: cg)
+            drawText(ChordSymbolDetector.formatDisplay(s.symbol), x: s.x, baselineY: s.y + s.fontSize * 0.35, font: makeFont(size: s.fontSize, serif: false, weight: .bold), color: ink11, align: .center, in: cg)
         }
 
         // Dynamics (Bravura SMuFL) with crisp white knockout halo
@@ -328,7 +317,7 @@ enum SheetA4Renderer {
                                     haloColor: whiteColor, haloWidth: 4.8, in: cg)
         }
 
-        // Sustain pedals (Bravura SMuFL Ped.)
+        // Sustain pedals (italic bold serif Ped.)
         if !sys.pedals.isEmpty {
             cg.setStrokeColor(ink22)
             cg.setLineWidth(1.05)
@@ -344,7 +333,7 @@ enum SheetA4Renderer {
                 }
                 let lineStart = p.showLabel ? p.x1 + A4PageMetrics.pedalLabelWidth : p.x1
                 if p.showLabel {
-                    BravuraSmuflGlyphs.draw(.keyboardPedalPed, at: CGPoint(x: p.x1, y: p.y + 1.5), scaleX: A4PageMetrics.pedalScale, scaleY: A4PageMetrics.pedalScale, color: ink22, in: cg)
+                    drawText("Ped.", x: p.x1 + 1, baselineY: p.y + 1.5, font: pedalFont, color: ink22, align: .left, in: cg)
                 }
                 if p.x2 > lineStart + 1 {
                     let bracket = CGMutablePath()
@@ -488,27 +477,28 @@ enum SheetA4Renderer {
             }
             if doc.noteBadgeMode != .none && !c.badgeLines.isEmpty {
                 let isShiftFinger = doc.noteBadgeMode == .finger && c.hasShift
+                let baseY = c.hand == .right
+                    ? c.badgeAnchorY - CGFloat(c.badgeLines.count - 1) * badgeLineGap
+                    : c.badgeAnchorY
                 if isShiftFinger {
-                    let label = c.badgeLines[0]
-                    let ringY = c.badgeAnchorY - badgeFontSize * 0.34
+                    let topCenterY = baseY - badgeFontSize * 0.34
+                    let botCenterY = baseY + CGFloat(c.badgeLines.count - 1) * badgeLineGap - badgeFontSize * 0.34
                     cg.setFillColor(shiftFill)
                     cg.setStrokeColor(shiftStroke)
                     cg.setLineWidth(1.15)
-                    if label.count <= 1 {
-                        let circle = CGRect(x: c.x - 7.2, y: ringY - 7.2, width: 14.4, height: 14.4)
+                    if c.badgeLines.count == 1 && c.badgeLines[0].count <= 1 {
+                        let circle = CGRect(x: c.x - 7.2, y: topCenterY - 7.2, width: 14.4, height: 14.4)
                         cg.fillEllipse(in: circle)
                         cg.strokeEllipse(in: circle)
                     } else {
-                        let pillW = max(15.0, CGFloat(label.count) * 5.8 + 7.2)
-                        let rect = CGRect(x: c.x - pillW * 0.5, y: ringY - 6.9, width: pillW, height: 13.8)
-                        let pill = CGPath(roundedRect: rect, cornerWidth: 6.9, cornerHeight: 6.9, transform: nil)
+                        let capR: CGFloat = 7.0
+                        let capH = (botCenterY - topCenterY) + capR * 2
+                        let rect = CGRect(x: c.x - capR, y: topCenterY - capR, width: capR * 2, height: capH)
+                        let pill = CGPath(roundedRect: rect, cornerWidth: capR, cornerHeight: capR, transform: nil)
                         cg.addPath(pill)
                         cg.drawPath(using: .fillStroke)
                     }
                 }
-                let baseY = c.hand == .right
-                    ? c.badgeAnchorY - CGFloat(c.badgeLines.count - 1) * badgeLineGap
-                    : c.badgeAnchorY
                 let color = isShiftFinger ? shiftText : ink2F
                 for (li, lineText) in c.badgeLines.enumerated() {
                     drawText(lineText, x: c.x, baselineY: baseY + CGFloat(li) * badgeLineGap, font: badgeFont, color: color, align: .center, in: cg)

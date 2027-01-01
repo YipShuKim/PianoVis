@@ -396,8 +396,57 @@ test('Synthetic edge cases: meter change, sharp/flat key sigs, rolled chord, fer
   const first = svg.renderA4PageToSvgMarkup(doc, doc.pages[0], { serif: injected, sans: injected });
   assert.ok(first.includes('&lt;script&gt;') && !first.includes('<script>'));
   assert.ok(first.includes('>constructor</text>'));
-  assert.match(first, /<use href="#sm-1-keyboardPedalPed"/);
+  assert.match(first, /font-family="Georgia, [^"]*serif" font-style="italic" font-weight="700" font-size="11.5"[^>]*>Ped\.<\/text>/);
+  assert.equal(layout.A4_PEDAL_LABEL_WIDTH, 29);
+  assert.equal(first.includes('fill="#faf6ee"'), false, 'chord symbols must render without bordered pill boxes');
   assert.match(first, /<use href="#sm-1-wiggleArpeggiatoUp"/);
+
+  // Verify multi-note chord fingerings stack vertically (highest-to-lowest) without '·'
+  const fingerDoc = layout.buildA4ScoreDocument(
+    {
+      ...syntheticSong,
+      id: 'chord-finger-stack',
+      timeSignature: { numerator: 4, denominator: 4 },
+      timeSignatureChanges: [],
+      keySignature: { tonic: 'F', mode: 'major', sharps: -1, labelZh: 'F 大调', labelEn: 'F Major' },
+      bpm: 80,
+      totalBeats: 4,
+      notes: [
+        { id: 'prevR', midi: 84, startBeat: 0, durationBeats: 1, velocity: 0.8, hand: 'right', finger: 1 },
+        { id: 'prevL', midi: 36, startBeat: 0, durationBeats: 1, velocity: 0.8, hand: 'left', finger: 5 },
+        { id: 'c1', isCrossover: true, midi: 60, startBeat: 1, durationBeats: 1, velocity: 0.8, hand: 'right', finger: 1 },
+        { id: 'c2', midi: 64, startBeat: 1, durationBeats: 1, velocity: 0.8, hand: 'right', finger: 3 },
+        { id: 'c3', midi: 67, startBeat: 1, durationBeats: 1, velocity: 0.8, hand: 'right', finger: 5 },
+        { id: 'f1', isCrossover: true, midi: 58, startBeat: 2, durationBeats: 2, velocity: 0.8, hand: 'left', finger: 5 },
+        { id: 'f2', midi: 62, startBeat: 2, durationBeats: 2, velocity: 0.8, hand: 'left', finger: 3 },
+        { id: 'f3', midi: 65, startBeat: 2, durationBeats: 2, velocity: 0.8, hand: 'left', finger: 1 },
+      ],
+      pedalEvents: [],
+      dynamics: [],
+      tempoChanges: [],
+      fermatas: [{ beat: 1, hand: 'right' }],
+    },
+    makeBaseOptions({ noteBadgeMode: 'finger', showChords: true }),
+  );
+  const system = fingerDoc.pages[0].systems[0];
+  const rhChord = system.chords.find(c => c.startBeat === 1);
+  const lhChord = system.chords.find(c => c.startBeat === 2);
+  assert.deepEqual(rhChord.badgeLines, ['5', '3', '1']);
+  assert.deepEqual(lhChord.badgeLines, ['1', '3', '5']);
+  for (const c of [rhChord, lhChord]) {
+    assert.ok(c.hasCrossover && c.hasShift);
+    const outerCenter = c.badgeAnchorY - 9.8 * 0.34 + (c.hand === 'right' ? -19 : 19);
+    const gap = Math.abs(c.crossoverY - outerCenter) - (7 + 1.15 / 2) - (6.2 + 0.9 / 2);
+    assert.ok(gap > 2, 'shift and crossover outlines must not overlap');
+  }
+  assert.ok(system.fermatas[0].y < rhChord.crossoverY - 7, 'fermata must clear the entire finger stack and crossover');
+  const fingerSvg = svg.renderA4PageToSvgMarkup(fingerDoc, fingerDoc.pages[0]);
+  assert.ok(fingerSvg.includes('B♭'), 'Bb chord symbol must display typographic ♭');
+  assert.equal(fingerSvg.includes('fill="#faf6ee"'), false);
+  const badgeTexts = [...fingerSvg.matchAll(/<tspan[^>]*>([^<]*)<\/tspan>/g)].map((m) => m[1]);
+  assert.equal(fingerSvg.match(/width="14" height="33" rx="7"/g)?.length, 2);
+  assert.deepEqual(badgeTexts.slice(-6), ['5', '3', '1', '1', '3', '5'], 'SVG tspans must stack vertically highest-to-lowest');
+  assert.equal(badgeTexts.some((t) => t.includes('·')), false, 'chord fingerings must not join with middle dot');
   for (const page of doc.pages) {
     const m = svg.renderA4PageToSvgMarkup(doc, page);
     const defs = new Set([...m.matchAll(/<path id="([^"]+)"/g)].map(match => match[1]));

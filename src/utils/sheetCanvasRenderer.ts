@@ -29,9 +29,10 @@ import {
   accidentalGlyph,
   flagGlyph,
   noteheadGlyph,
-  LIVE_PEDAL_SCALE,
+  PEDAL_FONT_FAMILY,
   livePedalBracket,
 } from './bravuraSmufl';
+import { formatChordSymbolDisplay } from './chordSymbol';
 import {
   buildTiePath,
   fillBeamQuad,
@@ -345,25 +346,17 @@ export function renderSheetTileToCanvas(
   ctx.lineCap = 'butt';
   ctx.setLineDash(DASH_EMPTY);
 
-  // 1. Harmony chord symbol pills (above topShift)
+  // 1. Harmony chord symbols (pure borderless editorial text with ♯/♭)
   const { symbols, fontSize: symFontSize } = engraved.harmony;
   if (!params.skipHarmonySymbols && symbols.length > 0) {
-    const pillH = symFontSize + 5;
-    const pillHalfH = pillH * 0.5;
     ctx.font = `700 ${symFontSize}px Arial, sans-serif`;
     ctx.textAlign = 'center';
-    ctx.lineWidth = 1;
+    ctx.fillStyle = '#2b2117';
     for (let i = 0; i < symbols.length; i++) {
       const s = symbols[i];
       const halfW = s.width * 0.5;
       if (s.x + halfW < winMinX - 4 || s.x - halfW > winMaxX + 4) continue;
-      traceRoundedRect(ctx, s.x - halfW, s.y - pillHalfH, s.width, pillH, 6);
-      ctx.fillStyle = '#ffedc4';
-      ctx.fill();
-      ctx.strokeStyle = '#d9a34a';
-      ctx.stroke();
-      ctx.fillStyle = '#844007';
-      ctx.fillText(s.symbol, s.x, s.y + symFontSize * 0.35);
+      ctx.fillText(formatChordSymbolDisplay(s.symbol), s.x, s.y + symFontSize * 0.35);
     }
   }
 
@@ -490,7 +483,10 @@ export function renderSheetTileToCanvas(
       if (x2 < winMinX - 8 || x1 > winMaxX + 8) continue;
       const { showLabel, start, end: lineEnd } = livePedalBracket(x1, x2);
       if (showLabel) {
-        drawBravuraGlyphCanvas(ctx, 'keyboardPedalPed', x1, py + 1.5, { scale: LIVE_PEDAL_SCALE, fill: '#70695c' });
+        ctx.font = `italic 700 11px ${PEDAL_FONT_FAMILY}`;
+        ctx.fillStyle = '#70695c';
+        ctx.textAlign = 'left';
+        ctx.fillText('Ped.', x1 + 1, py + 1.5);
       }
       ctx.beginPath();
       ctx.moveTo(start, py + 2);
@@ -701,22 +697,27 @@ export function renderSheetTileToCanvas(
 
     // Note / finger / solfege / jianpu badge + shift ring
     const { badgeLines, badgeAnchorY } = layout;
-    if (noteBadgeMode !== 'none' && badgeLines.length > 0 && !chord.segments[0].isContinuation) {
+    if (noteBadgeMode !== 'none' && badgeLines.length > 0) {
       const isShiftFinger = noteBadgeMode === 'finger' && chord.hasShift;
+      const baseY =
+        chord.hand === 'right'
+          ? badgeAnchorY - (badgeLines.length - 1) * engraved.badgeLineGap
+          : badgeAnchorY;
       if (isShiftFinger) {
-        const label = badgeLines[0];
-        const ringCenterY = badgeAnchorY - engraved.badgeFontSize * 0.34;
+        const topCenterY = baseY - engraved.badgeFontSize * 0.34;
+        const botCenterY = baseY + (badgeLines.length - 1) * engraved.badgeLineGap - engraved.badgeFontSize * 0.34;
         ctx.fillStyle = '#f0fdfa';
         ctx.strokeStyle = '#0d9488';
         ctx.lineWidth = 1.15;
-        if (label.length <= 1) {
+        if (badgeLines.length === 1 && badgeLines[0].length <= 1) {
           ctx.beginPath();
-          ctx.arc(chord.x, ringCenterY, 7.4, 0, Math.PI * 2);
+          ctx.arc(chord.x, topCenterY, 7.4, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         } else {
-          const pillW = Math.max(15.2, label.length * 6.0 + 7.5);
-          traceRoundedRect(ctx, chord.x - pillW * 0.5, ringCenterY - 7.1, pillW, 14.2, 7.1);
+          const capR = 7.2;
+          const capH = (botCenterY - topCenterY) + capR * 2;
+          traceRoundedRect(ctx, chord.x - capR, topCenterY - capR, capR * 2, capH, capR);
           ctx.fill();
           ctx.stroke();
         }
@@ -725,10 +726,6 @@ export function renderSheetTileToCanvas(
       ctx.fillStyle = isShiftFinger ? '#115e59' : '#4b463d';
       ctx.font = `700 ${engraved.badgeFontSize}px ${badgeFontFamily}`;
       ctx.textAlign = 'center';
-      const baseY =
-        chord.hand === 'right'
-          ? badgeAnchorY - (badgeLines.length - 1) * engraved.badgeLineGap
-          : badgeAnchorY;
       for (let li = 0; li < badgeLines.length; li++) {
         ctx.fillText(badgeLines[li], chord.x, baseY + li * engraved.badgeLineGap);
       }

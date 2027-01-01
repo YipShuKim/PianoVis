@@ -5,7 +5,6 @@ import {
   A4_PAGE_HEIGHT,
   A4_PAGE_WIDTH,
   A4_PEDAL_LABEL_WIDTH,
-  A4_PEDAL_SCALE,
   A4_STAFF_HEIGHT,
   A4_STEP_PX,
   type A4PageLayout,
@@ -26,6 +25,7 @@ import {
   accidentalGlyph,
   flagGlyph,
   noteheadGlyph,
+  PEDAL_FONT_FAMILY,
   type SmuflGlyphName,
 } from './bravuraSmufl';
 import {
@@ -34,6 +34,7 @@ import {
   DEFAULT_A4_SERIF_FONT,
 } from './sheetA4Svg';
 import { resolveSheetFontStacks } from './sheetCanvasRenderer';
+import { formatChordSymbolDisplay } from './chordSymbol';
 import {
   BASS_FLAT_STEPS,
   BASS_SHARP_STEPS,
@@ -41,6 +42,7 @@ import {
   TREBLE_SHARP_STEPS,
   buildTiePath,
   fillBeamQuad,
+  FINGER_LINE_GAP,
   staffStepToY,
 } from './sheetEngraving';
 
@@ -99,7 +101,7 @@ function drawSystemOnCanvas(
   const lineEnd = sys.localWidth;
   const badgeFontSize =
     doc.noteBadgeMode === 'finger' ? 9.8 : doc.noteBadgeMode === 'jianpu' ? 9.0 : 8.2;
-  const badgeLineGap = doc.noteBadgeMode === 'jianpu' ? 9.8 : 9.0;
+  const badgeLineGap = doc.noteBadgeMode === 'jianpu' ? 9.8 : doc.noteBadgeMode === 'finger' ? FINGER_LINE_GAP : 9.0;
   const badgeFont = doc.noteBadgeMode === 'finger' ? serifFont : sansFont;
 
   // Grand brace (Bravura SMuFL) + left barline
@@ -196,19 +198,12 @@ function drawSystemOnCanvas(
     }
   }
 
-  // Chord symbols
+  // Chord symbols (pure borderless editorial text with ♯/♭)
   for (const s of sys.chordSymbols) {
-    const h = s.fontSize + 5;
-    traceRoundedRect(ctx, s.x - s.width * 0.5, s.y - h * 0.5, s.width, h, 4);
-    ctx.fillStyle = '#faf6ee';
-    ctx.fill();
-    ctx.strokeStyle = '#9b7b44';
-    ctx.lineWidth = 0.9;
-    ctx.stroke();
     ctx.font = `700 ${s.fontSize}px ${sansFont}`;
-    ctx.fillStyle = '#4f2c07';
+    ctx.fillStyle = '#1a1a1a';
     ctx.textAlign = 'center';
-    ctx.fillText(s.symbol, s.x, s.y + s.fontSize * 0.35);
+    ctx.fillText(formatChordSymbolDisplay(s.symbol), s.x, s.y + s.fontSize * 0.35);
   }
 
   // Tempo labels
@@ -247,7 +242,7 @@ function drawSystemOnCanvas(
     ctx.lineJoin = 'miter';
   }
 
-  // Pedals (Bravura SMuFL Ped.)
+  // Sustain pedals
   if (sys.pedals.length > 0) {
     ctx.strokeStyle = '#222222';
     ctx.lineWidth = 1.05;
@@ -264,7 +259,10 @@ function drawSystemOnCanvas(
       }
       const lineStart = p.showLabel ? p.x1 + A4_PEDAL_LABEL_WIDTH : p.x1;
       if (p.showLabel) {
-        drawBravuraGlyphCanvas(ctx, 'keyboardPedalPed', p.x1, p.y + 1.5, { scale: A4_PEDAL_SCALE, fill: '#222222' });
+        ctx.font = `italic 700 11.5px ${PEDAL_FONT_FAMILY}`;
+        ctx.fillStyle = '#222222';
+        ctx.textAlign = 'left';
+        ctx.fillText('Ped.', p.x1 + 1, p.y + 1.5);
       }
       if (p.x2 > lineStart + 1) {
         ctx.beginPath();
@@ -407,28 +405,29 @@ function drawSystemOnCanvas(
 
     if (doc.noteBadgeMode !== 'none' && c.badgeLines.length > 0) {
       const isShiftFinger = doc.noteBadgeMode === 'finger' && c.hasShift;
-      if (isShiftFinger) {
-        const label = c.badgeLines[0];
-        const ringY = c.badgeAnchorY - badgeFontSize * 0.34;
-        ctx.fillStyle = '#f0fdfa';
-        ctx.strokeStyle = '#0f766e';
-        ctx.lineWidth = 1.15;
-        if (label.length <= 1) {
-          ctx.beginPath();
-          ctx.arc(c.x, ringY, 7.2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        } else {
-          const pillW = Math.max(15.0, label.length * 5.8 + 7.2);
-          traceRoundedRect(ctx, c.x - pillW * 0.5, ringY - 6.9, pillW, 13.8, 6.9);
-          ctx.fill();
-          ctx.stroke();
-        }
-      }
       const baseY =
         c.hand === 'right'
           ? c.badgeAnchorY - (c.badgeLines.length - 1) * badgeLineGap
           : c.badgeAnchorY;
+      if (isShiftFinger) {
+        const topCenterY = baseY - badgeFontSize * 0.34;
+        const botCenterY = baseY + (c.badgeLines.length - 1) * badgeLineGap - badgeFontSize * 0.34;
+        ctx.fillStyle = '#f0fdfa';
+        ctx.strokeStyle = '#0f766e';
+        ctx.lineWidth = 1.15;
+        if (c.badgeLines.length === 1 && c.badgeLines[0].length <= 1) {
+          ctx.beginPath();
+          ctx.arc(c.x, topCenterY, 7.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          const capR = 7.0;
+          const capH = (botCenterY - topCenterY) + capR * 2;
+          traceRoundedRect(ctx, c.x - capR, topCenterY - capR, capR * 2, capH, capR);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
       ctx.font = `700 ${badgeFontSize}px ${badgeFont}`;
       ctx.fillStyle = isShiftFinger ? '#115e59' : '#2f2f2f';
       ctx.textAlign = 'center';

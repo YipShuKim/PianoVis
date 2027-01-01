@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import PDFKit
 import SwiftUI
 import UIKit
@@ -75,8 +76,11 @@ final class SheetA4ExportTests: XCTestCase {
 
     func testAllSmuflGlyphsParseToValidPaths() {
         XCTAssertNotNil(Bundle.main.url(forResource: "BRAVURA_OFL", withExtension: "txt"))
-        let pedal = BravuraSmuflGlyphs.path(for: .keyboardPedalPed).boundingBoxOfPath
-        XCTAssertGreaterThanOrEqual(A4PageMetrics.pedalLabelWidth - pedal.maxX * A4PageMetrics.pedalScale, 2)
+        let pedLine = CTLineCreateWithAttributedString(NSAttributedString(string: "Ped.", attributes: [
+            NSAttributedString.Key(kCTFontAttributeName as String): SheetA4Renderer.pedalFont,
+        ]))
+        let pedW = CGFloat(CTLineGetTypographicBounds(pedLine, nil, nil, nil))
+        XCTAssertGreaterThanOrEqual(A4PageMetrics.pedalLabelWidth - 1 - pedW, 2)
         for glyph in SmuflGlyph.allCases {
             let p = BravuraSmuflGlyphs.path(for: glyph)
             let m = BravuraSmuflGlyphs.metrics(for: glyph)
@@ -184,6 +188,40 @@ final class SheetA4ExportTests: XCTestCase {
                 XCTAssertEqual(live.step, 28 + step)
                 XCTAssertEqual(live.accidentalSymbol, raw == "flat" ? "♭" : symbol)
             }
+        }
+    }
+
+    func testChordSymbolDisplay() {
+        let cases = [
+            "G#m": "G♯m", "Bb": "B♭", "Dm7b5": "Dm7♭5", "F#7/A#": "F♯7/A♯", "B/D#": "B/D♯",
+            "Cb": "C♭", "Fb": "F♭", "E#": "E♯", "B#": "B♯", "C/Bb": "C/B♭", "Bbmaj7/Db": "B♭maj7/D♭",
+            "G7b9#11": "G7♭9♯11", "b9": "♭9", "#11": "♯11", "m7b5": "m7♭5"
+        ]
+        for (raw, display) in cases {
+            XCTAssertEqual(ChordSymbolDetector.formatDisplay(raw), display)
+            XCTAssertEqual(ChordSymbolDetector.formatDisplay(display), display)
+        }
+        for raw in ["C", "Am", "Cadd9", "Cdim", "Cdim7", "Caug", "Csus4", "G7/B", "b", "sub", "xAb"] {
+            XCTAssertEqual(ChordSymbolDetector.formatDisplay(raw), raw)
+        }
+        XCTAssertEqual(ChordSymbolDetector.detectChordSymbol(midis: [61, 65, 68]), "C#")
+    }
+
+    func testVerticalFingerStacking() async throws {
+        ensureOfflineAudio()
+        let song = try await loadFurElise()
+        let doc = SheetA4LayoutBuilder.build(song: song, options: makeOptions(song: song, badgeMode: .finger))
+        let notes = Dictionary(uniqueKeysWithValues: song.notes.map { ($0.id, $0) })
+        let chords = doc.pages.flatMap(\.systems).flatMap(\.chords).filter { $0.segments.count > 1 }
+        XCTAssertTrue(chords.contains { $0.badgeLines.count >= 3 })
+        for chord in chords {
+            let attacks = chord.segments.filter { !$0.isContinuation }.compactMap { notes[$0.noteId] }
+            var expected: [String] = []
+            for note in attacks.sorted(by: { $0.midi > $1.midi }) where note.finger > 0 {
+                let label = String(note.finger)
+                if !expected.contains(label) { expected.append(label) }
+            }
+            XCTAssertEqual(chord.badgeLines, expected)
         }
     }
 

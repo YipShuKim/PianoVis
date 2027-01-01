@@ -36,6 +36,23 @@ public struct ChordSymbolLookup: Sendable {
 
 /// Pure-Swift 1:1 port of `src/utils/chordSymbol.ts` for waterfall chord capsules.
 public enum ChordSymbolDetector {
+    /// 只转换根音、斜杠低音和变化音级的升降号，识别结果保留 ASCII。
+    static func formatDisplay(_ symbol: String) -> String {
+        var result = ""
+        var afterPitch = false
+        for i in symbol.indices {
+            let c = symbol[i]
+            let next = symbol.index(after: i)
+            if (c == "#" || c == "b") && (afterPitch || (next < symbol.endIndex && symbol[next].isNumber)) {
+                result.append(c == "#" ? "♯" : "♭")
+            } else {
+                result.append(c)
+            }
+            afterPitch = ("A"..."G").contains(c) && (i == symbol.startIndex || symbol[symbol.index(before: i)] == "/")
+        }
+        return result
+    }
+
     private struct ChordTemplate {
         let suffix: String
         let intervals: [Int]

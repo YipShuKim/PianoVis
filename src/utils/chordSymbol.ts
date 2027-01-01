@@ -178,6 +178,16 @@ export function detectChordSymbol(
   return `${names[root]}${quality}/${names[bassPc]}`;
 }
 
+/**
+ * Formats a canonical chord symbol (ASCII `#`/`b`) for sheet music display using
+ * typographic accidentals (`♯`/`♭`), keeping lookup keys and preview packs unchanged.
+ */
+export function formatChordSymbolDisplay(symbol: string): string {
+  return symbol
+    .replace(/(^[A-G]|\/[A-G])([#b])/g, (_, prefix: string, acc: string) => prefix + (acc === '#' ? '♯' : '♭'))
+    .replace(/([#b])(?=\d)/g, (acc: string) => (acc === '#' ? '♯' : '♭'));
+}
+
 export interface ChordSymbolGroup {
   hand: Hand | 'both';
   startBeat: number;

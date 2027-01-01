@@ -759,9 +759,14 @@ test('L2 SheetMusicView (real mounted component): cold start (no NaN swallow), +
     assert.ok(trackEl, 'SheetMusicView missing .sheet-track');
     assert.ok(motionLayerEl, 'SheetMusicView missing .sheet-motion-layer');
     let sawSubPixelTransform = false;
-    let prevX = beat4X;
+    // Start beyond the scroll threshold even when stacked fingerings reduce the sheet scale.
+    const scrollBeat = 8;
+    snapshotRef.current = makePlaybackSnapshot(song, scrollBeat, true);
+    await act(async () => { flushNextRaf(16.67); });
+    let prevX = parseTranslate3dX(playheadEl.style.transform, 'px');
+    assert.ok(prevX > beat4X && viewportEl.scrollLeft > 0, 'Expected playback to enter smooth scrolling');
     for (let i = 1; i <= 12; i++) {
-      snapshotRef.current = makePlaybackSnapshot(song, 4.0 + i * 0.02, true);
+      snapshotRef.current = makePlaybackSnapshot(song, scrollBeat + i * 0.02, true);
       await act(async () => {
         flushNextRaf(16.67);
       });
@@ -797,7 +802,7 @@ test('L2 SheetMusicView (real mounted component): cold start (no NaN swallow), +
     assert.equal(nextOffset, offset);
     assert.deepEqual(await atFastBeat(24), [left, offset, cursor]);
 
-    // 2c. Forward jump (seek from beat 4.24 -> beat 48.0)
+    // 2c. Forward jump (seek from beat 24 to beat 48)
     snapshotRef.current = makePlaybackSnapshot(song, 48.0, true);
     await act(async () => {
       wakeRef.current?.();

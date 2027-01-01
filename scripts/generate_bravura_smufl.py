@@ -67,7 +67,6 @@ GLYPHS: list[tuple[str, int]] = [
     ("dynamicMP", 0xE52C),
     ("dynamicMF", 0xE52D),
     ("dynamicFF", 0xE52F),
-    ("keyboardPedalPed", 0xE650),
     ("metNoteQuarterUp", 0xECA5),
     ("metNote8thUp", 0xECA7),
     ("tuplet3", 0xE883),

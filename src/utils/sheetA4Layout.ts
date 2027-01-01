@@ -26,6 +26,8 @@ import {
   normalizeTimeSignatureChanges,
   packChordAccidentals2D,
   resolveMeasureAccidental,
+  fingerBadgeLines,
+  FINGER_LINE_GAP,
   staffStepToY,
   type AccidentalSymbol,
 } from './sheetEngraving';
@@ -53,8 +55,7 @@ export function a4MetaRuns(line: string, measure: (text: string) => number) {
   });
 }
 
-export const A4_PEDAL_SCALE = 0.68;
-export const A4_PEDAL_LABEL_WIDTH = Math.ceil(BRAVURA_GLYPHS.keyboardPedalPed.x1 * A4_PEDAL_SCALE) + 2;
+export const A4_PEDAL_LABEL_WIDTH = 29; // 1px inset, 26px for Ped., 2px gap
 export const A4_PEDAL_MIN_LABEL_SLICE_WIDTH = A4_PEDAL_LABEL_WIDTH + 7;
 
 export type A4SheetDensity = 'compact' | 'standard' | 'large';
@@ -1146,7 +1147,7 @@ function buildPageSystems(
   const badgeMode = options.noteBadgeMode;
   const showBadge = badgeMode !== 'none';
   const badgeFontSize = badgeMode === 'finger' ? 9.8 : badgeMode === 'jianpu' ? 9.0 : 8.2;
-  const badgeLineGap = badgeMode === 'jianpu' ? 9.8 : 9.0;
+  const badgeLineGap = badgeMode === 'jianpu' ? 9.8 : badgeMode === 'finger' ? FINGER_LINE_GAP : 9.0;
   const chordSymFontSize = 11.5;
 
   const chordLookup = buildChordSymbolLookup(song.notes, song.keySignature, song.pedalEvents);
@@ -1314,16 +1315,9 @@ function buildPageSystems(
       arrangedSegs.some((s) => !s.isContinuation && shiftResult!.shiftedNoteIds.has(s.note.id));
 
     const badgeLines: string[] = (() => {
-      if (!showBadge || arrangedSegs[0].isContinuation) return [];
-      if (badgeMode === 'finger') {
-        const joined = arrangedSegs
-          .map((s) =>
-            formatNoteBadgeText(s.note.midi, s.note.finger, 'finger', song.keySignature),
-          )
-          .filter((v, idx, arr) => v !== '' && arr.indexOf(v) === idx)
-          .join('·');
-        return joined ? [joined] : [];
-      }
+      if (!showBadge) return [];
+      if (badgeMode === 'finger') return fingerBadgeLines(arrangedSegs);
+      if (arrangedSegs[0].isContinuation) return [];
       if (options.showChords) {
         const activeChordMap =
           options.handMode === 'both' ? chordLookup.byNoteId : chordLookup.singleHandByNoteId;
@@ -2168,7 +2162,12 @@ function buildPageSystems(
           if (c.hand === 'right' && Math.abs(c.startBeat - f.beat) < 0.06) {
             const topY = Math.min(...c.segments.map((s) => s.y));
             const stemTop = c.hasStem && c.stemDir === -1 ? c.stemTipY : topY;
-            topClear = Math.min(topClear, stemTop - 6, c.badgeLines.length > 0 ? c.badgeAnchorY - badgeFontSize - 4 : topClear);
+            topClear = Math.min(topClear, stemTop - 6);
+            if (c.hasCrossover) topClear = Math.min(topClear, c.crossoverY - 7);
+            if (c.badgeLines.length) {
+              const firstLine = c.badgeAnchorY - (c.badgeLines.length - 1) * badgeLineGap;
+              topClear = Math.min(topClear, firstLine - badgeFontSize - 4);
+            }
           }
         }
         const fy = Math.min(A4_TREBLE_TOP_Y - 12, topClear - 5);

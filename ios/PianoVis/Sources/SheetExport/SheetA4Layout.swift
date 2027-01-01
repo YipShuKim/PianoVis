@@ -15,8 +15,8 @@ enum A4PageMetrics {
     static let staffHeight: CGFloat = 40
     static let stepPx: CGFloat = 5 // 5px per diatonic step -> 10px between staff lines
     static let secondOffsetPx: CGFloat = 11.0 // zero rotated-ellipse + stroke overlap
-    static let pedalScale: CGFloat = 0.68
-    static let pedalLabelWidth = ceil(BravuraSmuflGlyphs.metrics(for: .keyboardPedalPed).x1 * pedalScale) + 2
+    static let fingerLineGap: CGFloat = 9.5
+    static let pedalLabelWidth: CGFloat = 29
     static let pedalMinLabelSliceWidth = pedalLabelWidth + 7
 }
 
@@ -1298,7 +1298,7 @@ enum SheetA4LayoutBuilder {
         let badgeMode = options.noteBadgeMode
         let showBadge = badgeMode != .none
         let badgeFontSize: CGFloat = badgeMode == .finger ? 9.8 : (badgeMode == .jianpu ? 9.0 : 8.2)
-        let badgeLineGap: CGFloat = badgeMode == .jianpu ? 9.8 : 9.0
+        let badgeLineGap: CGFloat = badgeMode == .jianpu ? 9.8 : (badgeMode == .finger ? A4PageMetrics.fingerLineGap : 9.0)
         let chordSymFontSize: CGFloat = 11.5
 
         let chordLookup = ChordSymbolDetector.buildLookup(
@@ -1451,15 +1451,15 @@ enum SheetA4LayoutBuilder {
             let hasShift = shiftResult != nil && arranged.contains { !$0.base.isContinuation && shiftResult!.shiftedNoteIds.contains($0.base.note.id) }
 
             let badgeLines: [String]
-            if !showBadge || arranged[0].base.isContinuation {
+            if !showBadge || (badgeMode != .finger && arranged[0].base.isContinuation) {
                 badgeLines = []
             } else if badgeMode == .finger {
-                var uniq: [String] = []
-                for s in arranged {
-                    let lbl = MusicTheory.formatNoteBadge(note: s.base.note, mode: .finger, keySignature: song.meta.keySignature, solfegeSystem: options.solfegeSystem)
-                    if !lbl.isEmpty && !uniq.contains(lbl) { uniq.append(lbl) }
+                var lines: [String] = []
+                for s in arranged.sorted(by: { $0.base.note.midi > $1.base.note.midi }) where !s.base.isContinuation {
+                    let finger = s.base.note.finger
+                    if finger > 0 && !lines.contains(String(finger)) { lines.append(String(finger)) }
                 }
-                badgeLines = uniq.isEmpty ? [] : [uniq.joined(separator: "·")]
+                badgeLines = lines
             } else if options.showChords && arranged.contains(where: { !$0.base.isContinuation && (options.handMode == .both ? chordLookup.byNoteId : chordLookup.singleHandByNoteId)[$0.base.note.id] != nil }) {
                 badgeLines = []
             } else {

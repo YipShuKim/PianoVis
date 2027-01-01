@@ -27,10 +27,9 @@ import {
   accidentalGlyph,
   flagGlyph,
   noteheadGlyph,
-  LIVE_PEDAL_SCALE,
+  PEDAL_FONT_FAMILY,
   TIME_SIG_INLINE_SCALE,
   livePedalBracket,
-
 } from '../utils/bravuraSmufl';
 import {
   BASS_FLAT_STEPS,
@@ -51,10 +50,16 @@ import {
   midiToDiatonicStaffStep,
   normalizeTimeSignatureChanges,
   resolveMeasureAccidental,
+  fingerBadgeLines,
+  FINGER_LINE_GAP,
   staffStepToY,
   type AccidentalSymbol,
 } from '../utils/sheetEngraving';
-import { buildChordSymbolLookup, type ChordSymbolLookup } from '../utils/chordSymbol';
+import {
+  buildChordSymbolLookup,
+  formatChordSymbolDisplay,
+  type ChordSymbolLookup,
+} from '../utils/chordSymbol';
 import { detectHandPositionShifts } from '../utils/handPositionShift';
 import {
   computeSheetPlayheadPx,
@@ -475,7 +480,7 @@ function layoutSymbols(
     lastSymbol = symbol;
     lastBeat = startBeat;
     lastParsed = parsed;
-    const width = Math.ceil(ctx?.measureText(symbol).width ?? symbol.length * fontSize) + 14;
+    const width = Math.ceil(ctx?.measureText(formatChordSymbolDisplay(symbol)).width ?? symbol.length * fontSize) + 14;
     const half = width / 2;
     const x = Math.max(half + 2, Math.min(totalWidth - half - 2, beatToX(startBeat)));
     let row = 0;
@@ -679,31 +684,22 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
         style={{ left: `${px0}px` }}
       >
         <SheetPaper x={winMinX} width={winWidth} height={engraved.svgHeight} />
-        {visibleSymbols.map(({ anchorId, hand, symbol, x, y, width }) => (
+        {visibleSymbols.map(({ anchorId, hand, symbol, x, y }) => (
           <g
             key={anchorId}
             className="sheet-chord-symbol"
             data-hand={hand}
             transform={`translate(${x}, ${y})`}
           >
-            <rect
-              x={-width / 2}
-              y={-(fontSize + 5) / 2}
-              width={width}
-              height={fontSize + 5}
-              rx="6"
-              fill="#ffedc4"
-              stroke="#d9a34a"
-            />
             <text
               y={fontSize * 0.35}
               textAnchor="middle"
               fontFamily="Arial, sans-serif"
               fontSize={fontSize}
               fontWeight="700"
-              fill="#844007"
+              fill="#2b2117"
             >
-              {symbol}
+              {formatChordSymbolDisplay(symbol)}
             </text>
           </g>
         ))}
@@ -858,10 +854,16 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
               >
                 <title>{getPedalLabel('sustain', lang, true)}</title>
                 {bracket.showLabel && (
-                  <path
-                    d={BRAVURA_GLYPHS.keyboardPedalPed.d}
-                    transform={`translate(${x1}, ${engraved.pedalY + 1.5}) scale(${LIVE_PEDAL_SCALE})`}
-                  />
+                  <text
+                    x={x1 + 1}
+                    y={engraved.pedalY + 1.5}
+                    fontFamily={PEDAL_FONT_FAMILY}
+                    fontStyle="italic"
+                    fontWeight="700"
+                    fontSize="11"
+                  >
+                    Ped.
+                  </text>
                 )}
                 <path
                   className="sheet-pedal-bracket"
@@ -1180,31 +1182,35 @@ const SheetChord = React.memo(
         )}
 
         {noteBadgeMode !== 'none' &&
-          badgeLines.length > 0 &&
-          !chord.segments[0].isContinuation && (
+          badgeLines.length > 0 && (
             <g className={noteBadgeMode === 'finger' && chord.hasShift ? 'sheet-shift-badge-group' : undefined}>
               {noteBadgeMode === 'finger' && chord.hasShift && (() => {
-                const label = badgeLines[0];
-                const ringCenterY = badgeAnchorY - engraved.badgeFontSize * 0.34;
-                if (label.length <= 1) {
+                const baseY =
+                  chord.hand === 'right'
+                    ? badgeAnchorY - (badgeLines.length - 1) * engraved.badgeLineGap
+                    : badgeAnchorY;
+                const topCenterY = baseY - engraved.badgeFontSize * 0.34;
+                const botCenterY = baseY + (badgeLines.length - 1) * engraved.badgeLineGap - engraved.badgeFontSize * 0.34;
+                if (badgeLines.length === 1 && badgeLines[0].length <= 1) {
                   return (
                     <circle
                       className="sheet-shift-ring"
                       cx={chord.x}
-                      cy={ringCenterY}
+                      cy={topCenterY}
                       r={7.4}
                     />
                   );
                 }
-                const pillW = Math.max(15.2, label.length * 6.0 + 7.5);
+                const capR = 7.2;
+                const capH = (botCenterY - topCenterY) + capR * 2;
                 return (
                   <rect
                     className="sheet-shift-ring"
-                    x={chord.x - pillW / 2}
-                    y={ringCenterY - 7.1}
-                    width={pillW}
-                    height={14.2}
-                    rx={7.1}
+                    x={chord.x - capR}
+                    y={topCenterY - capR}
+                    width={capR * 2}
+                    height={capH}
+                    rx={capR}
                   />
                 );
               })()}
@@ -1903,7 +1909,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     const showBadge = badgeMode !== 'none';
     const badgeFontSize =
       badgeMode === 'finger' ? 10.2 : badgeMode === 'jianpu' ? 9.4 : 8.4;
-    const badgeLineGap = badgeMode === 'jianpu' ? 10.2 : 9.4;
+    const badgeLineGap = badgeMode === 'jianpu' ? 10.2 : badgeMode === 'finger' ? FINGER_LINE_GAP : 9.4;
 
     let maxBassClearY = BASS_BOTTOM_Y + 24;
     let minTrebleClearY = showSymbols ? TREBLE_TOP_Y - 10 : 22;
@@ -1925,15 +1931,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
       const badgeLines: string[] = (() => {
         if (!showBadge) return [];
-        if (badgeMode === 'finger') {
-          const joined = chord.segments
-            .map((s) =>
-              formatNoteBadgeText(s.note.midi, s.note.finger, 'finger', song.keySignature),
-            )
-            .filter((v, idx, arr) => v !== '' && arr.indexOf(v) === idx)
-            .join('·');
-          return joined ? [joined] : [];
-        }
+        if (badgeMode === 'finger') return fingerBadgeLines(chord.segments);
+        if (chord.segments[0].isContinuation) return [];
 
         // Engraving still uses exact attacks for stems and ties. Suppress badges
         // across the whole onset window, even when it spans several stem groups.
@@ -1980,7 +1979,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         const badgeAnchorY = Math.min(TREBLE_TOP_Y - 10, stemTop - 9) - (showBadge && badgeMode === 'finger' && chord.hasShift ? 2 : 0);
         const topBadgeY = badgeAnchorY - extraStackHeight;
         const visualTop =
-          showBadge && badgeLines.length > 0 && !chord.segments[0].isContinuation
+          showBadge && badgeLines.length > 0
             ? topBadgeY - (badgeFontSize * 0.85) - (badgeMode === 'finger' && chord.hasShift ? 2 : 0)
             : Math.min(TREBLE_TOP_Y - 7, stemTop - 5);
         const crossoverY = visualTop - 9;
@@ -1988,7 +1987,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         minTrebleClearY = Math.min(minTrebleClearY, topMostY - 12, stemTop - 10);
         if (chord.hasCrossover) {
           minTrebleClearY = Math.min(minTrebleClearY, crossoverY - 8);
-        } else if (showBadge && badgeLines.length > 0 && !chord.segments[0].isContinuation) {
+        } else if (showBadge && badgeLines.length > 0) {
           minTrebleClearY = Math.min(minTrebleClearY, topBadgeY - (badgeMode === 'finger' && chord.hasShift ? 13 : 11));
         }
         chordLayouts.set(chord.key, { badgeLines, badgeAnchorY, crossoverY });
@@ -1997,7 +1996,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         const badgeAnchorY = Math.max(BASS_BOTTOM_Y + 13, stemBot + 12) + (showBadge && badgeMode === 'finger' && chord.hasShift ? 2 : 0);
         const bottomBadgeY = badgeAnchorY + extraStackHeight;
         const visualBot =
-          showBadge && badgeLines.length > 0 && !chord.segments[0].isContinuation
+          showBadge && badgeLines.length > 0
             ? bottomBadgeY + (badgeMode === 'finger' && chord.hasShift ? 6 : 4)
             : Math.max(BASS_BOTTOM_Y + 7, stemBot + 6);
         const crossoverY = visualBot + 10;
@@ -2034,12 +2033,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       const topMostY = Math.min(...chord.segments.map((s) => s.y));
       const stemTop = chord.hasStem && chord.stemDir === -1 ? chord.stemTipY : topMostY;
       const layout = chordLayouts.get(chord.key);
-      if (
-        layout &&
-        showBadge &&
-        layout.badgeLines.length > 0 &&
-        !chord.segments[0].isContinuation
-      ) {
+      if (layout && chord.hasCrossover && badgeMode === 'finger') return layout.crossoverY - 7;
+      if (layout && showBadge && layout.badgeLines.length > 0) {
         const extraStackHeight =
           layout.badgeLines.length > 1 ? (layout.badgeLines.length - 1) * badgeLineGap : 0;
         const topBadgeY = layout.badgeAnchorY - extraStackHeight;
@@ -2418,9 +2413,14 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         g.setAttribute('class', 'sheet-pedal-group is-active');
         const { showLabel, start, end: rawEnd } = livePedalBracket(p.x1, p.x2);
         if (showLabel && p.x1 >= bx0 - 4 && p.x1 <= bx1 + 4) {
-          const ped = createSvgEl('path');
-          ped.setAttribute('d', BRAVURA_GLYPHS.keyboardPedalPed.d);
-          ped.setAttribute('transform', `translate(${p.x1}, ${engraved.pedalY + 1.5}) scale(${LIVE_PEDAL_SCALE})`);
+          const ped = createSvgEl('text');
+          ped.setAttribute('x', String(p.x1 + 1));
+          ped.setAttribute('y', String(engraved.pedalY + 1.5));
+          ped.setAttribute('font-family', PEDAL_FONT_FAMILY);
+          ped.setAttribute('font-style', 'italic');
+          ped.setAttribute('font-weight', '700');
+          ped.setAttribute('font-size', '11');
+          ped.textContent = 'Ped.';
           g.appendChild(ped);
         }
         const segStart = Math.max(bx0, start);
@@ -2582,38 +2582,39 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         }
 
         const layout = engraved.chordLayouts.get(chord.key);
-        if (noteBadgeMode !== 'none' && layout && layout.badgeLines.length > 0 && !chord.segments[0].isContinuation) {
+        if (noteBadgeMode !== 'none' && layout && layout.badgeLines.length > 0) {
           const isShift = noteBadgeMode === 'finger' && chord.hasShift;
+          const baseY =
+            chord.hand === 'right'
+              ? layout.badgeAnchorY - (layout.badgeLines.length - 1) * engraved.badgeLineGap
+              : layout.badgeAnchorY;
           const bg = createSvgEl('g');
           if (isShift) {
             bg.setAttribute('class', 'sheet-shift-badge-group');
-            const label = layout.badgeLines[0];
-            const ringCenterY = layout.badgeAnchorY - engraved.badgeFontSize * 0.34;
-            if (label.length <= 1) {
+            const topCenterY = baseY - engraved.badgeFontSize * 0.34;
+            const botCenterY = baseY + (layout.badgeLines.length - 1) * engraved.badgeLineGap - engraved.badgeFontSize * 0.34;
+            if (layout.badgeLines.length === 1 && layout.badgeLines[0].length <= 1) {
               const circ = createSvgEl('circle');
               circ.setAttribute('class', 'sheet-shift-ring');
               circ.setAttribute('cx', String(chord.x));
-              circ.setAttribute('cy', String(ringCenterY));
+              circ.setAttribute('cy', String(topCenterY));
               circ.setAttribute('r', '7.4');
               bg.appendChild(circ);
             } else {
-              const pillW = Math.max(15.2, label.length * 6.0 + 7.5);
+              const capR = 7.2;
+              const capH = (botCenterY - topCenterY) + capR * 2;
               const rect = createSvgEl('rect');
               rect.setAttribute('class', 'sheet-shift-ring');
-              rect.setAttribute('x', String(chord.x - pillW * 0.5));
-              rect.setAttribute('y', String(ringCenterY - 7.1));
-              rect.setAttribute('width', String(pillW));
-              rect.setAttribute('height', '14.2');
-              rect.setAttribute('rx', '7.1');
+              rect.setAttribute('x', String(chord.x - capR));
+              rect.setAttribute('y', String(topCenterY - capR));
+              rect.setAttribute('width', String(capR * 2));
+              rect.setAttribute('height', String(capH));
+              rect.setAttribute('rx', String(capR));
               bg.appendChild(rect);
             }
           }
           const badge = createSvgEl('text');
           badge.setAttribute('class', 'sheet-chord-badge');
-          const baseY =
-            chord.hand === 'right'
-              ? layout.badgeAnchorY - (layout.badgeLines.length - 1) * engraved.badgeLineGap
-              : layout.badgeAnchorY;
           badge.setAttribute('x', String(chord.x));
           badge.setAttribute('y', String(baseY));
           badge.setAttribute('font-size', String(engraved.badgeFontSize));
@@ -3560,31 +3561,22 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
                       style={{ left: `${Math.round(winMinX * safeScale)}px` }}
                       aria-hidden="true"
                     >
-                      {visibleSyms.map(({ anchorId, hand, symbol, x, y, width }) => (
+                      {visibleSyms.map(({ anchorId, hand, symbol, x, y }) => (
                         <g
                           key={anchorId}
                           className="sheet-chord-symbol"
                           data-hand={hand}
                           transform={`translate(${x}, ${y})`}
                         >
-                          <rect
-                            x={-width / 2}
-                            y={-(fontSize + 5) / 2}
-                            width={width}
-                            height={fontSize + 5}
-                            rx="6"
-                            fill="#ffedc4"
-                            stroke="#d9a34a"
-                          />
                           <text
                             y={fontSize * 0.35}
                             textAnchor="middle"
                             fontFamily="Arial, sans-serif"
                             fontSize={fontSize}
                             fontWeight="700"
-                            fill="#844007"
+                            fill="#2b2117"
                           >
-                            {symbol}
+                            {formatChordSymbolDisplay(symbol)}
                           </text>
                         </g>
                       ))}

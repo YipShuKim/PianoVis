@@ -95,6 +95,21 @@ final class SheetA4ExportTests: XCTestCase {
             XCTAssertGreaterThan(box.width, 0.5, "Glyph \(glyph.rawValue) has degenerate width")
             XCTAssertGreaterThan(box.height, 0.5, "Glyph \(glyph.rawValue) has degenerate height")
         }
+        // Verify modern short Bravura ss02 flags and zero stem-tip overshoot on 32nd flags
+        for g in [SmuflGlyph.flag8thUp, .flag8thDown] {
+            let m = BravuraSmuflGlyphs.metrics(for: g)
+            XCTAssertLessThanOrEqual(m.y1 - m.y0, 23.5, g.rawValue)
+        }
+        for g in [SmuflGlyph.flag16thUp, .flag16thDown] {
+            let m = BravuraSmuflGlyphs.metrics(for: g)
+            XCTAssertLessThanOrEqual(m.y1 - m.y0, 26.5, g.rawValue)
+        }
+        for g in [SmuflGlyph.flag32ndUp, .flag32ndDown] {
+            let m = BravuraSmuflGlyphs.metrics(for: g)
+            XCTAssertLessThanOrEqual(m.y1 - m.y0, 34.5, g.rawValue)
+        }
+        XCTAssertGreaterThanOrEqual(BravuraSmuflGlyphs.metrics(for: .flag32ndUp).y0, -0.05)
+        XCTAssertLessThanOrEqual(BravuraSmuflGlyphs.metrics(for: .flag32ndDown).y1, 0.05)
     }
 
     func testBeamPolygonVerticalEdgesAndTimeSigGap() {
@@ -210,7 +225,7 @@ final class SheetA4ExportTests: XCTestCase {
     func testVerticalFingerStacking() async throws {
         ensureOfflineAudio()
         let song = try await loadFurElise()
-        let doc = SheetA4LayoutBuilder.build(song: song, options: makeOptions(song: song, badgeMode: .finger))
+        let doc = SheetA4LayoutBuilder.build(song: song, options: makeOptions(song: song, badgeMode: .finger, showShiftAndCrossover: true))
         let notes = Dictionary(uniqueKeysWithValues: song.notes.map { ($0.id, $0) })
         let chords = doc.pages.flatMap(\.systems).flatMap(\.chords).filter { $0.segments.count > 1 }
         XCTAssertTrue(chords.contains { $0.badgeLines.count >= 3 })
@@ -223,6 +238,117 @@ final class SheetA4ExportTests: XCTestCase {
             }
             XCTAssertEqual(chord.badgeLines, expected)
         }
+
+        // Geometric clearance check for shifted chords on real fur-elise
+        let fingerLineGap: CGFloat = A4PageMetrics.fingerLineGap
+        let centerOff = CTFontGetCapHeight(A4PageMetrics.fingerFont) * 0.5
+        var furEliseShiftCount = 0
+        for sys in doc.pages.flatMap(\.systems) {
+            for c in sys.chords where c.hasShift && !c.badgeLines.isEmpty {
+                furEliseShiftCount += 1
+                let isSingle = c.badgeLines.count == 1 && (c.badgeLines.first?.count ?? 0) <= 1
+                let capR: CGFloat = isSingle ? 7.2 : 6.6
+                let outerR: CGFloat = capR + 0.575
+                let baseY = c.hand == .right
+                    ? c.badgeAnchorY - CGFloat(c.badgeLines.count - 1) * fingerLineGap
+                    : c.badgeAnchorY
+                let topEdge = baseY - centerOff - outerR
+                let botEdge = baseY + CGFloat(c.badgeLines.count - 1) * fingerLineGap - centerOff + outerR
+                if c.hand == .right {
+                    let obsTop = (c.hasStem && c.stemDir == -1) ? c.stemTipY : ((c.segments.map(\.y).min() ?? 0) - 4.5)
+                    XCTAssertGreaterThanOrEqual(obsTop - botEdge, 5 - 0.001, "RH shift badge too close to notehead/stem in \(c.key)")
+                } else {
+                    let obsBot = (c.hasStem && c.stemDir == 1) ? c.stemTipY : ((c.segments.map(\.y).max() ?? 0) + 4.5)
+                    XCTAssertGreaterThanOrEqual(topEdge - obsBot, 5 - 0.001, "LH shift badge too close to notehead/stem in \(c.key)")
+                    for p in sys.pedals where p.x2 >= c.x - capR && p.x1 <= c.x + capR {
+                        XCTAssertGreaterThanOrEqual(p.y - 8, botEdge - 0.5, "LH shift badge collides with Ped. in \(c.key)")
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(furEliseShiftCount, 5, "Expected shifted chords in fur-elise")
+
+        // Synthetic bass bottom-line 3-note shifted chord (upward stem) pixel symmetry & clearance check @ 3x
+        let synthNotes = [
+            NoteEvent(id: "prev", midi: 60, startBeat: 0, durationBeats: 1, velocity: 0.8, hand: .left, finger: 1),
+            NoteEvent(id: "g2", midi: 43, startBeat: 1, durationBeats: 0.5, velocity: 0.8, hand: .left, finger: 5),
+            NoteEvent(id: "d3", midi: 50, startBeat: 1, durationBeats: 0.5, velocity: 0.8, hand: .left, finger: 3),
+            NoteEvent(id: "g3", midi: 55, startBeat: 1, durationBeats: 0.5, velocity: 0.8, hand: .left, finger: 1),
+        ]
+        let synthMeta = SongCatalogEntry(
+            id: "capsule-sym-test", slug: "capsule-sym-test", titleZh: "胶囊测试", titleEn: "Capsule Test",
+            composer: "Test", composerEn: "Test", artistZh: nil, category: .classical,
+            difficulty: 1, difficultyLabel: "1", bpm: 90, tempoMarking: "Moderato",
+            timeSignature: .commonTime, timeSignatureChanges: nil, keySignature: .cMajor,
+            pickupBeats: nil, totalBeats: 4, noteCount: synthNotes.count, description: "Test", descriptionEn: "Test",
+            techniqueFocus: [], techniqueFocusEn: nil, accentColor: "#d4af5a", scoreFile: "test.json",
+            popularityRank: 1, popularityScore: 1, names: nil, year: nil, eraOrStyle: nil,
+            eraOrStyleEn: nil, detailedIntro: nil, detailedIntroEn: nil, practiceTips: nil, practiceTipsEn: nil
+        )
+        let synthSong = SongDefinition(meta: synthMeta, score: SongScore(
+            notes: synthNotes, pedalEvents: [], dynamics: [], totalBeats: 4
+        ))
+        let synthDoc = SheetA4LayoutBuilder.build(song: synthSong, options: makeOptions(song: synthSong, badgeMode: .finger, showShiftAndCrossover: true))
+        let synthSys = try XCTUnwrap(synthDoc.pages.first?.systems.first)
+        let shifted = try XCTUnwrap(synthSys.chords.first { $0.startBeat == 1 && $0.badgeLines == ["1", "3", "5"] })
+        XCTAssertTrue(shifted.hasShift)
+        let obsBot = (shifted.hasStem && shifted.stemDir == 1) ? shifted.stemTipY : ((shifted.segments.map(\.y).max() ?? 0) + 4.5)
+        let synthTopEdge = shifted.badgeAnchorY - centerOff - (6.6 + 0.575)
+        XCTAssertGreaterThanOrEqual(synthTopEdge - obsBot, 5 - 0.001)
+
+        let scale: CGFloat = 3
+        let imgCG = try XCTUnwrap(SheetA4Renderer.renderPreviewImage(doc: synthDoc, pageIndex: 0, targetWidth: 794, scale: scale))
+        let w = imgCG.width, h = imgCG.height
+        let rgb = CGColorSpaceCreateDeviceRGB()
+        let info = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        let ctx = try XCTUnwrap(CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: rgb, bitmapInfo: info))
+        ctx.draw(imgCG, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let ptr = try XCTUnwrap(ctx.data).assumingMemoryBound(to: UInt8.self)
+        let cx = Int(((synthSys.pageX + shifted.x * synthSys.scale) * scale).rounded())
+        let noteBotDocY = synthSys.pageY + (synthSys.topPad + (shifted.segments.map(\.y).max() ?? 0) + 4.5) * synthSys.scale
+        let capTopDocY = synthSys.pageY + (synthSys.topPad + shifted.badgeAnchorY - centerOff - 6.6) * synthSys.scale
+        let capBotDocY = synthSys.pageY + (synthSys.topPad + shifted.badgeAnchorY + 2 * fingerLineGap - centerOff + 6.6) * synthSys.scale
+        let yStart = max(0, Int((capTopDocY * scale).rounded()) - 6)
+        let yEnd = min(h - 1, Int((capBotDocY * scale).rounded()) + 6)
+        let xHalf = Int((3.8 * synthSys.scale * scale).rounded())
+        var inkYs: [Int] = []
+        var strokeTopY = -1
+        var strokeBotY = -1
+        for y in yStart...yEnd {
+            let i0 = (y * w + cx) * 4
+            let r0 = Int(ptr[i0]), g0 = Int(ptr[i0 + 1]), b0 = Int(ptr[i0 + 2])
+            if g0 - r0 > 20 && r0 < 120 {
+                if strokeTopY == -1 { strokeTopY = y }
+                strokeBotY = y
+            }
+            var hasDarkDigit = false
+            for x in max(0, cx - xHalf)...min(w - 1, cx + xHalf) {
+                let i = (y * w + x) * 4
+                let r = Int(ptr[i]), g = Int(ptr[i + 1]), b = Int(ptr[i + 2])
+                // Dark teal digit ink inside capsule (much darker than #f0fdfa fill)
+                if r < 80 && g < 120 && b < 130 {
+                    hasDarkDigit = true; break
+                }
+            }
+            if hasDarkDigit { inkYs.append(y) }
+        }
+        XCTAssertGreaterThanOrEqual(strokeTopY, 0, "Must detect the top outline")
+        XCTAssertGreaterThan(strokeBotY, strokeTopY, "Must detect the bottom outline")
+        // Strip outer capsule top/bottom stroke bands (within 5px of strokeTopY/strokeBotY)
+        let digitYs = inkYs.filter { $0 > strokeTopY + 5 && $0 < strokeBotY - 5 }
+        let digitBandStarts = digitYs.enumerated().compactMap { index, y in
+            index == 0 || y > digitYs[index - 1] + 4 ? y : nil
+        }
+        XCTAssertEqual(digitBandStarts.count, 3, "Must detect three separate digits, got \(digitBandStarts)")
+        let minDigitY = try XCTUnwrap(digitYs.min(), "Must detect rendered 1/3/5 digits inside capsule")
+        let maxDigitY = try XCTUnwrap(digitYs.max(), "Must detect rendered 1/3/5 digits inside capsule")
+        let topInnerPad = CGFloat(minDigitY - strokeTopY) / (synthSys.scale * scale)
+        let botInnerPad = CGFloat(strokeBotY - maxDigitY) / (synthSys.scale * scale)
+        print(String(format: "[IOS_CAPSULE_METRICS] topPad=%.2f botPad=%.2f diff=%.2f noteGap=%.2f",
+                     topInnerPad, botInnerPad, abs(topInnerPad - botInnerPad), (capTopDocY - noteBotDocY) / synthSys.scale))
+        XCTAssertLessThanOrEqual(abs(topInnerPad - botInnerPad), 1.0,
+                                 String(format: "Capsule inner padding asymmetric: top=%.2f bot=%.2f", topInnerPad, botInnerPad))
+        XCTAssertGreaterThanOrEqual(capTopDocY - noteBotDocY, 4.0 * synthSys.scale - 0.5)
     }
 
     func testQuarterRestHasZeroSelfIntersections() {

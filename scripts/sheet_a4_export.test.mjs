@@ -401,6 +401,54 @@ test('Synthetic edge cases: meter change, sharp/flat key sigs, rolled chord, fer
   assert.equal(first.includes('fill="#faf6ee"'), false, 'chord symbols must render without bordered pill boxes');
   assert.match(first, /<use href="#sm-1-wiggleArpeggiatoUp"/);
 
+  // Verify modern short Bravura ss02 flags and standard 3.5sp/4.0sp standalone flagged stems
+  const { BRAVURA_GLYPHS } = await import(pathToFileURL(path.join(tmpDir, 'sheetA4Svg.mjs')).href).then(async () => {
+    const out = path.join(tmpDir, 'bravuraSmufl.mjs');
+    await build({ entryPoints: [path.join(ROOT, 'src/utils/bravuraSmufl.ts')], outfile: out, bundle: true, format: 'esm', platform: 'node', target: 'node20' });
+    return import(pathToFileURL(out).href);
+  });
+  for (const name of ['flag8thUp', 'flag8thDown']) {
+    assert.ok(BRAVURA_GLYPHS[name].y1 - BRAVURA_GLYPHS[name].y0 <= 23.5, `${name} too tall`);
+  }
+  for (const name of ['flag16thUp', 'flag16thDown']) {
+    assert.ok(BRAVURA_GLYPHS[name].y1 - BRAVURA_GLYPHS[name].y0 <= 26.5, `${name} too tall`);
+  }
+  for (const name of ['flag32ndUp', 'flag32ndDown']) {
+    assert.ok(BRAVURA_GLYPHS[name].y1 - BRAVURA_GLYPHS[name].y0 <= 34.5, `${name} too tall`);
+  }
+  assert.ok(BRAVURA_GLYPHS.flag32ndUp.y0 >= -0.05, 'flag32ndUp must not overshoot stem tip');
+  assert.ok(BRAVURA_GLYPHS.flag32ndDown.y1 <= 0.05, 'flag32ndDown must not overshoot stem tip');
+  for (const c of allSys.flatMap((s) => s.chords)) {
+    if (!c.isBeamed && c.hasStem && c.flags > 0) {
+      const len = Math.abs(c.stemTipY - c.stemBaseY);
+      const minLen = c.flags >= 3 ? 40 : 35;
+      assert.ok(len >= minLen - 0.1, `standalone flagged stem too short: flags=${c.flags}, len=${len}`);
+    }
+  }
+  const beamedSong = {
+    ...syntheticSong, totalBeats: 4, timeSignatureChanges: [], tempoChanges: [], fermatas: [],
+    keySignature: { sharps: 0, mode: 'major' }, pedalEvents: [],
+    notes: ['right', 'left'].flatMap(hand => [0, 0.5].map(startBeat => ({
+      id: `${hand}-${startBeat}`, hand, midi: hand === 'right' ? 71 : 48,
+      startBeat, durationBeats: 0.5, finger: 1, velocity: 0.7,
+    }))),
+    dynamics: [{ beat: 0, marking: 'mf' }],
+  };
+  const beamedSystem = layout.buildA4ScoreDocument(beamedSong, makeBaseOptions()).pages[0].systems[0];
+  assert.ok(beamedSystem.chords.every(chord => chord.isBeamed));
+  assert.equal(beamedSystem.bassTopY, 88, 'standalone flag lengths must not increase spacing for beamed notes');
+  for (const hand of ['right', 'left']) for (const midi of [48, 84]) {
+    for (const durationBeats of [0.5, 0.25, 0.125]) {
+      const standaloneSong = { ...beamedSong, notes: [{
+        id: 'standalone', hand, midi, startBeat: 1, durationBeats, finger: 1, velocity: 0.7,
+      }] };
+      const standalone = layout.buildA4ScoreDocument(standaloneSong, makeBaseOptions()).pages[0].systems[0].chords[0];
+      assert.equal(standalone.isBeamed, false);
+      assert.equal(standalone.flags, durationBeats === 0.5 ? 1 : durationBeats === 0.25 ? 2 : 3);
+      assert.ok(Math.abs(standalone.stemTipY - standalone.stemBaseY) >= (durationBeats === 0.125 ? 40 : 35));
+    }
+  }
+
   // Verify multi-note chord fingerings stack vertically (highest-to-lowest) without '·'
   const fingerDoc = layout.buildA4ScoreDocument(
     {
@@ -435,23 +483,133 @@ test('Synthetic edge cases: meter change, sharp/flat key sigs, rolled chord, fer
   assert.deepEqual(lhChord.badgeLines, ['1', '3', '5']);
   for (const c of [rhChord, lhChord]) {
     assert.ok(c.hasCrossover && c.hasShift);
-    const outerCenter = c.badgeAnchorY - 9.8 * 0.34 + (c.hand === 'right' ? -19 : 19);
-    const gap = Math.abs(c.crossoverY - outerCenter) - (7 + 1.15 / 2) - (6.2 + 0.9 / 2);
+    const outerCenter = c.badgeAnchorY - 9.8 * 0.335 + (c.hand === 'right' ? -19 : 19);
+    const gap = Math.abs(c.crossoverY - outerCenter) - (6.5 + 1.15 / 2) - (6.2 + 0.9 / 2);
     assert.ok(gap > 2, 'shift and crossover outlines must not overlap');
   }
   assert.ok(system.fermatas[0].y < rhChord.crossoverY - 7, 'fermata must clear the entire finger stack and crossover');
   const fingerSvg = svg.renderA4PageToSvgMarkup(fingerDoc, fingerDoc.pages[0]);
   assert.ok(fingerSvg.includes('B♭'), 'Bb chord symbol must display typographic ♭');
   assert.equal(fingerSvg.includes('fill="#faf6ee"'), false);
+  assert.match(fingerSvg, /font-family="&#39;Times New Roman&#39;[^"]*serif" font-size="9\.8" font-weight="700" style="font-variant-numeric: lining-nums tabular-nums"/);
   const badgeTexts = [...fingerSvg.matchAll(/<tspan[^>]*>([^<]*)<\/tspan>/g)].map((m) => m[1]);
-  assert.equal(fingerSvg.match(/width="14" height="33" rx="7"/g)?.length, 2);
+  assert.equal(fingerSvg.match(/width="13" height="32" rx="6\.5"/g)?.length, 2);
   assert.deepEqual(badgeTexts.slice(-6), ['5', '3', '1', '1', '3', '5'], 'SVG tspans must stack vertically highest-to-lowest');
   assert.equal(badgeTexts.some((t) => t.includes('·')), false, 'chord fingerings must not join with middle dot');
+
+  // Verify shifted chord badge clearance (>= 5px from notehead/stem) and pedal clearance on real songs
+  const kScore = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/scores/pop-eason-k-song-king.json'), 'utf8'));
+  const kSong = {
+    ...loadFurEliseSong(),
+    id: 'k-ge-zhi-wang',
+    titleZh: 'K歌之王',
+    timeSignature: { numerator: 4, denominator: 4 },
+    keySignature: { sharps: 2, label: 'D 大调', labelEn: 'D Major', mode: 'major' },
+    bpm: 76,
+    pickupBeats: kScore.pickupBeats ?? 0,
+    totalBeats: kScore.totalBeats,
+    notes: kScore.notes,
+    pedalEvents: kScore.pedalEvents,
+    dynamics: kScore.dynamics,
+  };
+  for (const [slug, realSong] of [['mxl-fur-elise.json', loadFurEliseSong()], ['pop-eason-k-song-king.json', kSong]]) {
+    const realDoc = layout.buildA4ScoreDocument(
+      realSong,
+      makeBaseOptions({ noteBadgeMode: 'finger', showChords: true }),
+    );
+    let shiftCount = 0;
+    for (const s of realDoc.pages.flatMap((p) => p.systems)) {
+      for (const c of s.chords) {
+        if (!c.hasShift || c.badgeLines.length === 0) continue;
+        shiftCount++;
+        const isSingle = c.badgeLines.length === 1 && c.badgeLines[0].length <= 1;
+        const capR = isSingle ? 7.0 : 6.5;
+        const outerR = capR + 0.575;
+        const baseY = c.hand === 'right' ? c.badgeAnchorY - (c.badgeLines.length - 1) * 9.5 : c.badgeAnchorY;
+        const topEdge = baseY - 9.8 * 0.335 - outerR;
+        const botEdge = baseY + (c.badgeLines.length - 1) * 9.5 - 9.8 * 0.335 + outerR;
+        if (c.hand === 'right') {
+          const obsTop = c.hasStem && c.stemDir === -1 ? c.stemTipY : Math.min(...c.segments.map((seg) => seg.y)) - 4.5;
+          assert.ok(obsTop - botEdge >= 5 - 1e-9, `${slug} RH shift badge too close (${(obsTop - botEdge).toFixed(2)}px)`);
+        } else {
+          const obsBot = c.hasStem && c.stemDir === 1 ? c.stemTipY : Math.max(...c.segments.map((seg) => seg.y)) + 4.5;
+          assert.ok(topEdge - obsBot >= 5 - 1e-9, `${slug} LH shift badge too close (${(topEdge - obsBot).toFixed(2)}px)`);
+          for (const p of s.pedals) {
+            if (p.x2 >= c.x - capR && p.x1 <= c.x + capR) {
+              assert.ok(p.y - 8 >= botEdge - 0.5, `${slug} LH shift badge collides with Ped.`);
+            }
+          }
+        }
+      }
+    }
+    assert.ok(shiftCount > 0, `Expected shifted chords in ${slug}`);
+  }
   for (const page of doc.pages) {
     const m = svg.renderA4PageToSvgMarkup(doc, page);
     const defs = new Set([...m.matchAll(/<path id="([^"]+)"/g)].map(match => match[1]));
     for (const [, id] of m.matchAll(/<use href="#([^"]+)"/g)) assert.ok(defs.has(id), id);
     assert.ok(!m.includes('NaN') && !m.includes('undefined'));
+  }
+});
+
+test('Shift circles and capsules clear both stem directions, crossover, fermata and pedals', async () => {
+  const { layout, svg, pdf } = await loadModules();
+  const previousPath = globalThis.Path2D;
+  globalThis.Path2D = class { constructor() {} };
+  try {
+    const seen = new Set();
+    for (const hand of ['right', 'left']) for (const root of [36, 84]) {
+      for (const count of [1, 3]) for (const cross of [false, true]) {
+        const song = {
+          ...loadFurEliseSong(), totalBeats: 4, pickupBeats: 0, timeSignature: { numerator: 4, denominator: 4 },
+          notes: [
+            { id: 'previous', midi: root === 36 ? 84 : 36, hand, finger: 1, startBeat: 0, durationBeats: 1, velocity: 0.7 },
+            ...[0, 4, 7].slice(0, count).map((offset, i) => ({
+              id: `chord-${i}`, midi: root + offset, hand, finger: i + 1, startBeat: 1,
+              durationBeats: 1, velocity: 0.7, isCrossover: cross,
+            })),
+          ],
+          pedalEvents: [{ startBeat: 0, endBeat: 4 }], dynamics: [], fermatas: [{ beat: 1, hand }],
+        };
+        const doc = layout.buildA4ScoreDocument(song, makeBaseOptions());
+        const sys = doc.pages[0].systems[0];
+        const c = sys.chords.find(c => c.startBeat === 1);
+        assert.ok(c.hasShift);
+        seen.add(`${hand}:${c.stemDir}`);
+        const radius = count === 1 ? 7 : 6.5;
+        const span = (count - 1) * 9.5;
+        const base = c.badgeAnchorY - (hand === 'right' ? span : 0);
+        const top = base - 9.8 * 0.335 - radius - 0.575;
+        const bottom = base + span - 9.8 * 0.335 + radius + 0.575;
+        const ys = c.segments.map(s => s.y);
+        const obstacle = hand === 'right'
+          ? Math.min(sys.trebleTopY, ...ys.map(y => y - 4.5), c.stemDir === -1 ? c.stemTipY : Infinity)
+          : Math.max(sys.bassBottomY, ...ys.map(y => y + 4.5), c.stemDir === 1 ? c.stemTipY : -Infinity);
+        assert.ok(Math.abs((hand === 'right' ? obstacle - bottom : top - obstacle) - 5) < 1e-9);
+        if (cross) assert.ok((hand === 'right' ? top - c.crossoverY : c.crossoverY - bottom) - 6.65 > 2);
+        if (hand === 'right') assert.ok(sys.fermatas[0].y <= (cross ? c.crossoverY - 6.65 : top) - 5);
+        else for (const p of sys.pedals) assert.ok(p.y - 8 > (cross ? c.crossoverY + 6.65 : bottom));
+
+        const markup = svg.renderA4PageToSvgMarkup(doc, doc.pages[0]);
+        assert.ok(markup.includes('style="font-variant-numeric: lining-nums tabular-nums"'));
+        const calls = [];
+        const ctx = new Proxy({
+          font: '', textBaseline: '',
+          measureText: text => ({ width: text.length * 5 }),
+          fillText(...args) { calls.push({ name: 'fillText', args, font: this.font, baseline: this.textBaseline }); },
+        }, { get: (target, key) => key in target ? target[key] : (...args) => calls.push({ name: key, args }) });
+        pdf.renderA4PageToCanvas({ getContext: () => ctx }, doc, doc.pages[0], { dpi: 96, serifFont: 'Georgia', sansFont: 'Arial' });
+        const digits = calls.filter(v => v.name === 'fillText' && v.args[1] === c.x && c.badgeLines.includes(v.args[0]));
+        assert.deepEqual(digits.map(v => v.args[2]), c.badgeLines.map((_, i) => base + i * 9.5));
+        assert.ok(digits.every(v => v.font.includes('Times New Roman') && v.baseline === 'alphabetic'));
+        assert.ok(calls.some(v => count === 1
+          ? v.name === 'arc' && v.args[0] === c.x && Math.abs(v.args[1] - (base - 9.8 * 0.335)) < 1e-9 && v.args[2] === radius
+          : v.name === 'moveTo' && v.args[0] === c.x && Math.abs(v.args[1] - (top + 0.575)) < 1e-9));
+      }
+    }
+    assert.deepEqual([...seen].sort(), ['left:-1', 'left:1', 'right:-1', 'right:1']);
+  } finally {
+    globalThis.Path2D = previousPath;
   }
 });
 

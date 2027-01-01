@@ -18,6 +18,24 @@ export const ACCIDENTAL_GLYPHS = {
 } as const;
 
 export const FINGER_LINE_GAP = 9.5;
+export const FINGERING_FONT_FAMILY =
+  "'Times New Roman', Times, 'Liberation Serif', 'Noto Serif', 'Songti SC', serif";
+export const FINGERING_CENTER_RATIO = 0.335;
+
+export function shiftFingerBadgeGeometry(
+  hand: Hand, lines: readonly string[], fontSize: number, lineGap: number,
+  obstacleY: number, circleRadius: number, capsuleRadius: number,
+): { anchorY: number; visualTop: number; visualBottom: number } {
+  const outerRadius = (lines.length === 1 && lines[0].length <= 1 ? circleRadius : capsuleRadius) + 1.15 / 2;
+  const centerOffset = fontSize * FINGERING_CENTER_RATIO;
+  const span = Math.max(0, lines.length - 1) * lineGap;
+  const centerY = obstacleY + (hand === 'right' ? -1 : 1) * (5 + outerRadius);
+  return {
+    anchorY: centerY + centerOffset,
+    visualTop: centerY - outerRadius - (hand === 'right' ? span : 0),
+    visualBottom: centerY + outerRadius + (hand === 'left' ? span : 0),
+  };
+}
 
 export function fingerBadgeLines(segments: readonly { note: NoteEvent; isContinuation: boolean }[]): string[] {
   const attacks = segments.filter(s => !s.isContinuation && s.note.finger > 0);

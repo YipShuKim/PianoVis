@@ -1,4 +1,6 @@
 import CoreGraphics
+import CoreText
+import UIKit
 import Foundation
 
 // MARK: - Shared A4 Engraving Constants
@@ -15,6 +17,10 @@ enum A4PageMetrics {
     static let staffHeight: CGFloat = 40
     static let stepPx: CGFloat = 5 // 5px per diatonic step -> 10px between staff lines
     static let secondOffsetPx: CGFloat = 11.0 // zero rotated-ellipse + stroke overlap
+    static let fingerFont: CTFont = {
+        let descriptor = UIFont.systemFont(ofSize: 9.8, weight: .bold).fontDescriptor
+        return CTFontCreateWithFontDescriptor(descriptor.withDesign(.serif) ?? descriptor, 9.8, nil)
+    }()
     static let fingerLineGap: CGFloat = 9.5
     static let pedalLabelWidth: CGFloat = 29
     static let pedalMinLabelSliceWidth = pedalLabelWidth + 7
@@ -1797,7 +1803,9 @@ enum SheetA4LayoutBuilder {
             for c in sysChordsRaw {
                 let isTreble = c.hand == .right
                 let relYs = c.segments.map { A4EngravingHelpers.staffStepToY(diatonicStep: $0.base.diatonicStep, staffTopY: 0, isTreble: isTreble) }
-                let stemLen: CGFloat = c.flags >= 3 ? 39 : (c.flags == 2 ? 34 : (c.flags == 1 ? 30 : 25))
+                let stemLen: CGFloat = beamedKeysPreview.contains(c.key)
+                    ? (c.flags >= 3 ? 39 : (c.flags == 2 ? 34 : (c.flags == 1 ? 30 : 25)))
+                    : (c.flags >= 3 ? 40 : (c.flags > 0 ? 35 : 25))
                 if isTreble {
                     let bottom = relYs.max() ?? 0
                     trebleMaxRelY = max(trebleMaxRelY, bottom + ((c.hasStem && c.stemDir == 1) ? stemLen + 2 : 8))
@@ -1892,7 +1900,9 @@ enum SheetA4LayoutBuilder {
                 let botY = ys.max() ?? staffTop
                 let stemX = c.stemDir == -1 ? x + 5.15 : x - 5.15
                 let stemBaseY = c.stemDir == -1 ? botY : topY
-                let stemLen: CGFloat = c.flags >= 3 ? 39 : (c.flags == 2 ? 34 : (c.flags == 1 ? 30 : 25))
+                let stemLen: CGFloat = beamedKeysPreview.contains(c.key)
+                    ? (c.flags >= 3 ? 39 : (c.flags == 2 ? 34 : (c.flags == 1 ? 30 : 25)))
+                    : (c.flags >= 3 ? 40 : (c.flags > 0 ? 35 : 25))
                 let stemTipY = c.stemDir == -1 ? min(topY - stemLen, staffTop + 20) : max(botY + stemLen, staffTop + 20)
                 let arpeggioX = (c.isRolled && c.arpeggioOffset != nil) ? x + c.arpeggioOffset! : nil
                 let dots = A4EngravingHelpers.computeChordDots(segments: segs.map { ($0.diatonicStep, $0.headOffsetX, $0.y) }, chordX: x, hasDot: c.hasDot)
@@ -2050,6 +2060,7 @@ enum SheetA4LayoutBuilder {
                 }
             }
 
+            let fingerCenterOffset = CTFontGetCapHeight(A4PageMetrics.fingerFont) * 0.5
             // Badge & crossover anchors + vertical bounds
             var minTopY: CGFloat = A4PageMetrics.trebleTopY - 12
             var maxBotY: CGFloat = bassBottomY + 14
@@ -2058,14 +2069,24 @@ enum SheetA4LayoutBuilder {
                 let topMostY = ys.min() ?? 0
                 let botMostY = ys.max() ?? 0
                 let extraStack = chords[i].badgeLines.count > 1 ? CGFloat(chords[i].badgeLines.count - 1) * badgeLineGap : 0
+                let isShiftFinger = showBadge && badgeMode == .finger && chords[i].hasShift
+                let isSingleDigitShift = isShiftFinger && chords[i].badgeLines.count == 1 && (chords[i].badgeLines.first?.count ?? 0) <= 1
+                let ringOuterR: CGFloat = (isSingleDigitShift ? 7.2 : 6.6) + 1.15 / 2
                 if chords[i].hand == .right {
                     let stemTop = (chords[i].hasStem && chords[i].stemDir == -1) ? chords[i].stemTipY : topMostY
-                    let shiftExtra: CGFloat = (showBadge && badgeMode == .finger && chords[i].hasShift) ? 2.5 : 0
-                    let badgeAnchorY = min(A4PageMetrics.trebleTopY - 9, stemTop - 8) - shiftExtra
+                    let obstacleTop = min(A4PageMetrics.trebleTopY, topMostY - 4.5, stemTop)
+                    let badgeAnchorY: CGFloat = isShiftFinger
+                        ? obstacleTop - 5 - ringOuterR + fingerCenterOffset
+                        : min(A4PageMetrics.trebleTopY - 9, stemTop - 8)
                     let topBadgeY = badgeAnchorY - extraStack
-                    let visualTop = !chords[i].badgeLines.isEmpty
-                        ? topBadgeY - badgeFontSize * 0.9 - shiftExtra
-                        : min(A4PageMetrics.trebleTopY - 6, stemTop - 4)
+                    let visualTop: CGFloat
+                    if !chords[i].badgeLines.isEmpty {
+                        visualTop = isShiftFinger
+                            ? topBadgeY - fingerCenterOffset - ringOuterR
+                            : topBadgeY - badgeFontSize * 0.9
+                    } else {
+                        visualTop = min(A4PageMetrics.trebleTopY - 6, stemTop - 4)
+                    }
                     let crossoverY = visualTop - 9
                     chords[i].badgeAnchorY = badgeAnchorY
                     chords[i].crossoverY = crossoverY
@@ -2074,12 +2095,19 @@ enum SheetA4LayoutBuilder {
                     else if !chords[i].badgeLines.isEmpty { minTopY = min(minTopY, visualTop - 5) }
                 } else {
                     let stemBot = (chords[i].hasStem && chords[i].stemDir == 1) ? chords[i].stemTipY : botMostY
-                    let shiftExtra: CGFloat = (showBadge && badgeMode == .finger && chords[i].hasShift) ? 2.5 : 0
-                    let badgeAnchorY = max(bassBottomY + 13, stemBot + 12) + shiftExtra
+                    let obstacleBot = max(bassBottomY, botMostY + 4.5, stemBot)
+                    let badgeAnchorY: CGFloat = isShiftFinger
+                        ? obstacleBot + 5 + ringOuterR + fingerCenterOffset
+                        : max(bassBottomY + 13, stemBot + 12)
                     let botBadgeY = badgeAnchorY + extraStack
-                    let visualBot = !chords[i].badgeLines.isEmpty
-                        ? botBadgeY + ((badgeMode == .finger && chords[i].hasShift) ? 6.5 : 4.5)
-                        : max(bassBottomY + 6, stemBot + 5)
+                    let visualBot: CGFloat
+                    if !chords[i].badgeLines.isEmpty {
+                        visualBot = isShiftFinger
+                            ? botBadgeY - fingerCenterOffset + ringOuterR
+                            : botBadgeY + 4.5
+                    } else {
+                        visualBot = max(bassBottomY + 6, stemBot + 5)
+                    }
                     let crossoverY = visualBot + 9.5
                     chords[i].badgeAnchorY = badgeAnchorY
                     chords[i].crossoverY = crossoverY

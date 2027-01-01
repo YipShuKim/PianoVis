@@ -52,6 +52,9 @@ import {
   resolveMeasureAccidental,
   fingerBadgeLines,
   FINGER_LINE_GAP,
+  FINGERING_CENTER_RATIO,
+  shiftFingerBadgeGeometry,
+  FINGERING_FONT_FAMILY,
   staffStepToY,
   type AccidentalSymbol,
 } from '../utils/sheetEngraving';
@@ -1189,19 +1192,19 @@ const SheetChord = React.memo(
                   chord.hand === 'right'
                     ? badgeAnchorY - (badgeLines.length - 1) * engraved.badgeLineGap
                     : badgeAnchorY;
-                const topCenterY = baseY - engraved.badgeFontSize * 0.34;
-                const botCenterY = baseY + (badgeLines.length - 1) * engraved.badgeLineGap - engraved.badgeFontSize * 0.34;
+                const topCenterY = baseY - engraved.badgeFontSize * FINGERING_CENTER_RATIO;
+                const botCenterY = baseY + (badgeLines.length - 1) * engraved.badgeLineGap - engraved.badgeFontSize * FINGERING_CENTER_RATIO;
                 if (badgeLines.length === 1 && badgeLines[0].length <= 1) {
                   return (
                     <circle
                       className="sheet-shift-ring"
                       cx={chord.x}
                       cy={topCenterY}
-                      r={7.4}
+                      r={7.2}
                     />
                   );
                 }
-                const capR = 7.2;
+                const capR = 6.7;
                 const capH = (botCenterY - topCenterY) + capR * 2;
                 return (
                   <rect
@@ -1215,7 +1218,7 @@ const SheetChord = React.memo(
                 );
               })()}
               <text
-                className="sheet-chord-badge"
+                className={`sheet-chord-badge${noteBadgeMode === 'finger' ? ' sheet-finger-badge' : ''}`}
                 x={chord.x}
                 y={
                   chord.hand === 'right'
@@ -1226,7 +1229,7 @@ const SheetChord = React.memo(
                 fontWeight="700"
                 fontFamily={
                   noteBadgeMode === 'finger'
-                    ? 'var(--font-serif)'
+                    ? FINGERING_FONT_FAMILY
                     : 'var(--font-sans)'
                 }
                 textAnchor="middle"
@@ -1973,14 +1976,21 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
       const extraStackHeight =
         badgeLines.length > 1 ? (badgeLines.length - 1) * badgeLineGap : 0;
+      const isShiftFinger = showBadge && badgeMode === 'finger' && chord.hasShift;
 
       if (chord.hand === 'right') {
         const stemTop = chord.hasStem && chord.stemDir === -1 ? chord.stemTipY : topMostY;
-        const badgeAnchorY = Math.min(TREBLE_TOP_Y - 10, stemTop - 9) - (showBadge && badgeMode === 'finger' && chord.hasShift ? 2 : 0);
+        const obstacleTop = Math.min(TREBLE_TOP_Y, topMostY - 4.5, stemTop);
+        const shift = shiftFingerBadgeGeometry(chord.hand, badgeLines, badgeFontSize, badgeLineGap, obstacleTop, 7.2, 6.7);
+        const badgeAnchorY = isShiftFinger
+          ? shift.anchorY
+          : Math.min(TREBLE_TOP_Y - 10, stemTop - 9);
         const topBadgeY = badgeAnchorY - extraStackHeight;
         const visualTop =
           showBadge && badgeLines.length > 0
-            ? topBadgeY - (badgeFontSize * 0.85) - (badgeMode === 'finger' && chord.hasShift ? 2 : 0)
+            ? (isShiftFinger
+              ? shift.visualTop
+              : topBadgeY - badgeFontSize * 0.85)
             : Math.min(TREBLE_TOP_Y - 7, stemTop - 5);
         const crossoverY = visualTop - 9;
         // Always reserve vertical space for extreme high notes, stems, and badges
@@ -1988,16 +1998,22 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         if (chord.hasCrossover) {
           minTrebleClearY = Math.min(minTrebleClearY, crossoverY - 8);
         } else if (showBadge && badgeLines.length > 0) {
-          minTrebleClearY = Math.min(minTrebleClearY, topBadgeY - (badgeMode === 'finger' && chord.hasShift ? 13 : 11));
+          minTrebleClearY = Math.min(minTrebleClearY, isShiftFinger ? visualTop - 4 : topBadgeY - 11);
         }
         chordLayouts.set(chord.key, { badgeLines, badgeAnchorY, crossoverY });
       } else {
         const stemBot = chord.hasStem && chord.stemDir === 1 ? chord.stemTipY : bottomMostY;
-        const badgeAnchorY = Math.max(BASS_BOTTOM_Y + 13, stemBot + 12) + (showBadge && badgeMode === 'finger' && chord.hasShift ? 2 : 0);
+        const obstacleBot = Math.max(BASS_BOTTOM_Y, bottomMostY + 4.5, stemBot);
+        const shift = shiftFingerBadgeGeometry(chord.hand, badgeLines, badgeFontSize, badgeLineGap, obstacleBot, 7.2, 6.7);
+        const badgeAnchorY = isShiftFinger
+          ? shift.anchorY
+          : Math.max(BASS_BOTTOM_Y + 13, stemBot + 12);
         const bottomBadgeY = badgeAnchorY + extraStackHeight;
         const visualBot =
           showBadge && badgeLines.length > 0
-            ? bottomBadgeY + (badgeMode === 'finger' && chord.hasShift ? 6 : 4)
+            ? (isShiftFinger
+              ? shift.visualBottom
+              : bottomBadgeY + 4)
             : Math.max(BASS_BOTTOM_Y + 7, stemBot + 6);
         const crossoverY = visualBot + 10;
         const chordClearBottom = Math.max(
@@ -2038,6 +2054,10 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         const extraStackHeight =
           layout.badgeLines.length > 1 ? (layout.badgeLines.length - 1) * badgeLineGap : 0;
         const topBadgeY = layout.badgeAnchorY - extraStackHeight;
+        if (badgeMode === 'finger' && chord.hasShift) {
+          const radius = layout.badgeLines.length === 1 && layout.badgeLines[0].length <= 1 ? 7.2 : 6.7;
+          return topBadgeY - badgeFontSize * FINGERING_CENTER_RATIO - radius - 1.15 / 2;
+        }
         return topBadgeY - badgeFontSize;
       }
       return Math.min(TREBLE_TOP_Y - 7, stemTop - 5);
@@ -2483,7 +2503,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       // Active chords & notes
       const noteBadgeMode = settings.noteBadgeMode;
       const handMode = settings.handMode;
-      const badgeFontFamily = noteBadgeMode === 'finger' ? fonts.serif : fonts.sans;
+      const badgeFontFamily = noteBadgeMode === 'finger' ? FINGERING_FONT_FAMILY : fonts.sans;
       for (let i = 0; i < activeChords.length; i++) {
         const chord = activeChords[i];
         const isMuted = handMode !== 'both' && handMode !== chord.hand;
@@ -2591,17 +2611,17 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           const bg = createSvgEl('g');
           if (isShift) {
             bg.setAttribute('class', 'sheet-shift-badge-group');
-            const topCenterY = baseY - engraved.badgeFontSize * 0.34;
-            const botCenterY = baseY + (layout.badgeLines.length - 1) * engraved.badgeLineGap - engraved.badgeFontSize * 0.34;
+            const topCenterY = baseY - engraved.badgeFontSize * FINGERING_CENTER_RATIO;
+            const botCenterY = baseY + (layout.badgeLines.length - 1) * engraved.badgeLineGap - engraved.badgeFontSize * FINGERING_CENTER_RATIO;
             if (layout.badgeLines.length === 1 && layout.badgeLines[0].length <= 1) {
               const circ = createSvgEl('circle');
               circ.setAttribute('class', 'sheet-shift-ring');
               circ.setAttribute('cx', String(chord.x));
               circ.setAttribute('cy', String(topCenterY));
-              circ.setAttribute('r', '7.4');
+              circ.setAttribute('r', '7.2');
               bg.appendChild(circ);
             } else {
-              const capR = 7.2;
+              const capR = 6.7;
               const capH = (botCenterY - topCenterY) + capR * 2;
               const rect = createSvgEl('rect');
               rect.setAttribute('class', 'sheet-shift-ring');
@@ -2614,7 +2634,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             }
           }
           const badge = createSvgEl('text');
-          badge.setAttribute('class', 'sheet-chord-badge');
+          badge.setAttribute('class', `sheet-chord-badge${noteBadgeMode === 'finger' ? ' sheet-finger-badge' : ''}`);
           badge.setAttribute('x', String(chord.x));
           badge.setAttribute('y', String(baseY));
           badge.setAttribute('font-size', String(engraved.badgeFontSize));

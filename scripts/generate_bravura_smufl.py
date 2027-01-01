@@ -101,9 +101,9 @@ def fmt_num(v: float) -> str:
     return "0" if s in ("-0", "") else s
 
 
-def extract_glyph_path(gs, gname: str) -> str:
+def extract_glyph_path(gs, gname: str, matrix: tuple[float, float, float, float, float, float]) -> str:
     pen = SVGPathPen(gs, ntos=fmt_num)
-    tpen = TransformPen(pen, (SCALE, 0, 0, -SCALE, 0, 0))
+    tpen = TransformPen(pen, matrix)
     gs[gname].draw(tpen)
     d = pen.getCommands()
     # Tighten whitespace around commands for compact output while keeping valid SVG syntax
@@ -112,6 +112,16 @@ def extract_glyph_path(gs, gname: str) -> str:
     if not re.fullmatch(r"M[MLHVCQZ0-9. -]+Z", d):
         raise ValueError(f"Unexpected SVG path in {gname}")
     return d
+
+
+FLAG_OVERRIDES: dict[str, tuple[str, float, bool]] = {
+    "flag8thUp": ("uniE240.ss02", 1.0, False),
+    "flag8thDown": ("uniE240.ss02", -1.0, False),
+    "flag16thUp": ("uniE242.ss02", 1.0, False),
+    "flag16thDown": ("uniE242.ss02", -1.0, False),
+    "flag32ndUp": ("uniE244.ss02", 1.0, True),
+    "flag32ndDown": ("uniE244.ss02", -1.0, True),
+}
 
 
 def replace_table(path: Path, body: str) -> None:
@@ -135,21 +145,35 @@ def main() -> None:
     swift = ["enum SmuflGlyph: String, CaseIterable {"]
     metrics = []
     for name, cp in GLYPHS + WEB_ONLY:
-        gname = cmap.get(cp)
-        if not gname:
-            raise ValueError(f"Missing SMuFL glyph {name} U+{cp:04X}")
+        override = FLAG_OVERRIDES.get(name)
+        if override is not None:
+            gname, sy, snap_outer = override
+            if gname not in gs:
+                raise ValueError(f"Missing SMuFL flag override glyph {gname} for {name}")
+        else:
+            gname, sy, snap_outer = cmap.get(cp), 1.0, False
+            if not gname:
+                raise ValueError(f"Missing SMuFL glyph {name} U+{cp:04X}")
+        raw_matrix = (SCALE, 0, 0, -SCALE * sy, 0, 0)
+        bp0 = BoundsPen(gs)
+        gs[gname].draw(TransformPen(bp0, raw_matrix))
+        if not bp0.bounds:
+            raise ValueError(f"Empty bounds for {name}")
+        _, ymin0, _, ymax0 = bp0.bounds
+        dy = (-ymin0 if sy > 0 else -ymax0) if snap_outer else 0.0
+        matrix = (SCALE, 0, 0, -SCALE * sy, 0, dy)
         bp = BoundsPen(gs)
-        gs[gname].draw(bp)
+        gs[gname].draw(TransformPen(bp, matrix))
         if not bp.bounds:
             raise ValueError(f"Empty bounds for {name}")
         x0, y0, x1, y1 = bp.bounds
-        x0s = round(x0 * SCALE, 2)
-        x1s = round(x1 * SCALE, 2)
-        y0s = round(-y1 * SCALE, 2)  # top in Y-down
-        y1s = round(-y0 * SCALE, 2)  # bottom in Y-down
+        x0s = round(x0, 2)
+        x1s = round(x1, 2)
+        y0s = round(y0, 2)  # top in Y-down
+        y1s = round(y1, 2)  # bottom in Y-down
         cx = round((x0s + x1s) * 0.5, 2)
         adv = round(hmtx[gname][0] * SCALE, 2)
-        d = extract_glyph_path(gs, gname)
+        d = extract_glyph_path(gs, gname, matrix)
         bounds = f"x0: {x0s}, x1: {x1s}, y0: {y0s}, y1: {y1s}, cx: {cx}, adv: {adv}"
         ts.append(f"  {name}: {{ codepoint: 'U+{cp:04X}', d: '{d}', {bounds} }},")
         if (name, cp) in GLYPHS:

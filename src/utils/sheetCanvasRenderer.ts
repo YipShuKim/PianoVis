@@ -37,6 +37,8 @@ import {
   buildTiePath,
   fillBeamQuad,
   computeLedgerLines,
+  FINGERING_CENTER_RATIO,
+  FINGERING_FONT_FAMILY,
   staffStepToY,
   STAFF_STEP_PX,
   type AccidentalSymbol,
@@ -590,7 +592,7 @@ export function renderSheetTileToCanvas(
   // 11. Note chords, stems, flags, ledger lines, accidentals, dots, crossover pills, shift rings, badges
   const chords = engraved.chords;
   const beamedChordKeys = engraved.beamedChordKeys;
-  const badgeFontFamily = noteBadgeMode === 'finger' ? fonts.serif : fonts.sans;
+  const badgeFontFamily = noteBadgeMode === 'finger' ? FINGERING_FONT_FAMILY : fonts.sans;
 
   for (let i = 0; i < chords.length; i++) {
     const chord = chords[i];
@@ -704,18 +706,18 @@ export function renderSheetTileToCanvas(
           ? badgeAnchorY - (badgeLines.length - 1) * engraved.badgeLineGap
           : badgeAnchorY;
       if (isShiftFinger) {
-        const topCenterY = baseY - engraved.badgeFontSize * 0.34;
-        const botCenterY = baseY + (badgeLines.length - 1) * engraved.badgeLineGap - engraved.badgeFontSize * 0.34;
+        const topCenterY = baseY - engraved.badgeFontSize * FINGERING_CENTER_RATIO;
+        const botCenterY = baseY + (badgeLines.length - 1) * engraved.badgeLineGap - engraved.badgeFontSize * FINGERING_CENTER_RATIO;
         ctx.fillStyle = '#f0fdfa';
         ctx.strokeStyle = '#0d9488';
         ctx.lineWidth = 1.15;
         if (badgeLines.length === 1 && badgeLines[0].length <= 1) {
           ctx.beginPath();
-          ctx.arc(chord.x, topCenterY, 7.4, 0, Math.PI * 2);
+          ctx.arc(chord.x, topCenterY, 7.2, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         } else {
-          const capR = 7.2;
+          const capR = 6.7;
           const capH = (botCenterY - topCenterY) + capR * 2;
           traceRoundedRect(ctx, chord.x - capR, topCenterY - capR, capR * 2, capH, capR);
           ctx.fill();

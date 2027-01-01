@@ -2936,6 +2936,9 @@ input:focus-visible {
 .sheet-chord-group .sheet-chord-badge {
   fill: #4b463d;
 }
+.sheet-finger-badge {
+  font-variant-numeric: lining-nums tabular-nums;
+}
 .sheet-chord-group.is-active .sheet-chord-stem:not([data-beamed]) {
   stroke-width: 1.85;
 }

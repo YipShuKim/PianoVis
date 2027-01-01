@@ -26,7 +26,7 @@ async function loadRendererModule() {
   const outfile = path.join(tmpDir, 'sheetCanvasRenderer.mjs');
   await build({
     stdin: {
-      contents: "export * from './sheetCanvasRenderer'; export * from './bravuraSmufl'; export { fingerBadgeLines } from './sheetEngraving';",
+      contents: "export * from './sheetCanvasRenderer'; export * from './bravuraSmufl'; export { fingerBadgeLines, shiftFingerBadgeGeometry } from './sheetEngraving';",
       resolveDir: path.join(ROOT, 'src/utils'),
     },
     outfile,
@@ -70,7 +70,7 @@ function createMockCtx() {
     ellipse: rec('ellipse'),
     stroke: rec('stroke'),
     fill: rec('fill'),
-    fillText(...args) { calls.push({ name: 'fillText', args, font: this.font }); },
+    fillText(...args) { calls.push({ name: 'fillText', args, font: this.font, baseline: this.textBaseline }); },
     setLineDash: rec('setLineDash'),
   };
   return ctx;
@@ -354,9 +354,44 @@ test('renderSheetTileToCanvas draws HiDPI tile with all engraving elements match
     assert.equal(texts2.includes('G♯m'), false, 'skipHarmonySymbols should omit harmony chord symbol from static Canvas tile');
     const digits = ctx2.calls.filter(c => c.name === 'fillText' && c.args[1] === 100 && lines.includes(c.args[0]));
     assert.deepEqual(digits.map(c => c.args), [['5', 100, 15], ['3', 100, 24.5], ['2', 100, 34]]);
-    const top = 15 - 10.2 * 0.34 - 7.2;
+    assert.match(digits[0].font, /'Times New Roman'/);
+    assert.ok(digits.every(d => d.baseline === 'alphabetic'));
+    const top = 15 - 10.2 * 0.335 - 6.7;
     assert.ok(ctx2.calls.some(c => c.name === 'moveTo' && c.args[0] === 100 && Math.abs(c.args[1] - top) < 0.01));
     assert.ok(top - 1.15 / 2 > -5 + 5.5 + 0.95 / 2);
+
+    // Use the same geometry as the live layout and inspect actual Canvas commands.
+    for (const hand of ['right', 'left']) {
+      for (const count of [1, 3, 5]) {
+        const badgeLines = ['1', '2', '3', '4', '5'].slice(0, count);
+        const obstacle = hand === 'right' ? 30 : 180;
+        const geometry = mod.shiftFingerBadgeGeometry(hand, badgeLines, 10.2, 9.5, obstacle, 7.2, 6.7);
+        const gap = hand === 'right' ? obstacle - geometry.visualBottom : geometry.visualTop - obstacle;
+        assert.ok(Math.abs(gap - 5) < 1e-9);
+        chordA.hand = hand;
+        engraved.chords = [chordA];
+        engraved.chordLayouts.set(chordA.key, { badgeLines, badgeAnchorY: geometry.anchorY, crossoverY: -30 });
+        const ctx3 = createMockCtx();
+        mod.renderSheetTileToCanvas({ width: 0, height: 0, style: {}, getContext: () => ctx3 }, {
+          song, engraved, winMinX: 0, winMaxX: 640, tileCssW: 512, tileCssH: 232,
+          sheetScale: 1, handMode: 'both', noteBadgeMode: 'finger', showPedal: true,
+          showDynamics: false, crossoverTag: '交', dpr: 1,
+        });
+        const baseY = geometry.anchorY - (hand === 'right' ? (count - 1) * 9.5 : 0);
+        const radius = count === 1 ? 7.2 : 6.7;
+        if (count === 1) {
+          assert.ok(ctx3.calls.some(c => c.name === 'arc' && c.args[0] === 100 && c.args[2] === radius &&
+            Math.abs(c.args[1] - (baseY - 10.2 * 0.335)) < 1e-9));
+        } else {
+          assert.ok(ctx3.calls.some(c => c.name === 'moveTo' && c.args[0] === 100 &&
+            Math.abs(c.args[1] - (geometry.visualTop + 0.575)) < 1e-9));
+          assert.ok(ctx3.calls.some(c => c.name === 'lineTo' && c.args[0] === 100 &&
+            Math.abs(c.args[1] - (geometry.visualBottom - 0.575)) < 1e-9));
+        }
+        const rendered = ctx3.calls.filter(c => c.name === 'fillText' && c.args[1] === 100 && badgeLines.includes(c.args[0]));
+        assert.deepEqual(rendered.map(c => c.args[2]), badgeLines.map((_, i) => baseY + i * 9.5));
+      }
+    }
   } finally {
     globalThis.Path2D = prevPath2D;
   }

@@ -754,6 +754,7 @@ private enum SheetTileRenderer {
         color: CGColor,
         at point: CGPoint,
         leftBaseline: Bool = false,
+        centerOnCapHeight: Bool = false,
         in cg: CGContext
     ) {
         let attributes: [NSAttributedString.Key: Any] = [
@@ -770,7 +771,8 @@ private enum SheetTileRenderer {
             var ascent: CGFloat = 0
             var descent: CGFloat = 0
             let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil))
-            cg.translateBy(x: point.x - width * 0.5, y: point.y + (ascent - descent) * 0.5)
+            let baselineOffset = centerOnCapHeight ? font.capHeight * 0.5 : (ascent - descent) * 0.5
+            cg.translateBy(x: point.x - width * 0.5, y: point.y + baselineOffset)
         }
         cg.scaleBy(x: 1, y: -1)
         cg.textMatrix = .identity
@@ -814,10 +816,12 @@ private enum SheetTileRenderer {
         let lineGap: CGFloat = isVerticalFinger ? font.pointSize * 0.98 : 0
         let stackSpan = CGFloat(max(0, badgeLines.count - 1)) * lineGap
         let sign: CGFloat = first.note.hand == .right ? -1 : 1
-        let radius = font.pointSize * 0.76
+        let radius = font.pointSize * (shift ? 0.72 : 0.76)
+        let capHalf = font.pointSize * 0.67
+        let ringHalf = shift && badgeLines.count > 1 ? capHalf : radius
         let half: CGFloat
         if isVerticalFinger {
-            half = shift ? radius : font.pointSize * 0.36
+            half = shift ? ringHalf : font.pointSize * 0.36
         } else {
             let line = CTLineCreateWithAttributedString(NSAttributedString(string: badgeLines.first ?? "", attributes: [
                 NSAttributedString.Key(kCTFontAttributeName as String): font as CTFont,
@@ -829,7 +833,7 @@ private enum SheetTileRenderer {
         let extent = cross ? max(12, half) : half
         let x = max(center, min(center + extent + 4, (labelEnd[hand] ?? -.infinity) + extent + 1.5))
         labelEnd[hand] = x + extent
-        let stackHalf = stackSpan * 0.5 + radius
+        let stackHalf = stackSpan * 0.5 + ringHalf
         // Leave 3 pt between outlines before subtracting the two half-strokes.
         let crossOffset: CGFloat = badgeLines.isEmpty ? 0 : stackHalf + 3 + 6
         let outerExtent = cross ? crossOffset + 6 : stackHalf
@@ -840,7 +844,7 @@ private enum SheetTileRenderer {
         let required = abs(rawY - outerY) + outerExtent
         // 跨手标记与指法之间至少保留 1 点空白，不随整组缩小。
         let fixedGap: CGFloat = cross && room > 1 ? 1 : 0
-        let fit = badgeLines.count > 1 && room > 0 ? min(1, (room - fixedGap) / (required - fixedGap)) : 1
+        let fit = (badgeLines.count > 1 || shift) && room > 0 ? min(1, (room - fixedGap) / (required - fixedGap)) : 1
         if fit < 1 {
             cg.saveGState()
             cg.translateBy(x: x, y: outerY)
@@ -848,7 +852,7 @@ private enum SheetTileRenderer {
             cg.translateBy(x: -x, y: -outerY)
         }
         defer { if fit < 1 { cg.restoreGState() } }
-        let y = fit < 1 ? rawY : (hand == .right ? max(rawY, edge + outerExtent) : min(rawY, edge - outerExtent))
+        let y = shift || fit < 1 ? rawY : (hand == .right ? max(rawY, edge + outerExtent) : min(rawY, edge - outerExtent))
         if !badgeLines.isEmpty {
             if shift {
                 let rect = CGRect(x: x - half, y: y - stackHalf, width: 2 * half, height: 2 * stackHalf)
@@ -861,7 +865,7 @@ private enum SheetTileRenderer {
             let color = shift ? SheetPalette.cgColor(0x115E59) : SheetPalette.noteInk
             let topY = y - stackSpan * 0.5
             for (li, text) in badgeLines.enumerated() {
-                drawText(text, font: font, color: color, at: CGPoint(x: x, y: topY + CGFloat(li) * lineGap), in: cg)
+                drawText(text, font: font, color: color, at: CGPoint(x: x, y: topY + CGFloat(li) * lineGap), centerOnCapHeight: shift, in: cg)
             }
         }
         if cross {
@@ -1486,7 +1490,7 @@ private enum SheetTileRenderer {
 
                 let beamIdx = cached.noteBeamIndex[idx]
                 let flags = seg.duration <= 0.15 ? 3 : (seg.duration <= 0.3 ? 2 : (seg.duration <= 0.6 ? 1 : 0))
-                let standaloneHeight = flags > 0 ? metrics.lineSpacing * 3.5 : stemHeight
+                let standaloneHeight = flags >= 3 ? metrics.lineSpacing * 4.0 : (flags > 0 ? metrics.lineSpacing * 3.5 : stemHeight)
                 if !isWholeNote && beamIdx < 0 {
                     let stemUp = seg.stemUp
                     let stemX = center + (stemUp ? noteRx : -noteRx) * 0.88
@@ -1520,8 +1524,12 @@ private enum SheetTileRenderer {
                     let spanTop = beam.map { metrics.yForDiatonic($0.maxDiatonicStep, hand: note.hand) } ?? topY
                     let spanBottom = beam.map { metrics.yForDiatonic($0.minDiatonicStep, hand: note.hand) } ?? bottomY
                     let height = beam == nil ? standaloneHeight : stemHeight
-                    let top = min(metrics.trebleTop, spanTop - (!isWholeNote && up ? height : 0))
-                    let bottom = max(metrics.bassBottom, spanBottom + (!isWholeNote && !up ? height : 0))
+                    let shift = config.badgeMode == .finger && chord.contains {
+                        !$0.continuation && cached.shifts.shiftedNoteIds.contains($0.note.id)
+                    }
+                    let noteRy = shift ? metrics.lineSpacing * 0.44 : 0
+                    let top = min(metrics.trebleTop, spanTop - (!isWholeNote && up ? height : noteRy))
+                    let bottom = max(metrics.bassBottom, spanBottom + (!isWholeNote && !up ? height : noteRy))
                     drawAnnotations(chord, at: center, outerY: note.hand == .right ? top : bottom,
                                     bottomLimit: drawPedal && !cached.pedalEvents.isEmpty ? metrics.pedY - 9 : tileHeight,
                                     labelEnd: &labelEnd, font: badgeFont,

@@ -220,7 +220,9 @@ enum SheetA4Renderer {
         let sharps = doc.keySignature.sharps
         let badgeFontSize: CGFloat = doc.noteBadgeMode == .finger ? 9.8 : (doc.noteBadgeMode == .jianpu ? 9.0 : 8.2)
         let badgeLineGap: CGFloat = doc.noteBadgeMode == .jianpu ? 9.8 : (doc.noteBadgeMode == .finger ? A4PageMetrics.fingerLineGap : 9.0)
-        let badgeFont = makeFont(size: badgeFontSize, serif: doc.noteBadgeMode == .finger, weight: .bold)
+        let badgeFont = doc.noteBadgeMode == .finger
+            ? A4PageMetrics.fingerFont
+            : makeFont(size: badgeFontSize, serif: false, weight: .bold)
 
         // Grand brace (Bravura SMuFL) + left barline
         BravuraSmuflGlyphs.drawGrandBrace(rightX: -3.5, topY: sys.trebleTopY, bottomY: sys.bassBottomY, color: ink11, in: cg)
@@ -481,8 +483,9 @@ enum SheetA4Renderer {
                     ? c.badgeAnchorY - CGFloat(c.badgeLines.count - 1) * badgeLineGap
                     : c.badgeAnchorY
                 if isShiftFinger {
-                    let topCenterY = baseY - badgeFontSize * 0.34
-                    let botCenterY = baseY + CGFloat(c.badgeLines.count - 1) * badgeLineGap - badgeFontSize * 0.34
+                    let digitCenterOffset = CTFontGetCapHeight(badgeFont) * 0.5
+                    let topCenterY = baseY - digitCenterOffset
+                    let botCenterY = baseY + CGFloat(c.badgeLines.count - 1) * badgeLineGap - digitCenterOffset
                     cg.setFillColor(shiftFill)
                     cg.setStrokeColor(shiftStroke)
                     cg.setLineWidth(1.15)
@@ -491,7 +494,7 @@ enum SheetA4Renderer {
                         cg.fillEllipse(in: circle)
                         cg.strokeEllipse(in: circle)
                     } else {
-                        let capR: CGFloat = 7.0
+                        let capR: CGFloat = 6.6
                         let capH = (botCenterY - topCenterY) + capR * 2
                         let rect = CGRect(x: c.x - capR, y: topCenterY - capR, width: capR * 2, height: capH)
                         let pill = CGPath(roundedRect: rect, cornerWidth: capR, cornerHeight: capR, transform: nil)

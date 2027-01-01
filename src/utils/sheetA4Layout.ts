@@ -28,6 +28,7 @@ import {
   resolveMeasureAccidental,
   fingerBadgeLines,
   FINGER_LINE_GAP,
+  shiftFingerBadgeGeometry,
   staffStepToY,
   type AccidentalSymbol,
 } from './sheetEngraving';
@@ -1770,7 +1771,9 @@ function buildPageSystems(
     for (const c of sysChordsRaw) {
       const clef = c.hand === 'right' ? 'treble' : 'bass';
       const relYs = c.segments.map((s) => staffStepToY(s.diatonicStep, 0, clef, A4_STEP_PX));
-      const stemLen = c.flags >= 3 ? 33 : c.flags > 0 ? 29 : 25;
+      const stemLen = beamedKeysPreview.has(c.key)
+        ? (c.flags >= 3 ? 33 : c.flags > 0 ? 29 : 25)
+        : (c.flags >= 3 ? 40 : c.flags > 0 ? 35 : 25);
       if (c.hand === 'right') {
         const bottom = Math.max(...relYs);
         trebleMaxRelY = Math.max(
@@ -1885,7 +1888,9 @@ function buildPageSystems(
       const bottomY = Math.max(...ys);
       const stemX = c.stemDir === -1 ? x + 5.15 : x - 5.15;
       const stemBaseY = c.stemDir === -1 ? bottomY : topY;
-      const stemLen = c.flags >= 3 ? 39 : c.flags === 2 ? 34 : c.flags === 1 ? 30 : 25;
+      const stemLen = beamedKeysPreview.has(c.key)
+        ? (c.flags >= 3 ? 39 : c.flags === 2 ? 34 : c.flags === 1 ? 30 : 25)
+        : (c.flags >= 3 ? 40 : c.flags > 0 ? 35 : 25);
       const stemTipY =
         c.stemDir === -1
           ? Math.min(topY - stemLen, staffTop + 20)
@@ -2078,14 +2083,21 @@ function buildPageSystems(
       const topMostY = Math.min(...c.segments.map((s) => s.y));
       const botMostY = Math.max(...c.segments.map((s) => s.y));
       const extraStack = c.badgeLines.length > 1 ? (c.badgeLines.length - 1) * badgeLineGap : 0;
+      const isShiftFinger = showBadge && badgeMode === 'finger' && c.hasShift;
+
       if (c.hand === 'right') {
         const stemTop = c.hasStem && c.stemDir === -1 ? c.stemTipY : topMostY;
-        const shiftExtra = showBadge && badgeMode === 'finger' && c.hasShift ? 2.5 : 0;
-        const badgeAnchorY = Math.min(A4_TREBLE_TOP_Y - 9, stemTop - 8) - shiftExtra;
+        const obstacleTop = Math.min(A4_TREBLE_TOP_Y, topMostY - 4.5, stemTop);
+        const shift = shiftFingerBadgeGeometry(c.hand, c.badgeLines, badgeFontSize, badgeLineGap, obstacleTop, 7, 6.5);
+        const badgeAnchorY = isShiftFinger
+          ? shift.anchorY
+          : Math.min(A4_TREBLE_TOP_Y - 9, stemTop - 8);
         const topBadgeY = badgeAnchorY - extraStack;
         const visualTop =
           c.badgeLines.length > 0
-            ? topBadgeY - badgeFontSize * 0.9 - shiftExtra
+            ? (isShiftFinger
+              ? shift.visualTop
+              : topBadgeY - badgeFontSize * 0.9)
             : Math.min(A4_TREBLE_TOP_Y - 6, stemTop - 4);
         const crossoverY = visualTop - 9;
         c.badgeAnchorY = badgeAnchorY;
@@ -2095,12 +2107,17 @@ function buildPageSystems(
         else if (c.badgeLines.length > 0) minTopY = Math.min(minTopY, visualTop - 5);
       } else {
         const stemBot = c.hasStem && c.stemDir === 1 ? c.stemTipY : botMostY;
-        const shiftExtra = showBadge && badgeMode === 'finger' && c.hasShift ? 2.5 : 0;
-        const badgeAnchorY = Math.max(bassBottomY + 13, stemBot + 12) + shiftExtra;
+        const obstacleBot = Math.max(bassBottomY, botMostY + 4.5, stemBot);
+        const shift = shiftFingerBadgeGeometry(c.hand, c.badgeLines, badgeFontSize, badgeLineGap, obstacleBot, 7, 6.5);
+        const badgeAnchorY = isShiftFinger
+          ? shift.anchorY
+          : Math.max(bassBottomY + 13, stemBot + 12);
         const botBadgeY = badgeAnchorY + extraStack;
         const visualBot =
           c.badgeLines.length > 0
-            ? botBadgeY + (badgeMode === 'finger' && c.hasShift ? 6.5 : 4.5)
+            ? (isShiftFinger
+              ? shift.visualBottom
+              : botBadgeY + 4.5)
             : Math.max(bassBottomY + 6, stemBot + 5);
         const crossoverY = visualBot + 9.5;
         c.badgeAnchorY = badgeAnchorY;

@@ -40,6 +40,8 @@ import {
   buildBeamPolygonPath,
   buildTiePath,
   FINGER_LINE_GAP,
+  FINGERING_CENTER_RATIO,
+  FINGERING_FONT_FAMILY,
   staffStepToY,
 } from './sheetEngraving';
 import { formatChordSymbolDisplay } from './chordSymbol';
@@ -103,7 +105,7 @@ function renderSystemSvg(
   const badgeFontSize =
     doc.noteBadgeMode === 'finger' ? 9.8 : doc.noteBadgeMode === 'jianpu' ? 9.0 : 8.2;
   const badgeLineGap = doc.noteBadgeMode === 'jianpu' ? 9.8 : doc.noteBadgeMode === 'finger' ? FINGER_LINE_GAP : 9.0;
-  const badgeFont = doc.noteBadgeMode === 'finger' ? serifFont : sansFont;
+  const badgeFont = doc.noteBadgeMode === 'finger' ? FINGERING_FONT_FAMILY : sansFont;
 
   out.push(
     `<g transform="translate(${fmt(sys.pageX)}, ${fmt(sys.pageY)}) scale(${fmt(sys.scale)})">`,
@@ -397,14 +399,14 @@ function renderSystemSvg(
           ? c.badgeAnchorY - (c.badgeLines.length - 1) * badgeLineGap
           : c.badgeAnchorY;
       if (isShiftFinger) {
-        const topCenterY = baseY - badgeFontSize * 0.34;
-        const botCenterY = baseY + (c.badgeLines.length - 1) * badgeLineGap - badgeFontSize * 0.34;
+        const topCenterY = baseY - badgeFontSize * FINGERING_CENTER_RATIO;
+        const botCenterY = baseY + (c.badgeLines.length - 1) * badgeLineGap - badgeFontSize * FINGERING_CENTER_RATIO;
         if (c.badgeLines.length === 1 && c.badgeLines[0].length <= 1) {
           out.push(
-            `<circle cx="${fmt(c.x)}" cy="${fmt(topCenterY)}" r="7.2" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.15"/>`,
+            `<circle cx="${fmt(c.x)}" cy="${fmt(topCenterY)}" r="7" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.15"/>`,
           );
         } else {
-          const capR = 7.0;
+          const capR = 6.5;
           const capH = (botCenterY - topCenterY) + capR * 2;
           out.push(
             `<rect x="${fmt(c.x - capR)}" y="${fmt(topCenterY - capR)}" width="${fmt(capR * 2)}" height="${fmt(capH)}" rx="${fmt(capR)}" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.15"/>`,
@@ -412,8 +414,9 @@ function renderSystemSvg(
         }
       }
       const fill = isShiftFinger ? '#115e59' : '#2f2f2f';
+      const numericAttr = doc.noteBadgeMode === 'finger' ? ' style="font-variant-numeric: lining-nums tabular-nums"' : '';
       out.push(
-        `<text x="${fmt(c.x)}" y="${fmt(baseY)}" font-family="${escapeXml(badgeFont)}" font-size="${fmt(badgeFontSize)}" font-weight="700" text-anchor="middle" fill="${fill}">`,
+        `<text x="${fmt(c.x)}" y="${fmt(baseY)}" font-family="${escapeXml(badgeFont)}" font-size="${fmt(badgeFontSize)}" font-weight="700"${numericAttr} text-anchor="middle" fill="${fill}">`,
       );
       for (let li = 0; li < c.badgeLines.length; li++) {
         out.push(

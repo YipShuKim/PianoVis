@@ -43,6 +43,8 @@ import {
   buildTiePath,
   fillBeamQuad,
   FINGER_LINE_GAP,
+  FINGERING_CENTER_RATIO,
+  FINGERING_FONT_FAMILY,
   staffStepToY,
 } from './sheetEngraving';
 
@@ -102,7 +104,7 @@ function drawSystemOnCanvas(
   const badgeFontSize =
     doc.noteBadgeMode === 'finger' ? 9.8 : doc.noteBadgeMode === 'jianpu' ? 9.0 : 8.2;
   const badgeLineGap = doc.noteBadgeMode === 'jianpu' ? 9.8 : doc.noteBadgeMode === 'finger' ? FINGER_LINE_GAP : 9.0;
-  const badgeFont = doc.noteBadgeMode === 'finger' ? serifFont : sansFont;
+  const badgeFont = doc.noteBadgeMode === 'finger' ? FINGERING_FONT_FAMILY : sansFont;
 
   // Grand brace (Bravura SMuFL) + left barline
   drawBravuraGrandBraceCanvas(ctx, -3.5, sys.trebleTopY, sys.bassBottomY, '#111111');
@@ -410,18 +412,18 @@ function drawSystemOnCanvas(
           ? c.badgeAnchorY - (c.badgeLines.length - 1) * badgeLineGap
           : c.badgeAnchorY;
       if (isShiftFinger) {
-        const topCenterY = baseY - badgeFontSize * 0.34;
-        const botCenterY = baseY + (c.badgeLines.length - 1) * badgeLineGap - badgeFontSize * 0.34;
+        const topCenterY = baseY - badgeFontSize * FINGERING_CENTER_RATIO;
+        const botCenterY = baseY + (c.badgeLines.length - 1) * badgeLineGap - badgeFontSize * FINGERING_CENTER_RATIO;
         ctx.fillStyle = '#f0fdfa';
         ctx.strokeStyle = '#0f766e';
         ctx.lineWidth = 1.15;
         if (c.badgeLines.length === 1 && c.badgeLines[0].length <= 1) {
           ctx.beginPath();
-          ctx.arc(c.x, topCenterY, 7.2, 0, Math.PI * 2);
+          ctx.arc(c.x, topCenterY, 7.0, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         } else {
-          const capR = 7.0;
+          const capR = 6.5;
           const capH = (botCenterY - topCenterY) + capR * 2;
           traceRoundedRect(ctx, c.x - capR, topCenterY - capR, capR * 2, capH, capR);
           ctx.fill();

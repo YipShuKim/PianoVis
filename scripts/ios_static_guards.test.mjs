@@ -52,10 +52,15 @@ test('Shared stage rasterizer uses CoreGraphics and CoreText only', () => {
 test('Sheet background tile call chain contains no UIKit drawing or string measurement', () => {
   const source = read('Views/SheetMusicView.swift');
   const renderer = body(source, 'enum SheetTileRenderer');
-  const functions = ['renderTile', 'renderBitmap', 'drawTile', 'serifFont', 'drawAnnotations', 'accidentalSymbol', 'drawText'];
+  const functions = ['renderTile', 'renderBitmap', 'drawTile', 'drawAnnotations', 'drawText'];
   const backgroundCode = functions.map((name) => body(renderer, `func ${name}(`)).join('\n');
   assertNoUIKitDrawing(backgroundCode, 'SheetTileRenderer background call chain');
   assert.doesNotMatch(backgroundCode, /\b(?:makeFormat|renderBackground|renderStaffLines|renderPlayhead|renderActivePedalSprite|renderHeader|renderActiveSprites)\s*\(/);
+  const glyphs = read('SheetExport/BravuraSmuflGlyphs.swift');
+  assertNoUIKitDrawing(glyphs, 'BravuraSmuflGlyphs');
+  assert.doesNotMatch(glyphs, /import UIKit/);
+  assert.match(glyphs, /CGPath/);
+  assert.match(body(renderer, 'func drawTile('), /BravuraSmuflGlyphs\./);
   const tile = body(renderer, 'func renderTile(');
   assert.match(tile, /renderBitmap\(/);
   const bitmap = body(renderer, 'func renderBitmap(');

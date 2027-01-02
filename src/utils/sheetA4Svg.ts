@@ -34,6 +34,7 @@ import {
 } from './bravuraSmufl';
 import {
   BASS_FLAT_STEPS,
+  PIANO_BEAM,
   BASS_SHARP_STEPS,
   TREBLE_FLAT_STEPS,
   TREBLE_SHARP_STEPS,
@@ -291,16 +292,16 @@ function renderSystemSvg(
   // Beams (primary, secondary, tertiary for 32nd notes, plus SMuFL tuplet labels)
   for (const b of sys.beams) {
     out.push(
-      `<path d="${buildBeamPolygonPath(b.primary, 3.6, 0.625)}" fill="#111111"/>`,
+      `<path d="${buildBeamPolygonPath(b.primary, PIANO_BEAM.primary, 0.625)}" fill="#111111"/>`,
     );
     for (const sec of b.secondary) {
       out.push(
-        `<path d="${buildBeamPolygonPath(sec, 2.9, 0.625)}" fill="#111111"/>`,
+        `<path d="${buildBeamPolygonPath(sec, PIANO_BEAM.secondary, 0.625)}" fill="#111111"/>`,
       );
     }
     for (const tert of b.tertiary) {
       out.push(
-        `<path d="${buildBeamPolygonPath(tert, 2.5, 0.625)}" fill="#111111"/>`,
+        `<path d="${buildBeamPolygonPath(tert, PIANO_BEAM.tertiary, 0.625)}" fill="#111111"/>`,
       );
     }
     if (b.tupletLabel) {
@@ -470,7 +471,7 @@ export function renderA4PageToSvgMarkup(
     const metaY = tb.topY + 48 + subOffset;
     const measure = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
     if (measure) measure.font = `600 10.5px ${sansFont}`;
-    const runs = a4MetaRuns(tb.metaLine, t => measure?.measureText(t).width ?? t.replace(/[^\x00-\x7f]/g, 'xx').length * 6);
+    const runs = a4MetaRuns(tb.metaLine, t => measure?.measureText?.(t)?.width);
     for (const { text, x, glyph } of runs) {
       parts.push(glyph
         ? renderBravuraGlyphSvg(glyph, x, metaY - 1.5, { scale: A4_METRONOME_SCALE, fill: '#3a3a3a' })

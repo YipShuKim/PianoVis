@@ -476,9 +476,9 @@ final class SheetA4ExportTests: XCTestCase {
                 }
             }
             for b in sys.beams {
-                let segs: [(A4BeamSegment, CGFloat)] = [(b.primary, 1.8)]
-                    + b.secondary.map { ($0, 1.45) }
-                    + b.tertiary.map { ($0, 1.25) }
+                let segs: [(A4BeamSegment, CGFloat)] = [(b.primary, PianoBeam.primary / 2)]
+                    + b.secondary.map { ($0, PianoBeam.secondary / 2) }
+                    + b.tertiary.map { ($0, PianoBeam.tertiary / 2) }
                 for c in sys.chords where c.hand == b.hand {
                     for led in c.mergedLedgers {
                         for (bs, hw) in segs {
@@ -486,7 +486,7 @@ final class SheetA4ExportTests: XCTestCase {
                             if led.x2 < bx1 || led.x1 > bx2 { continue }
                             let ox1 = max(led.x1, bx1), ox2 = min(led.x2, bx2)
                             for x in [ox1, (ox1 + ox2) * 0.5, ox2] {
-                                let t = max(0, min(1, (x - bs.x1) / max(1e-4, bs.x2 - bs.x1)))
+                                let t = bs.x1 == bs.x2 ? 0 : max(0, min(1, (x - bs.x1) / (bs.x2 - bs.x1)))
                                 let by = bs.y1 + t * (bs.y2 - bs.y1)
                                 XCTAssertGreaterThan(abs(by - led.y), hw + 0.55, "Beam \(b.key) hits ledger at y=\(led.y)")
                             }
@@ -569,6 +569,7 @@ final class SheetA4ExportTests: XCTestCase {
             let (sys, m) = try XCTUnwrap(measureLookup[barNo])
             let maxLen = sys.chords.filter { $0.measureIndex == m.measureIndex && $0.hand == .left && $0.isBeamed }
                 .map { abs($0.stemTipY - $0.stemBaseY) }.max() ?? 0
+            XCTAssertGreaterThan(maxLen, 0)
             XCTAssertLessThanOrEqual(maxLen, 79, "Bar \(barNo) LH stem too long: \(maxLen)")
         }
 
@@ -817,5 +818,127 @@ final class SheetA4ExportTests: XCTestCase {
             if acc > total / 2 { paper = Double(i) / 1000; break }
         }
         return (paper, Double(ink) / Double(max(1, total)))
+    }
+
+    func testEngravingPolishRegressions() async throws {
+        ensureOfflineAudio()
+        let song = try await loadFurElise()
+        let simplified = A4EngravingHelpers.simplifyDisplayDynamics(song.dynamics, beatsPerMeasure: 1.5)
+        XCTAssertLessThanOrEqual(simplified.count, 22, "Simplified Für Elise dynamics should be <= 22")
+        XCTAssertEqual(simplified.first?.marking, .pp)
+        XCTAssertEqual(simplified.map(\.beat),
+                       [0, 14, 18.5, 24.5, 34.5, 41.5, 47, 50, 71, 75.5, 81.5, 95, 98, 108.5, 114, 137, 141.5, 147.5])
+
+        let doc = SheetA4LayoutBuilder.build(song: song, options: makeOptions(song: song, badgeMode: .none, showShiftAndCrossover: false))
+        let p1Dynamics = doc.pages[0].systems.flatMap(\.dynamics)
+        XCTAssertEqual(doc.pages.flatMap(\.systems).flatMap(\.dynamics).map(\.marking), simplified.map(\.marking))
+        XCTAssertLessThanOrEqual(p1Dynamics.count, 5, "Page 1 dynamics should be <= 5, got \(p1Dynamics.count)")
+
+        let allRests = doc.pages.flatMap(\.systems).flatMap(\.rests)
+        let bar2Lh = allRests.filter { $0.measureIndex == 2 && $0.hand == .left }.sorted { $0.x < $1.x }
+        XCTAssertEqual(bar2Lh.map(\.kind), [.sixteenth, .eighth], "3/8 bar 2 LH should split into sixteenth + eighth rest")
+        XCTAssertTrue(bar2Lh.allSatisfy { !$0.hasDot })
+        if bar2Lh.count == 2 {
+            XCTAssertGreaterThanOrEqual(bar2Lh[1].x - bar2Lh[0].x, 10.0)
+        }
+
+        // Verify wider secondary beam gap (>= 6.0)
+        if let secBeam = doc.pages[0].systems.flatMap(\.beams).first(where: { !$0.secondary.isEmpty }) {
+            XCTAssertGreaterThanOrEqual(abs(secBeam.secondary[0].y1 - secBeam.primary.y1), 6.0)
+        } else {
+            XCTFail("Expected secondary beam on Für Elise page 1")
+        }
+    }
+
+    func testDisplayDynamicsPreserveContrastsAndOriginalText() throws {
+        let data = Data(#"""
+        [{"beat":0,"marking":"pp"},{"beat":0,"marking":"p"},{"beat":0.1,"marking":"ff"},
+         {"beat":0.2,"marking":"pp"},{"beat":0.3,"marking":"sfz"},{"beat":0.3,"marking":"constructor"},
+         {"beat":0.4,"marking":"sfz"},{"beat":10,"marking":"p"},{"beat":48,"marking":"p"}]
+        """#.utf8)
+        let events = try JSONDecoder().decode([DynamicEvent].self, from: data)
+        XCTAssertEqual(events[4].marking, .f)
+        XCTAssertEqual(events[5].marking, .mf)
+        XCTAssertEqual(events.compactMap(\.displayText), ["sfz", "constructor", "sfz"])
+        let sparse = [DynamicEvent(beat: 0, marking: .p), DynamicEvent(beat: 4, marking: .mp),
+                      DynamicEvent(beat: 8, marking: .mp)]
+        XCTAssertEqual(A4EngravingHelpers.simplifyDisplayDynamics(sparse), sparse)
+        for bar in [1e-9, 1.5, 4, 1e9, Double.nan, Double.infinity] {
+            func simplify(_ input: [DynamicEvent]) -> [DynamicEvent] {
+                A4EngravingHelpers.simplifyDisplayDynamics(input, beatsPerMeasure: bar)
+            }
+            XCTAssertEqual(simplify([]), [])
+            XCTAssertEqual(simplify([events[0]]), [events[0]])
+            XCTAssertEqual(simplify([events[8]] + events.dropLast()), [events[0]] + events.dropFirst(2))
+            XCTAssertEqual(simplify([events[0], events[0], events[2]]), [events[0], events[2]])
+        }
+    }
+
+    func testRestBoundariesAndBeamSpacing() throws {
+        // Verify 4/4 beats 2-3 midpoint split emits two quarter rests instead of one half rest
+        let synthNotes: [NoteEvent] = [
+            NoteEvent(id: "l1", midi: 60, startBeat: 0.0, durationBeats: 1.0, velocity: 0.7, hand: .left, finger: 5),
+            NoteEvent(id: "l2", midi: 60, startBeat: 3.0, durationBeats: 1.0, velocity: 0.7, hand: .left, finger: 5),
+            NoteEvent(id: "r1", midi: 72, startBeat: 0.0, durationBeats: 4.0, velocity: 0.7, hand: .right, finger: 1),
+        ]
+        let synthMeta = SongCatalogEntry(
+            id: "rest-4-4-synth", slug: "rest-4-4-synth", titleZh: "T", titleEn: "T",
+            composer: "T", composerEn: "T", artistZh: nil, category: .classical,
+            difficulty: 1, difficultyLabel: "1", bpm: 90, tempoMarking: "Moderato",
+            timeSignature: .commonTime, timeSignatureChanges: nil, keySignature: .cMajor,
+            pickupBeats: nil, totalBeats: 4, noteCount: synthNotes.count, description: "T", descriptionEn: "T",
+            techniqueFocus: [], techniqueFocusEn: nil, accentColor: "#d4af5a", scoreFile: "test.json",
+            popularityRank: 1, popularityScore: 1, names: nil, year: nil, eraOrStyle: nil,
+            eraOrStyleEn: nil, detailedIntro: nil, detailedIntroEn: nil, practiceTips: nil, practiceTipsEn: nil
+        )
+        let synthSong = SongDefinition(meta: synthMeta, score: SongScore(
+            notes: synthNotes, pedalEvents: [], dynamics: [], totalBeats: 4
+        ))
+        let synthDoc = SheetA4LayoutBuilder.build(song: synthSong, options: makeOptions(song: synthSong, badgeMode: .none, showShiftAndCrossover: false))
+        let synthLhRests = synthDoc.pages.flatMap(\.systems).flatMap(\.rests).filter { $0.hand == .left }.sorted { $0.x < $1.x }
+        XCTAssertEqual(synthLhRests.map(\.kind), [.quarter, .quarter], "4/4 beats 2-3 rest must split into two quarters")
+
+        let cases: [(Int, Int, Double, Double, Double, [Double])] = [
+            (3, 8, 0.75, 1.5, 0, [0.25, 0.5]), (3, 8, 0, 0.75, 0.75, [0.25, 0.5]),
+            (6, 8, 0.25, 3, 0, [0.25, 0.5, 0.5, 1.5]), (9, 8, 1.5 - 1e-6, 4.5, 0, [1.5, 1.5]),
+            (12, 8, 1.5, 6, 0, [1.5, 1.5, 1.5]), (2, 4, 0.875, 2, 0, [1]),
+            (3, 4, 0.5, 3, 0, [0.5, 1, 1]), (4, 4, 1 + 1e-6, 3, 0, [1, 1]),
+            (4, 4, 2, 4, 0, [2]), (4, 4, 1.77, 2, 0, []), (4, 4, 0, 1.5, 1.5, [0.5, 1])
+        ]
+        func note(_ hand: Hand, _ beat: Double, _ duration: Double) -> NoteEvent {
+            NoteEvent(id: "\(hand)-\(beat)", midi: hand == .right ? 71 : 48, startBeat: beat,
+                      durationBeats: duration, velocity: 0.7, hand: hand, finger: 1)
+        }
+        let durations: [A4RestKind: Double] = [.sixteenth: 0.25, .eighth: 0.5, .quarter: 1, .half: 2]
+        for (n, d, start, end, pickup, expected) in cases {
+            let total = pickup > 0 ? pickup : Double(n * 4) / Double(d)
+            var notes = [note(.right, 0, total)]
+            if start > 0 { notes.append(note(.left, 0, start)) }
+            if end < total { notes.append(note(.left, end, total - end)) }
+            let song = SongDefinition(meta: synthMeta, score: SongScore(
+                notes: notes, pedalEvents: [], dynamics: [], totalBeats: total, pickupBeats: pickup,
+                timeSignatureChanges: [TimeSignatureChange(beat: 0, numerator: n, denominator: d)]
+            ))
+            let doc = SheetA4LayoutBuilder.build(song: song, options: makeOptions(song: song))
+            let rests = doc.pages[0].systems[0].rests.filter { $0.hand == .left }
+            XCTAssertEqual(rests.map { (durations[$0.kind] ?? 4) * ($0.hasDot ? 1.5 : 1) }, expected, "\(n)/\(d)")
+            var cursor = start
+            for r in rests {
+                XCTAssertGreaterThanOrEqual(r.startBeat, cursor - 1e-8)
+                XCTAssertGreaterThan(r.durationBeats, 0)
+                cursor = r.startBeat + r.durationBeats
+                XCTAssertLessThanOrEqual(cursor, end + 1e-8)
+            }
+        }
+
+        let notes = [Hand.right, .left].flatMap { [note($0, 0, 0.5), note($0, 0.5, 0.5)] }
+        let beamed = SongDefinition(meta: synthMeta, score: SongScore(
+            notes: notes, pedalEvents: [], dynamics: [DynamicEvent(beat: 0, marking: .mf)], totalBeats: 4
+        ))
+        let sys = SheetA4LayoutBuilder.build(song: beamed, options: makeOptions(song: beamed)).pages[0].systems[0]
+        XCTAssertTrue(sys.chords.allSatisfy(\.isBeamed))
+        XCTAssertEqual(sys.bassTopY, 88)
+        XCTAssertEqual(PianoBeam.gap - (PianoBeam.primary + PianoBeam.secondary) / 2, 2.25, accuracy: 1e-6)
+        XCTAssertEqual(PianoBeam.gap - (PianoBeam.secondary + PianoBeam.tertiary) / 2, 2.9, accuracy: 1e-6)
     }
 }

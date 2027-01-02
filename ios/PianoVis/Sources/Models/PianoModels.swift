@@ -245,7 +245,20 @@ public struct DynamicEvent: Codable, Hashable, Sendable {
     public let beat: Double
     public let marking: DynamicMarking
 
+    // Playback keeps its normalized value. Preserve unsupported notation only for engraving.
+    let displayText: String?
+    private enum CodingKeys: String, CodingKey { case beat, marking }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        beat = try values.decode(Double.self, forKey: .beat)
+        marking = try values.decode(DynamicMarking.self, forKey: .marking)
+        let text = try? values.decode(String.self, forKey: .marking).trimmingCharacters(in: .whitespacesAndNewlines)
+        displayText = text?.lowercased() == marking.rawValue ? nil : text
+    }
+
     public init(beat: Double, marking: DynamicMarking) {
+        self.displayText = nil
         self.beat = beat
         self.marking = marking
     }

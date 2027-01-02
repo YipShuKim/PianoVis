@@ -313,7 +313,7 @@ test('beam quads keep vertical edges, stem overlap and free stub ends', () => {
       const geom = engravingMod.computeBeamGroupGeometry(group);
       const [stub] = geom.secondary;
       assert.equal(stub.stub, side);
-      assert.ok(Math.abs(stub.y1 - geom.stemTipYs[i] + stemDir * 5.2) < 1e-6);
+      assert.ok(Math.abs(stub.y1 - geom.stemTipYs[i] + stemDir * 6.2) < 1e-6);
       assert.ok(Math.abs(stub.x2 - stub.x1) <= 3);
       const quad = computeBeamQuad(stub, 3, 0.65);
       assert.equal(quad[i][0], stub.x1 + (i ? 0.65 : -0.65));
@@ -342,5 +342,34 @@ test('Bravura meters keep a clear middle-line gap', async () => {
     assert.ok(numTop >= -0.05, `${num}/${den} numerator top clipped: ${numTop}`);
     assert.ok(denBot <= 40.05, `${num}/${den} denominator bottom clipped: ${denBot}`);
     assert.ok(denTop - numBot >= 2.0, `${num}/${den} middle-line gap too tight: ${denTop - numBot}`);
+  }
+});
+
+test('piano dynamics keep sparse repeats, unknown text and brief contrasts without mutating the source', () => {
+  const simplify = engravingMod.simplifyDisplayDynamics;
+  const d = (beat, marking) => Object.freeze({ beat, marking });
+  const events = Object.freeze([d(0, 'pp'), d(0, 'p'), d(0.1, 'ff'), d(0.2, 'pp'),
+    d(0.3, 'sfz'), d(0.3, 'constructor'), d(0.4, 'sfz'), d(10, 'p'), d(48, 'p')]);
+  for (const bar of [1e-9, 1.5, 4, 1e9, NaN, Infinity]) {
+    assert.deepEqual(simplify([], bar), []);
+    assert.deepEqual(simplify(events.slice(0, 1), bar), [events[0]]);
+    assert.deepEqual(simplify([events.at(-1), ...events.slice(0, -1)], bar), [events[0], ...events.slice(2)]);
+    assert.deepEqual(simplify([d(0, 'p'), d(0, 'p'), d(1, ' P '), d(48, 'p')], bar), [d(0, 'p'), d(48, 'p')]);
+  }
+  for (const timeSignature of [null, {}, '3/8', { numerator: 0, denominator: 4 }, { numerator: 3, denominator: 0 }]) {
+    assert.deepEqual(buildMeasureTimeline({ totalBeats: 8, timeSignature }, 78).boundaries, [0, 4, 8]);
+  }
+});
+
+test('live piano beams leave clear white space on both sides of the staff', () => {
+  const { PIANO_BEAM: b, computeBeamGroupGeometry } = engravingMod;
+  for (const stemDir of [1, -1]) {
+    const g = computeBeamGroupGeometry([3, 3, 2].map((flags, i) =>
+      ({ flags, stemDir, x: 20 * i, noteYs: [50 + 4 * i] })));
+    assert.equal(g.tertiary.length, 1);
+    assert.equal(g.secondary.length, 2);
+    assert.ok(Math.abs(g.primary.y1 - g.secondary[0].y1) - (b.primary + b.secondary) / 2 >= 2.24);
+    assert.ok(Math.abs(g.secondary[0].y1 - g.tertiary[0].y1) - (b.secondary + b.tertiary) / 2 >= 2.89);
+    assert.ok(g.stemTipYs.every((y, i) => (y - g.stemBaseYs[i]) * stemDir >= 29 - 1e-6));
   }
 });

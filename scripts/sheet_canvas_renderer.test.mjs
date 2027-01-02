@@ -318,6 +318,24 @@ test('renderSheetTileToCanvas draws HiDPI tile with all engraving elements match
     assert.ok(ctx.calls.some((c) => c.name === 'quadraticCurveTo'));
     assert.equal(ctx.globalAlpha, 1, 'should restore globalAlpha=1 at end of render');
 
+    // Repaint with the same mutable array and a different meter.
+    const dynamics = [{ beat: 0, marking: 'pp' }, { beat: 0.25, marking: 'mf' }, { beat: 5, marking: 'mp' }];
+    function drawsMP(timeSignature) {
+      const target = createMockCtx();
+      mod.renderSheetTileToCanvas({ ...canvas, getContext: () => target }, {
+        song: { ...song, dynamics, timeSignature }, engraved, winMinX: 0, winMaxX: 640,
+        tileCssW: 640, tileCssH: 290, sheetScale: 1, handMode: 'both', showDynamics: true,
+      });
+      return target.calls.some(c => c.name === 'fill' && c.args[0]?.d === mod.BRAVURA_GLYPHS.dynamicMP.d);
+    }
+    assert.equal(drawsMP(null), false);
+    assert.equal(drawsMP({ numerator: 3, denominator: 8 }), true);
+    assert.equal(drawsMP({}), false);
+    dynamics[2].beat = 7;
+    assert.equal(drawsMP({}), true);
+    dynamics.splice(1);
+    assert.equal(drawsMP({}), false);
+
     // Verify skipHarmonySymbols omits chord symbols (so SheetMusicView observes them via DOM overlay)
     const template = chordA.segments[0];
     chordA.segments = [[60, 1], [62, 2], [64, 2], [65, 3], [69, 5]].map(([midi, finger], i) => ({

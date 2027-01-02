@@ -11,6 +11,7 @@
  */
 
 import type {
+  DynamicEvent,
   Hand,
   HandPracticeMode,
   NoteBadgeMode,
@@ -33,12 +34,16 @@ import {
   livePedalBracket,
 } from './bravuraSmufl';
 import { formatChordSymbolDisplay } from './chordSymbol';
+import { getBeatsPerMeasure } from './musicTheory';
 import {
   buildTiePath,
   fillBeamQuad,
   computeLedgerLines,
   FINGERING_CENTER_RATIO,
   FINGERING_FONT_FAMILY,
+  simplifyDisplayDynamics,
+  sheetMeter,
+  PIANO_BEAM,
   staffStepToY,
   STAFF_STEP_PX,
   type AccidentalSymbol,
@@ -95,7 +100,7 @@ export interface SheetRenderChord {
   hasStem: boolean;
   isHollow: boolean;
   hasDot: boolean;
-  flags: 0 | 1 | 2;
+  flags: 0 | 1 | 2 | 3;
   segments: SheetRenderSegment[];
   hasCrossover: boolean;
   hasShift: boolean;
@@ -109,6 +114,7 @@ export interface SheetRenderBeam {
   stemDir: 1 | -1;
   primary: BeamSegment;
   secondary: BeamSegment[];
+  tertiary?: BeamSegment[];
   chordKeys: Set<string>;
 }
 
@@ -137,6 +143,7 @@ export interface SheetRenderFermata {
 }
 
 export interface SheetRenderEngravedData {
+  displayDynamics?: readonly DynamicEvent[];
   harmony: {
     symbols: SheetRenderSymbol[];
     fontSize: number;
@@ -500,12 +507,16 @@ export function renderSheetTileToCanvas(
 
   // 7. Dynamic markings (Bravura SMuFL)
   if (showDynamics && song.dynamics.length > 0) {
+    const displayDynamics = engraved.displayDynamics ?? simplifyDisplayDynamics(
+      song.dynamics,
+      getBeatsPerMeasure(sheetMeter(song.timeSignature)),
+    );
     ctx.globalAlpha = 0.85;
     ctx.fillStyle = '#2f2d28';
     ctx.font = `italic 700 14px ${fonts.serif}`;
     ctx.textAlign = 'center';
-    for (let i = 0; i < song.dynamics.length; i++) {
-      const d = song.dynamics[i];
+    for (let i = 0; i < displayDynamics.length; i++) {
+      const d = displayDynamics[i];
       const dx = engraved.beatToX(d.beat);
       if (dx < winMinX - 40 || dx > winMaxX + 40) continue;
       const dy = engraved.dynamicYForBeat?.(d.beat) ?? SHEET_DYNAMICS_Y;
@@ -581,11 +592,12 @@ export function renderSheetTileToCanvas(
       const b = beams[i];
       if (b.primary.x2 < winMinX - 24 || b.primary.x1 > winMaxX + 24) continue;
       ctx.globalAlpha = handMode !== 'both' && handMode !== b.hand ? 0.25 : 0.96;
-      fillBeamQuad(ctx, b.primary, 3.8, 0.65);
+      fillBeamQuad(ctx, b.primary, PIANO_BEAM.primary, 0.65);
 
       for (let j = 0; j < b.secondary.length; j++) {
-        fillBeamQuad(ctx, b.secondary[j], 3.0, 0.65);
+        fillBeamQuad(ctx, b.secondary[j], PIANO_BEAM.secondary, 0.65);
       }
+      for (const third of b.tertiary ?? []) fillBeamQuad(ctx, third, PIANO_BEAM.tertiary, 0.65);
     }
   }
 

@@ -314,6 +314,11 @@ enum SheetA4Renderer {
 
         // Dynamics (Bravura SMuFL) with crisp white knockout halo
         for d in sys.dynamics {
+            if let text = d.displayText {
+                drawText(text, x: d.x, baselineY: d.y, font: makeFont(size: 13.5, serif: true, weight: .bold, italic: true),
+                         color: ink11, align: .center, in: cg)
+                continue
+            }
             BravuraSmuflGlyphs.draw(BravuraSmuflGlyphs.dynamicGlyph(d.marking), at: CGPoint(x: d.x, y: d.y),
                                     scaleX: 0.62, scaleY: 0.62, centerX: true, color: ink11,
                                     haloColor: whiteColor, haloWidth: 4.8, in: cg)
@@ -406,9 +411,9 @@ enum SheetA4Renderer {
             cg.fillPath()
         }
         for b in sys.beams {
-            fillBeam(b.primary, thickness: 3.6)
-            for sec in b.secondary { fillBeam(sec, thickness: 2.9) }
-            for tert in b.tertiary { fillBeam(tert, thickness: 2.5) }
+            fillBeam(b.primary, thickness: PianoBeam.primary)
+            for sec in b.secondary { fillBeam(sec, thickness: PianoBeam.secondary) }
+            for tert in b.tertiary { fillBeam(tert, thickness: PianoBeam.tertiary) }
             if let lbl = b.tupletLabel {
                 BravuraSmuflGlyphs.draw(.tuplet3, at: CGPoint(x: lbl.x, y: lbl.y), scaleX: 0.68, scaleY: 0.68,
                                         centerX: true, color: ink11, in: cg)

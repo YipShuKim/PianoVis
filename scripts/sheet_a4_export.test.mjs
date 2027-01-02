@@ -3,7 +3,7 @@
  *  - Real public/scores/mxl-fur-elise.json across compact/standard/large & badge modes
  *  - Exact A4 page bounds, zero right-margin overflow, zero inter-system overlap
  *  - Bar 32 32nd-note run (flags === 3, triple beams, zero horizontal notehead overlap)
- *  - Pickup eighth rest (bar 0 LH), whole-measure rest (bar 1 LH), dotted-eighth rest (bar 2 LH)
+ *  - Pickup eighth rest (bar 0 LH), whole-measure rest (bar 1 LH), sixteenth and eighth rests (bar 2 LH)
  *  - Cross-system tie & pedal splitting
  *  - Synthetic edge cases (inline meter change, sharps/flats key sig, rolled chords, fermatas, tempo labels)
  *  - Spec-compliant multi-page PDF 1.4 binary header, MediaBox, exact byte-accurate xref offsets, %%EOF
@@ -271,11 +271,18 @@ test('Für Elise A4 layout: bar 32 triple-beam 32nd notes, rests in bars 0/1/2, 
   assert.equal(bar1LhRests[0].kind, 'whole');
   assert.equal(bar1LhRests[0].centeredInMeasure, true);
 
-  // Bar 2 (measureIndex 2) LH ends at 2.75 inside [2.0, 3.5] -> dotted-eighth rest
-  const bar2LhRests = allRests.filter((r) => r.measureIndex === 2 && r.hand === 'left');
+  // Bar 2 (measureIndex 2) LH ends at 2.75 inside [2.0, 3.5] -> sixteenth rest + eighth rest (3/8 beat subdivision)
+  const bar2LhRests = allRests
+    .filter((r) => r.measureIndex === 2 && r.hand === 'left')
+    .sort((a, b) => a.x - b.x);
+  assert.deepEqual(
+    bar2LhRests.map((r) => [r.kind, r.hasDot]),
+    [['sixteenth', false], ['eighth', false]],
+    `expected [sixteenth, eighth] rests in bar 2 LH, got ${JSON.stringify(bar2LhRests)}`,
+  );
   assert.ok(
-    bar2LhRests.some((r) => r.kind === 'eighth' && r.hasDot),
-    `expected dotted eighth rest in bar 2 LH, got ${JSON.stringify(bar2LhRests)}`,
+    bar2LhRests[1].x - bar2LhRests[0].x >= 10,
+    `bar 2 LH rests too close: ${JSON.stringify(bar2LhRests)}`,
   );
 
   // Bar 32 (measureIndex 32) RH has 32nd-note triple beams & zero horizontal notehead overlap
@@ -874,9 +881,9 @@ test('Für Elise notation audit regressions: barlines, triplets, dotted 16ths, d
     // Zero beam-vs-ledger intersections anywhere in Bars 81-82 (and entire piece)
     for (const b of sys.beams) {
       const segs = [
-        { ...b.primary, hw: 1.8 },
-        ...b.secondary.map((s) => ({ ...s, hw: 1.45 })),
-        ...b.tertiary.map((s) => ({ ...s, hw: 1.25 })),
+        { ...b.primary, hw: 4.3 / 2 },
+        ...b.secondary.map((s) => ({ ...s, hw: 3.6 / 2 })),
+        ...b.tertiary.map((s) => ({ ...s, hw: 3 / 2 })),
       ];
       for (const c of sys.chords) {
         if (c.hand !== b.hand) continue;
@@ -888,7 +895,7 @@ test('Für Elise notation audit regressions: barlines, triplets, dotted 16ths, d
             const ox1 = Math.max(led.x1, bx1);
             const ox2 = Math.min(led.x2, bx2);
             for (const x of [ox1, (ox1 + ox2) * 0.5, ox2]) {
-              const t = (x - bs.x1) / Math.max(1e-4, bs.x2 - bs.x1);
+              const t = bs.x1 === bs.x2 ? 0 : (x - bs.x1) / (bs.x2 - bs.x1);
               const by = bs.y1 + Math.max(0, Math.min(1, t)) * (bs.y2 - bs.y1);
               assert.ok(
                 Math.abs(by - led.y) > bs.hw + 0.55,
@@ -1017,7 +1024,142 @@ test('Für Elise notation audit regressions: barlines, triplets, dotted 16ths, d
     const lhChords = entry.sys.chords.filter(
       (c) => c.measureIndex === entry.m.measureIndex && c.hand === 'left' && c.isBeamed,
     );
+    assert.ok(lhChords.length > 0);
     const maxLen = Math.max(...lhChords.map((c) => Math.abs(c.stemTipY - c.stemBaseY)));
     assert.ok(maxLen <= 79, `bar ${barNo} LH beamed stem too long: ${maxLen.toFixed(2)}`);
+  }
+});
+
+test('engraving polish: dynamics simplification, beam gap, beat-aware rests, and meta spacing fallback', async () => {
+  const { layout, svg } = await loadModules();
+  const engOut = path.join(tmpDir, 'sheetEngraving.mjs');
+  await build({
+    entryPoints: [path.join(ROOT, 'src/utils/sheetEngraving.ts')],
+    outfile: engOut,
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    target: 'node20',
+  });
+  const eng = await import(pathToFileURL(engOut).href);
+
+  // 1. Dynamics simplification
+  const furElise = loadFurEliseSong();
+  const simplifiedFur = eng.simplifyDisplayDynamics(furElise.dynamics, 1.5);
+  assert.ok(simplifiedFur.length <= 22, `expected <= 22 simplified Für Elise dynamics, got ${simplifiedFur.length}`);
+  assert.equal(simplifiedFur[0].marking, 'pp');
+  assert.deepEqual(simplifiedFur.map(d => d.beat),
+    [0, 14, 18.5, 24.5, 34.5, 41.5, 47, 50, 71, 75.5, 81.5, 95, 98, 108.5, 114, 137, 141.5, 147.5]);
+  const docFur = layout.buildA4ScoreDocument(furElise, makeBaseOptions({ density: 'standard', noteBadgeMode: 'none' }));
+  const p1Dynamics = docFur.pages[0].systems.flatMap((s) => s.dynamics);
+  assert.ok(p1Dynamics.length <= 5, `expected <= 5 page-1 dynamics, got ${p1Dynamics.length}`);
+
+  assert.deepEqual(docFur.pages.flatMap(p => p.systems.flatMap(s => s.dynamics.map(d => d.marking))),
+    simplifiedFur.map(d => d.marking));
+  const subito = eng.simplifyDisplayDynamics([
+    { beat: 0, marking: 'pp' },
+    { beat: 1, marking: 'ff' },
+    { beat: 2, marking: 'pp' },
+    { beat: 6, marking: 'sfz' },
+    { beat: 7, marking: 'custom' },
+  ], 4);
+  assert.deepEqual(subito.map((d) => d.marking), ['pp', 'ff', 'pp', 'sfz', 'custom']);
+
+  const sparse = [
+    { beat: 0, marking: 'p' },
+    { beat: 48, marking: 'mf' },
+    { beat: 144, marking: 'f' },
+    { beat: 208, marking: 'mf' },
+  ];
+  assert.deepEqual(eng.simplifyDisplayDynamics(sparse, 4), sparse);
+  const onePerBar = [{ beat: 0, marking: 'p' }, { beat: 4, marking: 'mp' }, { beat: 8, marking: 'mp' }];
+  assert.deepEqual(eng.simplifyDisplayDynamics(onePerBar, 4), onePerBar);
+
+  // 2. Wider secondary beam gap (>= 6.0)
+  const firstSecBeam = docFur.pages[0].systems.flatMap((s) => s.beams).find((b) => b.secondary.length > 0);
+  assert.ok(firstSecBeam, 'expected at least one secondary beam on page 1');
+  assert.ok(
+    Math.abs(firstSecBeam.secondary[0].y1 - firstSecBeam.primary.y1) >= 6.0,
+    `expected secondary beam gap >= 6.0, got ${Math.abs(firstSecBeam.secondary[0].y1 - firstSecBeam.primary.y1)}`,
+  );
+
+  // 3. Beat-aware rest subdivision in 4/4 (off-beat [0.5, 2.0] and midpoint split [1.0, 3.0])
+  const restSong = {
+    ...furElise,
+    id: 'rest-subdiv-synth',
+    timeSignature: { numerator: 4, denominator: 4 },
+    pickupBeats: 0,
+    totalBeats: 8,
+    notes: [
+      { id: 'n1', midi: 60, startBeat: 0, durationBeats: 0.5, velocity: 0.7, hand: 'left', finger: 5 },
+      { id: 'n2', midi: 60, startBeat: 2.0, durationBeats: 2.0, velocity: 0.7, hand: 'left', finger: 5 },
+      { id: 'n3', midi: 60, startBeat: 4.0, durationBeats: 1.0, velocity: 0.7, hand: 'left', finger: 5 },
+      { id: 'n4', midi: 60, startBeat: 7.0, durationBeats: 1.0, velocity: 0.7, hand: 'left', finger: 5 },
+      { id: 'r1', midi: 72, startBeat: 0, durationBeats: 8.0, velocity: 0.7, hand: 'right', finger: 1 },
+    ],
+    pedalEvents: [],
+    dynamics: [],
+  };
+  const restDoc = layout.buildA4ScoreDocument(restSong, makeBaseOptions({ density: 'standard', noteBadgeMode: 'none' }));
+  const allRestSynth = restDoc.pages.flatMap((p) => p.systems.flatMap((s) => s.rests)).filter((r) => r.hand === 'left');
+  const m0Rests = allRestSynth.filter((r) => r.measureIndex === 0).sort((a, b) => a.x - b.x);
+  const m1Rests = allRestSynth.filter((r) => r.measureIndex === 1).sort((a, b) => a.x - b.x);
+  assert.deepEqual(m0Rests.map((r) => [r.kind, r.hasDot]), [['eighth', false], ['quarter', false]]);
+  assert.deepEqual(m1Rests.map((r) => [r.kind, r.hasDot]), [['quarter', false], ['quarter', false]]);
+
+  // 4. Node fallback header metronome spacing stays tight (no ~110px gap before quarter note)
+  const metaLine = 'a 小调 · 3/8 · ♩ = 60 (♪ = 120) · Poco moto 略带流动';
+  const metaDoc = layout.buildA4ScoreDocument(furElise, makeBaseOptions({ metaLine, noteBadgeMode: 'none' }));
+  const p1Svg = svg.renderA4PageToSvgMarkup(metaDoc, metaDoc.pages[0]);
+  const match = p1Svg.match(/<path[^>]*transform="translate\(([0-9.]+)[, ][^"]*"[^>]*d="M12\.08 -4\.6/)
+    ?? p1Svg.match(/<path[^>]*d="M12\.08 -4\.6[^"]*"[^>]*transform="translate\(([0-9.]+)/);
+  assert.ok(match, 'expected metNoteQuarterUp path in SVG header');
+  const quarterX = Number(match[1]);
+  assert.ok(
+    quarterX >= 100 && quarterX <= 128,
+    `expected calibrated header quarter-note x in [100, 128], got ${quarterX}`,
+  );
+});
+
+test('A4 keeps compound beats, simple beats and pickups separate even with timing noise', async () => {
+  const { layout } = await loadModules();
+  const song = loadFurEliseSong();
+  for (const [numerator, denominator, start, end, expected, pickupBeats = 0] of [
+    [3, 8, 0.75, 1.5, [0.25, 0.5]], [3, 8, 0, 0.75, [0.25, 0.5], 0.75],
+    [6, 8, 0.25, 3, [0.25, 0.5, 0.5, 1.5]], [9, 8, 1.5 - 1e-6, 4.5, [1.5, 1.5]],
+    [12, 8, 1.5, 6, [1.5, 1.5, 1.5]], [2, 4, 0.875, 2, [1]],
+    [3, 4, 0.5, 3, [0.5, 1, 1]], [4, 4, 1 + 1e-6, 3, [1, 1]],
+    [4, 4, 2, 4, [2]], [4, 4, 1.77, 2, []], [4, 4, 0, 1.5, [0.5, 1], 1.5],
+  ]) {
+    const totalBeats = pickupBeats || numerator * 4 / denominator;
+    const note = (hand, startBeat, durationBeats) =>
+      ({ id: hand + startBeat, hand, midi: 60, startBeat, durationBeats, velocity: 0.7, finger: 2 });
+    const notes = [note('right', 0, totalBeats)];
+    if (start) notes.push(note('left', 0, start));
+    if (end < totalBeats) notes.push(note('left', end, totalBeats - end));
+    const doc = layout.buildA4ScoreDocument({ ...song, timeSignature: { numerator, denominator },
+      totalBeats, pickupBeats, notes, dynamics: [], pedalEvents: [] }, makeBaseOptions());
+    const rests = doc.pages[0].systems[0].rests.filter(r => r.hand === 'left');
+    assert.deepEqual(rests.map(r => ({ sixteenth: 0.25, eighth: 0.5, quarter: 1, half: 2 }[r.kind] *
+      (r.hasDot ? 1.5 : 1))), expected, `${numerator}/${denominator} [${start}, ${end}]`);
+    let cursor = start;
+    for (const r of rests) {
+      assert.ok(r.startBeat >= cursor - 1e-8 && r.durationBeats > 0);
+      cursor = r.startBeat + r.durationBeats;
+      assert.ok(cursor <= end + 1e-8);
+    }
+  }
+});
+
+test('A4 header uses measured advances or calibrated fallback for both tempo notes', async () => {
+  const { layout } = await loadModules();
+  for (const [prefix, width] of [['a 小调 · 3/8 · ', 66.34], ['A minor · 3/8 · ', 76.89], ['D Major · 12/8 · ', 81.66]]) {
+    const line = prefix + '♩ = 60 (♪ = 120)';
+    const measured = layout.a4MetaRuns(line, t => t === prefix ? width : 34.27);
+    for (const invalid of [undefined, NaN, 0]) {
+      const runs = layout.a4MetaRuns(line, () => invalid);
+      assert.deepEqual(runs.filter(r => r.glyph).map(r => r.text), ['♩', '♪']);
+      for (const i of [1, 3]) assert.ok(Math.abs(runs[i].x - measured[i].x) < 3);
+    }
   }
 });

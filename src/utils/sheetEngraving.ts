@@ -187,6 +187,15 @@ export function sameTimeSignature(a: TimeSignature, b: TimeSignature): boolean {
   return a.numerator === b.numerator && a.denominator === b.denominator;
 }
 
+function validMeter(ts: TimeSignature | null | undefined): ts is TimeSignature {
+  return !!ts && Number.isSafeInteger(ts.numerator) && ts.numerator > 0 &&
+    Number.isSafeInteger(ts.denominator) && ts.denominator > 0 && getBeatsPerMeasure(ts) > 0.02;
+}
+
+export function sheetMeter(ts: TimeSignature | null | undefined): TimeSignature {
+  return validMeter(ts) ? ts : { numerator: 4, denominator: 4 };
+}
+
 export function normalizeTimeSignatureChanges(
   base: TimeSignature,
   changes: TimeSignatureChange[] | undefined,
@@ -195,7 +204,7 @@ export function normalizeTimeSignatureChanges(
   startTimeSignature: TimeSignature;
   inlineChanges: { beat: number; numerator: number; denominator: number }[];
 } {
-  let startTimeSignature: TimeSignature = base;
+  let startTimeSignature = sheetMeter(base);
   const inlineChanges: { beat: number; numerator: number; denominator: number }[] = [];
   if (!changes || changes.length === 0) {
     return { startTimeSignature, inlineChanges };
@@ -207,12 +216,11 @@ export function normalizeTimeSignatureChanges(
         Number.isFinite(c.beat) &&
         c.beat >= -1e-6 &&
         c.beat < totalBeats - 0.02 &&
-        c.numerator > 0 &&
-        c.denominator > 0,
+        validMeter(c),
     )
     .sort((a, b) => a.beat - b.beat);
 
-  let current: TimeSignature = base;
+  let current = startTimeSignature;
   for (const ch of sorted) {
     const nextTs: TimeSignature = { numerator: ch.numerator, denominator: ch.denominator };
     if (ch.beat <= 1e-6) {
@@ -337,10 +345,15 @@ export function packChordAccidentals2D(
   return { accidentalOffsets, maxLeftAccReach };
 }
 
+export const PIANO_BEAM = {
+  primary: 4.3, secondary: 3.6, tertiary: 3, gap: 6.2,
+  stem: 26, tripleStem: 33, minStem: 23, minTripleStem: 29,
+} as const;
+
 export interface BeamGroupChordInput {
   x: number;
   stemDir: 1 | -1;
-  flags: 0 | 1 | 2;
+  flags: 0 | 1 | 2 | 3;
   noteYs: readonly number[];
 }
 
@@ -359,6 +372,7 @@ export interface ComputedBeamGroupGeometry {
   stemTipYs: number[];
   primary: BeamSegment;
   secondary: BeamSegment[];
+  tertiary: BeamSegment[];
 }
 
 export function computeBeamQuad(
@@ -424,11 +438,12 @@ export function computeBeamGroupGeometry(
     stubLength?: number;
   },
 ): ComputedBeamGroupGeometry {
-  const stemLength = opts?.stemLength ?? 25;
-  const minStemLength = opts?.minStemLength ?? 21;
+  const triple = group.some(c => c.flags === 3);
+  const stemLength = opts?.stemLength ?? (triple ? PIANO_BEAM.tripleStem : PIANO_BEAM.stem);
+  const minStemLength = opts?.minStemLength ?? (triple ? PIANO_BEAM.minTripleStem : PIANO_BEAM.minStem);
   const stemOffsetX = opts?.stemOffsetX ?? 5.15;
   const maxSlope = opts?.maxSlope ?? 0.175;
-  const secondaryGap = opts?.secondaryGap ?? 5.2;
+  const secondaryGap = opts?.secondaryGap ?? PIANO_BEAM.gap;
   const stubLength = opts?.stubLength ?? 9.8;
 
   const avgDirScore = group.reduce((acc, c) => acc + c.stemDir, 0);
@@ -467,29 +482,32 @@ export function computeBeamGroupGeometry(
     stemTipYs.push(baseAtFirst + slope * (c.x - first.x));
   }
 
-  const secondary: BeamSegment[] = [];
-  const secOffset = stemDir === -1 ? secondaryGap : -secondaryGap;
-  for (let i = 0; i < group.length; i++) {
-    if (group.length < 2 || group[i].flags < 2) continue;
-    if (i + 1 < group.length && group[i + 1].flags >= 2) {
-      secondary.push({
-        x1: stemXs[i],
-        y1: stemTipYs[i] + secOffset,
-        x2: stemXs[i + 1],
-        y2: stemTipYs[i + 1] + secOffset,
-      });
-    } else if (i === 0 || group[i - 1].flags < 2) {
-      const dir = i + 1 < group.length ? 1 : -1;
-      const x1 = stemXs[i];
-      const x2 = x1 + dir * Math.min(stubLength, Math.abs(stemXs[i + dir] - x1) / 2);
-      secondary.push({
-        x1,
-        y1: stemTipYs[i] + secOffset,
-        x2,
-        y2: stemTipYs[i] + secOffset + slope * (x2 - x1),
-        stub: dir > 0 ? 'right' : 'left',
-      });
+  function beamLevel(level: 2 | 3) {
+    const segments: BeamSegment[] = [];
+    const offset = -stemDir * secondaryGap * (level - 1);
+    for (let i = 0; i < group.length; i++) {
+      if (group.length < 2 || group[i].flags < level) continue;
+      if (i + 1 < group.length && group[i + 1].flags >= level) {
+        segments.push({
+          x1: stemXs[i],
+          y1: stemTipYs[i] + offset,
+          x2: stemXs[i + 1],
+          y2: stemTipYs[i + 1] + offset,
+        });
+      } else if (i === 0 || group[i - 1].flags < level) {
+        const dir = i + 1 < group.length ? 1 : -1;
+        const x1 = stemXs[i];
+        const x2 = x1 + dir * Math.min(stubLength, Math.abs(stemXs[i + dir] - x1) / 2);
+        segments.push({
+          x1,
+          y1: stemTipYs[i] + offset,
+          x2,
+          y2: stemTipYs[i] + offset + slope * (x2 - x1),
+          stub: dir > 0 ? 'right' : 'left',
+        });
+      }
     }
+    return segments;
   }
 
   return {
@@ -503,7 +521,8 @@ export function computeBeamGroupGeometry(
       x2: stemXs[stemXs.length - 1],
       y2: stemTipYs[stemTipYs.length - 1],
     },
-    secondary,
+    secondary: beamLevel(2),
+    tertiary: triple ? beamLevel(3) : [],
   };
 }
 
@@ -602,6 +621,44 @@ export function computeTieCurveDirection(
   if (gapUp > gapDown) return -1;
   if (gapDown > gapUp) return 1;
   return segIdxInChord >= n / 2 ? -1 : 1;
+}
+
+const dynamicLevels = ['pp', 'p', 'mp', 'mf', 'f', 'ff'];
+
+// Filter only the display sequence. Compare with the source as well as the
+// last visible mark so a short, large contrast survives a hidden neighbour.
+export function simplifyDisplayDynamics<T extends { beat: number; marking: string }>(
+  dynamics: readonly T[],
+  beatsPerMeasure = 4,
+): T[] {
+  if (dynamics.length < 2) return [...dynamics];
+  const sorted = [...dynamics].sort((a, b) => a.beat - b.beat);
+  const bar = Number.isFinite(beatsPerMeasure) && beatsPerMeasure > 0 ? beatsPerMeasure : 4;
+  const gap = Math.max(4, Math.min(6, 2 * bar));
+  const hold = Math.max(2.5, Math.min(4, 1.5 * bar));
+  if (sorted.every((d, i) => !i || d.beat - sorted[i - 1].beat >= hold)) return sorted;
+  const levels = sorted.map(d => dynamicLevels.indexOf(d.marking.trim().toLowerCase()));
+  let last = 0;
+  return sorted.filter((d, i) => {
+    if (!i) return true;
+    const level = levels[i];
+    const prev = levels[last];
+    const source = levels[i - 1];
+    const next = levels[i + 1];
+    if (d.beat === sorted[last].beat) {
+      if (level >= 0 && prev >= 0) return false;
+      if (d.marking.trim() === sorted[last].marking.trim()) return false;
+    }
+    if (level >= 0 && prev >= 0 && source >= 0 && Math.abs(level - source) < 3) {
+      const step = Math.abs(level - prev);
+      const close = d.beat - sorted[last].beat < gap;
+      if (step === 0 && (close || source !== level)) return false;
+      if (step === 1 && close) return false;
+      if (step < 3 && next >= 0 && sorted[i + 1].beat - d.beat < hold && Math.abs(next - prev) < step) return false;
+    }
+    last = i;
+    return true;
+  });
 }
 
 export function buildTiePath(

@@ -35,6 +35,9 @@ import {
   BASS_FLAT_STEPS,
   BASS_SHARP_STEPS,
   STAFF_STEP_PX,
+  PIANO_BEAM,
+  sheetMeter,
+  simplifyDisplayDynamics,
   TREBLE_FLAT_STEPS,
   TREBLE_SHARP_STEPS,
   buildTiePath,
@@ -178,7 +181,7 @@ interface ChordGroup {
   hasStem: boolean;
   isHollow: boolean;
   hasDot: boolean;
-  flags: 0 | 1 | 2;
+  flags: 0 | 1 | 2 | 3;
   segments: (SplitSegment & { headOffsetX: number; accidentalOffsetX: number })[];
   hasCrossover: boolean;
   hasShift: boolean;
@@ -216,6 +219,7 @@ interface BeamSpan {
   stemDir: 1 | -1;
   primary: BeamSegment;
   secondary: BeamSegment[];
+  tertiary: BeamSegment[];
   chordKeys: Set<string>;
 }
 
@@ -496,6 +500,7 @@ function layoutSymbols(
 }
 
 interface SheetEngravedData {
+  displayDynamics: SongDefinition['dynamics'];
   harmony: ReturnType<typeof layoutSymbols>;
   boundaries: number[];
   measures: MeasureBoundary[];
@@ -616,16 +621,16 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
     const visibleDynamics = useMemo(() => {
       if (!showDynamics) return [];
       const out: { d: SongDefinition['dynamics'][number]; idx: number; dx: number; nextBeat: number }[] = [];
-      for (let idx = 0; idx < song.dynamics.length; idx++) {
-        const d = song.dynamics[idx];
+      for (let idx = 0; idx < engraved.displayDynamics.length; idx++) {
+        const d = engraved.displayDynamics[idx];
         const dx = engraved.beatToX(d.beat);
         if (dx >= winMinX - 40 && dx <= winMaxX + 40) {
-          const nextBeat = song.dynamics[idx + 1]?.beat ?? song.totalBeats + 1;
+          const nextBeat = engraved.displayDynamics[idx + 1]?.beat ?? song.totalBeats + 1;
           out.push({ d, idx, dx, nextBeat });
         }
       }
       return out;
-    }, [showDynamics, song.dynamics, song.totalBeats, engraved, winMinX, winMaxX]);
+    }, [showDynamics, song.totalBeats, engraved, winMinX, winMaxX]);
 
     const visibleCrossovers = useMemo(
       () =>
@@ -989,13 +994,20 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
             return (
               <g key={beam.key} opacity={mutedHand ? 0.25 : 0.96}>
                 <path
-                  d={buildBeamPolygonPath(beam.primary, 3.8, 0.65)}
+                  d={buildBeamPolygonPath(beam.primary, PIANO_BEAM.primary, 0.65)}
                   fill={beamColor}
                 />
                 {beam.secondary.map((sec, sIdx) => (
                   <path
                     key={sIdx}
-                    d={buildBeamPolygonPath(sec, 3, 0.65)}
+                    d={buildBeamPolygonPath(sec, PIANO_BEAM.secondary, 0.65)}
+                    fill={beamColor}
+                  />
+                ))}
+                {beam.tertiary.map((sec, sIdx) => (
+                  <path
+                    key={`third-${sIdx}`}
+                    d={buildBeamPolygonPath(sec, PIANO_BEAM.tertiary, 0.65)}
                     fill={beamColor}
                   />
                 ))}
@@ -1489,8 +1501,9 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     (chordLookup.byNoteId.size > 0 || chordLookup.singleHandByNoteId.size > 0 || chordLookup.combined.length > 0);
   // More horizontal room on short screens keeps inversions legible after scaling.
   const symbolFontSize = viewportHeight < 160 ? 32 : 19;
+  const meter = sheetMeter(song.timeSignature);
   const normalSpacing = Math.max(
-    song.timeSignature.denominator === 8 ? 116 : 78,
+    meter.denominator === 8 ? 116 : 78,
     showSymbols ? symbolFontSize * 6 : 0,
   );
   // Keep a four-beat bar together on phones without scaling down the glyphs.
@@ -1621,7 +1634,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       else groupMap.set(key, [seg]);
     }
 
-    const defaultBeamUnit = getMeasureBeamUnit(song.timeSignature, true);
+    const defaultBeamUnit = getMeasureBeamUnit(timeSignatureAtBeat(0), true);
 
     const shiftResult = detectHandPositionShifts(song.notes, settings.handMode);
     const chords: ChordGroup[] = [];
@@ -1640,7 +1653,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       const minDur = Math.min(
         ...segs.map((s) => s.durationBeats + (s.startBeat - startBeat)),
       );
-      const { isHollow, hasStem, hasDot, flags } = classifyDurationBeats(minDur);
+      const { isHollow, hasStem, hasDot, flags: baseFlags } = classifyDurationBeats(minDur);
+      const flags = minDur <= 0.15 ? 3 : baseFlags;
 
       const midStep = hand === 'right' ? 6 : -6; // B4 / D3
       const avgStep =
@@ -1702,7 +1716,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       const stemX = stemDir === -1 ? x + 5.2 : x - 5.2;
       const stemBaseY = stemDir === -1 ? bottomY : topY;
       // Leave clearance between the innermost flag and the notehead.
-      const stemLength = flags ? 7 * STEP : STEM_LEN;
+      const stemLength = flags === 3 ? 8 * STEP : flags ? 7 * STEP : STEM_LEN;
       const stemTipY =
         stemDir === -1
           ? Math.min(topY - stemLength, hand === 'right' ? TREBLE_TOP_Y + 20 : BASS_TOP_Y + 20)
@@ -1807,11 +1821,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           noteYs: c.segments.map((s) => s.y),
         })),
         {
-          stemLength: STEM_LEN,
-          minStemLength: 22,
           stemOffsetX: 5.2,
           maxSlope: 0.18,
-          secondaryGap: 5.2,
           stubLength: 10,
         },
       );
@@ -1831,6 +1842,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         stemDir: geom.stemDir,
         primary: geom.primary,
         secondary: geom.secondary,
+        tertiary: geom.tertiary,
         chordKeys: new Set(group.map((g) => g.key)),
       });
     }
@@ -1900,7 +1912,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         }
       }
     } else {
-      const tickStep = song.timeSignature.denominator === 8 ? 0.5 : 1;
+      const tickStep = meter.denominator === 8 ? 0.5 : 1;
       for (let b = 0; b < song.totalBeats; b += tickStep) {
         beatTicks.push(beatToX(b));
       }
@@ -2146,6 +2158,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       beatTicks,
       chordLayouts,
       harmony,
+      displayDynamics: simplifyDisplayDynamics(song.dynamics, getBeatsPerMeasure(timeSignatureAtBeat(0))),
       badgeFontSize,
       badgeLineGap,
       topShift,
@@ -2155,7 +2168,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       hasAnyCrossover: crossovers.length > 0 || chords.some((c) => c.hasCrossover),
     };
   }, [
-    song, chordLookup, showSymbols, symbolFontSize, pxPerBeat,
+    song, meter.numerator, meter.denominator, chordLookup, showSymbols, symbolFontSize, pxPerBeat,
     settings.handMode, settings.noteBadgeMode, settings.solfegeSystem,
   ]);
 
@@ -2229,11 +2242,11 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     }
     const dynamicRanges: Array<{ startBeat: number; endBeat: number; dx: number; dy: number; marking: string }> = [];
     if (settings.showDynamics) {
-      for (let i = 0; i < song.dynamics.length; i++) {
-        const d = song.dynamics[i];
+      for (let i = 0; i < engraved.displayDynamics.length; i++) {
+        const d = engraved.displayDynamics[i];
         dynamicRanges.push({
           startBeat: d.beat,
-          endBeat: song.dynamics[i + 1]?.beat ?? song.totalBeats + 1,
+          endBeat: engraved.displayDynamics[i + 1]?.beat ?? song.totalBeats + 1,
           dx: engraved.beatToX(d.beat),
           dy: engraved.dynamicYForBeat(d.beat),
           marking: d.marking,
@@ -2241,7 +2254,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       }
     }
     return { chordsByNoteId, pedalRanges, dynamicRanges };
-  }, [engraved, song.pedalEvents, song.dynamics, song.totalBeats, settings.showPedal, settings.showDynamics]);
+  }, [engraved, song.pedalEvents, song.totalBeats, settings.showPedal, settings.showDynamics]);
 
   // A slash chord must enter the viewport as a unit, never as a lone bass or
   // root peeking out from under the sticky clefs. Only observe the virtual window.
@@ -3497,8 +3510,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
               const tsX = 72 + sigCount * 11.5;
               return (
                 <g>
-                  <StaffMeter meter={song.timeSignature} x={tsX} top={TREBLE_TOP_Y} />
-                  <StaffMeter meter={song.timeSignature} x={tsX} top={BASS_TOP_Y} />
+                  <StaffMeter meter={meter} x={tsX} top={TREBLE_TOP_Y} />
+                  <StaffMeter meter={meter} x={tsX} top={BASS_TOP_Y} />
                 </g>
               );
             })()}

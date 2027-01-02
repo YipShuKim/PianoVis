@@ -77,6 +77,7 @@ struct SheetMusicView: View {
 private struct BeamGroup: Sendable {
     let hand: Hand
     let noteIndices: [Int]
+    let hasTriple: Bool
     let firstStartBeat: Double
     let lastStartBeat: Double
     let minDiatonicStep: Int
@@ -397,6 +398,7 @@ private final class CachedScoreLayout: @unchecked Sendable {
                 BeamGroup(
                     hand: hand,
                     noteIndices: onsetRepresentatives,
+                    hasTriple: onsetRepresentatives.contains { segments[$0].duration <= 0.15 },
                     firstStartBeat: firstStartBeat,
                     lastStartBeat: lastStartBeat,
                     minDiatonicStep: minStep,
@@ -443,7 +445,11 @@ private final class CachedScoreLayout: @unchecked Sendable {
             }
         }
 
-        let dynamics = song.score.dynamics.sorted { $0.beat < $1.beat }
+        let initialMeter = changes.last {
+            abs($0.beat) <= 1e-6 && A4EngravingHelpers.validMeter($0.timeSignature)
+        }?.timeSignature ?? song.meta.timeSignature
+        let beatsPerMeasure = A4EngravingHelpers.validMeter(initialMeter) ? MusicTheory.beatsPerMeasure(initialMeter) : 4
+        let dynamics = A4EngravingHelpers.simplifyDisplayDynamics(song.score.dynamics, beatsPerMeasure: beatsPerMeasure)
         let dynamicBeats = dynamics.map(\.beat)
 
         return CachedScoreLayout(
@@ -1346,12 +1352,17 @@ private enum SheetTileRenderer {
                     if dyn.beat > tileEndBeat + edgeMarginBeats { break }
                     let x = localX(dyn.beat)
                     if x >= -28 && x <= tileWidth + 28 {
-                        BravuraSmuflGlyphs.draw(
-                            BravuraSmuflGlyphs.dynamicGlyph(dyn.marking),
-                            at: CGPoint(x: x, y: metrics.dynY + 3.5 * unit),
-                            scaleX: 0.58 * unit, scaleY: 0.58 * unit, centerX: true,
-                            color: SheetPalette.dynamicInk, locked: true, in: cg
-                        )
+                        if let text = dyn.displayText {
+                            drawText(text, font: .italicSystemFont(ofSize: 14 * unit), color: SheetPalette.dynamicInk,
+                                     at: CGPoint(x: x, y: metrics.dynY), in: cg)
+                        } else {
+                            BravuraSmuflGlyphs.draw(
+                                BravuraSmuflGlyphs.dynamicGlyph(dyn.marking),
+                                at: CGPoint(x: x, y: metrics.dynY + 3.5 * unit),
+                                scaleX: 0.58 * unit, scaleY: 0.58 * unit, centerX: true,
+                                color: SheetPalette.dynamicInk, locked: true, in: cg
+                            )
+                        }
                     }
                     dynIdx += 1
                 }
@@ -1360,6 +1371,10 @@ private enum SheetTileRenderer {
             // 5. Notes pass (ledger lines, accidentals, tilted noteheads, standalone stems/flags, badges)
             let noteRx = metrics.noteRx
             let stemHeight = metrics.stemHeight
+            func beamHeight(_ beam: BeamGroup) -> CGFloat {
+                let length = beam.hasTriple ? PianoBeam.tripleStem : PianoBeam.stem
+                return max(beam.hasTriple ? 20 : 15, length * unit)
+            }
 
             // 延音线可能从上一块谱面延伸过来，需要从最早可能跨界的音符开始。
             var labelEnd: [Hand: CGFloat] = [:]
@@ -1523,7 +1538,7 @@ private enum SheetTileRenderer {
                     let up = beam?.stemUp ?? seg.stemUp
                     let spanTop = beam.map { metrics.yForDiatonic($0.maxDiatonicStep, hand: note.hand) } ?? topY
                     let spanBottom = beam.map { metrics.yForDiatonic($0.minDiatonicStep, hand: note.hand) } ?? bottomY
-                    let height = beam == nil ? standaloneHeight : stemHeight
+                    let height = beam.map(beamHeight) ?? standaloneHeight
                     let shift = config.badgeMode == .finger && chord.contains {
                         !$0.continuation && cached.shifts.shiftedNoteIds.contains($0.note.id)
                     }
@@ -1557,8 +1572,7 @@ private enum SheetTileRenderer {
                 let color: CGColor = handMatches ? SheetPalette.beamInk : SheetPalette.noteInkDim
 
                 let stemOffsetX: CGFloat = beam.stemUp ? noteRx * 0.88 : -noteRx * 0.88
-                let beamStemHeight = beam.noteIndices.contains { cached.segments[$0].duration <= 0.15 }
-                    ? max(18, stemHeight) : stemHeight
+                let beamStemHeight = beamHeight(beam)
                 let extremeY = beam.stemUp
                     ? metrics.yForDiatonic(beam.maxDiatonicStep, hand: beam.hand) - beamStemHeight
                     : metrics.yForDiatonic(beam.minDiatonicStep, hand: beam.hand) + beamStemHeight
@@ -1582,11 +1596,11 @@ private enum SheetTileRenderer {
                 let last = stemXs.count - 1
                 cg.addPath(BravuraSmuflGlyphs.beamPolygonPath(
                     x1: stemXs[0], y1: extremeY, x2: stemXs[last], y2: extremeY,
-                    thickness: 3.2, halfStem: 0.65
+                    thickness: PianoBeam.primary, halfStem: 0.65
                 ))
                 // 混合时值中，只有一根符干的次级符杠朝相邻符干伸出。
                 for (level, duration) in [0.3, 0.15].enumerated() {
-                    let y = extremeY + (beam.stemUp ? 4.8 : -4.8) * CGFloat(level + 1)
+                    let y = extremeY + (beam.stemUp ? PianoBeam.gap : -PianoBeam.gap) * CGFloat(level + 1)
                     var i = 0
                     while i <= last {
                         guard cached.segments[beam.noteIndices[i]].duration <= duration else { i += 1; continue }
@@ -1601,7 +1615,7 @@ private enum SheetTileRenderer {
                         }
                         cg.addPath(BravuraSmuflGlyphs.beamPolygonPath(
                             x1: stemXs[start], y1: y, x2: endX, y2: y,
-                            thickness: 2.4, halfStem: 0.65, stub: stub
+                            thickness: level == 0 ? PianoBeam.secondary : PianoBeam.tertiary, halfStem: 0.65, stub: stub
                         ))
                         i += 1
                     }

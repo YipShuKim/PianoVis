@@ -37,6 +37,7 @@ import { resolveSheetFontStacks } from './sheetCanvasRenderer';
 import { formatChordSymbolDisplay } from './chordSymbol';
 import {
   BASS_FLAT_STEPS,
+  PIANO_BEAM,
   BASS_SHARP_STEPS,
   TREBLE_FLAT_STEPS,
   TREBLE_SHARP_STEPS,
@@ -328,12 +329,12 @@ function drawSystemOnCanvas(
   // Beams (vertical-edged parallelograms matching stem width)
   ctx.fillStyle = '#111111';
   for (const b of sys.beams) {
-    fillBeamQuad(ctx, b.primary, 3.6, 0.625);
+    fillBeamQuad(ctx, b.primary, PIANO_BEAM.primary, 0.625);
     for (const sec of b.secondary) {
-      fillBeamQuad(ctx, sec, 2.9, 0.625);
+      fillBeamQuad(ctx, sec, PIANO_BEAM.secondary, 0.625);
     }
     for (const tert of b.tertiary) {
-      fillBeamQuad(ctx, tert, 2.5, 0.625);
+      fillBeamQuad(ctx, tert, PIANO_BEAM.tertiary, 0.625);
     }
     if (b.tupletLabel) {
       const tupGlyph = smuflTupletGlyph(b.tupletLabel.text);
@@ -494,7 +495,7 @@ export function renderA4PageToCanvas(
     ctx.font = `600 10.5px ${sansFont}`;
     ctx.fillStyle = '#3a3a3a';
     ctx.textAlign = 'left';
-    for (const { text, x, glyph } of a4MetaRuns(tb.metaLine, t => ctx.measureText(t).width)) {
+    for (const { text, x, glyph } of a4MetaRuns(tb.metaLine, t => ctx.measureText?.(t)?.width)) {
       if (glyph) drawBravuraGlyphCanvas(ctx, glyph, x, metaY - 1.5, { scale: A4_METRONOME_SCALE, fill: '#3a3a3a' });
       else ctx.fillText(text, x, metaY);
     }

@@ -1501,11 +1501,15 @@ test('L2 SheetMusicView Tarantella (Spider at Midnight): verified pitches, E#4 b
       );
     const getBadgeText = (noteId) =>
       getChordByNoteId(noteId)?.querySelector('.sheet-chord-badge')?.textContent ?? '';
-    const getAccText = (noteId) =>
-      container
+    const getAccText = (noteId) => {
+      const acc = container
         .querySelectorAll('.sheet-note-seg')
         .find((s) => s.getAttribute('data-note-id') === noteId)
-        ?.querySelector('.sheet-note-accidental')?.textContent ?? '';
+        ?.querySelector('.sheet-note-accidental');
+      if (!acc) return '';
+      assert.ok((acc.getAttribute('d') ?? '').trim().endsWith('Z'), `accidental on ${noteId} must render a closed Bravura path`);
+      return acc.getAttribute('data-accidental') ?? '';
+    };
 
     // Bar 5 RH (n24, n25, n27, n28) = D5, D5, A5, A5; Bar 6 RH (n30) = D5 tied; Bar 6 LH (n31) = F3
     assert.equal(getBadgeText('n24'), 'D5');
@@ -1520,7 +1524,7 @@ test('L2 SheetMusicView Tarantella (Spider at Midnight): verified pitches, E#4 b
       container
         .querySelectorAll('.sheet-note-seg')
         .filter((s) => s.getAttribute('data-note-id') === 'n30')
-        .map((s) => s.querySelector('.sheet-note-head')?.getAttribute('cx')),
+        .map((s) => s.querySelector('.sheet-note-head')?.getAttribute('data-cx')),
     );
     assert.equal(n30SegXs.size, 2, `Expected Bar 6 D5 (n30) to split into 2 tied segments, got ${n30SegXs.size}`);
 
@@ -1547,10 +1551,16 @@ test('L2 SheetMusicView Tarantella (Spider at Midnight): verified pitches, E#4 b
     }
 
     // Check Bar 7 SVG beams count: Bar 7 beat 18..21 occupies x=24+18*116..24+21*116 = 2112..2460
-    const beamLines = container.querySelectorAll('svg line').filter((ln) => ln.getAttribute('stroke-width') === '3.8');
-    const bar7RhBeams = beamLines.filter((ln) => {
-      const x1 = Number(ln.getAttribute('x1'));
-      const y1 = Number(ln.getAttribute('y1'));
+    const beamPaths = container
+      .querySelectorAll('.sheet-beam-primary')
+      .filter((el) => el.getAttribute('data-hand') === 'right');
+    const bar7RhBeams = beamPaths.filter((el) => {
+      const d = (el.getAttribute('d') ?? '').trim();
+      assert.ok(d.endsWith('Z'), `beam path must be a closed polygon: ${d}`);
+      const m = d.match(/^M\s+([-\d.]+)\s+([-\d.]+)/);
+      if (!m) return false;
+      const x1 = Number(m[1]);
+      const y1 = Number(m[2]);
       return x1 >= 2090 && x1 <= 2480 && y1 < 130;
     });
     assert.equal(bar7RhBeams.length, 2, `Expected 2 separate 3-note RH beams in Bar 7, got ${bar7RhBeams.length}`);
@@ -1594,8 +1604,9 @@ test('L2 SheetMusicView Tarantella (Spider at Midnight): verified pitches, E#4 b
       .filter((el) => Number(el.getAttribute('data-beat')) === 94.5);
     assert.equal(bar32Fermatas.length, 2, 'Expected two upright fermatas at Bar 32 beat 4');
     for (const fg of bar32Fermatas) {
-      const pathD = fg.querySelector('path')?.getAttribute('d') ?? '';
-      assert.ok(pathD.includes('Q 0 -10.5'), `Expected upright fermata arc, got: ${pathD}`);
+      const pathD = (fg.getAttribute('d') ?? '').trim();
+      assert.equal(fg.getAttribute('data-orientation'), 'above', 'Expected upright fermata orientation');
+      assert.ok(pathD.endsWith('Z'), `Expected closed Bravura fermata outline, got: ${pathD}`);
     }
     assert.ok(bar31TempoTexts.includes('a tempo'), `Expected a tempo at Bar 33, got: ${bar31TempoTexts.join(', ')}`);
 

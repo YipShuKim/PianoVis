@@ -950,6 +950,7 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
                 className="sheet-fermata-mark"
                 data-beat={f.beat}
                 data-hand={f.hand}
+                data-orientation={f.inverted ? 'below' : 'above'}
                 d={fg.d}
                 transform={`translate(${f.x - fg.cx * 0.78}, ${f.y}) scale(0.78)`}
                 fill="#1c1d22"
@@ -994,6 +995,8 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
             return (
               <g key={beam.key} opacity={mutedHand ? 0.25 : 0.96}>
                 <path
+                  className="sheet-beam-primary"
+                  data-hand={beam.hand}
                   d={buildBeamPolygonPath(beam.primary, PIANO_BEAM.primary, 0.65)}
                   fill={beamColor}
                 />
@@ -1137,6 +1140,7 @@ const SheetChord = React.memo(
                 return (
                   <path
                     className="sheet-note-accidental"
+                    data-accidental={seg.accidentalSymbol}
                     d={ag.d}
                     transform={`translate(${nx + seg.accidentalOffsetX - ag.cx * 0.82}, ${ny}) scale(0.82)`}
                   />
@@ -1150,6 +1154,7 @@ const SheetChord = React.memo(
                 return (
                   <path
                     className="sheet-note-head"
+                    data-cx={nx}
                     d={hg.d}
                     transform={`translate(${nx - hg.cx * hScale}, ${ny}) scale(${hScale})`}
                   />

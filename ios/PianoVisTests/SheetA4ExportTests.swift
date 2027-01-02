@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import PDFKit
 import SwiftUI
 import UIKit
@@ -71,6 +72,283 @@ final class SheetA4ExportTests: XCTestCase {
         let u = dx * c + dy * s
         let v = -dx * s + dy * c
         return (u * u) / (rx * rx) + (v * v) / (ry * ry) <= 1.0
+    }
+
+    func testAllSmuflGlyphsParseToValidPaths() {
+        XCTAssertNotNil(Bundle.main.url(forResource: "BRAVURA_OFL", withExtension: "txt"))
+        let pedLine = CTLineCreateWithAttributedString(NSAttributedString(string: "Ped.", attributes: [
+            NSAttributedString.Key(kCTFontAttributeName as String): SheetA4Renderer.pedalFont,
+        ]))
+        let pedW = CGFloat(CTLineGetTypographicBounds(pedLine, nil, nil, nil))
+        XCTAssertGreaterThanOrEqual(A4PageMetrics.pedalLabelWidth - 1 - pedW, 2)
+        for glyph in SmuflGlyph.allCases {
+            let p = BravuraSmuflGlyphs.path(for: glyph)
+            let m = BravuraSmuflGlyphs.metrics(for: glyph)
+            XCTAssertEqual(p.boundingBoxOfPath.minX, m.x0, accuracy: 0.011, glyph.rawValue)
+            XCTAssertEqual(p.boundingBoxOfPath.maxX, m.x1, accuracy: 0.011, glyph.rawValue)
+            XCTAssertEqual(p.boundingBoxOfPath.minY, m.y0, accuracy: 0.011, glyph.rawValue)
+            XCTAssertEqual(p.boundingBoxOfPath.maxY, m.y1, accuracy: 0.011, glyph.rawValue)
+            XCTAssertFalse(p.isEmpty, "Glyph \(glyph.rawValue) parsed to empty CGPath")
+            let box = p.boundingBoxOfPath
+            XCTAssertTrue(box.origin.x.isFinite && box.origin.y.isFinite && box.width.isFinite && box.height.isFinite,
+                          "Glyph \(glyph.rawValue) has non-finite bounds: \(box)")
+            XCTAssertGreaterThan(box.width, 0.5, "Glyph \(glyph.rawValue) has degenerate width")
+            XCTAssertGreaterThan(box.height, 0.5, "Glyph \(glyph.rawValue) has degenerate height")
+        }
+        // Verify modern short Bravura ss02 flags and zero stem-tip overshoot on 32nd flags
+        for g in [SmuflGlyph.flag8thUp, .flag8thDown] {
+            let m = BravuraSmuflGlyphs.metrics(for: g)
+            XCTAssertLessThanOrEqual(m.y1 - m.y0, 23.5, g.rawValue)
+        }
+        for g in [SmuflGlyph.flag16thUp, .flag16thDown] {
+            let m = BravuraSmuflGlyphs.metrics(for: g)
+            XCTAssertLessThanOrEqual(m.y1 - m.y0, 26.5, g.rawValue)
+        }
+        for g in [SmuflGlyph.flag32ndUp, .flag32ndDown] {
+            let m = BravuraSmuflGlyphs.metrics(for: g)
+            XCTAssertLessThanOrEqual(m.y1 - m.y0, 34.5, g.rawValue)
+        }
+        XCTAssertGreaterThanOrEqual(BravuraSmuflGlyphs.metrics(for: .flag32ndUp).y0, -0.05)
+        XCTAssertLessThanOrEqual(BravuraSmuflGlyphs.metrics(for: .flag32ndDown).y1, 0.05)
+    }
+
+    func testBeamPolygonVerticalEdgesAndTimeSigGap() {
+        let quad = BravuraSmuflGlyphs.beamPolygonPath(
+            x1: 100, y1: 80, x2: 140, y2: 72,
+            thickness: 3.6, halfStem: 0.625
+        )
+        let box = quad.boundingBoxOfPath
+        XCTAssertEqual(box.minX, 99.375, accuracy: 1e-4)
+        XCTAssertEqual(box.maxX, 140.625, accuracy: 1e-4)
+        var pts: [CGPoint] = []
+        quad.applyWithBlock { elem in
+            if elem.pointee.type == .moveToPoint || elem.pointee.type == .addLineToPoint {
+                pts.append(elem.pointee.points[0])
+            }
+        }
+        guard pts.count == 4 else { return XCTFail("Expected four corners") }
+        XCTAssertEqual(pts[0].x, pts[3].x, accuracy: 1e-4)
+        XCTAssertEqual(pts[1].x, pts[2].x, accuracy: 1e-4)
+        XCTAssertEqual(pts[3].y - pts[0].y, 3.6, accuracy: 1e-4)
+        XCTAssertEqual(pts[2].y - pts[1].y, 3.6, accuracy: 1e-4)
+
+        XCTAssertEqual(pts[0].y, 78.325, accuracy: 1e-4)
+        for side in [BeamStubSide.left, .right] {
+            let left = side == .left
+            let stub = BravuraSmuflGlyphs.beamPolygonPath(
+                x1: 100, y1: 80, x2: left ? 91 : 109, y2: left ? 81.8 : 78.2,
+                thickness: 2.9, halfStem: 0.625, stub: side
+            ).boundingBoxOfPath
+            XCTAssertEqual(stub.minX, left ? 91 : 99.375)
+            XCTAssertEqual(stub.maxX, left ? 100.625 : 109)
+        }
+        let tiny = BravuraSmuflGlyphs.beamPolygonPath(
+            x1: 30, y1: 10, x2: 30, y2: 10, thickness: 3, halfStem: 0.65
+        ).boundingBoxOfPath
+        XCTAssertEqual(tiny.width, 1.3, accuracy: 1e-6)
+        XCTAssertEqual(tiny.height, 3)
+
+        let scale = BravuraSmuflGlyphs.timeSigInitialScale
+        XCTAssertEqual(scale, 0.92)
+        XCTAssertEqual(BravuraSmuflGlyphs.timeSigInlineScale, 0.86)
+        XCTAssertEqual(BravuraSmuflGlyphs.timeSigNumOffsetY, 9.5)
+        XCTAssertEqual(BravuraSmuflGlyphs.timeSigDenOffsetY, 30.5)
+        for (numGlyph, denGlyph) in [(SmuflGlyph.timeSig2, SmuflGlyph.timeSig4), (.timeSig2, .timeSig8), (.timeSig3, .timeSig8), (.timeSig4, .timeSig4)] {
+            let numBox = BravuraSmuflGlyphs.path(for: numGlyph).boundingBoxOfPath
+            let denBox = BravuraSmuflGlyphs.path(for: denGlyph).boundingBoxOfPath
+            let numTop = BravuraSmuflGlyphs.timeSigNumOffsetY + numBox.minY * scale
+            let numBot = BravuraSmuflGlyphs.timeSigNumOffsetY + numBox.maxY * scale
+            let denTop = BravuraSmuflGlyphs.timeSigDenOffsetY + denBox.minY * scale
+            let denBot = BravuraSmuflGlyphs.timeSigDenOffsetY + denBox.maxY * scale
+            XCTAssertGreaterThanOrEqual(numTop, -0.05)
+            XCTAssertLessThanOrEqual(denBot, 40.05)
+            XCTAssertGreaterThanOrEqual(denTop - numBot, 2.0, "\(numGlyph.rawValue)/\(denGlyph.rawValue) gap too tight")
+        }
+    }
+
+    func testPedalReleaseCornerAndClippedContinuation() {
+        for height: CGFloat in [0, 5, 7] {
+            let path = CGMutablePath()
+            BravuraSmuflGlyphs.addPedalBracket(to: path, start: 10, end: 50, baseline: 20, hookHeight: height)
+            let ink = path.copy(strokingWithWidth: 2, lineCap: .butt, lineJoin: .miter, miterLimit: 10)
+            XCTAssertTrue(ink.contains(CGPoint(x: 25, y: 20)))
+            XCTAssertEqual(ink.contains(CGPoint(x: 50.8, y: 20.8)), height > 0)
+            XCTAssertEqual(path.boundingBoxOfPath.minY, 20 - height)
+        }
+    }
+
+    func testAccidentalSpellingMatchesLiveAndPrintedStaff() throws {
+        let fMajor = KeySignature(tonic: "F", mode: "major", sharps: -1, labelZh: "F 大调", labelEn: "F Major")
+        let cases: [(Int, [String?], KeySignature, String, Int, String?)] = [
+            (70, ["flat", " B ", "♭"], .cMajor, "B♭4", 6, "♭"),
+            (66, ["sharp", "Sharp", "#", "♯"], fMajor, "F♯4", 3, "♯"),
+            (71, ["natural", "N", "♮"], fMajor, "B4", 6, "♮"),
+            (60, ["#"], .cMajor, "B♯3", -1, "♯"),
+            (59, ["b"], .cMajor, "C♭4", 0, "♭"),
+            (61, ["##", "x", "X", "𝄪", "♯♯", "double-sharp"], fMajor, "B𝄪3", -1, "𝄪"),
+            (58, ["bb", "𝄫", "♭♭", "double-flat"], .cMajor, "C𝄫4", 0, "𝄫"),
+            (70, [nil, "", "  ", "?", "n", "flat"], fMajor, "B♭4", 6, nil)
+        ]
+        for (midi, spellings, key, badge, step, symbol) in cases {
+            for raw in spellings {
+                let note = NoteEvent(id: "a", midi: midi, startBeat: 0, durationBeats: 1,
+                                     velocity: 0.8, hand: .right, finger: 3, accidental: raw)
+                XCTAssertEqual(MusicTheory.formatNoteBadge(note: note, mode: .note, keySignature: key,
+                                                           solfegeSystem: .fixed), badge, raw ?? "nil")
+                let printed = MusicTheory.midiToStaffStep(midi, keySignature: key, accidental: raw)
+                XCTAssertEqual(printed.diatonicStep, step)
+                XCTAssertEqual(printed.accidentalSymbol, symbol)
+                let live = try XCTUnwrap(SheetSegment.layout(sortedNotes: [note], bars: [0], meter: .commonTime,
+                                                            changes: [], key: key).first)
+                XCTAssertEqual(live.step, 28 + step)
+                XCTAssertEqual(live.accidentalSymbol, raw == "flat" ? "♭" : symbol)
+            }
+        }
+    }
+
+    func testChordSymbolDisplay() {
+        let cases = [
+            "G#m": "G♯m", "Bb": "B♭", "Dm7b5": "Dm7♭5", "F#7/A#": "F♯7/A♯", "B/D#": "B/D♯",
+            "Cb": "C♭", "Fb": "F♭", "E#": "E♯", "B#": "B♯", "C/Bb": "C/B♭", "Bbmaj7/Db": "B♭maj7/D♭",
+            "G7b9#11": "G7♭9♯11", "b9": "♭9", "#11": "♯11", "m7b5": "m7♭5"
+        ]
+        for (raw, display) in cases {
+            XCTAssertEqual(ChordSymbolDetector.formatDisplay(raw), display)
+            XCTAssertEqual(ChordSymbolDetector.formatDisplay(display), display)
+        }
+        for raw in ["C", "Am", "Cadd9", "Cdim", "Cdim7", "Caug", "Csus4", "G7/B", "b", "sub", "xAb"] {
+            XCTAssertEqual(ChordSymbolDetector.formatDisplay(raw), raw)
+        }
+        XCTAssertEqual(ChordSymbolDetector.detectChordSymbol(midis: [61, 65, 68]), "C#")
+    }
+
+    func testVerticalFingerStacking() async throws {
+        ensureOfflineAudio()
+        let song = try await loadFurElise()
+        let doc = SheetA4LayoutBuilder.build(song: song, options: makeOptions(song: song, badgeMode: .finger, showShiftAndCrossover: true))
+        let notes = Dictionary(uniqueKeysWithValues: song.notes.map { ($0.id, $0) })
+        let chords = doc.pages.flatMap(\.systems).flatMap(\.chords).filter { $0.segments.count > 1 }
+        XCTAssertTrue(chords.contains { $0.badgeLines.count >= 3 })
+        for chord in chords {
+            let attacks = chord.segments.filter { !$0.isContinuation }.compactMap { notes[$0.noteId] }
+            var expected: [String] = []
+            for note in attacks.sorted(by: { $0.midi > $1.midi }) where note.finger > 0 {
+                let label = String(note.finger)
+                if !expected.contains(label) { expected.append(label) }
+            }
+            XCTAssertEqual(chord.badgeLines, expected)
+        }
+
+        // Geometric clearance check for shifted chords on real fur-elise
+        let fingerLineGap: CGFloat = A4PageMetrics.fingerLineGap
+        let centerOff = CTFontGetCapHeight(A4PageMetrics.fingerFont) * 0.5
+        var furEliseShiftCount = 0
+        for sys in doc.pages.flatMap(\.systems) {
+            for c in sys.chords where c.hasShift && !c.badgeLines.isEmpty {
+                furEliseShiftCount += 1
+                let isSingle = c.badgeLines.count == 1 && (c.badgeLines.first?.count ?? 0) <= 1
+                let capR: CGFloat = isSingle ? 7.2 : 6.6
+                let outerR: CGFloat = capR + 0.575
+                let baseY = c.hand == .right
+                    ? c.badgeAnchorY - CGFloat(c.badgeLines.count - 1) * fingerLineGap
+                    : c.badgeAnchorY
+                let topEdge = baseY - centerOff - outerR
+                let botEdge = baseY + CGFloat(c.badgeLines.count - 1) * fingerLineGap - centerOff + outerR
+                if c.hand == .right {
+                    let obsTop = (c.hasStem && c.stemDir == -1) ? c.stemTipY : ((c.segments.map(\.y).min() ?? 0) - 4.5)
+                    XCTAssertGreaterThanOrEqual(obsTop - botEdge, 5 - 0.001, "RH shift badge too close to notehead/stem in \(c.key)")
+                } else {
+                    let obsBot = (c.hasStem && c.stemDir == 1) ? c.stemTipY : ((c.segments.map(\.y).max() ?? 0) + 4.5)
+                    XCTAssertGreaterThanOrEqual(topEdge - obsBot, 5 - 0.001, "LH shift badge too close to notehead/stem in \(c.key)")
+                    for p in sys.pedals where p.x2 >= c.x - capR && p.x1 <= c.x + capR {
+                        XCTAssertGreaterThanOrEqual(p.y - 8, botEdge - 0.5, "LH shift badge collides with Ped. in \(c.key)")
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(furEliseShiftCount, 5, "Expected shifted chords in fur-elise")
+
+        // Synthetic bass bottom-line 3-note shifted chord (upward stem) pixel symmetry & clearance check @ 3x
+        let synthNotes = [
+            NoteEvent(id: "prev", midi: 60, startBeat: 0, durationBeats: 1, velocity: 0.8, hand: .left, finger: 1),
+            NoteEvent(id: "g2", midi: 43, startBeat: 1, durationBeats: 0.5, velocity: 0.8, hand: .left, finger: 5),
+            NoteEvent(id: "d3", midi: 50, startBeat: 1, durationBeats: 0.5, velocity: 0.8, hand: .left, finger: 3),
+            NoteEvent(id: "g3", midi: 55, startBeat: 1, durationBeats: 0.5, velocity: 0.8, hand: .left, finger: 1),
+        ]
+        let synthMeta = SongCatalogEntry(
+            id: "capsule-sym-test", slug: "capsule-sym-test", titleZh: "胶囊测试", titleEn: "Capsule Test",
+            composer: "Test", composerEn: "Test", artistZh: nil, category: .classical,
+            difficulty: 1, difficultyLabel: "1", bpm: 90, tempoMarking: "Moderato",
+            timeSignature: .commonTime, timeSignatureChanges: nil, keySignature: .cMajor,
+            pickupBeats: nil, totalBeats: 4, noteCount: synthNotes.count, description: "Test", descriptionEn: "Test",
+            techniqueFocus: [], techniqueFocusEn: nil, accentColor: "#d4af5a", scoreFile: "test.json",
+            popularityRank: 1, popularityScore: 1, names: nil, year: nil, eraOrStyle: nil,
+            eraOrStyleEn: nil, detailedIntro: nil, detailedIntroEn: nil, practiceTips: nil, practiceTipsEn: nil
+        )
+        let synthSong = SongDefinition(meta: synthMeta, score: SongScore(
+            notes: synthNotes, pedalEvents: [], dynamics: [], totalBeats: 4
+        ))
+        let synthDoc = SheetA4LayoutBuilder.build(song: synthSong, options: makeOptions(song: synthSong, badgeMode: .finger, showShiftAndCrossover: true))
+        let synthSys = try XCTUnwrap(synthDoc.pages.first?.systems.first)
+        let shifted = try XCTUnwrap(synthSys.chords.first { $0.startBeat == 1 && $0.badgeLines == ["1", "3", "5"] })
+        XCTAssertTrue(shifted.hasShift)
+        let obsBot = (shifted.hasStem && shifted.stemDir == 1) ? shifted.stemTipY : ((shifted.segments.map(\.y).max() ?? 0) + 4.5)
+        let synthTopEdge = shifted.badgeAnchorY - centerOff - (6.6 + 0.575)
+        XCTAssertGreaterThanOrEqual(synthTopEdge - obsBot, 5 - 0.001)
+
+        let scale: CGFloat = 3
+        let imgCG = try XCTUnwrap(SheetA4Renderer.renderPreviewImage(doc: synthDoc, pageIndex: 0, targetWidth: 794, scale: scale))
+        let w = imgCG.width, h = imgCG.height
+        let rgb = CGColorSpaceCreateDeviceRGB()
+        let info = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        let ctx = try XCTUnwrap(CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: rgb, bitmapInfo: info))
+        ctx.draw(imgCG, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let ptr = try XCTUnwrap(ctx.data).assumingMemoryBound(to: UInt8.self)
+        let cx = Int(((synthSys.pageX + shifted.x * synthSys.scale) * scale).rounded())
+        let noteBotDocY = synthSys.pageY + (synthSys.topPad + (shifted.segments.map(\.y).max() ?? 0) + 4.5) * synthSys.scale
+        let capTopDocY = synthSys.pageY + (synthSys.topPad + shifted.badgeAnchorY - centerOff - 6.6) * synthSys.scale
+        let capBotDocY = synthSys.pageY + (synthSys.topPad + shifted.badgeAnchorY + 2 * fingerLineGap - centerOff + 6.6) * synthSys.scale
+        let yStart = max(0, Int((capTopDocY * scale).rounded()) - 6)
+        let yEnd = min(h - 1, Int((capBotDocY * scale).rounded()) + 6)
+        let xHalf = Int((3.8 * synthSys.scale * scale).rounded())
+        var inkYs: [Int] = []
+        var strokeTopY = -1
+        var strokeBotY = -1
+        for y in yStart...yEnd {
+            let i0 = (y * w + cx) * 4
+            let r0 = Int(ptr[i0]), g0 = Int(ptr[i0 + 1]), b0 = Int(ptr[i0 + 2])
+            if g0 - r0 > 20 && r0 < 120 {
+                if strokeTopY == -1 { strokeTopY = y }
+                strokeBotY = y
+            }
+            var hasDarkDigit = false
+            for x in max(0, cx - xHalf)...min(w - 1, cx + xHalf) {
+                let i = (y * w + x) * 4
+                let r = Int(ptr[i]), g = Int(ptr[i + 1]), b = Int(ptr[i + 2])
+                // Dark teal digit ink inside capsule (much darker than #f0fdfa fill)
+                if r < 80 && g < 120 && b < 130 {
+                    hasDarkDigit = true; break
+                }
+            }
+            if hasDarkDigit { inkYs.append(y) }
+        }
+        XCTAssertGreaterThanOrEqual(strokeTopY, 0, "Must detect the top outline")
+        XCTAssertGreaterThan(strokeBotY, strokeTopY, "Must detect the bottom outline")
+        // Strip outer capsule top/bottom stroke bands (within 5px of strokeTopY/strokeBotY)
+        let digitYs = inkYs.filter { $0 > strokeTopY + 5 && $0 < strokeBotY - 5 }
+        let digitBandStarts = digitYs.enumerated().compactMap { index, y in
+            index == 0 || y > digitYs[index - 1] + 4 ? y : nil
+        }
+        XCTAssertEqual(digitBandStarts.count, 3, "Must detect three separate digits, got \(digitBandStarts)")
+        let minDigitY = try XCTUnwrap(digitYs.min(), "Must detect rendered 1/3/5 digits inside capsule")
+        let maxDigitY = try XCTUnwrap(digitYs.max(), "Must detect rendered 1/3/5 digits inside capsule")
+        let topInnerPad = CGFloat(minDigitY - strokeTopY) / (synthSys.scale * scale)
+        let botInnerPad = CGFloat(strokeBotY - maxDigitY) / (synthSys.scale * scale)
+        print(String(format: "[IOS_CAPSULE_METRICS] topPad=%.2f botPad=%.2f diff=%.2f noteGap=%.2f",
+                     topInnerPad, botInnerPad, abs(topInnerPad - botInnerPad), (capTopDocY - noteBotDocY) / synthSys.scale))
+        XCTAssertLessThanOrEqual(abs(topInnerPad - botInnerPad), 1.0,
+                                 String(format: "Capsule inner padding asymmetric: top=%.2f bot=%.2f", topInnerPad, botInnerPad))
+        XCTAssertGreaterThanOrEqual(capTopDocY - noteBotDocY, 4.0 * synthSys.scale - 0.5)
     }
 
     func testQuarterRestHasZeroSelfIntersections() {
@@ -198,9 +476,9 @@ final class SheetA4ExportTests: XCTestCase {
                 }
             }
             for b in sys.beams {
-                let segs: [(A4BeamSegment, CGFloat)] = [(b.primary, 1.8)]
-                    + b.secondary.map { ($0, 1.45) }
-                    + b.tertiary.map { ($0, 1.25) }
+                let segs: [(A4BeamSegment, CGFloat)] = [(b.primary, PianoBeam.primary / 2)]
+                    + b.secondary.map { ($0, PianoBeam.secondary / 2) }
+                    + b.tertiary.map { ($0, PianoBeam.tertiary / 2) }
                 for c in sys.chords where c.hand == b.hand {
                     for led in c.mergedLedgers {
                         for (bs, hw) in segs {
@@ -208,7 +486,7 @@ final class SheetA4ExportTests: XCTestCase {
                             if led.x2 < bx1 || led.x1 > bx2 { continue }
                             let ox1 = max(led.x1, bx1), ox2 = min(led.x2, bx2)
                             for x in [ox1, (ox1 + ox2) * 0.5, ox2] {
-                                let t = max(0, min(1, (x - bs.x1) / max(1e-4, bs.x2 - bs.x1)))
+                                let t = bs.x1 == bs.x2 ? 0 : max(0, min(1, (x - bs.x1) / (bs.x2 - bs.x1)))
                                 let by = bs.y1 + t * (bs.y2 - bs.y1)
                                 XCTAssertGreaterThan(abs(by - led.y), hw + 0.55, "Beam \(b.key) hits ledger at y=\(led.y)")
                             }
@@ -291,6 +569,7 @@ final class SheetA4ExportTests: XCTestCase {
             let (sys, m) = try XCTUnwrap(measureLookup[barNo])
             let maxLen = sys.chords.filter { $0.measureIndex == m.measureIndex && $0.hand == .left && $0.isBeamed }
                 .map { abs($0.stemTipY - $0.stemBaseY) }.max() ?? 0
+            XCTAssertGreaterThan(maxLen, 0)
             XCTAssertLessThanOrEqual(maxLen, 79, "Bar \(barNo) LH stem too long: \(maxLen)")
         }
 
@@ -539,5 +818,127 @@ final class SheetA4ExportTests: XCTestCase {
             if acc > total / 2 { paper = Double(i) / 1000; break }
         }
         return (paper, Double(ink) / Double(max(1, total)))
+    }
+
+    func testEngravingPolishRegressions() async throws {
+        ensureOfflineAudio()
+        let song = try await loadFurElise()
+        let simplified = A4EngravingHelpers.simplifyDisplayDynamics(song.dynamics, beatsPerMeasure: 1.5)
+        XCTAssertLessThanOrEqual(simplified.count, 22, "Simplified Für Elise dynamics should be <= 22")
+        XCTAssertEqual(simplified.first?.marking, .pp)
+        XCTAssertEqual(simplified.map(\.beat),
+                       [0, 14, 18.5, 24.5, 34.5, 41.5, 47, 50, 71, 75.5, 81.5, 95, 98, 108.5, 114, 137, 141.5, 147.5])
+
+        let doc = SheetA4LayoutBuilder.build(song: song, options: makeOptions(song: song, badgeMode: .none, showShiftAndCrossover: false))
+        let p1Dynamics = doc.pages[0].systems.flatMap(\.dynamics)
+        XCTAssertEqual(doc.pages.flatMap(\.systems).flatMap(\.dynamics).map(\.marking), simplified.map(\.marking))
+        XCTAssertLessThanOrEqual(p1Dynamics.count, 5, "Page 1 dynamics should be <= 5, got \(p1Dynamics.count)")
+
+        let allRests = doc.pages.flatMap(\.systems).flatMap(\.rests)
+        let bar2Lh = allRests.filter { $0.measureIndex == 2 && $0.hand == .left }.sorted { $0.x < $1.x }
+        XCTAssertEqual(bar2Lh.map(\.kind), [.sixteenth, .eighth], "3/8 bar 2 LH should split into sixteenth + eighth rest")
+        XCTAssertTrue(bar2Lh.allSatisfy { !$0.hasDot })
+        if bar2Lh.count == 2 {
+            XCTAssertGreaterThanOrEqual(bar2Lh[1].x - bar2Lh[0].x, 10.0)
+        }
+
+        // Verify wider secondary beam gap (>= 6.0)
+        if let secBeam = doc.pages[0].systems.flatMap(\.beams).first(where: { !$0.secondary.isEmpty }) {
+            XCTAssertGreaterThanOrEqual(abs(secBeam.secondary[0].y1 - secBeam.primary.y1), 6.0)
+        } else {
+            XCTFail("Expected secondary beam on Für Elise page 1")
+        }
+    }
+
+    func testDisplayDynamicsPreserveContrastsAndOriginalText() throws {
+        let data = Data(#"""
+        [{"beat":0,"marking":"pp"},{"beat":0,"marking":"p"},{"beat":0.1,"marking":"ff"},
+         {"beat":0.2,"marking":"pp"},{"beat":0.3,"marking":"sfz"},{"beat":0.3,"marking":"constructor"},
+         {"beat":0.4,"marking":"sfz"},{"beat":10,"marking":"p"},{"beat":48,"marking":"p"}]
+        """#.utf8)
+        let events = try JSONDecoder().decode([DynamicEvent].self, from: data)
+        XCTAssertEqual(events[4].marking, .f)
+        XCTAssertEqual(events[5].marking, .mf)
+        XCTAssertEqual(events.compactMap(\.displayText), ["sfz", "constructor", "sfz"])
+        let sparse = [DynamicEvent(beat: 0, marking: .p), DynamicEvent(beat: 4, marking: .mp),
+                      DynamicEvent(beat: 8, marking: .mp)]
+        XCTAssertEqual(A4EngravingHelpers.simplifyDisplayDynamics(sparse), sparse)
+        for bar in [1e-9, 1.5, 4, 1e9, Double.nan, Double.infinity] {
+            func simplify(_ input: [DynamicEvent]) -> [DynamicEvent] {
+                A4EngravingHelpers.simplifyDisplayDynamics(input, beatsPerMeasure: bar)
+            }
+            XCTAssertEqual(simplify([]), [])
+            XCTAssertEqual(simplify([events[0]]), [events[0]])
+            XCTAssertEqual(simplify([events[8]] + events.dropLast()), [events[0]] + events.dropFirst(2))
+            XCTAssertEqual(simplify([events[0], events[0], events[2]]), [events[0], events[2]])
+        }
+    }
+
+    func testRestBoundariesAndBeamSpacing() throws {
+        // Verify 4/4 beats 2-3 midpoint split emits two quarter rests instead of one half rest
+        let synthNotes: [NoteEvent] = [
+            NoteEvent(id: "l1", midi: 60, startBeat: 0.0, durationBeats: 1.0, velocity: 0.7, hand: .left, finger: 5),
+            NoteEvent(id: "l2", midi: 60, startBeat: 3.0, durationBeats: 1.0, velocity: 0.7, hand: .left, finger: 5),
+            NoteEvent(id: "r1", midi: 72, startBeat: 0.0, durationBeats: 4.0, velocity: 0.7, hand: .right, finger: 1),
+        ]
+        let synthMeta = SongCatalogEntry(
+            id: "rest-4-4-synth", slug: "rest-4-4-synth", titleZh: "T", titleEn: "T",
+            composer: "T", composerEn: "T", artistZh: nil, category: .classical,
+            difficulty: 1, difficultyLabel: "1", bpm: 90, tempoMarking: "Moderato",
+            timeSignature: .commonTime, timeSignatureChanges: nil, keySignature: .cMajor,
+            pickupBeats: nil, totalBeats: 4, noteCount: synthNotes.count, description: "T", descriptionEn: "T",
+            techniqueFocus: [], techniqueFocusEn: nil, accentColor: "#d4af5a", scoreFile: "test.json",
+            popularityRank: 1, popularityScore: 1, names: nil, year: nil, eraOrStyle: nil,
+            eraOrStyleEn: nil, detailedIntro: nil, detailedIntroEn: nil, practiceTips: nil, practiceTipsEn: nil
+        )
+        let synthSong = SongDefinition(meta: synthMeta, score: SongScore(
+            notes: synthNotes, pedalEvents: [], dynamics: [], totalBeats: 4
+        ))
+        let synthDoc = SheetA4LayoutBuilder.build(song: synthSong, options: makeOptions(song: synthSong, badgeMode: .none, showShiftAndCrossover: false))
+        let synthLhRests = synthDoc.pages.flatMap(\.systems).flatMap(\.rests).filter { $0.hand == .left }.sorted { $0.x < $1.x }
+        XCTAssertEqual(synthLhRests.map(\.kind), [.quarter, .quarter], "4/4 beats 2-3 rest must split into two quarters")
+
+        let cases: [(Int, Int, Double, Double, Double, [Double])] = [
+            (3, 8, 0.75, 1.5, 0, [0.25, 0.5]), (3, 8, 0, 0.75, 0.75, [0.25, 0.5]),
+            (6, 8, 0.25, 3, 0, [0.25, 0.5, 0.5, 1.5]), (9, 8, 1.5 - 1e-6, 4.5, 0, [1.5, 1.5]),
+            (12, 8, 1.5, 6, 0, [1.5, 1.5, 1.5]), (2, 4, 0.875, 2, 0, [1]),
+            (3, 4, 0.5, 3, 0, [0.5, 1, 1]), (4, 4, 1 + 1e-6, 3, 0, [1, 1]),
+            (4, 4, 2, 4, 0, [2]), (4, 4, 1.77, 2, 0, []), (4, 4, 0, 1.5, 1.5, [0.5, 1])
+        ]
+        func note(_ hand: Hand, _ beat: Double, _ duration: Double) -> NoteEvent {
+            NoteEvent(id: "\(hand)-\(beat)", midi: hand == .right ? 71 : 48, startBeat: beat,
+                      durationBeats: duration, velocity: 0.7, hand: hand, finger: 1)
+        }
+        let durations: [A4RestKind: Double] = [.sixteenth: 0.25, .eighth: 0.5, .quarter: 1, .half: 2]
+        for (n, d, start, end, pickup, expected) in cases {
+            let total = pickup > 0 ? pickup : Double(n * 4) / Double(d)
+            var notes = [note(.right, 0, total)]
+            if start > 0 { notes.append(note(.left, 0, start)) }
+            if end < total { notes.append(note(.left, end, total - end)) }
+            let song = SongDefinition(meta: synthMeta, score: SongScore(
+                notes: notes, pedalEvents: [], dynamics: [], totalBeats: total, pickupBeats: pickup,
+                timeSignatureChanges: [TimeSignatureChange(beat: 0, numerator: n, denominator: d)]
+            ))
+            let doc = SheetA4LayoutBuilder.build(song: song, options: makeOptions(song: song))
+            let rests = doc.pages[0].systems[0].rests.filter { $0.hand == .left }
+            XCTAssertEqual(rests.map { (durations[$0.kind] ?? 4) * ($0.hasDot ? 1.5 : 1) }, expected, "\(n)/\(d)")
+            var cursor = start
+            for r in rests {
+                XCTAssertGreaterThanOrEqual(r.startBeat, cursor - 1e-8)
+                XCTAssertGreaterThan(r.durationBeats, 0)
+                cursor = r.startBeat + r.durationBeats
+                XCTAssertLessThanOrEqual(cursor, end + 1e-8)
+            }
+        }
+
+        let notes = [Hand.right, .left].flatMap { [note($0, 0, 0.5), note($0, 0.5, 0.5)] }
+        let beamed = SongDefinition(meta: synthMeta, score: SongScore(
+            notes: notes, pedalEvents: [], dynamics: [DynamicEvent(beat: 0, marking: .mf)], totalBeats: 4
+        ))
+        let sys = SheetA4LayoutBuilder.build(song: beamed, options: makeOptions(song: beamed)).pages[0].systems[0]
+        XCTAssertTrue(sys.chords.allSatisfy(\.isBeamed))
+        XCTAssertEqual(sys.bassTopY, 88)
+        XCTAssertEqual(PianoBeam.gap - (PianoBeam.primary + PianoBeam.secondary) / 2, 2.25, accuracy: 1e-6)
+        XCTAssertEqual(PianoBeam.gap - (PianoBeam.secondary + PianoBeam.tertiary) / 2, 2.9, accuracy: 1e-6)
     }
 }

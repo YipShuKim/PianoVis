@@ -1,5 +1,7 @@
 import {
   A4_MARGIN_X,
+  A4_METRONOME_SCALE,
+  a4MetaRuns,
   A4_PAGE_HEIGHT,
   A4_PAGE_WIDTH,
   A4_PEDAL_LABEL_WIDTH,
@@ -10,26 +12,40 @@ import {
   type A4SystemLayout,
 } from './sheetA4Layout';
 import {
-  A4_ACCIDENTAL_PATHS,
-  A4_EIGHTH_REST_PATH,
-  A4_QUARTER_REST_PATH,
-  A4_SIXTEENTH_REST_PATH,
+  drawBravuraDynamicCanvas,
+  drawBravuraGlyphCanvas,
+  drawBravuraGrandBraceCanvas,
+  drawBravuraTimeSigCanvas,
+  TIME_SIG_DEN_OFFSET_Y,
+  TIME_SIG_INITIAL_SCALE,
+  TIME_SIG_INLINE_SCALE,
+  TIME_SIG_NUM_OFFSET_Y,
+  smuflTupletGlyph,
+  drawArpeggioCanvas,
+  accidentalGlyph,
+  flagGlyph,
+  noteheadGlyph,
+  PEDAL_FONT_FAMILY,
+  type SmuflGlyphName,
+} from './bravuraSmufl';
+import {
   A4_TITLE_LETTER_SPACING_PX,
   DEFAULT_A4_SANS_FONT,
   DEFAULT_A4_SERIF_FONT,
 } from './sheetA4Svg';
 import { resolveSheetFontStacks } from './sheetCanvasRenderer';
+import { formatChordSymbolDisplay } from './chordSymbol';
 import {
-  BASS_CLEF_PATH,
   BASS_FLAT_STEPS,
+  PIANO_BEAM,
   BASS_SHARP_STEPS,
-  TREBLE_CLEF_PATHS,
   TREBLE_FLAT_STEPS,
   TREBLE_SHARP_STEPS,
-  buildArpeggioPath,
-  buildGrandBracePath,
-  buildPianoFlagPath,
   buildTiePath,
+  fillBeamQuad,
+  FINGER_LINE_GAP,
+  FINGERING_CENTER_RATIO,
+  FINGERING_FONT_FAMILY,
   staffStepToY,
 } from './sheetEngraving';
 
@@ -39,28 +55,14 @@ function drawAccidentalVectorCanvas(
   x: number,
   y: number,
 ): void {
-  const path =
-    symbol === '♯'
-      ? A4_ACCIDENTAL_PATHS.sharp
-      : symbol === '♭'
-        ? A4_ACCIDENTAL_PATHS.flat
-        : A4_ACCIDENTAL_PATHS.natural;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.fillStyle = '#111111';
-  if (symbol === '♭') {
-    ctx.fill(new Path2D(path), 'evenodd');
-  } else {
-    ctx.fill(new Path2D(path));
-  }
-  ctx.restore();
+  const glyph = accidentalGlyph(symbol);
+  drawBravuraGlyphCanvas(ctx, glyph, x, y, { scale: 0.82, centerX: true, fill: '#111111' });
 }
 
 // ISO 216 A4 portrait dimensions in PDF points (72 pt/in)
 export const PDF_A4_WIDTH_PT = 595.28;
 export const PDF_A4_HEIGHT_PT = 841.89;
 
-const NOTEHEAD_ROT_RAD = (-18 * Math.PI) / 180;
 const DASH_CROSSOVER = [3, 3];
 const DASH_EMPTY: number[] = [];
 
@@ -102,12 +104,11 @@ function drawSystemOnCanvas(
   const lineEnd = sys.localWidth;
   const badgeFontSize =
     doc.noteBadgeMode === 'finger' ? 9.8 : doc.noteBadgeMode === 'jianpu' ? 9.0 : 8.2;
-  const badgeLineGap = doc.noteBadgeMode === 'jianpu' ? 9.8 : 9.0;
-  const badgeFont = doc.noteBadgeMode === 'finger' ? serifFont : sansFont;
+  const badgeLineGap = doc.noteBadgeMode === 'jianpu' ? 9.8 : doc.noteBadgeMode === 'finger' ? FINGER_LINE_GAP : 9.0;
+  const badgeFont = doc.noteBadgeMode === 'finger' ? FINGERING_FONT_FAMILY : sansFont;
 
-  // Grand brace + left barline
-  ctx.fillStyle = '#111111';
-  ctx.fill(new Path2D(buildGrandBracePath(-14, sys.trebleTopY, sys.bassBottomY)));
+  // Grand brace (Bravura SMuFL) + left barline
+  drawBravuraGrandBraceCanvas(ctx, -3.5, sys.trebleTopY, sys.bassBottomY, '#111111');
   ctx.strokeStyle = '#111111';
   ctx.lineWidth = 1.3;
   ctx.beginPath();
@@ -129,43 +130,11 @@ function drawSystemOnCanvas(
   }
   ctx.stroke();
 
-  // Treble clef
-  ctx.save();
-  ctx.translate(sys.clefX - 4, sys.trebleTopY - 7);
-  ctx.scale(0.92, 0.92);
-  ctx.strokeStyle = '#111111';
-  ctx.fillStyle = '#111111';
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 3.1;
-  ctx.stroke(new Path2D(TREBLE_CLEF_PATHS.spiral));
-  ctx.lineWidth = 2.8;
-  ctx.stroke(new Path2D(TREBLE_CLEF_PATHS.spine));
-  ctx.lineWidth = 2.6;
-  ctx.stroke(new Path2D(TREBLE_CLEF_PATHS.tail));
-  ctx.beginPath();
-  ctx.arc(TREBLE_CLEF_PATHS.dotCx, TREBLE_CLEF_PATHS.dotCy, 3.4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  // Treble & Bass clefs (Bravura SMuFL)
+  drawBravuraGlyphCanvas(ctx, 'gClef', sys.clefX + 3, sys.trebleTopY + 30, { scale: 1, fill: '#111111' });
+  drawBravuraGlyphCanvas(ctx, 'fClef', sys.clefX + 3, sys.bassTopY + 10, { scale: 1, fill: '#111111' });
 
-  // Bass clef
-  ctx.save();
-  ctx.translate(sys.clefX - 2, sys.bassTopY - 1);
-  ctx.fillStyle = '#111111';
-  ctx.strokeStyle = '#111111';
-  ctx.lineCap = 'round';
-  ctx.lineWidth = 3.2;
-  ctx.beginPath();
-  ctx.arc(10, 11, 4.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke(new Path2D(BASS_CLEF_PATH));
-  ctx.beginPath();
-  ctx.arc(33.5, 6.2, 2.2, 0, Math.PI * 2);
-  ctx.arc(33.5, 15.8, 2.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Key signature (vector accidental paths)
+  // Key signature (Bravura SMuFL accidentals)
   if (sharps !== 0) {
     const isSharp = sharps > 0;
     const count = Math.min(7, Math.abs(sharps));
@@ -181,18 +150,13 @@ function drawSystemOnCanvas(
     }
   }
 
-  // Initial time signature
+  // Initial time signature (Bravura SMuFL digits)
   if (sys.showInitialTimeSig) {
     const tx = sys.initialTimeSigX;
-    const num = String(sys.initialTimeSig.numerator);
-    const den = String(sys.initialTimeSig.denominator);
-    ctx.font = `700 24px ${serifFont}`;
-    ctx.fillStyle = '#111111';
-    ctx.textAlign = 'center';
-    ctx.fillText(num, tx, sys.trebleTopY + 18);
-    ctx.fillText(den, tx, sys.trebleTopY + 38);
-    ctx.fillText(num, tx, sys.bassTopY + 18);
-    ctx.fillText(den, tx, sys.bassTopY + 38);
+    drawBravuraTimeSigCanvas(ctx, sys.initialTimeSig.numerator, tx, sys.trebleTopY + TIME_SIG_NUM_OFFSET_Y, TIME_SIG_INITIAL_SCALE, '#111111');
+    drawBravuraTimeSigCanvas(ctx, sys.initialTimeSig.denominator, tx, sys.trebleTopY + TIME_SIG_DEN_OFFSET_Y, TIME_SIG_INITIAL_SCALE, '#111111');
+    drawBravuraTimeSigCanvas(ctx, sys.initialTimeSig.numerator, tx, sys.bassTopY + TIME_SIG_NUM_OFFSET_Y, TIME_SIG_INITIAL_SCALE, '#111111');
+    drawBravuraTimeSigCanvas(ctx, sys.initialTimeSig.denominator, tx, sys.bassTopY + TIME_SIG_DEN_OFFSET_Y, TIME_SIG_INITIAL_SCALE, '#111111');
   }
 
   // Barlines, measure numbers, inline time signatures
@@ -230,29 +194,19 @@ function drawSystemOnCanvas(
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(sx - hw, sys.trebleTopY - 1, hw * 2, A4_STAFF_HEIGHT + 2);
       ctx.fillRect(sx - hw, sys.bassTopY - 1, hw * 2, A4_STAFF_HEIGHT + 2);
-      ctx.font = `700 22px ${serifFont}`;
-      ctx.fillStyle = '#111111';
-      ctx.textAlign = 'center';
-      ctx.fillText(String(ts.numerator), sx, sys.trebleTopY + 17);
-      ctx.fillText(String(ts.denominator), sx, sys.trebleTopY + 37);
-      ctx.fillText(String(ts.numerator), sx, sys.bassTopY + 17);
-      ctx.fillText(String(ts.denominator), sx, sys.bassTopY + 37);
+      drawBravuraTimeSigCanvas(ctx, ts.numerator, sx, sys.trebleTopY + TIME_SIG_NUM_OFFSET_Y, TIME_SIG_INLINE_SCALE, '#111111');
+      drawBravuraTimeSigCanvas(ctx, ts.denominator, sx, sys.trebleTopY + TIME_SIG_DEN_OFFSET_Y, TIME_SIG_INLINE_SCALE, '#111111');
+      drawBravuraTimeSigCanvas(ctx, ts.numerator, sx, sys.bassTopY + TIME_SIG_NUM_OFFSET_Y, TIME_SIG_INLINE_SCALE, '#111111');
+      drawBravuraTimeSigCanvas(ctx, ts.denominator, sx, sys.bassTopY + TIME_SIG_DEN_OFFSET_Y, TIME_SIG_INLINE_SCALE, '#111111');
     }
   }
 
-  // Chord symbols
+  // Chord symbols (pure borderless editorial text with ♯/♭)
   for (const s of sys.chordSymbols) {
-    const h = s.fontSize + 5;
-    traceRoundedRect(ctx, s.x - s.width * 0.5, s.y - h * 0.5, s.width, h, 4);
-    ctx.fillStyle = '#faf6ee';
-    ctx.fill();
-    ctx.strokeStyle = '#9b7b44';
-    ctx.lineWidth = 0.9;
-    ctx.stroke();
     ctx.font = `700 ${s.fontSize}px ${sansFont}`;
-    ctx.fillStyle = '#4f2c07';
+    ctx.fillStyle = '#1a1a1a';
     ctx.textAlign = 'center';
-    ctx.fillText(s.symbol, s.x, s.y + s.fontSize * 0.35);
+    ctx.fillText(formatChordSymbolDisplay(s.symbol), s.x, s.y + s.fontSize * 0.35);
   }
 
   // Tempo labels
@@ -265,25 +219,16 @@ function drawSystemOnCanvas(
     }
   }
 
-  // Fermatas
-  if (sys.fermatas.length > 0) {
-    ctx.strokeStyle = '#111111';
-    ctx.fillStyle = '#111111';
-    ctx.lineWidth = 1.75;
-    ctx.lineCap = 'round';
-    for (const f of sys.fermatas) {
-      ctx.beginPath();
-      ctx.moveTo(f.x - 8.5, f.y);
-      ctx.quadraticCurveTo(f.x, f.inverted ? f.y + 10.5 : f.y - 10.5, f.x + 8.5, f.y);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(f.x, f.inverted ? f.y + 2.2 : f.y - 2.2, 1.55, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.lineCap = 'butt';
+  // Fermatas (Bravura SMuFL)
+  for (const f of sys.fermatas) {
+    drawBravuraGlyphCanvas(ctx, f.inverted ? 'fermataBelow' : 'fermataAbove', f.x, f.y, {
+      scale: 0.78,
+      centerX: true,
+      fill: '#111111',
+    });
   }
 
-  // Dynamics
+  // Dynamics (Bravura SMuFL with white knockout halo)
   if (sys.dynamics.length > 0) {
     ctx.font = `italic 700 13.5px ${serifFont}`;
     ctx.textAlign = 'center';
@@ -292,19 +237,19 @@ function drawSystemOnCanvas(
     ctx.strokeStyle = '#ffffff';
     ctx.fillStyle = '#111111';
     for (const d of sys.dynamics) {
-      ctx.strokeText(d.marking, d.x, d.y);
-      ctx.fillText(d.marking, d.x, d.y);
+      if (!drawBravuraDynamicCanvas(ctx, d.marking, d.x, d.y, { scale: 0.62, fill: '#111111', haloColor: '#ffffff', haloWidth: 4.8 })) {
+        ctx.strokeText(d.marking, d.x, d.y);
+        ctx.fillText(d.marking, d.x, d.y);
+      }
     }
     ctx.lineJoin = 'miter';
   }
 
-  // Pedals
+  // Sustain pedals
   if (sys.pedals.length > 0) {
-    ctx.font = `italic 700 11.2px ${serifFont}`;
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#222222';
     ctx.strokeStyle = '#222222';
     ctx.lineWidth = 1.05;
+    ctx.lineJoin = 'miter';
     for (const p of sys.pedals) {
       if (p.isCompactBracket) {
         ctx.beginPath();
@@ -316,14 +261,19 @@ function drawSystemOnCanvas(
         continue;
       }
       const lineStart = p.showLabel ? p.x1 + A4_PEDAL_LABEL_WIDTH : p.x1;
-      if (p.showLabel) ctx.fillText('Ped.', p.x1, p.y + 4);
+      if (p.showLabel) {
+        ctx.font = `italic 700 11.5px ${PEDAL_FONT_FAMILY}`;
+        ctx.fillStyle = '#222222';
+        ctx.textAlign = 'left';
+        ctx.fillText('Ped.', p.x1 + 1, p.y + 1.5);
+      }
       if (p.x2 > lineStart + 1) {
         ctx.beginPath();
         ctx.moveTo(lineStart, p.y + 2);
         ctx.lineTo(p.x2, p.y + 2);
+        if (p.hasReleaseHook) ctx.lineTo(p.x2, p.y - 5);
         ctx.stroke();
-      }
-      if (p.hasReleaseHook) {
+      } else if (p.hasReleaseHook) {
         ctx.beginPath();
         ctx.moveTo(p.x2, p.y + 2);
         ctx.lineTo(p.x2, p.y - 5);
@@ -351,29 +301,19 @@ function drawSystemOnCanvas(
     ctx.restore();
   }
 
-  // Rests
-  ctx.fillStyle = '#111111';
+  // Rests (Bravura SMuFL)
   for (const r of sys.rests) {
     if (r.kind === 'whole') {
-      ctx.fillRect(r.x - 6.5, r.y - 10, 13, 5);
+      drawBravuraGlyphCanvas(ctx, 'restWhole', r.x, r.y - 10, { scale: 1, centerX: true, fill: '#111111' });
     } else if (r.kind === 'half') {
-      ctx.fillRect(r.x - 6.5, r.y - 5, 13, 5);
+      drawBravuraGlyphCanvas(ctx, 'restHalf', r.x, r.y, { scale: 1, centerX: true, fill: '#111111' });
     } else {
-      ctx.save();
-      ctx.translate(r.x, r.y);
-      const path =
-        r.kind === 'quarter'
-          ? A4_QUARTER_REST_PATH
-          : r.kind === 'eighth'
-            ? A4_EIGHTH_REST_PATH
-            : A4_SIXTEENTH_REST_PATH;
-      ctx.fill(new Path2D(path));
-      ctx.restore();
+      const restGlyph: SmuflGlyphName =
+        r.kind === 'quarter' ? 'restQuarter' : r.kind === 'eighth' ? 'rest8th' : 'rest16th';
+      drawBravuraGlyphCanvas(ctx, restGlyph, r.x, r.y, { scale: 1, centerX: true, fill: '#111111' });
     }
     if (r.hasDot) {
-      ctx.beginPath();
-      ctx.arc(r.x + 9.2, r.y - 4.5, 1.9, 0, Math.PI * 2);
-      ctx.fill();
+      drawBravuraGlyphCanvas(ctx, 'augmentationDot', r.x + 9.2, r.y - 4.5, { scale: 0.95, centerX: true, fill: '#111111' });
     }
   }
 
@@ -386,38 +326,26 @@ function drawSystemOnCanvas(
     }
   }
 
-  // Beams
-  ctx.strokeStyle = '#111111';
-  ctx.lineCap = 'butt';
+  // Beams (vertical-edged parallelograms matching stem width)
+  ctx.fillStyle = '#111111';
   for (const b of sys.beams) {
-    ctx.lineWidth = 3.6;
-    ctx.beginPath();
-    ctx.moveTo(b.primary.x1, b.primary.y1);
-    ctx.lineTo(b.primary.x2, b.primary.y2);
-    ctx.stroke();
-    if (b.secondary.length > 0) {
-      ctx.lineWidth = 2.9;
-      ctx.beginPath();
-      for (const sec of b.secondary) {
-        ctx.moveTo(sec.x1, sec.y1);
-        ctx.lineTo(sec.x2, sec.y2);
-      }
-      ctx.stroke();
+    fillBeamQuad(ctx, b.primary, PIANO_BEAM.primary, 0.625);
+    for (const sec of b.secondary) {
+      fillBeamQuad(ctx, sec, PIANO_BEAM.secondary, 0.625);
     }
-    if (b.tertiary.length > 0) {
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      for (const tert of b.tertiary) {
-        ctx.moveTo(tert.x1, tert.y1);
-        ctx.lineTo(tert.x2, tert.y2);
-      }
-      ctx.stroke();
+    for (const tert of b.tertiary) {
+      fillBeamQuad(ctx, tert, PIANO_BEAM.tertiary, 0.625);
     }
     if (b.tupletLabel) {
-      ctx.font = `italic 700 10.5px ${serifFont}`;
-      ctx.fillStyle = '#111111';
-      ctx.textAlign = 'center';
-      ctx.fillText(b.tupletLabel.text, b.tupletLabel.x, b.tupletLabel.y);
+      const tupGlyph = smuflTupletGlyph(b.tupletLabel.text);
+      if (tupGlyph) {
+        drawBravuraGlyphCanvas(ctx, tupGlyph, b.tupletLabel.x, b.tupletLabel.y, { scale: 0.68, centerX: true, fill: '#111111' });
+      } else {
+        ctx.font = `italic 700 10.5px ${serifFont}`;
+        ctx.fillStyle = '#111111';
+        ctx.textAlign = 'center';
+        ctx.fillText(b.tupletLabel.text, b.tupletLabel.x, b.tupletLabel.y);
+      }
     }
   }
 
@@ -432,23 +360,11 @@ function drawSystemOnCanvas(
       ctx.stroke();
     }
     if (!c.isBeamed && c.flags >= 1) {
-      ctx.fillStyle = '#111111';
-      ctx.fill(new Path2D(buildPianoFlagPath(c.stemX, c.stemTipY, c.stemDir, 1)));
-      if (c.flags >= 2) {
-        ctx.fill(new Path2D(buildPianoFlagPath(c.stemX, c.stemTipY, c.stemDir, 2)));
-      }
-      if (c.flags >= 3) {
-        const yOff = -c.stemDir * 14;
-        ctx.fill(new Path2D(buildPianoFlagPath(c.stemX, c.stemTipY + yOff, c.stemDir, 1)));
-      }
+      drawBravuraGlyphCanvas(ctx, flagGlyph(c.flags, c.stemDir), c.stemX - 0.6, c.stemTipY, { scale: 1, fill: '#111111' });
     }
     if (c.isRolled && c.arpeggioX !== undefined && c.segments.length >= 2) {
       const ys = c.segments.map((s) => s.y);
-      ctx.strokeStyle = '#111111';
-      ctx.lineWidth = 1.4;
-      ctx.lineCap = 'round';
-      ctx.stroke(new Path2D(buildArpeggioPath(c.arpeggioX, Math.min(...ys), Math.max(...ys))));
-      ctx.lineCap = 'butt';
+      drawArpeggioCanvas(ctx, c.arpeggioX, Math.min(...ys), Math.max(...ys), '#111111');
     }
     if (c.mergedLedgers.length > 0) {
       ctx.strokeStyle = '#1c1c1c';
@@ -466,21 +382,15 @@ function drawSystemOnCanvas(
       if (seg.accidentalSymbol) {
         drawAccidentalVectorCanvas(ctx, seg.accidentalSymbol, nx + seg.accidentalOffsetX, ny);
       }
-      ctx.beginPath();
-      ctx.ellipse(nx, ny, 5.6, 4.0, NOTEHEAD_ROT_RAD, 0, Math.PI * 2);
-      ctx.fillStyle = c.isHollow ? '#ffffff' : '#111111';
-      ctx.fill();
-      ctx.strokeStyle = '#111111';
-      ctx.lineWidth = c.isHollow ? 1.8 : 0.9;
-      ctx.stroke();
+      const headGlyph = noteheadGlyph(c.isHollow, c.hasStem);
+      drawBravuraGlyphCanvas(ctx, headGlyph, nx, ny, {
+        scale: headGlyph === 'noteheadWhole' ? 0.92 : 1,
+        centerX: true,
+        fill: '#111111',
+      });
     }
-    if (c.dots.length > 0) {
-      ctx.fillStyle = '#111111';
-      for (const dot of c.dots) {
-        ctx.beginPath();
-        ctx.arc(dot.x, dot.y, 1.85, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    for (const dot of c.dots) {
+      drawBravuraGlyphCanvas(ctx, 'augmentationDot', dot.x, dot.y, { scale: 0.95, centerX: true, fill: '#111111' });
     }
 
     if (c.hasCrossover) {
@@ -498,28 +408,29 @@ function drawSystemOnCanvas(
 
     if (doc.noteBadgeMode !== 'none' && c.badgeLines.length > 0) {
       const isShiftFinger = doc.noteBadgeMode === 'finger' && c.hasShift;
-      if (isShiftFinger) {
-        const label = c.badgeLines[0];
-        const ringY = c.badgeAnchorY - badgeFontSize * 0.34;
-        ctx.fillStyle = '#f0fdfa';
-        ctx.strokeStyle = '#0f766e';
-        ctx.lineWidth = 1.15;
-        if (label.length <= 1) {
-          ctx.beginPath();
-          ctx.arc(c.x, ringY, 7.2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        } else {
-          const pillW = Math.max(15.0, label.length * 5.8 + 7.2);
-          traceRoundedRect(ctx, c.x - pillW * 0.5, ringY - 6.9, pillW, 13.8, 6.9);
-          ctx.fill();
-          ctx.stroke();
-        }
-      }
       const baseY =
         c.hand === 'right'
           ? c.badgeAnchorY - (c.badgeLines.length - 1) * badgeLineGap
           : c.badgeAnchorY;
+      if (isShiftFinger) {
+        const topCenterY = baseY - badgeFontSize * FINGERING_CENTER_RATIO;
+        const botCenterY = baseY + (c.badgeLines.length - 1) * badgeLineGap - badgeFontSize * FINGERING_CENTER_RATIO;
+        ctx.fillStyle = '#f0fdfa';
+        ctx.strokeStyle = '#0f766e';
+        ctx.lineWidth = 1.15;
+        if (c.badgeLines.length === 1 && c.badgeLines[0].length <= 1) {
+          ctx.beginPath();
+          ctx.arc(c.x, topCenterY, 7.0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          const capR = 6.5;
+          const capH = (botCenterY - topCenterY) + capR * 2;
+          traceRoundedRect(ctx, c.x - capR, topCenterY - capR, capR * 2, capH, capR);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
       ctx.font = `700 ${badgeFontSize}px ${badgeFont}`;
       ctx.fillStyle = isShiftFinger ? '#115e59' : '#2f2f2f';
       ctx.textAlign = 'center';
@@ -584,7 +495,10 @@ export function renderA4PageToCanvas(
     ctx.font = `600 10.5px ${sansFont}`;
     ctx.fillStyle = '#3a3a3a';
     ctx.textAlign = 'left';
-    ctx.fillText(tb.metaLine, A4_MARGIN_X, metaY);
+    for (const { text, x, glyph } of a4MetaRuns(tb.metaLine, t => ctx.measureText?.(t)?.width)) {
+      if (glyph) drawBravuraGlyphCanvas(ctx, glyph, x, metaY - 1.5, { scale: A4_METRONOME_SCALE, fill: '#3a3a3a' });
+      else ctx.fillText(text, x, metaY);
+    }
     ctx.font = `600 12.5px ${serifFont}`;
     ctx.fillStyle = '#111111';
     ctx.textAlign = 'right';

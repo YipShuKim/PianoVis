@@ -528,6 +528,16 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    {
+      name: 'bravura-license',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'licenses/BRAVURA_OFL.txt',
+          source: fs.readFileSync(path.resolve(__dirname, 'docs/licenses/BRAVURA_OFL.txt')),
+        });
+      },
+    },
     appVersionMeta(appVersion),
     songPreviewPack(buildVersionState),
     serviceWorkerVersion(buildVersionState),

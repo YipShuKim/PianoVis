@@ -77,12 +77,12 @@ struct SheetMusicView: View {
 private struct BeamGroup: Sendable {
     let hand: Hand
     let noteIndices: [Int]
+    let hasTriple: Bool
     let firstStartBeat: Double
     let lastStartBeat: Double
     let minDiatonicStep: Int
     let maxDiatonicStep: Int
     let stemUp: Bool
-    let isSixteenth: Bool
 }
 
 /// 谱面分段保留原始音符。滚奏共用谱面横坐标，亮起时间仍由每个音自己的起拍决定。
@@ -92,6 +92,7 @@ struct SheetSegment: Sendable {
     let endBeat: Double
     let step: Int
     let rolled: Bool
+    let accidentalSymbol: String?
     var chord: Range<Int> = 0..<0
     var stemUp = false
     var duration = 0.0
@@ -123,7 +124,9 @@ struct SheetSegment: Sendable {
         var result: [SheetSegment] = []
         result.reserveCapacity(sortedNotes.count)
         for note in sortedNotes {
-            let step = CachedScoreLayout.diatonicStep(midi: note.midi, accidental: note.accidental, usesFlats: key.sharps < 0)
+            let explicit = MusicTheory.explicitSpelling(midi: note.midi, accidental: note.accidental)
+            let step = explicit.map { $0.octave * 7 + $0.letterIndex }
+                ?? (28 + MusicTheory.midiToStaffStep(note.midi, keySignature: key).diatonicStep)
             var cursor = note.startBeat
             while cursor < note.endBeat - 0.005 {
                 let bar = nextBar(cursor)
@@ -136,7 +139,7 @@ struct SheetSegment: Sendable {
                 }
                 let anchor = cursor == note.startBeat ? anchors[note.id] : nil
                 result.append(SheetSegment(note: note, beat: anchor ?? cursor, endBeat: end,
-                                           step: step, rolled: anchor != nil))
+                                           step: step, rolled: anchor != nil, accidentalSymbol: explicit?.symbol))
                 cursor = end
             }
         }
@@ -165,7 +168,7 @@ struct SheetSegment: Sendable {
                 if i > start, result[i].step - result[i - 1].step == 1, result[i - 1].headOffset == 0 {
                     result[i].headOffset = stemUp ? 0.96 : -0.96
                 }
-                if !result[i].continuation && result[i].note.accidental != nil {
+                if !result[i].continuation && result[i].accidentalSymbol != nil {
                     result[i].accidentalOffset = min(0, result[i].headOffset) - 1.2 - CGFloat(lane % 2) * 0.95
                     lane += 1
                 }
@@ -204,8 +207,6 @@ struct SheetSegment: Sendable {
 }
 
 private final class CachedScoreLayout: @unchecked Sendable {
-    private static let pitchClassToDiatonic = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6]
-
     private static let layoutCache: NSCache<NSString, CachedScoreLayout> = {
         let cache = NSCache<NSString, CachedScoreLayout>()
         cache.countLimit = 12
@@ -217,6 +218,7 @@ private final class CachedScoreLayout: @unchecked Sendable {
     let crossedHands: Set<Hand>
     let trebleExtension: CGFloat
     let bassExtension: CGFloat
+    let fingerLaneExtra: [Hand: CGFloat]
     let noteStartBeats: [Double]
     let noteBeamIndex: [Int]
     let maxNoteDuration: Double
@@ -261,6 +263,20 @@ private final class CachedScoreLayout: @unchecked Sendable {
         let low = segments.lazy.filter { $0.note.hand == .left }.map(\.step).min() ?? 18
         trebleExtension = CGFloat(max(0, high - 38)) / 2
         bassExtension = CGFloat(max(0, 18 - low)) / 2
+        // 同一和弦只计一次。加线已经留出的高度可供位置较低的指法使用。
+        var extra: [Hand: CGFloat] = [:]
+        for i in segments.indices where segments[i].chord.lowerBound == i && segments[i].chord.count > 1 {
+            let chord = segments[segments[i].chord]
+            let attacks = chord.filter { !$0.continuation && $0.note.finger > 0 }
+            let count = Set(attacks.map(\.note.finger)).count
+            guard count > 1, let highest = chord.last else { continue }
+            let hand = segments[i].note.hand
+            let steps = hand == .right ? high - max(38, highest.step) : min(18, segments[i].step) - low
+            let cross: CGFloat = attacks.contains { $0.note.isCrossover == true } ? 15 : 0
+            let height = CGFloat(count - 1) * 8 + cross - CGFloat(max(0, steps)) * 1.5
+            extra[hand] = max(extra[hand] ?? 0, height)
+        }
+        fingerLaneExtra = extra
         self.shifts = shifts
         self.crossedHands = Set(segments.lazy.filter { $0.note.isCrossover == true }.map { $0.note.hand })
         self.noteStartBeats = noteStartBeats
@@ -301,18 +317,6 @@ private final class CachedScoreLayout: @unchecked Sendable {
             }
         }
         return low
-    }
-
-    static func diatonicStep(midi: Int, accidental: String?, usesFlats: Bool) -> Int {
-        let octave = (midi / 12) - 1
-        let pc = ((midi % 12) + 12) % 12
-        var base = pitchClassToDiatonic[pc]
-        if accidental == "flat" || (accidental == nil && usesFlats && MusicTheory.isBlackKey(midi)) {
-            if MusicTheory.isBlackKey(midi) {
-                base += 1
-            }
-        }
-        return octave * 7 + base
     }
 
     private static func buildLayout(for song: SongDefinition, mode: HandPracticeMode) -> CachedScoreLayout {
@@ -377,7 +381,6 @@ private final class CachedScoreLayout: @unchecked Sendable {
             var stepSum = 0
             var minStep = Int.max
             var maxStep = Int.min
-            var isSixteenth = true
             for i in onsetRepresentatives {
                 let chord = segments[i].chord
                 let low = segments[i].step
@@ -385,7 +388,6 @@ private final class CachedScoreLayout: @unchecked Sendable {
                 stepSum += (high + low) / 2
                 minStep = min(minStep, low)
                 maxStep = max(maxStep, high)
-                if segments[i].duration > 0.3 { isSixteenth = false }
             }
             let avgStep = Double(stepSum) / Double(onsetRepresentatives.count)
             let centerStep: Double = hand == .right ? 34.0 : 22.0
@@ -396,12 +398,12 @@ private final class CachedScoreLayout: @unchecked Sendable {
                 BeamGroup(
                     hand: hand,
                     noteIndices: onsetRepresentatives,
+                    hasTriple: onsetRepresentatives.contains { segments[$0].duration <= 0.15 },
                     firstStartBeat: firstStartBeat,
                     lastStartBeat: lastStartBeat,
                     minDiatonicStep: minStep,
                     maxDiatonicStep: maxStep,
-                    stemUp: stemUp,
-                    isSixteenth: isSixteenth
+                    stemUp: stemUp
                 )
             )
         }
@@ -443,7 +445,11 @@ private final class CachedScoreLayout: @unchecked Sendable {
             }
         }
 
-        let dynamics = song.score.dynamics.sorted { $0.beat < $1.beat }
+        let initialMeter = changes.last {
+            abs($0.beat) <= 1e-6 && A4EngravingHelpers.validMeter($0.timeSignature)
+        }?.timeSignature ?? song.meta.timeSignature
+        let beatsPerMeasure = A4EngravingHelpers.validMeter(initialMeter) ? MusicTheory.beatsPerMeasure(initialMeter) : 4
+        let dynamics = A4EngravingHelpers.simplifyDisplayDynamics(song.score.dynamics, beatsPerMeasure: beatsPerMeasure)
         let dynamicBeats = dynamics.map(\.beat)
 
         return CachedScoreLayout(
@@ -603,10 +609,11 @@ private struct StaffMetrics: Equatable, Sendable {
     let pedY: CGFloat
     let dynY: CGFloat
     let noteRx: CGFloat
-    let noteRy: CGFloat
+    let pedalLabelWidth: CGFloat = 28
+    var pedalMinLabelWidth: CGFloat { pedalLabelWidth + 8 }
     let stemHeight: CGFloat
 
-    init(size: CGSize, paged: Bool, layout: CachedScoreLayout) {
+    init(size: CGSize, paged: Bool, layout: CachedScoreLayout, badgeMode: NoteBadgeMode) {
         self.size = size
         let isTight = size.height < 210
         let normalScale: CGFloat = size.height < 190 ? 74 : 82
@@ -615,9 +622,18 @@ private struct StaffMetrics: Equatable, Sendable {
         let beatScale = paged ? min(normalScale, max(50, compactScale)) : normalScale
         let upper = layout.trebleExtension
         let lower = layout.bassExtension
-        let topLanePad: CGFloat = isTight ? 24 : 28
-        let bottomPad: CGFloat = 17
+        var topLanePad: CGFloat = isTight ? 24 : 28
+        var bottomPad: CGFloat = 17
         let pedalSpace: CGFloat = layout.pedalEvents.isEmpty ? 0 : 13
+        if badgeMode == .finger {
+            let top = layout.fingerLaneExtra[.right] ?? 0
+            let bottom = layout.fingerLaneExtra[.left] ?? 0
+            let room = size.height - topLanePad - bottomPad - pedalSpace
+            let budget = max(0, min(room * 0.5, room - 3 * (11.8 + upper + lower)))
+            let fraction = min(1, budget / max(1, top + bottom))
+            topLanePad += top * fraction
+            bottomPad += bottom * fraction
+        }
         let available = max(40, size.height - topLanePad - bottomPad - pedalSpace)
         let normalSpacing = min(max(size.height * (isTight ? 0.035 : 0.037), 6.6), 12.2)
         let lineSpacing = min(normalSpacing, max(3.0, available / (11.8 + upper + lower)))
@@ -631,7 +647,8 @@ private struct StaffMetrics: Equatable, Sendable {
         let bassTop = trebleBottom + gapBetweenStaves
         let bassBottom = bassTop + staffHeight
         let fingeringLaneH: CGFloat = max(isTight ? 16.0 : 19.0, lineSpacing * 2.35)
-        let barNumY = max(isTight ? 7.5 : 9.0, min(trebleTop - upper * lineSpacing - fingeringLaneH, isTight ? 10.5 : 13.0))
+        let compactFingers = isTight && badgeMode == .finger && (layout.fingerLaneExtra[.right] ?? 0) > 0
+        let barNumY = compactFingers ? 7.5 : max(isTight ? 7.5 : 9.0, min(trebleTop - upper * lineSpacing - fingeringLaneH, isTight ? 10.5 : 13.0))
 
         self.isTight = isTight
         self.beatScale = beatScale
@@ -650,7 +667,6 @@ private struct StaffMetrics: Equatable, Sendable {
         self.pedY = size.height - 7
         self.dynY = (trebleBottom + bassTop) * 0.5
         self.noteRx = lineSpacing * 0.60
-        self.noteRy = lineSpacing * 0.44
         self.stemHeight = lineSpacing * 2.95
     }
 
@@ -684,8 +700,10 @@ private struct TileRenderConfig: Sendable {
 
 private struct ActiveNoteSprites {
     let rhSolid: CGImage
+    let rhWhole: CGImage
     let rhHollow: CGImage
     let lhSolid: CGImage
+    let lhWhole: CGImage
     let lhHollow: CGImage
     let sideLength: CGFloat
 }
@@ -727,12 +745,6 @@ private enum SheetTileRenderer {
     private static let sharpOrderBass = [24, 21, 25, 22, 19, 23, 20]
     private static let flatOrderTreble = [34, 37, 33, 36, 32, 35, 31]
     private static let flatOrderBass = [20, 23, 19, 22, 18, 21, 17]
-    private static let noteTiltRadians: CGFloat = -18.0 * .pi / 180.0
-
-    enum TextAnchor {
-        case center
-        case leading
-    }
 
     private static func makeFormat(scale: CGFloat, opaque: Bool) -> UIGraphicsImageRendererFormat {
         let format = UIGraphicsImageRendererFormat()
@@ -742,34 +754,13 @@ private enum SheetTileRenderer {
         return format
     }
 
-    private static func serifFont(size: CGFloat, weight: UIFont.Weight, italic: Bool) -> UIFont {
-        let base = UIFont.systemFont(ofSize: size, weight: weight)
-        var descriptor = base.fontDescriptor.withDesign(.serif) ?? base.fontDescriptor
-        if italic {
-            var traits = descriptor.symbolicTraits
-            traits.insert(.traitItalic)
-            if weight.rawValue >= UIFont.Weight.semibold.rawValue {
-                traits.insert(.traitBold)
-            }
-            if let styled = descriptor.withSymbolicTraits(traits) {
-                descriptor = styled
-            } else {
-                let fallbackName = weight.rawValue >= UIFont.Weight.bold.rawValue ? "Georgia-BoldItalic" : "Georgia-Italic"
-                if let fallback = UIFont(name: fallbackName, size: size) {
-                    return fallback
-                }
-            }
-        }
-        return UIFont(descriptor: descriptor, size: size)
-    }
-
     static func drawText(
         _ string: String,
         font: UIFont,
         color: CGColor,
         at point: CGPoint,
-        anchor: TextAnchor,
-        useGlyphBoundsCenter: Bool = false,
+        leftBaseline: Bool = false,
+        centerOnCapHeight: Bool = false,
         in cg: CGContext
     ) {
         let attributes: [NSAttributedString.Key: Any] = [
@@ -780,46 +771,20 @@ private enum SheetTileRenderer {
         let line = CTLineCreateWithAttributedString(attrString)
 
         cg.saveGState()
-        let drawX: CGFloat
-        let baselineY: CGFloat
-
-        if useGlyphBoundsCenter {
-            let bounds = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
-            if !bounds.isEmpty && bounds.width > 0.1 && bounds.height > 0.1 {
-                drawX = anchor == .center ? (point.x - bounds.midX) : (point.x - bounds.minX)
-                baselineY = point.y + bounds.midY
-            } else {
-                var ascent: CGFloat = 0
-                var descent: CGFloat = 0
-                var leading: CGFloat = 0
-                let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
-                drawX = anchor == .center ? (point.x - width * 0.5) : point.x
-                baselineY = point.y + (ascent - descent) * 0.5
-            }
+        if leftBaseline {
+            cg.translateBy(x: point.x, y: point.y)
         } else {
             var ascent: CGFloat = 0
             var descent: CGFloat = 0
-            var leading: CGFloat = 0
-            let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
-            drawX = anchor == .center ? (point.x - width * 0.5) : point.x
-            baselineY = point.y + (ascent - descent) * 0.5
+            let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil))
+            let baselineOffset = centerOnCapHeight ? font.capHeight * 0.5 : (ascent - descent) * 0.5
+            cg.translateBy(x: point.x - width * 0.5, y: point.y + baselineOffset)
         }
-
-        cg.translateBy(x: drawX, y: baselineY)
         cg.scaleBy(x: 1, y: -1)
         cg.textMatrix = .identity
         cg.textPosition = .zero
         CTLineDraw(line, cg)
         cg.restoreGState()
-    }
-
-    private static func accidentalSymbol(for note: NoteEvent) -> String? {
-        switch note.accidental {
-        case "sharp": return "♯"
-        case "flat": return "♭"
-        case "natural": return "♮"
-        default: return nil
-        }
     }
 
     // MARK: Static Background / Staff / Playhead / Header / Active Sprites
@@ -835,9 +800,15 @@ private enum SheetTileRenderer {
         let shift = config.badgeMode == .finger && attacks.contains { config.layout.shifts.shiftedNoteIds.contains($0.note.id) }
         var labels: [String] = []
         if config.badgeMode != .none {
-            if config.badgeMode != .finger && attacks.count >= 3,
+            if config.badgeMode == .finger {
+                for seg in attacks.sorted(by: { $0.note.midi > $1.note.midi }) {
+                    let label = MusicTheory.formatNoteBadge(note: seg.note, mode: .finger,
+                                                            keySignature: config.keySignature, solfegeSystem: config.solfegeSystem)
+                    if !label.isEmpty && !labels.contains(label) { labels.append(label) }
+                }
+            } else if attacks.count >= 3,
                let symbol = ChordSymbolDetector.detectChordSymbol(midis: attacks.map { $0.note.midi }, keySignature: config.keySignature) {
-                labels.append(symbol)
+                labels.append(ChordSymbolDetector.formatDisplay(symbol))
             } else {
                 for seg in attacks {
                     let label = MusicTheory.formatNoteBadge(note: seg.note, mode: config.badgeMode,
@@ -846,40 +817,65 @@ private enum SheetTileRenderer {
                 }
             }
         }
-        let badge = labels.joined(separator: "·")
+        let isVerticalFinger = config.badgeMode == .finger
+        let badgeLines = isVerticalFinger || labels.isEmpty ? labels : [labels.joined(separator: "·")]
+        let lineGap: CGFloat = isVerticalFinger ? font.pointSize * 0.98 : 0
+        let stackSpan = CGFloat(max(0, badgeLines.count - 1)) * lineGap
         let sign: CGFloat = first.note.hand == .right ? -1 : 1
-        let radius = font.pointSize * 0.76
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: badge, attributes: [
-            NSAttributedString.Key(kCTFontAttributeName as String): font as CTFont,
-        ]))
-        let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
-        let half = shift ? (badge.count == 1 ? radius : max(radius, width * 0.5 + 3.75)) : width * 0.5
+        let radius = font.pointSize * (shift ? 0.72 : 0.76)
+        let capHalf = font.pointSize * 0.67
+        let ringHalf = shift && badgeLines.count > 1 ? capHalf : radius
+        let half: CGFloat
+        if isVerticalFinger {
+            half = shift ? ringHalf : font.pointSize * 0.36
+        } else {
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: badgeLines.first ?? "", attributes: [
+                NSAttributedString.Key(kCTFontAttributeName as String): font as CTFont,
+            ]))
+            half = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)) * 0.5
+        }
         // 相邻但不能合写为滚奏的音符分别标注，避免两个指法叠在一起。
         let hand = first.note.hand
         let extent = cross ? max(12, half) : half
         let x = max(center, min(center + extent + 4, (labelEnd[hand] ?? -.infinity) + extent + 1.5))
         labelEnd[hand] = x + extent
-        let extra: CGFloat = cross && !badge.isEmpty ? 14 : 0
-        let outerExtent: CGFloat = cross ? (badge.isEmpty ? 6 : extra + 6) : radius
-        let rawY = outerY + sign * (radius + (shift ? 6 : 4))
-        // Reserve the top measure-number lane so high-note fingering and crossover tags never collide with bar numbers.
-        let topFloor: CGFloat = hand == .right ? (config.metrics.barNumBottomLimit + outerExtent) : (radius + extra + 1)
-        let bottomCeil: CGFloat = bottomLimit - outerExtent - 1
-        let y = max(topFloor, min(rawY, max(topFloor, bottomCeil)))
-        if !badge.isEmpty {
+        let stackHalf = stackSpan * 0.5 + ringHalf
+        // Leave 3 pt between outlines before subtracting the two half-strokes.
+        let crossOffset: CGFloat = badgeLines.isEmpty ? 0 : stackHalf + 3 + 6
+        let outerExtent = cross ? crossOffset + 6 : stackHalf
+        let rawY = outerY + sign * (stackHalf + (shift ? 6 : 4))
+        // 窄谱面上整组缩放，避免把竖排指法推回符头或符干上。
+        let edge = hand == .right ? config.metrics.barNumBottomLimit + 1 : bottomLimit - 1
+        let room = (edge - outerY) * sign
+        let required = abs(rawY - outerY) + outerExtent
+        // 跨手标记与指法之间至少保留 1 点空白，不随整组缩小。
+        let fixedGap: CGFloat = cross && room > 1 ? 1 : 0
+        let fit = (badgeLines.count > 1 || shift) && room > 0 ? min(1, (room - fixedGap) / (required - fixedGap)) : 1
+        if fit < 1 {
+            cg.saveGState()
+            cg.translateBy(x: x, y: outerY)
+            cg.scaleBy(x: fit, y: fit)
+            cg.translateBy(x: -x, y: -outerY)
+        }
+        defer { if fit < 1 { cg.restoreGState() } }
+        let y = shift || fit < 1 ? rawY : (hand == .right ? max(rawY, edge + outerExtent) : min(rawY, edge - outerExtent))
+        if !badgeLines.isEmpty {
             if shift {
-                let rect = CGRect(x: x - half, y: y - radius, width: 2 * half, height: 2 * radius)
-                cg.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
+                let rect = CGRect(x: x - half, y: y - stackHalf, width: 2 * half, height: 2 * stackHalf)
+                cg.addPath(CGPath(roundedRect: rect, cornerWidth: half, cornerHeight: half, transform: nil))
                 cg.setFillColor(SheetPalette.cgColor(0xF0FDFA))
                 cg.setStrokeColor(SheetPalette.cgColor(0x0D9488))
                 cg.setLineWidth(1.15)
                 BitmapPathRenderer.draw { cg.drawPath(using: .fillStroke) }
             }
             let color = shift ? SheetPalette.cgColor(0x115E59) : SheetPalette.noteInk
-            drawText(badge, font: font, color: color, at: CGPoint(x: x, y: y), anchor: .center, in: cg)
+            let topY = y - stackSpan * 0.5
+            for (li, text) in badgeLines.enumerated() {
+                drawText(text, font: font, color: color, at: CGPoint(x: x, y: topY + CGFloat(li) * lineGap), centerOnCapHeight: shift, in: cg)
+            }
         }
         if cross {
-            let cy = y + sign * extra
+            let cy = y + sign * (crossOffset + fixedGap * (1 / fit - 1))
             let rect = CGRect(x: x - 12, y: cy - 6, width: 24, height: 12)
             cg.addPath(CGPath(roundedRect: rect, cornerWidth: 6, cornerHeight: 6, transform: nil))
             cg.setFillColor(SheetPalette.cgColor(0xF5F3FF))
@@ -887,7 +883,7 @@ private enum SheetTileRenderer {
             cg.setLineWidth(0.95)
             BitmapPathRenderer.draw { cg.drawPath(using: .fillStroke) }
             drawText(config.language.text("ui.sheet.crossoverTag"), font: UIFont.systemFont(ofSize: 7.5, weight: .bold),
-                     color: SheetPalette.cgColor(0x7E22CE), at: CGPoint(x: x, y: cy), anchor: .center, in: cg)
+                     color: SheetPalette.cgColor(0x7E22CE), at: CGPoint(x: x, y: cy), in: cg)
         }
     }
 
@@ -1012,20 +1008,19 @@ private enum SheetTileRenderer {
         return image.cgImage
     }
 
-    static func renderActivePedalSprite(isTight: Bool, scale: CGFloat) -> (image: CGImage, size: CGSize)? {
-        let size = CGSize(width: isTight ? 24 : 27, height: 14)
-        let font = serifFont(size: isTight ? 8.5 : 9.5, weight: .bold, italic: true)
+    private static let pedalFont = CTFontCreateWithName("Georgia-BoldItalic" as CFString, 11, nil) as UIFont
+
+    private static func drawPedalLabel(x: CGFloat, y: CGFloat, color: CGColor, in cg: CGContext) {
+        drawText("Ped.", font: pedalFont, color: color,
+                 at: CGPoint(x: x + 1, y: y + 1.5), leftBaseline: true, in: cg)
+    }
+
+    static func renderActivePedalSprite(metrics: StaffMetrics, scale: CGFloat) -> (image: CGImage, size: CGSize)? {
+        let size = CGSize(width: metrics.pedalLabelWidth, height: 24)
         let renderer = UIGraphicsImageRenderer(size: size, format: makeFormat(scale: scale, opaque: false))
         let image = renderer.image { ctx in
             let cg = ctx.cgContext
-            drawText(
-                "Ped.",
-                font: font,
-                color: SheetPalette.pedalActiveInk,
-                at: CGPoint(x: 1, y: size.height * 0.5),
-                anchor: .leading,
-                in: cg
-            )
+            drawPedalLabel(x: 0, y: size.height * 0.5, color: SheetPalette.pedalActiveInk, in: cg)
         }
         guard let cgImage = image.cgImage else { return nil }
         return (cgImage, size)
@@ -1077,77 +1072,62 @@ private enum SheetTileRenderer {
             cg.addLine(to: CGPoint(x: 15, y: metrics.bassBottom))
             cg.strokePath()
 
-            // Curly grand-staff brace
-            let midY = (metrics.trebleTop + metrics.bassBottom) * 0.5
-            cg.setStrokeColor(SheetPalette.braceInk)
-            cg.setLineWidth(1.9)
-            cg.setLineCap(.round)
-            cg.setLineJoin(.round)
-            cg.move(to: CGPoint(x: 12, y: metrics.trebleTop + 1))
-            cg.addCurve(
-                to: CGPoint(x: 6.5, y: midY),
-                control1: CGPoint(x: 5.5, y: metrics.trebleTop + metrics.totalHeight * 0.20),
-                control2: CGPoint(x: 12, y: midY - metrics.totalHeight * 0.08)
-            )
-            cg.addCurve(
-                to: CGPoint(x: 12, y: metrics.bassBottom - 1),
-                control1: CGPoint(x: 12, y: midY + metrics.totalHeight * 0.08),
-                control2: CGPoint(x: 5.5, y: metrics.bassBottom - metrics.totalHeight * 0.20)
-            )
-            cg.strokePath()
-
-            // Treble and bass clefs (optically centered so Apple Symbols glyph bounds align cleanly)
-            let trebleClefFont = UIFont.systemFont(ofSize: metrics.lineSpacing * 5.0)
-            drawText(
-                "𝄞",
-                font: trebleClefFont,
-                color: SheetPalette.clefInk,
-                at: CGPoint(x: 29, y: metrics.trebleTop + metrics.staffHeight * 0.55),
-                anchor: .center,
-                useGlyphBoundsCenter: true,
+            // Curly grand-staff brace (Bravura SMuFL)
+            let unit = min(0.86, metrics.lineSpacing / 10)
+            BravuraSmuflGlyphs.drawGrandBrace(
+                rightX: 12,
+                topY: metrics.trebleTop,
+                bottomY: metrics.bassBottom,
+                color: SheetPalette.braceInk,
                 in: cg
             )
 
-            let bassClefFont = UIFont.systemFont(ofSize: metrics.lineSpacing * 3.7)
-            drawText(
-                "𝄢",
-                font: bassClefFont,
+            // Treble and bass clefs (Bravura SMuFL anchored directly on G4 / F3 lines)
+            BravuraSmuflGlyphs.draw(
+                .gClef,
+                at: CGPoint(x: 18, y: metrics.trebleTop + metrics.lineSpacing * 3.0),
+                scaleX: unit,
+                scaleY: unit,
                 color: SheetPalette.clefInk,
-                at: CGPoint(x: 29, y: metrics.bassTop + metrics.staffHeight * 0.44),
-                anchor: .center,
-                useGlyphBoundsCenter: true,
+                in: cg
+            )
+            BravuraSmuflGlyphs.draw(
+                .fClef,
+                at: CGPoint(x: 18, y: metrics.bassTop + metrics.lineSpacing * 1.0),
+                scaleX: unit,
+                scaleY: unit,
+                color: SheetPalette.clefInk,
                 in: cg
             )
 
-            // Key signature sharps / flats
+            // Key signature sharps / flats (Bravura SMuFL)
             let sharps = song.meta.keySignature.sharps
             var nextX: CGFloat = 46
             if sharps != 0 {
                 let count = min(abs(sharps), 7)
-                let symbol = sharps > 0 ? "♯" : "♭"
+                let accGlyph: SmuflGlyph = sharps > 0 ? .accidentalSharp : .accidentalFlat
                 let tSteps = sharps > 0 ? sharpOrderTreble : flatOrderTreble
                 let bSteps = sharps > 0 ? sharpOrderBass : flatOrderBass
                 let stepSpacing = min(6.5, max(4.2, (headerWidth - 70) / CGFloat(max(1, count))))
-                let keyFont = UIFont.systemFont(ofSize: metrics.lineSpacing * 1.15, weight: .bold)
+                let accScale = min(0.78 * unit, stepSpacing / 10)
                 for i in 0..<count {
                     let tx = nextX + CGFloat(i) * stepSpacing
                     let ty = metrics.yForDiatonic(tSteps[i], hand: .right)
                     let by = metrics.yForDiatonic(bSteps[i], hand: .left)
-                    drawText(symbol, font: keyFont, color: SheetPalette.keySigInk, at: CGPoint(x: tx, y: ty), anchor: .center, in: cg)
-                    drawText(symbol, font: keyFont, color: SheetPalette.keySigInk, at: CGPoint(x: tx, y: by), anchor: .center, in: cg)
+                    BravuraSmuflGlyphs.draw(accGlyph, at: CGPoint(x: tx, y: ty), scaleX: accScale, scaleY: accScale, centerX: true, color: SheetPalette.keySigInk, in: cg)
+                    BravuraSmuflGlyphs.draw(accGlyph, at: CGPoint(x: tx, y: by), scaleX: accScale, scaleY: accScale, centerX: true, color: SheetPalette.keySigInk, in: cg)
                 }
-                nextX += CGFloat(count) * stepSpacing + 5
+                nextX += CGFloat(count - 1) * stepSpacing + 12
             }
 
-            // Time signature
-            let tsFont = serifFont(size: metrics.lineSpacing * 1.85, weight: .bold, italic: false)
-            let numStr = "\(song.meta.timeSignature.numerator)"
-            let denStr = "\(song.meta.timeSignature.denominator)"
+            // Time signature (Bravura SMuFL digits)
+            let meterUnit = metrics.lineSpacing / 10
+            let tsScale = BravuraSmuflGlyphs.timeSigInitialScale * meterUnit
             let tsX = min(headerWidth - 16, max(54, nextX))
-            drawText(numStr, font: tsFont, color: SheetPalette.timeSigInk, at: CGPoint(x: tsX, y: metrics.trebleTop + metrics.lineSpacing * 1.0), anchor: .center, in: cg)
-            drawText(denStr, font: tsFont, color: SheetPalette.timeSigInk, at: CGPoint(x: tsX, y: metrics.trebleTop + metrics.lineSpacing * 3.0), anchor: .center, in: cg)
-            drawText(numStr, font: tsFont, color: SheetPalette.timeSigInk, at: CGPoint(x: tsX, y: metrics.bassTop + metrics.lineSpacing * 1.0), anchor: .center, in: cg)
-            drawText(denStr, font: tsFont, color: SheetPalette.timeSigInk, at: CGPoint(x: tsX, y: metrics.bassTop + metrics.lineSpacing * 3.0), anchor: .center, in: cg)
+            BravuraSmuflGlyphs.drawTimeSignature(song.meta.timeSignature.numerator, centerX: tsX, centerY: metrics.trebleTop + BravuraSmuflGlyphs.timeSigNumOffsetY * meterUnit, scale: tsScale, color: SheetPalette.timeSigInk, in: cg)
+            BravuraSmuflGlyphs.drawTimeSignature(song.meta.timeSignature.denominator, centerX: tsX, centerY: metrics.trebleTop + BravuraSmuflGlyphs.timeSigDenOffsetY * meterUnit, scale: tsScale, color: SheetPalette.timeSigInk, in: cg)
+            BravuraSmuflGlyphs.drawTimeSignature(song.meta.timeSignature.numerator, centerX: tsX, centerY: metrics.bassTop + BravuraSmuflGlyphs.timeSigNumOffsetY * meterUnit, scale: tsScale, color: SheetPalette.timeSigInk, in: cg)
+            BravuraSmuflGlyphs.drawTimeSignature(song.meta.timeSignature.denominator, centerX: tsX, centerY: metrics.bassTop + BravuraSmuflGlyphs.timeSigDenOffsetY * meterUnit, scale: tsScale, color: SheetPalette.timeSigInk, in: cg)
         }
         return image.cgImage
     }
@@ -1157,7 +1137,7 @@ private enum SheetTileRenderer {
         let side = ceil(glowR * 2.0 + 4.0)
         guard side > 2 else { return nil }
 
-        func buildSprite(isRight: Bool, isHollow: Bool) -> CGImage? {
+        func buildSprite(isRight: Bool, glyph: SmuflGlyph) -> CGImage? {
             let renderer = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: makeFormat(scale: scale, opaque: false))
             let image = renderer.image { ctx in
                 let cg = ctx.cgContext
@@ -1181,40 +1161,37 @@ private enum SheetTileRenderer {
                     )
                 }
 
-                cg.saveGState()
-                cg.translateBy(x: center.x, y: center.y)
-                cg.rotate(by: noteTiltRadians)
-                let rx = metrics.noteRx + 0.15
-                let ry = metrics.noteRy + 0.15
-                let ovalRect = CGRect(x: -rx, y: -ry, width: rx * 2, height: ry * 2)
-                if isHollow {
-                    cg.setFillColor(SheetPalette.hollowFill)
-                    cg.fillEllipse(in: ovalRect)
-                    cg.setStrokeColor(activeColor)
-                    cg.setLineWidth(1.85)
-                    cg.strokeEllipse(in: ovalRect)
-                } else {
-                    cg.setFillColor(activeColor)
-                    cg.fillEllipse(in: ovalRect)
-                }
-                cg.restoreGState()
+                let unit = metrics.lineSpacing / 10 * (glyph == .noteheadWhole ? 0.92 : 1)
+                BravuraSmuflGlyphs.draw(
+                    glyph,
+                    at: center,
+                    scaleX: unit,
+                    scaleY: unit,
+                    centerX: true,
+                    color: activeColor,
+                    in: cg
+                )
             }
             return image.cgImage
         }
 
         guard
-            let rhSolid = buildSprite(isRight: true, isHollow: false),
-            let rhHollow = buildSprite(isRight: true, isHollow: true),
-            let lhSolid = buildSprite(isRight: false, isHollow: false),
-            let lhHollow = buildSprite(isRight: false, isHollow: true)
+            let rhSolid = buildSprite(isRight: true, glyph: .noteheadBlack),
+            let rhWhole = buildSprite(isRight: true, glyph: .noteheadWhole),
+            let rhHollow = buildSprite(isRight: true, glyph: .noteheadHalf),
+            let lhSolid = buildSprite(isRight: false, glyph: .noteheadBlack),
+            let lhWhole = buildSprite(isRight: false, glyph: .noteheadWhole),
+            let lhHollow = buildSprite(isRight: false, glyph: .noteheadHalf)
         else {
             return nil
         }
 
         return ActiveNoteSprites(
             rhSolid: rhSolid,
+            rhWhole: rhWhole,
             rhHollow: rhHollow,
             lhSolid: lhSolid,
+            lhWhole: lhWhole,
             lhHollow: lhHollow,
             sideLength: side
         )
@@ -1263,9 +1240,6 @@ private enum SheetTileRenderer {
         }
 
         let barNumFont = UIFont.monospacedSystemFont(ofSize: metrics.isTight ? 9 : 10, weight: .semibold)
-        let pedFont = serifFont(size: metrics.isTight ? 8.5 : 9.5, weight: .semibold, italic: true)
-        let dynFont = serifFont(size: max(9.5, metrics.lineSpacing * 1.25), weight: .bold, italic: true)
-        let accFont = UIFont.systemFont(ofSize: metrics.lineSpacing * 1.2, weight: .bold)
         let badgeFont = UIFont.systemFont(ofSize: max(8.0, metrics.lineSpacing * 0.78), weight: .bold)
 
         autoreleasepool {
@@ -1306,7 +1280,6 @@ private enum SheetTileRenderer {
                             font: barNumFont,
                             color: SheetPalette.barNumberInk,
                             at: CGPoint(x: x, y: metrics.barNumY),
-                            anchor: .center,
                             in: cg
                         )
                     }
@@ -1336,12 +1309,12 @@ private enum SheetTileRenderer {
                 BitmapPathRenderer.draw { cg.strokePath() }
             }
 
+            let unit = metrics.lineSpacing / 10
             // 3. Pedal brackets (seamlessly span across tile edges)
             if drawPedal {
                 let pedalSearchStart = tileStartBeat - edgeMarginBeats - cached.maxPedalDuration
                 var pedalIdx = CachedScoreLayout.lowerBound(cached.pedalStartBeats, target: pedalSearchStart)
                 let pedPath = CGMutablePath()
-                let pedLabelWidth: CGFloat = metrics.isTight ? 21 : 24
                 while pedalIdx < cached.pedalEvents.count {
                     let pedal = cached.pedalEvents[pedalIdx]
                     if pedal.startBeat > tileEndBeat + edgeMarginBeats { break }
@@ -1349,21 +1322,14 @@ private enum SheetTileRenderer {
                         let x1 = localX(pedal.startBeat)
                         let x2 = localX(pedal.endBeat)
                         if x2 - x1 > 8 {
-                            if x1 >= -36 && x1 <= tileWidth + 8 {
-                                drawText(
-                                    "Ped.",
-                                    font: pedFont,
-                                    color: SheetPalette.pedalInk,
-                                    at: CGPoint(x: x1 + 1, y: metrics.pedY),
-                                    anchor: .leading,
-                                    in: cg
-                                )
+                            let showLabel = x2 - x1 >= metrics.pedalMinLabelWidth
+                            if showLabel && x1 >= -36 && x1 <= tileWidth + 8 {
+                                drawPedalLabel(x: x1, y: metrics.pedY, color: SheetPalette.pedalInk, in: cg)
                             }
-                            let bracketStartX = min(x2 - 4, x1 + pedLabelWidth)
+                            let bracketStartX = showLabel ? x1 + metrics.pedalLabelWidth : x1
                             if x2 > bracketStartX + 4 {
-                                pedPath.move(to: CGPoint(x: bracketStartX, y: metrics.pedY + 2))
-                                pedPath.addLine(to: CGPoint(x: x2, y: metrics.pedY + 2))
-                                pedPath.addLine(to: CGPoint(x: x2, y: metrics.pedY - 3))
+                                BravuraSmuflGlyphs.addPedalBracket(to: pedPath, start: bracketStartX, end: x2,
+                                                                   baseline: metrics.pedY + 2, hookHeight: 5)
                             }
                         }
                     }
@@ -1373,6 +1339,7 @@ private enum SheetTileRenderer {
                     cg.addPath(pedPath)
                     cg.setStrokeColor(SheetPalette.pedalInk)
                     cg.setLineWidth(1.05)
+                    cg.setLineJoin(.miter)
                     BitmapPathRenderer.draw { cg.strokePath() }
                 }
             }
@@ -1385,14 +1352,17 @@ private enum SheetTileRenderer {
                     if dyn.beat > tileEndBeat + edgeMarginBeats { break }
                     let x = localX(dyn.beat)
                     if x >= -28 && x <= tileWidth + 28 {
-                        drawText(
-                            dyn.marking.rawValue,
-                            font: dynFont,
-                            color: SheetPalette.dynamicInk,
-                            at: CGPoint(x: x, y: metrics.dynY),
-                            anchor: .center,
-                            in: cg
-                        )
+                        if let text = dyn.displayText {
+                            drawText(text, font: .italicSystemFont(ofSize: 14 * unit), color: SheetPalette.dynamicInk,
+                                     at: CGPoint(x: x, y: metrics.dynY), in: cg)
+                        } else {
+                            BravuraSmuflGlyphs.draw(
+                                BravuraSmuflGlyphs.dynamicGlyph(dyn.marking),
+                                at: CGPoint(x: x, y: metrics.dynY + 3.5 * unit),
+                                scaleX: 0.58 * unit, scaleY: 0.58 * unit, centerX: true,
+                                color: SheetPalette.dynamicInk, locked: true, in: cg
+                            )
+                        }
                     }
                     dynIdx += 1
                 }
@@ -1400,11 +1370,12 @@ private enum SheetTileRenderer {
 
             // 5. Notes pass (ledger lines, accidentals, tilted noteheads, standalone stems/flags, badges)
             let noteRx = metrics.noteRx
-            let noteRy = metrics.noteRy
             let stemHeight = metrics.stemHeight
-            let noteOvalRect = CGRect(x: -noteRx, y: -noteRy, width: noteRx * 2, height: noteRy * 2)
+            func beamHeight(_ beam: BeamGroup) -> CGFloat {
+                let length = beam.hasTriple ? PianoBeam.tripleStem : PianoBeam.stem
+                return max(beam.hasTriple ? 20 : 15, length * unit)
+            }
 
-            let unit = metrics.lineSpacing / 10
             // 延音线可能从上一块谱面延伸过来，需要从最早可能跨界的音符开始。
             var labelEnd: [Hand: CGFloat] = [:]
             let searchBeat = tileStartBeat - max(edgeMarginBeats, cached.maxNoteDuration, 1.6)
@@ -1487,34 +1458,33 @@ private enum SheetTileRenderer {
                     }
                 }
 
-                // Accidental
-                if !seg.continuation, let accSymbol = accidentalSymbol(for: note) {
-                    drawText(
-                        accSymbol,
-                        font: accFont,
-                        color: fillColor,
+                // Accidental (Bravura SMuFL)
+                if !seg.continuation, let symbol = seg.accidentalSymbol {
+                    BravuraSmuflGlyphs.drawAccidental(
+                        symbol,
                         at: CGPoint(x: center + seg.accidentalOffset * metrics.lineSpacing, y: y),
-                        anchor: .center,
+                        scale: 0.78 * unit,
+                        color: fillColor,
+                        locked: true,
                         in: cg
                     )
                 }
 
-                // Hollow / solid tilted notehead
+                // Hollow / solid notehead (Bravura SMuFL)
                 let isHollow = seg.duration >= 1.9
-                cg.saveGState()
-                cg.translateBy(x: x, y: y)
-                cg.rotate(by: noteTiltRadians)
-                if isHollow {
-                    cg.setFillColor(SheetPalette.hollowFill)
-                    BitmapPathRenderer.draw { cg.fillEllipse(in: noteOvalRect) }
-                    cg.setStrokeColor(fillColor)
-                    cg.setLineWidth(1.7)
-                    BitmapPathRenderer.draw { cg.strokeEllipse(in: noteOvalRect) }
-                } else {
-                    cg.setFillColor(fillColor)
-                    BitmapPathRenderer.draw { cg.fillEllipse(in: noteOvalRect) }
-                }
-                cg.restoreGState()
+                let isWholeNote = seg.duration >= 3.8
+                let headGlyph: SmuflGlyph = isHollow ? (isWholeNote ? .noteheadWhole : .noteheadHalf) : .noteheadBlack
+                let headScale = (isWholeNote ? 0.92 : 1.0) * unit
+                BravuraSmuflGlyphs.draw(
+                    headGlyph,
+                    at: CGPoint(x: x, y: y),
+                    scaleX: headScale,
+                    scaleY: headScale,
+                    centerX: true,
+                    color: fillColor,
+                    locked: true,
+                    in: cg
+                )
 
                 // 同手和弦共用一条符干、一组指法标记和一条琶音线。
                 guard idx == seg.chord.lowerBound else {
@@ -1529,29 +1499,14 @@ private enum SheetTileRenderer {
                         min(edge, head.headOffset - 0.95, head.accidentalOffset - 0.6)
                     }
                     let waveX = center + (leftEdge - 0.45) * metrics.lineSpacing
-                    let waveY = topY - 4 * unit
-                    let span = max(16.5 * unit, bottomY - topY + 8 * unit)
-                    let halfWaves = max(3, Int((span / (5.5 * unit)).rounded()))
-                    let stepY = span / CGFloat(halfWaves)
-                    cg.saveGState()
-                    cg.setLineWidth(1.45 * unit)
-                    cg.setStrokeColor(fillColor)
-                    cg.setLineCap(.round)
-                    cg.move(to: CGPoint(x: waveX, y: waveY))
-                    for i in 0..<halfWaves {
-                        let dx: CGFloat = i % 2 == 0 ? -2.1 : 2.1
-                        cg.addQuadCurve(to: CGPoint(x: waveX, y: waveY + CGFloat(i + 1) * stepY),
-                                        control: CGPoint(x: waveX + dx * unit, y: waveY + (CGFloat(i) + 0.5) * stepY))
-                    }
-                    BitmapPathRenderer.draw { cg.strokePath() }
-                    cg.restoreGState()
+                    BravuraSmuflGlyphs.drawArpeggio(x: waveX, top: topY, bottom: bottomY, unit: unit,
+                                                    color: fillColor, locked: true, in: cg)
                 }
 
-                let isWhole = seg.duration >= 3.8
                 let beamIdx = cached.noteBeamIndex[idx]
-                let flags = seg.duration <= 0.3 ? 2 : (seg.duration <= 0.6 ? 1 : 0)
-                let standaloneHeight = flags > 0 ? metrics.lineSpacing * 3.5 : stemHeight
-                if !isWhole && beamIdx < 0 {
+                let flags = seg.duration <= 0.15 ? 3 : (seg.duration <= 0.3 ? 2 : (seg.duration <= 0.6 ? 1 : 0))
+                let standaloneHeight = flags >= 3 ? metrics.lineSpacing * 4.0 : (flags > 0 ? metrics.lineSpacing * 3.5 : stemHeight)
+                if !isWholeNote && beamIdx < 0 {
                     let stemUp = seg.stemUp
                     let stemX = center + (stemUp ? noteRx : -noteRx) * 0.88
                     let stemEndY = stemUp ? (topY - standaloneHeight) : (bottomY + standaloneHeight)
@@ -1563,19 +1518,18 @@ private enum SheetTileRenderer {
                     BitmapPathRenderer.draw { cg.strokePath() }
 
                     if flags > 0 {
-                        cg.saveGState()
-                        cg.translateBy(x: stemX, y: stemEndY)
-                        cg.scaleBy(x: unit, y: stemUp ? unit : -unit)
-                        cg.setFillColor(fillColor)
-                        for _ in 0..<flags {
-                            cg.move(to: CGPoint(x: -0.6, y: 0))
-                            cg.addLine(to: CGPoint(x: 0.6, y: 0))
-                            cg.addCurve(to: CGPoint(x: 7.6, y: 21), control1: CGPoint(x: 1.6, y: 7), control2: CGPoint(x: 13.6, y: 8))
-                            cg.addCurve(to: CGPoint(x: -0.6, y: 6), control1: CGPoint(x: 9.6, y: 10), control2: CGPoint(x: 3.6, y: 10))
-                            BitmapPathRenderer.draw { cg.fillPath() }
-                            cg.translateBy(x: 0, y: 7)
-                        }
-                        cg.restoreGState()
+                        let flagGlyph: SmuflGlyph = flags == 3 ? (stemUp ? .flag32ndUp : .flag32ndDown) : flags == 2
+                            ? (stemUp ? .flag16thUp : .flag16thDown)
+                            : (stemUp ? .flag8thUp : .flag8thDown)
+                        BravuraSmuflGlyphs.draw(
+                            flagGlyph,
+                            at: CGPoint(x: stemX - 0.6 * unit, y: stemEndY),
+                            scaleX: unit,
+                            scaleY: unit,
+                            color: fillColor,
+                            locked: true,
+                            in: cg
+                        )
                     }
                 }
 
@@ -1584,11 +1538,15 @@ private enum SheetTileRenderer {
                     let up = beam?.stemUp ?? seg.stemUp
                     let spanTop = beam.map { metrics.yForDiatonic($0.maxDiatonicStep, hand: note.hand) } ?? topY
                     let spanBottom = beam.map { metrics.yForDiatonic($0.minDiatonicStep, hand: note.hand) } ?? bottomY
-                    let height = beam == nil ? standaloneHeight : stemHeight
-                    let top = min(metrics.trebleTop, spanTop - (!isWhole && up ? height : 0))
-                    let bottom = max(metrics.bassBottom, spanBottom + (!isWhole && !up ? height : 0))
+                    let height = beam.map(beamHeight) ?? standaloneHeight
+                    let shift = config.badgeMode == .finger && chord.contains {
+                        !$0.continuation && cached.shifts.shiftedNoteIds.contains($0.note.id)
+                    }
+                    let noteRy = shift ? metrics.lineSpacing * 0.44 : 0
+                    let top = min(metrics.trebleTop, spanTop - (!isWholeNote && up ? height : noteRy))
+                    let bottom = max(metrics.bassBottom, spanBottom + (!isWholeNote && !up ? height : noteRy))
                     drawAnnotations(chord, at: center, outerY: note.hand == .right ? top : bottom,
-                                    bottomLimit: drawPedal && !cached.pedalEvents.isEmpty ? metrics.pedY - 6 : tileHeight,
+                                    bottomLimit: drawPedal && !cached.pedalEvents.isEmpty ? metrics.pedY - 9 : tileHeight,
                                     labelEnd: &labelEnd, font: badgeFont,
                                     config: config, in: cg)
                 }
@@ -1614,21 +1572,17 @@ private enum SheetTileRenderer {
                 let color: CGColor = handMatches ? SheetPalette.beamInk : SheetPalette.noteInkDim
 
                 let stemOffsetX: CGFloat = beam.stemUp ? noteRx * 0.88 : -noteRx * 0.88
+                let beamStemHeight = beamHeight(beam)
                 let extremeY = beam.stemUp
-                    ? metrics.yForDiatonic(beam.maxDiatonicStep, hand: beam.hand) - stemHeight
-                    : metrics.yForDiatonic(beam.minDiatonicStep, hand: beam.hand) + stemHeight
+                    ? metrics.yForDiatonic(beam.maxDiatonicStep, hand: beam.hand) - beamStemHeight
+                    : metrics.yForDiatonic(beam.minDiatonicStep, hand: beam.hand) + beamStemHeight
 
                 let stemsPath = CGMutablePath()
-                var firstStemX: CGFloat = 0
-                var lastStemX: CGFloat = 0
-                let lastPos = beam.noteIndices.count - 1
-                for (pos, noteIdx) in beam.noteIndices.enumerated() {
+                let stemXs = beam.noteIndices.map { localX(cached.noteStartBeats[$0]) + stemOffsetX }
+                for (sx, noteIdx) in zip(stemXs, beam.noteIndices) {
                     let group = cached.segments[noteIdx].chord
                     let base = beam.stemUp ? group.lowerBound : group.upperBound - 1
                     let ny = metrics.yForDiatonic(cached.segments[base].step, hand: beam.hand)
-                    let sx = localX(cached.noteStartBeats[noteIdx]) + stemOffsetX
-                    if pos == 0 { firstStemX = sx }
-                    if pos == lastPos { lastStemX = sx }
                     stemsPath.move(to: CGPoint(x: sx, y: ny))
                     stemsPath.addLine(to: CGPoint(x: sx, y: extremeY))
                 }
@@ -1638,20 +1592,35 @@ private enum SheetTileRenderer {
                 cg.setLineWidth(1.3)
                 BitmapPathRenderer.draw { cg.strokePath() }
 
-                cg.setStrokeColor(color)
-                cg.setLineWidth(3.2)
-                cg.move(to: CGPoint(x: firstStemX, y: extremeY))
-                cg.addLine(to: CGPoint(x: lastStemX, y: extremeY))
-                BitmapPathRenderer.draw { cg.strokePath() }
-
-                if beam.isSixteenth {
-                    let offset2: CGFloat = beam.stemUp ? 4.8 : -4.8
-                    cg.setStrokeColor(color)
-                    cg.setLineWidth(2.4)
-                    cg.move(to: CGPoint(x: firstStemX, y: extremeY + offset2))
-                    cg.addLine(to: CGPoint(x: lastStemX, y: extremeY + offset2))
-                    BitmapPathRenderer.draw { cg.strokePath() }
+                cg.setFillColor(color)
+                let last = stemXs.count - 1
+                cg.addPath(BravuraSmuflGlyphs.beamPolygonPath(
+                    x1: stemXs[0], y1: extremeY, x2: stemXs[last], y2: extremeY,
+                    thickness: PianoBeam.primary, halfStem: 0.65
+                ))
+                // 混合时值中，只有一根符干的次级符杠朝相邻符干伸出。
+                for (level, duration) in [0.3, 0.15].enumerated() {
+                    let y = extremeY + (beam.stemUp ? PianoBeam.gap : -PianoBeam.gap) * CGFloat(level + 1)
+                    var i = 0
+                    while i <= last {
+                        guard cached.segments[beam.noteIndices[i]].duration <= duration else { i += 1; continue }
+                        let start = i
+                        while i < last && cached.segments[beam.noteIndices[i + 1]].duration <= duration { i += 1 }
+                        var endX = stemXs[i]
+                        var stub: BeamStubSide?
+                        if i == start {
+                            let dir = i < last ? 1 : -1
+                            endX += CGFloat(dir) * min(9.2, abs(stemXs[i + dir] - endX) / 2)
+                            stub = dir > 0 ? .right : .left
+                        }
+                        cg.addPath(BravuraSmuflGlyphs.beamPolygonPath(
+                            x1: stemXs[start], y1: y, x2: endX, y2: y,
+                            thickness: level == 0 ? PianoBeam.secondary : PianoBeam.tertiary, halfStem: 0.65, stub: stub
+                        ))
+                        i += 1
+                    }
                 }
+                BitmapPathRenderer.draw { cg.fillPath() }
 
                 beamIdx += 1
             }
@@ -1669,7 +1638,7 @@ struct SheetTileRasterizationFixture: Sendable {
         let layout = CachedScoreLayout.layout(for: song)
         config = TileRenderConfig(
             songId: song.id, keySignature: song.meta.keySignature, layout: layout,
-            metrics: StaffMetrics(size: size, paged: false, layout: layout), renderScale: scale,
+            metrics: StaffMetrics(size: size, paged: false, layout: layout, badgeMode: badgeMode), renderScale: scale,
             handMode: .both, language: .english, badgeMode: badgeMode, solfegeSystem: .fixed,
             showPedal: true, showDynamics: true, cacheKeyPrefix: "raster-test"
         )
@@ -1685,7 +1654,7 @@ struct SheetTileRasterizationFixture: Sendable {
         SheetTileRenderer.renderBitmap(size: CGSize(width: 64, height: 64), scale: 1) { context in
             SheetTileRenderer.drawText("F", font: UIFont.systemFont(ofSize: 36, weight: .bold),
                                        color: CGColor(gray: 0, alpha: 1),
-                                       at: CGPoint(x: 32, y: 32), anchor: .center, in: context)
+                                       at: CGPoint(x: 32, y: 32), in: context)
         }
     }
 }
@@ -1735,8 +1704,7 @@ private final class SheetMusicHostView: UIView {
     private let tilesLeftFadeLayer = CAGradientLayer()
     private let activeOverlayContainer = CALayer()
     private let activePedalLabelLayer = CALayer()
-    private let activePedalLineLayer = CALayer()
-    private let activePedalEndTickLayer = CALayer()
+    private let activePedalLineLayer = CAShapeLayer()
     private let headerLayer = CALayer()
     private let topVignetteLayer = CAGradientLayer()
     private let bottomVignetteLayer = CAGradientLayer()
@@ -1873,10 +1841,11 @@ private final class SheetMusicHostView: UIView {
         activePedalLabelLayer.contentsGravity = .resize
         activePedalLabelLayer.isHidden = true
 
-        activePedalLineLayer.backgroundColor = SheetPalette.pedalActiveInk
+        activePedalLineLayer.fillColor = nil
+        activePedalLineLayer.strokeColor = SheetPalette.pedalActiveInk
+        activePedalLineLayer.lineWidth = 1.6
+        activePedalLineLayer.lineJoin = .miter
         activePedalLineLayer.isHidden = true
-        activePedalEndTickLayer.backgroundColor = SheetPalette.pedalActiveInk
-        activePedalEndTickLayer.isHidden = true
 
         topVignetteLayer.colors = [SheetPalette.topVignette, SheetPalette.blackClear]
         topVignetteLayer.startPoint = CGPoint(x: 0.5, y: 0.0)
@@ -1893,7 +1862,6 @@ private final class SheetMusicHostView: UIView {
         scrollClipLayer.addSublayer(tilesLeftFadeLayer)
         scrollClipLayer.addSublayer(activeOverlayContainer)
         activeOverlayContainer.addSublayer(activePedalLineLayer)
-        activeOverlayContainer.addSublayer(activePedalEndTickLayer)
         activeOverlayContainer.addSublayer(activePedalLabelLayer)
         layer.addSublayer(playheadLayer)
         layer.addSublayer(headerLayer)
@@ -2101,7 +2069,7 @@ private final class SheetMusicHostView: UIView {
         let scale = currentDisplayScale()
         lastRenderScale = scale
         let paged = SheetPages.enabled(bpm: song.meta.bpm, tempoScale: settings.tempoScale)
-        let metrics = StaffMetrics(size: size, paged: paged, layout: cachedLayout)
+        let metrics = StaffMetrics(size: size, paged: paged, layout: cachedLayout, badgeMode: settings.noteBadgeMode)
         let refreshLayers = rebuildStaticSizeLayers || currentMetrics != metrics
         pages = paged ? SheetPages(
             bars: cachedLayout.measureBarBeats,
@@ -2157,8 +2125,9 @@ private final class SheetMusicHostView: UIView {
                 1.0,
             ]
             activeOverlayContainer.frame = CGRect(origin: .zero, size: clipRect.size)
+            activePedalLineLayer.frame = activeOverlayContainer.bounds
 
-            if let pedSprite = SheetTileRenderer.renderActivePedalSprite(isTight: metrics.isTight, scale: scale) {
+            if let pedSprite = SheetTileRenderer.renderActivePedalSprite(metrics: metrics, scale: scale) {
                 activePedalLabelLayer.contents = pedSprite.image
                 activePedalLabelLayer.contentsScale = scale
                 activePedalLabelLayer.bounds = CGRect(origin: .zero, size: pedSprite.size)
@@ -2338,7 +2307,7 @@ private final class SheetMusicHostView: UIView {
         )
         updateActivePedalOverlay(
             currentBeat: liveBeat,
-            playheadX: playheadX,
+            playheadX: playheadX + (snappedFirstOriginX - rawFirstOriginX),
             config: config,
             clipMinX: clipMinX
         )
@@ -2449,7 +2418,7 @@ private final class SheetMusicHostView: UIView {
                         let y = metrics.yForDiatonic(seg.step, hand: note.hand)
                         let isRight = note.hand == .right
                         let isHollow = seg.duration >= 1.9
-                        let kind: UInt8 = isRight ? (isHollow ? 2 : 1) : (isHollow ? 4 : 3)
+                        let kind: UInt8 = seg.duration >= 3.8 ? (isRight ? 5 : 6) : (isRight ? (isHollow ? 2 : 1) : (isHollow ? 4 : 3))
 
                         let noteLayer: ActiveNoteLayer
                         if activeCount < activeNotePool.count {
@@ -2468,7 +2437,9 @@ private final class SheetMusicHostView: UIView {
                             case 1: noteLayer.contents = sprites.rhSolid
                             case 2: noteLayer.contents = sprites.rhHollow
                             case 3: noteLayer.contents = sprites.lhSolid
-                            default: noteLayer.contents = sprites.lhHollow
+                            case 4: noteLayer.contents = sprites.lhHollow
+                            case 5: noteLayer.contents = sprites.rhWhole
+                            default: noteLayer.contents = sprites.lhWhole
                             }
                         }
 
@@ -2501,7 +2472,6 @@ private final class SheetMusicHostView: UIView {
         guard config.showPedal && metrics.pedY > metrics.bassBottom + metrics.lineSpacing * 1.8 else {
             activePedalLabelLayer.isHidden = true
             activePedalLineLayer.isHidden = true
-            activePedalEndTickLayer.isHidden = true
             return
         }
 
@@ -2522,7 +2492,6 @@ private final class SheetMusicHostView: UIView {
         guard let pedal = activePedal else {
             activePedalLabelLayer.isHidden = true
             activePedalLineLayer.isHidden = true
-            activePedalEndTickLayer.isHidden = true
             return
         }
 
@@ -2534,7 +2503,6 @@ private final class SheetMusicHostView: UIView {
         guard x2 - x1 > 8 else {
             activePedalLabelLayer.isHidden = true
             activePedalLineLayer.isHidden = true
-            activePedalEndTickLayer.isHidden = true
             return
         }
 
@@ -2547,34 +2515,17 @@ private final class SheetMusicHostView: UIView {
         activePedalLabelLayer.backgroundColor = rawX1 < StaffMetrics.headerWidth
             ? SheetPalette.parchmentBottom
             : nil
-        activePedalLabelLayer.isHidden = false
+        let showLabel = rawX2 - x1 >= metrics.pedalMinLabelWidth
+        activePedalLabelLayer.isHidden = !showLabel
 
-        let pedLabelWidth: CGFloat = metrics.isTight ? 21 : 24
-        let bracketStartX = min(localX2 - 4, localX1 + pedLabelWidth)
-        if localX2 > bracketStartX + 4 {
-            let lineWidth: CGFloat = 1.6
-            activePedalLineLayer.frame = CGRect(
-                x: bracketStartX,
-                y: pedY + 2 - lineWidth * 0.5,
-                width: localX2 - bracketStartX,
-                height: lineWidth
-            )
-            activePedalLineLayer.isHidden = false
-            if rawX2 <= metrics.size.width - 6 {
-                activePedalEndTickLayer.frame = CGRect(
-                    x: localX2 - lineWidth * 0.5,
-                    y: pedY - 3,
-                    width: lineWidth,
-                    height: 5 + lineWidth * 0.5
-                )
-                activePedalEndTickLayer.isHidden = false
-            } else {
-                activePedalEndTickLayer.isHidden = true
-            }
-        } else {
-            activePedalLineLayer.isHidden = true
-            activePedalEndTickLayer.isHidden = true
+        let bracketStartX = showLabel ? localX1 + metrics.pedalLabelWidth : localX1
+        let path = CGMutablePath()
+        if localX2 > bracketStartX {
+            BravuraSmuflGlyphs.addPedalBracket(to: path, start: bracketStartX, end: localX2,
+                                               baseline: pedY + 2, hookHeight: rawX2 <= metrics.size.width - 6 ? 5 : 0)
         }
+        activePedalLineLayer.path = path
+        activePedalLineLayer.isHidden = false
     }
 
     // MARK: Interactive Tap & Drag-to-Seek

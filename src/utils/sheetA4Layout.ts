@@ -1,3 +1,4 @@
+import { BRAVURA_GLYPHS } from './bravuraSmufl';
 import type {
   Hand,
   HandPracticeMode,
@@ -13,8 +14,10 @@ import { detectHandPositionShifts } from './handPositionShift';
 import { formatNoteBadgeText, getBeatsPerMeasure } from './musicTheory';
 import {
   STAFF_STEP_PX,
+  PIANO_BEAM,
   classifyDurationBeats,
   computeBeamGroupGeometry,
+  type BeamSegment,
   computeChordNoteheadOffsets,
   computeLedgerLines,
   computeTieCurveDirection,
@@ -24,6 +27,10 @@ import {
   normalizeTimeSignatureChanges,
   packChordAccidentals2D,
   resolveMeasureAccidental,
+  fingerBadgeLines,
+  FINGER_LINE_GAP,
+  shiftFingerBadgeGeometry,
+  simplifyDisplayDynamics,
   staffStepToY,
   type AccidentalSymbol,
 } from './sheetEngraving';
@@ -39,8 +46,39 @@ export const A4_TREBLE_TOP_Y = 0; // local treble staff top (F5 = 0, bottom E4 =
 export const A4_STAFF_HEIGHT = 40;
 export const A4_STEP_PX = STAFF_STEP_PX; // 5px per diatonic step
 export const A4_NOTEHEAD_SECOND_OFFSET_PX = 11.0; // rotated-ellipse + stroke zero-overlap separation
-export const A4_PEDAL_LABEL_WIDTH = 21; // rendered width of italic bold "Ped."
-export const A4_PEDAL_MIN_LABEL_SLICE_WIDTH = 28; // switch shorter pedal slices to compact bracket
+export const A4_METRONOME_SCALE = 0.3;
+
+// Approximate 600 10.5px sans-serif advances when no Canvas measurement is available.
+// The metronome notes themselves always use the Bravura glyph advance.
+function estimateMetaTextWidth(text: string): number {
+  let width = 0;
+  for (const ch of text) {
+    if (/[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch)) width += 10.5;
+    else if (/[ ilI]/.test(ch)) width += 3;
+    else if (/[·().,:;/]/.test(ch)) width += 3.6;
+    else if (/[MmWw]/.test(ch)) width += 9.5;
+    else if (ch === '=') width += 8.3;
+    else if (ch === '1') width += 5.3;
+    else if (/[A-Z]/.test(ch)) width += 7.5;
+    else if (/[0-9]/.test(ch)) width += 6.5;
+    else width += 5.7;
+  }
+  return width;
+}
+
+export function a4MetaRuns(line: string, measure: (text: string) => number | undefined) {
+  let x = A4_MARGIN_X;
+  return line.split(/([♩♪])/).filter(Boolean).map((text) => {
+    const glyph = text === '♩' ? 'metNoteQuarterUp' as const : text === '♪' ? 'metNote8thUp' as const : null;
+    const run = { x, text, glyph };
+    const width = glyph ? BRAVURA_GLYPHS[glyph].adv * A4_METRONOME_SCALE : measure(text);
+    x += width && Number.isFinite(width) && width > 0 ? width : estimateMetaTextWidth(text);
+    return run;
+  });
+}
+
+export const A4_PEDAL_LABEL_WIDTH = 29; // 1px inset, 26px for Ped., 2px gap
+export const A4_PEDAL_MIN_LABEL_SLICE_WIDTH = A4_PEDAL_LABEL_WIDTH + 7;
 
 export type A4SheetDensity = 'compact' | 'standard' | 'large';
 
@@ -160,9 +198,9 @@ export interface A4BeamLayout {
   key: string;
   hand: Hand;
   stemDir: 1 | -1;
-  primary: { x1: number; y1: number; x2: number; y2: number };
-  secondary: { x1: number; y1: number; x2: number; y2: number }[];
-  tertiary: { x1: number; y1: number; x2: number; y2: number }[];
+  primary: BeamSegment;
+  secondary: BeamSegment[];
+  tertiary: BeamSegment[];
   tupletLabel?: A4TupletLabelLayout;
 }
 
@@ -512,13 +550,13 @@ function computeBeamWithLedgerClearance(
   stemXs: number[];
   stemBaseYs: number[];
   stemTipYs: number[];
-  primary: { x1: number; y1: number; x2: number; y2: number };
-  secondary: { x1: number; y1: number; x2: number; y2: number }[];
-  tertiary: { x1: number; y1: number; x2: number; y2: number }[];
+  primary: BeamSegment;
+  secondary: BeamSegment[];
+  tertiary: BeamSegment[];
   maxStemLen: number;
 } {
   const hasTriple = run.some((r) => r.flags >= 3);
-  const secondaryGap = 4.9;
+  const secondaryGap = PIANO_BEAM.gap;
   const geom = computeBeamGroupGeometry(
     run.map((r) => ({
       x: r.x,
@@ -527,8 +565,8 @@ function computeBeamWithLedgerClearance(
       noteYs: r.noteYs,
     })),
     {
-      stemLength: hasTriple ? 30 : 25,
-      minStemLength: hasTriple ? 27 : 22,
+      stemLength: hasTriple ? PIANO_BEAM.tripleStem : PIANO_BEAM.stem,
+      minStemLength: hasTriple ? PIANO_BEAM.minTripleStem : PIANO_BEAM.minStem,
       stemOffsetX: 5.15,
       maxSlope,
       secondaryGap,
@@ -539,7 +577,7 @@ function computeBeamWithLedgerClearance(
   // Push beams clear of extreme upper/lower ledger-line regions (e.g. Bars 81-82 high E7 runs).
   const staffBottomY = staffTopY + A4_STAFF_HEIGHT;
   const hasSecondary = run.some((r) => r.flags >= 2);
-  const beamClearance = hasTriple ? 17.5 : hasSecondary ? 13.0 : 8.5;
+  const beamClearance = hasTriple ? 20.5 : hasSecondary ? 14.5 : 9.0;
   let shiftY = 0;
   if (geom.stemDir === 1) {
     const hasHighAbove = run.some((r) => Math.min(...r.noteYs) < staffTopY - 10);
@@ -586,19 +624,20 @@ function computeBeamWithLedgerClearance(
     x2: geom.primary.x2,
     y2: geom.primary.y2 + shiftY,
   };
-  const slope = (primary.y2 - primary.y1) / Math.max(1, primary.x2 - primary.x1);
+  const dx = primary.x2 - primary.x1;
+  const slope = Math.abs(dx) > 1e-6 ? (primary.y2 - primary.y1) / dx : 0;
   const secOffset = geom.stemDir === -1 ? secondaryGap : -secondaryGap;
   const tertOffset = geom.stemDir === -1 ? secondaryGap * 2 : -secondaryGap * 2;
   const subBeatOf = (beat: number) => Math.floor(((beat - measureStartBeat) + 1e-4) / 0.5);
 
   // Build secondary/tertiary beams, breaking sub-beams at 0.5-beat boundaries for 32nd-note runs
   // while keeping the primary beam continuous across the measure.
-  const secondary: { x1: number; y1: number; x2: number; y2: number }[] = [];
-  const tertiary: { x1: number; y1: number; x2: number; y2: number }[] = [];
+  const secondary: BeamSegment[] = [];
+  const tertiary: BeamSegment[] = [];
   const buildLevel = (
     level: 2 | 3,
     offset: number,
-    out: { x1: number; y1: number; x2: number; y2: number }[],
+    out: BeamSegment[],
     stubLen: number,
   ) => {
     for (let i = 0; i < run.length; i++) {
@@ -621,14 +660,15 @@ function computeBeamWithLedgerClearance(
         });
       } else if (!joinedPrev) {
         const hasNextInSub = i + 1 < run.length && (!hasTriple || subBeatOf(run[i + 1].startBeat) === bCur);
-        const dir = hasNextInSub ? 1 : -1;
+        const dir = i === 0 || hasNextInSub ? 1 : -1;
         const x1 = geom.stemXs[i];
-        const x2 = x1 + dir * stubLen;
+        const x2 = x1 + dir * Math.min(stubLen, Math.abs(geom.stemXs[i + dir] - x1) / 2);
         out.push({
           x1,
           y1: stemTipYs[i] + offset,
           x2,
           y2: stemTipYs[i] + offset + slope * (x2 - x1),
+          stub: dir > 0 ? 'right' : 'left',
         });
       }
     }
@@ -820,46 +860,70 @@ function measureIndexOfBeat(beat: number, boundaries: readonly number[]): number
 function emitRestsForGap(
   out: RawRestSpec[],
   hand: Hand,
-  measureIndex: number,
+  measure: MeasureSpec,
   start: number,
   end: number,
 ): void {
+  const { measureIndex, timeSignature: ts } = measure;
+  // A pickup occupies the end of its nominal measure.
+  const origin = measure.isPickupStart ? measure.endBeat - getBeatsPerMeasure(ts) : measure.beat;
+  const eighths = ts.denominator === 8 && [3, 6, 9, 12].includes(ts.numerator);
+  const quarters = ts.denominator === 4 && [2, 3, 4].includes(ts.numerator);
+  const eps = 1e-4;
   let cursor = start;
-  let remaining = end - start;
   let idx = 0;
-  while (remaining >= 0.24) {
+  while (end - cursor >= 0.24) {
+    const rel = cursor - origin;
+    const remaining = end - cursor;
+    let chunk = remaining;
+    if (eighths || quarters) {
+      // Combine only complete compound beats or a complete half of 4/4.
+      const group = eighths ? 1.5 : 2;
+      const aligned = Math.abs(rel - Math.round(rel / group) * group) <= eps;
+      const combine = (eighths ? ts.numerator > 3 : ts.numerator === 4) && aligned && remaining >= group - eps;
+      const unit = combine ? group : eighths ? 0.5 : 1;
+      const boundary = origin + (Math.floor((rel + eps) / unit) + 1) * unit;
+      chunk = Math.min(remaining, boundary - cursor);
+      if (chunk < 0.24) {
+        // An unnotatable fragment must not move the following rest off its beat.
+        if (boundary <= cursor) break;
+        cursor = boundary;
+        continue;
+      }
+    }
     let kind: A4RestKind;
     let dur: number;
     let hasDot = false;
-    if (remaining >= 3.8) {
+    if (chunk >= 3.8) {
       kind = 'whole';
       dur = 4.0;
-    } else if (remaining >= 2.85) {
+    } else if (chunk >= 2.85) {
       kind = 'half';
       dur = 3.0;
       hasDot = true;
-    } else if (remaining >= 1.9) {
+    } else if (chunk >= 1.9) {
       kind = 'half';
       dur = 2.0;
-    } else if (remaining >= 1.4) {
+    } else if (chunk >= 1.4) {
       kind = 'quarter';
       dur = 1.5;
       hasDot = true;
-    } else if (remaining >= 0.9) {
+    } else if (chunk >= 0.9) {
       kind = 'quarter';
       dur = 1.0;
-    } else if (remaining >= 0.7) {
+    } else if (chunk >= 0.7) {
       kind = 'eighth';
       dur = 0.75;
       hasDot = true;
-    } else if (remaining >= 0.45) {
+    } else if (chunk >= 0.45) {
       kind = 'eighth';
       dur = 0.5;
     } else {
       kind = 'sixteenth';
       dur = 0.25;
     }
-    const actual = Math.min(dur, remaining);
+    const actual = Math.min(dur, chunk);
+    if (cursor + actual <= cursor) break;
     out.push({
       id: `r-${hand}-${measureIndex}-${Math.round(cursor * 100)}-${idx++}`,
       hand,
@@ -871,7 +935,6 @@ function emitRestsForGap(
       centeredInMeasure: false,
     });
     cursor += actual;
-    remaining = end - cursor;
   }
 }
 
@@ -906,7 +969,7 @@ function buildRestsForMeasures(
       const intervals = byMeasure.get(m.measureIndex);
       if (!intervals || intervals.length === 0) {
         if (m.isPickupStart) {
-          emitRestsForGap(rests, hand, m.measureIndex, m.beat, m.endBeat);
+          emitRestsForGap(rests, hand, m, m.beat, m.endBeat);
         } else {
           rests.push({
             id: `rw-${hand}-${m.measureIndex}`,
@@ -936,10 +999,10 @@ function buildRestsForMeasures(
 
       let cursor = m.beat;
       for (const [s, e] of merged) {
-        emitRestsForGap(rests, hand, m.measureIndex, cursor, s);
+        emitRestsForGap(rests, hand, m, cursor, s);
         cursor = Math.max(cursor, e);
       }
-      emitRestsForGap(rests, hand, m.measureIndex, cursor, m.endBeat);
+      emitRestsForGap(rests, hand, m, cursor, m.endBeat);
     }
   }
 
@@ -1123,13 +1186,13 @@ function buildPageSystems(
     options.handMode === 'both'
       ? song.notes
       : song.notes.filter((n) => n.hand === options.handMode);
-  const { specs, boundaries, hasMeterChanges } = buildMeasureSpecs(song);
+  const { specs, boundaries, hasMeterChanges, startTimeSignature } = buildMeasureSpecs(song);
   const totalMeasures = specs.filter((m) => !m.isPickupStart).length;
 
   const badgeMode = options.noteBadgeMode;
   const showBadge = badgeMode !== 'none';
   const badgeFontSize = badgeMode === 'finger' ? 9.8 : badgeMode === 'jianpu' ? 9.0 : 8.2;
-  const badgeLineGap = badgeMode === 'jianpu' ? 9.8 : 9.0;
+  const badgeLineGap = badgeMode === 'jianpu' ? 9.8 : badgeMode === 'finger' ? FINGER_LINE_GAP : 9.0;
   const chordSymFontSize = 11.5;
 
   const chordLookup = buildChordSymbolLookup(song.notes, song.keySignature, song.pedalEvents);
@@ -1237,7 +1300,7 @@ function buildPageSystems(
     else groupMap.set(key, [seg]);
   }
 
-  const defaultBeamUnit = getMeasureBeamUnit(song.timeSignature, true);
+  const defaultBeamUnit = getMeasureBeamUnit(startTimeSignature, true);
   const pickup = song.pickupBeats ?? 0;
   const shiftResult = options.showShiftAndCrossover
     ? detectHandPositionShifts(activeNotes, options.handMode)
@@ -1297,16 +1360,9 @@ function buildPageSystems(
       arrangedSegs.some((s) => !s.isContinuation && shiftResult!.shiftedNoteIds.has(s.note.id));
 
     const badgeLines: string[] = (() => {
-      if (!showBadge || arrangedSegs[0].isContinuation) return [];
-      if (badgeMode === 'finger') {
-        const joined = arrangedSegs
-          .map((s) =>
-            formatNoteBadgeText(s.note.midi, s.note.finger, 'finger', song.keySignature),
-          )
-          .filter((v, idx, arr) => v !== '' && arr.indexOf(v) === idx)
-          .join('·');
-        return joined ? [joined] : [];
-      }
+      if (!showBadge) return [];
+      if (badgeMode === 'finger') return fingerBadgeLines(arrangedSegs);
+      if (arrangedSegs[0].isContinuation) return [];
       if (options.showChords) {
         const activeChordMap =
           options.handMode === 'both' ? chordLookup.byNoteId : chordLookup.singleHandByNoteId;
@@ -1708,6 +1764,11 @@ function buildPageSystems(
     { sysIdx: number; nx: number; segIdx: number; chordSegYs: number[]; stemDir: 1 | -1; diatonicStep: number; hand: Hand; localRelY: number }
   >();
 
+  // Simplify dense performance-derived dynamics once for sheet display
+  const displayDynamics = options.showDynamics
+    ? simplifyDisplayDynamics(song.dynamics, getBeatsPerMeasure(startTimeSignature))
+    : [];
+
   // First pass per system: determine bassTopY dynamically from treble descent + bass ascent
   const systems: A4SystemLayout[] = [];
   for (let sysIdx = 0; sysIdx < lineIndices.length; sysIdx++) {
@@ -1742,7 +1803,7 @@ function buildPageSystems(
 
     const sysHasDynamics =
       options.showDynamics &&
-      song.dynamics.some((d) => d.beat >= sysStartBeat - 0.02 && d.beat < sysEndBeat + 0.02);
+      displayDynamics.some((d) => d.beat >= sysStartBeat - 0.02 && d.beat < sysEndBeat - 0.001);
 
     // Precompute beam tip extremes in each hand's own staff-local coordinates (staffTopY = 0)
     // so inter-staff clearance and dynamics centering always clear actual beams and stems.
@@ -1759,7 +1820,9 @@ function buildPageSystems(
     for (const c of sysChordsRaw) {
       const clef = c.hand === 'right' ? 'treble' : 'bass';
       const relYs = c.segments.map((s) => staffStepToY(s.diatonicStep, 0, clef, A4_STEP_PX));
-      const stemLen = c.flags >= 3 ? 33 : c.flags > 0 ? 29 : 25;
+      const stemLen = beamedKeysPreview.has(c.key)
+        ? (c.flags >= 3 ? PIANO_BEAM.tripleStem : PIANO_BEAM.stem)
+        : (c.flags >= 3 ? 40 : c.flags > 0 ? 35 : 25);
       if (c.hand === 'right') {
         const bottom = Math.max(...relYs);
         trebleMaxRelY = Math.max(
@@ -1803,14 +1866,13 @@ function buildPageSystems(
           );
           const hasTupletLabel = activeRun.every((r) => r.tuplet === 3);
           const tupletExtra = hasTupletLabel ? 14 : 0;
+          const extra = Math.ceil(PIANO_BEAM.gap * (geom.tertiary.length ? 2 : geom.secondary.length ? 1 : 0));
           if (hand === 'right' && geom.stemDir === 1) {
-            const extra = geom.tertiary.length > 0 ? 10 : geom.secondary.length > 0 ? 5 : 0;
             trebleMaxRelY = Math.max(
               trebleMaxRelY,
               Math.max(geom.primary.y1, geom.primary.y2) + extra + tupletExtra + 4,
             );
           } else if (hand === 'left' && geom.stemDir === -1) {
-            const extra = geom.tertiary.length > 0 ? 10 : geom.secondary.length > 0 ? 5 : 0;
             bassMinRelY = Math.min(
               bassMinRelY,
               Math.min(geom.primary.y1, geom.primary.y2) - extra - tupletExtra - 4,
@@ -1874,7 +1936,9 @@ function buildPageSystems(
       const bottomY = Math.max(...ys);
       const stemX = c.stemDir === -1 ? x + 5.15 : x - 5.15;
       const stemBaseY = c.stemDir === -1 ? bottomY : topY;
-      const stemLen = c.flags >= 3 ? 39 : c.flags === 2 ? 34 : c.flags === 1 ? 30 : 25;
+      const stemLen = beamedKeysPreview.has(c.key)
+        ? (c.flags >= 3 ? PIANO_BEAM.tripleStem : PIANO_BEAM.stem)
+        : (c.flags >= 3 ? 40 : c.flags > 0 ? 35 : 25);
       const stemTipY =
         c.stemDir === -1
           ? Math.min(topY - stemLen, staffTop + 20)
@@ -2067,14 +2131,21 @@ function buildPageSystems(
       const topMostY = Math.min(...c.segments.map((s) => s.y));
       const botMostY = Math.max(...c.segments.map((s) => s.y));
       const extraStack = c.badgeLines.length > 1 ? (c.badgeLines.length - 1) * badgeLineGap : 0;
+      const isShiftFinger = showBadge && badgeMode === 'finger' && c.hasShift;
+
       if (c.hand === 'right') {
         const stemTop = c.hasStem && c.stemDir === -1 ? c.stemTipY : topMostY;
-        const shiftExtra = showBadge && badgeMode === 'finger' && c.hasShift ? 2.5 : 0;
-        const badgeAnchorY = Math.min(A4_TREBLE_TOP_Y - 9, stemTop - 8) - shiftExtra;
+        const obstacleTop = Math.min(A4_TREBLE_TOP_Y, topMostY - 4.5, stemTop);
+        const shift = shiftFingerBadgeGeometry(c.hand, c.badgeLines, badgeFontSize, badgeLineGap, obstacleTop, 7, 6.5);
+        const badgeAnchorY = isShiftFinger
+          ? shift.anchorY
+          : Math.min(A4_TREBLE_TOP_Y - 9, stemTop - 8);
         const topBadgeY = badgeAnchorY - extraStack;
         const visualTop =
           c.badgeLines.length > 0
-            ? topBadgeY - badgeFontSize * 0.9 - shiftExtra
+            ? (isShiftFinger
+              ? shift.visualTop
+              : topBadgeY - badgeFontSize * 0.9)
             : Math.min(A4_TREBLE_TOP_Y - 6, stemTop - 4);
         const crossoverY = visualTop - 9;
         c.badgeAnchorY = badgeAnchorY;
@@ -2084,12 +2155,17 @@ function buildPageSystems(
         else if (c.badgeLines.length > 0) minTopY = Math.min(minTopY, visualTop - 5);
       } else {
         const stemBot = c.hasStem && c.stemDir === 1 ? c.stemTipY : botMostY;
-        const shiftExtra = showBadge && badgeMode === 'finger' && c.hasShift ? 2.5 : 0;
-        const badgeAnchorY = Math.max(bassBottomY + 13, stemBot + 12) + shiftExtra;
+        const obstacleBot = Math.max(bassBottomY, botMostY + 4.5, stemBot);
+        const shift = shiftFingerBadgeGeometry(c.hand, c.badgeLines, badgeFontSize, badgeLineGap, obstacleBot, 7, 6.5);
+        const badgeAnchorY = isShiftFinger
+          ? shift.anchorY
+          : Math.max(bassBottomY + 13, stemBot + 12);
         const botBadgeY = badgeAnchorY + extraStack;
         const visualBot =
           c.badgeLines.length > 0
-            ? botBadgeY + (badgeMode === 'finger' && c.hasShift ? 6.5 : 4.5)
+            ? (isShiftFinger
+              ? shift.visualBottom
+              : botBadgeY + 4.5)
             : Math.max(bassBottomY + 6, stemBot + 5);
         const crossoverY = visualBot + 9.5;
         c.badgeAnchorY = badgeAnchorY;
@@ -2151,7 +2227,12 @@ function buildPageSystems(
           if (c.hand === 'right' && Math.abs(c.startBeat - f.beat) < 0.06) {
             const topY = Math.min(...c.segments.map((s) => s.y));
             const stemTop = c.hasStem && c.stemDir === -1 ? c.stemTipY : topY;
-            topClear = Math.min(topClear, stemTop - 6, c.badgeLines.length > 0 ? c.badgeAnchorY - badgeFontSize - 4 : topClear);
+            topClear = Math.min(topClear, stemTop - 6);
+            if (c.hasCrossover) topClear = Math.min(topClear, c.crossoverY - 7);
+            if (c.badgeLines.length) {
+              const firstLine = c.badgeAnchorY - (c.badgeLines.length - 1) * badgeLineGap;
+              topClear = Math.min(topClear, firstLine - badgeFontSize - 4);
+            }
           }
         }
         const fy = Math.min(A4_TREBLE_TOP_Y - 12, topClear - 5);
@@ -2174,8 +2255,8 @@ function buildPageSystems(
     // Dynamics (clamped away from barlines and spaced >= 18px apart)
     const dynamics: A4DynamicLayout[] = [];
     if (options.showDynamics) {
-      for (let di = 0; di < song.dynamics.length; di++) {
-        const d = song.dynamics[di];
+      for (let di = 0; di < displayDynamics.length; di++) {
+        const d = displayDynamics[di];
         if (d.beat < sysStartBeat - 0.02 || d.beat >= sysEndBeat - 0.001) continue;
         const mIdx = measureIndexOfBeat(d.beat, boundaries);
         const beatToX = systemMeasureBeatToX.get(mIdx);

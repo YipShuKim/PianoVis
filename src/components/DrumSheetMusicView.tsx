@@ -25,9 +25,18 @@ import {
   formatTempoMarking,
   getBeatsPerMeasure,
 } from '../utils/musicTheory';
+import { StaffGlyph, StaffMeter } from './StaffGlyph';
+import {
+  BRAVURA_GLYPHS,
+  TIME_SIG_INLINE_SCALE,
+  flagGlyph,
+  noteheadGlyph,
+  type SmuflGlyphName,
+} from '../utils/bravuraSmufl';
 import {
   STAFF_STEP_PX,
-  buildStemFlagPath,
+  buildBeamPolygonPath,
+  type BeamSegment,
   classifyDurationBeats,
   computeBeamGroupGeometry,
   getMeasureBeamUnit,
@@ -305,8 +314,8 @@ interface DrumVoiceChord {
 interface DrumBeamSpan {
   key: string;
   voice: DrumVoice;
-  primary: { x1: number; y1: number; x2: number; y2: number };
-  secondary: { x1: number; y1: number; x2: number; y2: number }[];
+  primary: BeamSegment;
+  secondary: BeamSegment[];
 }
 
 interface DrumSystemMeasureLayout {
@@ -689,9 +698,8 @@ function engraveDrumSystems(
             y2: geom.primary.y2 + shiftY,
           },
           secondary: geom.secondary.map((sec) => ({
-            x1: sec.x1,
+            ...sec,
             y1: sec.y1 + shiftY,
-            x2: sec.x2,
             y2: sec.y2 + shiftY,
           })),
         });
@@ -754,10 +762,11 @@ const NeutralPercussionClef: React.FC<{ x: number; staffTopY: number; color: str
   staffTopY,
   color,
 }) => (
-  <g>
-    <rect x={x} y={staffTopY + 10} width={3.6} height={20} rx={0.6} fill={color} />
-    <rect x={x + 6.8} y={staffTopY + 10} width={3.6} height={20} rx={0.6} fill={color} />
-  </g>
+  <path
+    d={BRAVURA_GLYPHS.unpitchedPercussionClef1.d}
+    transform={`translate(${x}, ${staffTopY + 20})`}
+    fill={color}
+  />
 );
 
 const DrumNoteheadGlyph: React.FC<{
@@ -765,70 +774,15 @@ const DrumNoteheadGlyph: React.FC<{
   cx: number;
   cy: number;
   color: string;
-  hollowFill: string;
   isHollow: boolean;
+  hasStem?: boolean;
   isGhost: boolean;
-}> = ({ kind, cx, cy, color, hollowFill, isHollow, isGhost }) => {
-  const scale = isGhost ? 0.8 : 1;
-
-  if (kind === 'x') {
-    const r = 4.3 * scale;
-    return (
-      <g stroke={color} strokeWidth={1.75} strokeLinecap="round">
-        <line x1={cx - r} y1={cy - r} x2={cx + r} y2={cy + r} />
-        <line x1={cx + r} y1={cy - r} x2={cx - r} y2={cy + r} />
-      </g>
-    );
-  }
-
-  if (kind === 'circled-x') {
-    const r = 4.0 * scale;
-    return (
-      <g>
-        <circle cx={cx} cy={cy} r={6.1 * scale} fill={hollowFill} stroke={color} strokeWidth={1.2} />
-        <line x1={cx - r} y1={cy - r} x2={cx + r} y2={cy + r} stroke={color} strokeWidth={1.55} strokeLinecap="round" />
-        <line x1={cx + r} y1={cy - r} x2={cx - r} y2={cy + r} stroke={color} strokeWidth={1.55} strokeLinecap="round" />
-      </g>
-    );
-  }
-
-  if (kind === 'crossed-circle') {
-    const r = 4.3 * scale;
-    return (
-      <g>
-        <circle cx={cx} cy={cy} r={4.6 * scale} fill={hollowFill} stroke={color} strokeWidth={1.45} />
-        <line x1={cx - r * 0.72} y1={cy - r * 0.72} x2={cx + r * 0.72} y2={cy + r * 0.72} stroke={color} strokeWidth={1.3} strokeLinecap="round" />
-        <line x1={cx + r * 0.72} y1={cy - r * 0.72} x2={cx - r * 0.72} y2={cy + r * 0.72} stroke={color} strokeWidth={1.3} strokeLinecap="round" />
-      </g>
-    );
-  }
-
-  if (kind === 'diamond') {
-    const rx = 5.2 * scale;
-    const ry = 4.5 * scale;
-    return (
-      <polygon
-        points={`${cx},${cy - ry} ${cx + rx},${cy} ${cx},${cy + ry} ${cx - rx},${cy}`}
-        fill={isHollow ? hollowFill : color}
-        stroke={color}
-        strokeWidth={1.35}
-        strokeLinejoin="round"
-      />
-    );
-  }
-
-  return (
-    <ellipse
-      cx={cx}
-      cy={cy}
-      rx={5.1 * scale}
-      ry={3.8 * scale}
-      transform={`rotate(-18 ${cx} ${cy})`}
-      fill={isHollow ? hollowFill : color}
-      stroke={color}
-      strokeWidth={isHollow ? 1.7 : 0.9}
-    />
-  );
+}> = ({ kind, cx, cy, color, isHollow, hasStem = true, isGhost }) => {
+  const glyph: SmuflGlyphName = kind === 'x' ? 'noteheadXBlack'
+    : kind === 'circled-x' || kind === 'crossed-circle' ? 'noteheadCircleX'
+      : kind === 'diamond' ? 'noteheadDiamondBlack' : noteheadGlyph(isHollow, hasStem);
+  const size = kind === 'circled-x' ? 1.22 : kind === 'x' ? 0.86 : 1;
+  return <StaffGlyph name={glyph} x={cx} y={cy} scale={size * (isGhost ? 0.8 : 1)} fill={color} />;
 };
 
 interface DrumSystemSvgProps {
@@ -938,20 +892,7 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
 
         {/* Initial Time Signature (System 0 only, NO key signature per PAS standard) */}
         {showInitialTs && (
-          <g
-            fill={palette.ink}
-            fontFamily="var(--font-serif, Georgia, serif)"
-            fontWeight="700"
-            fontSize="20"
-            textAnchor="middle"
-          >
-            <text x={50} y={staffTop + 17}>
-              {firstTimeSig.numerator}
-            </text>
-            <text x={50} y={staffTop + 37}>
-              {firstTimeSig.denominator}
-            </text>
-          </g>
+          <StaffMeter meter={firstTimeSig} x={50} top={staffTop} fill={palette.ink} maxWidth={24} />
         )}
 
         {/* Barlines, Measure Numbers, Whole Rests & Time Signature Changes */}
@@ -994,40 +935,14 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
               )}
 
               {ts && ml.sigX !== undefined && (
-                <g
-                  fill={palette.ink}
-                  fontFamily="var(--font-serif, Georgia, serif)"
-                  fontWeight="700"
-                  fontSize="19"
-                  textAnchor="middle"
-                >
-                  <text x={ml.sigX} y={staffTop + 17}>
-                    {ts.numerator}
-                  </text>
-                  <text x={ml.sigX} y={staffTop + 37}>
-                    {ts.denominator}
-                  </text>
-                </g>
+                <StaffMeter meter={ts} x={ml.sigX} top={staffTop} fill={palette.ink} scale={TIME_SIG_INLINE_SCALE} maxWidth={24} />
               )}
 
               {/* Subtle whole-bar rest if hands or feet voice is silent */}
-              {ml.handsEmpty && ml.feetEmpty ? (
-                <rect
-                  x={midX - 6}
-                  y={staffTop + 10}
-                  width={12}
-                  height={4.8}
-                  fill={palette.ink}
-                />
-              ) : ml.handsEmpty ? (
-                <rect
-                  x={midX - 4.5}
-                  y={staffTop + 10}
-                  width={9}
-                  height={3.6}
-                  fill={palette.mutedInk}
-                />
-              ) : null}
+              {ml.handsEmpty && (
+                <StaffGlyph name="restWhole" x={midX} y={staffTop + 10} scale={ml.feetEmpty ? 1 : 0.8}
+                  fill={ml.feetEmpty ? palette.ink : palette.mutedInk} />
+              )}
 
               {isLastInSys && !showFinalDouble && (
                 <line
@@ -1068,25 +983,15 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
         <g transform={`translate(0, ${sys.topShift})`}>
           {sys.beams.map((beam) => (
             <g key={beam.key}>
-              <line
-                x1={beam.primary.x1}
-                y1={beam.primary.y1}
-                x2={beam.primary.x2}
-                y2={beam.primary.y2}
-                stroke={palette.ink}
-                strokeWidth="3.4"
-                strokeLinecap="butt"
+              <path
+                d={buildBeamPolygonPath(beam.primary, 3.4, 0.625)}
+                fill={palette.ink}
               />
               {beam.secondary.map((sec, sIdx) => (
-                <line
+                <path
                   key={sIdx}
-                  x1={sec.x1}
-                  y1={sec.y1}
-                  x2={sec.x2}
-                  y2={sec.y2}
-                  stroke={palette.ink}
-                  strokeWidth="2.6"
-                  strokeLinecap="butt"
+                  d={buildBeamPolygonPath(sec, 2.6, 0.625)}
+                  fill={palette.ink}
                 />
               ))}
             </g>
@@ -1142,25 +1047,14 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
                     y1={chord.stemBaseY}
                     y2={chord.stemTipY}
                     stroke={strokeColor}
-                    strokeWidth={isChordActive ? 1.8 : 1.25}
+                    strokeWidth={isChordActive && !isBeamed ? 1.8 : 1.25}
                   />
                 )}
                 {!isBeamed && chord.flags >= 1 && (
                   <path
-                    d={buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 1)}
-                    fill="none"
-                    stroke={strokeColor}
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  />
-                )}
-                {!isBeamed && chord.flags >= 2 && (
-                  <path
-                    d={buildStemFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2)}
-                    fill="none"
-                    stroke={strokeColor}
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
+                    d={BRAVURA_GLYPHS[flagGlyph(chord.flags, chord.stemDir)].d}
+                    transform={`translate(${chord.stemX - 0.6}, ${chord.stemTipY}) scale(0.85, 0.66)`}
+                    fill={strokeColor}
                   />
                 )}
 
@@ -1199,27 +1093,25 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
                         />
                       )}
                       {hit.isGhost && showDynamics && (
-                        <g fill={noteColor} fontSize="11" fontWeight="500" textAnchor="middle">
-                          <text x={chord.stemDir === 1 ? chord.x - 10.4 : chord.x - 8.2} y={ny + 3.4}>(</text>
-                          <text x={chord.stemDir === -1 ? chord.x + 10.6 : chord.x + 8.2} y={ny + 3.4}>)</text>
-                        </g>
+                        <>
+                          <StaffGlyph name="noteheadParenthesisLeft" x={chord.x - (chord.stemDir === 1 ? 10.4 : 8.2)}
+                            y={ny} scale={0.74} fill={noteColor} />
+                          <StaffGlyph name="noteheadParenthesisRight" x={chord.x + (chord.stemDir === -1 ? 10.6 : 8.2)}
+                            y={ny} scale={0.74} fill={noteColor} />
+                        </>
                       )}
                       <DrumNoteheadGlyph
                         kind={hit.spec.head}
                         cx={chord.x}
                         cy={ny}
                         color={noteColor}
-                        hollowFill={palette.background}
+                        hasStem={chord.hasStem}
                         isHollow={chord.isHollow && hit.spec.head === 'oval'}
                         isGhost={hit.isGhost && showDynamics}
                       />
                       {chord.hasDot && hit.spec.head !== 'x' && (
-                        <circle
-                          cx={chord.x + 8.5}
-                          cy={hit.spec.step % 2 === 0 ? ny - 2.4 : ny}
-                          r={1.7}
-                          fill={noteColor}
-                        />
+                        <StaffGlyph name="augmentationDot" x={chord.x + 8.5}
+                          y={hit.spec.step % 2 === 0 ? ny - 2.4 : ny} scale={0.85} fill={noteColor} />
                       )}
                     </g>
                   );
@@ -1227,38 +1119,15 @@ const DrumSystemSvg: React.FC<DrumSystemSvgProps> = React.memo(
 
                 {/* Open Hi-Hat 'o' & Closed '+' */}
                 {openHatY !== null && (
-                  <circle
-                    cx={chord.x}
-                    cy={openHatY}
-                    r={2.8}
-                    fill="none"
-                    stroke={isChordActive ? palette.activeInk : palette.ink}
-                    strokeWidth={1.2}
-                  />
+                  <StaffGlyph name="brassMuteOpen" x={chord.x} y={openHatY + 3} scale={0.5}
+                    fill={isChordActive ? palette.activeInk : palette.ink} />
                 )}
                 {closedPlusY !== null && (
-                  <text
-                    x={chord.x}
-                    y={closedPlusY + 2}
-                    fontSize="10.5"
-                    fontWeight="700"
-                    fill={palette.mutedInk}
-                    textAnchor="middle"
-                  >
-                    +
-                  </text>
+                  <StaffGlyph name="brassMuteClosed" x={chord.x} y={closedPlusY + 3} scale={0.56} fill={palette.mutedInk} />
                 )}
-
-                {/* Accent '>' */}
                 {accentY !== null && (
-                  <path
-                    d={`M ${chord.x - 4} ${accentY - 2.6} L ${chord.x + 4} ${accentY} L ${chord.x - 4} ${accentY + 2.6}`}
-                    fill="none"
-                    stroke={isChordActive ? palette.activeInk : palette.accentInk}
-                    strokeWidth={1.35}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
+                  <StaffGlyph name="articAccentAbove" x={chord.x} y={accentY + 3} scale={0.6}
+                    fill={isChordActive ? palette.activeInk : palette.accentInk} />
                 )}
 
                 {/* Sticking Label ('R' / 'L' / 'RF' / 'LF') */}
@@ -1596,12 +1465,11 @@ const DrumSheetMusicViewInner: React.FC<DrumSheetMusicViewProps> = ({
                     cx={9}
                     cy={Math.max(4, Math.min(16, miniY))}
                     color={meta.isFoot ? palette.footInk : meta.defaultLimb === 'LH' ? palette.handL : palette.handR}
-                    hollowFill={palette.background}
                     isHollow={false}
                     isGhost={false}
                   />
                   {item.extra === 'o' && (
-                    <circle cx={9} cy={2} r={1.6} fill="none" stroke={palette.titleInk} strokeWidth={0.8} />
+                    <StaffGlyph name="brassMuteOpen" x={9} y={4} scale={0.32} fill={palette.titleInk} />
                   )}
                 </svg>
                 <span>{t.sheet.drumLegendItems?.[item.piece] ?? (isZh ? item.zh : item.en)}</span>

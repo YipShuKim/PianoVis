@@ -19,19 +19,30 @@ import {
   getBeatsPerMeasure,
   getPedalLabel,
 } from '../utils/musicTheory';
+import { StaffMeter } from './StaffGlyph';
 import {
-  ACCIDENTAL_GLYPHS,
-  BASS_CLEF_PATH,
+  BRAVURA_GLYPHS,
+  smuflDynamicGlyph,
+  arpeggioTransforms,
+  accidentalGlyph,
+  flagGlyph,
+  noteheadGlyph,
+  PEDAL_FONT_FAMILY,
+  TIME_SIG_INLINE_SCALE,
+  livePedalBracket,
+} from '../utils/bravuraSmufl';
+import {
   BASS_FLAT_STEPS,
   BASS_SHARP_STEPS,
   STAFF_STEP_PX,
-  TREBLE_CLEF_PATHS,
+  PIANO_BEAM,
+  sheetMeter,
+  simplifyDisplayDynamics,
   TREBLE_FLAT_STEPS,
   TREBLE_SHARP_STEPS,
-  buildArpeggioPath,
-  buildGrandBracePath,
-  buildPianoFlagPath,
   buildTiePath,
+  buildBeamPolygonPath,
+  type BeamSegment,
   classifyDurationBeats,
   computeBeamGroupGeometry,
   computeChordNoteheadOffsets,
@@ -42,10 +53,19 @@ import {
   midiToDiatonicStaffStep,
   normalizeTimeSignatureChanges,
   resolveMeasureAccidental,
+  fingerBadgeLines,
+  FINGER_LINE_GAP,
+  FINGERING_CENTER_RATIO,
+  shiftFingerBadgeGeometry,
+  FINGERING_FONT_FAMILY,
   staffStepToY,
   type AccidentalSymbol,
 } from '../utils/sheetEngraving';
-import { buildChordSymbolLookup, type ChordSymbolLookup } from '../utils/chordSymbol';
+import {
+  buildChordSymbolLookup,
+  formatChordSymbolDisplay,
+  type ChordSymbolLookup,
+} from '../utils/chordSymbol';
 import { detectHandPositionShifts } from '../utils/handPositionShift';
 import {
   computeSheetPlayheadPx,
@@ -161,7 +181,7 @@ interface ChordGroup {
   hasStem: boolean;
   isHollow: boolean;
   hasDot: boolean;
-  flags: 0 | 1 | 2;
+  flags: 0 | 1 | 2 | 3;
   segments: (SplitSegment & { headOffsetX: number; accidentalOffsetX: number })[];
   hasCrossover: boolean;
   hasShift: boolean;
@@ -197,8 +217,9 @@ interface BeamSpan {
   key: string;
   hand: Hand;
   stemDir: 1 | -1;
-  primary: { x1: number; y1: number; x2: number; y2: number };
-  secondary: { x1: number; y1: number; x2: number; y2: number }[];
+  primary: BeamSegment;
+  secondary: BeamSegment[];
+  tertiary: BeamSegment[];
   chordKeys: Set<string>;
 }
 
@@ -334,50 +355,39 @@ export function buildMeasureTimeline(
 }
 
 const TrebleClefGlyph: React.FC<{ x: number; topY: number }> = ({ x, topY }) => (
-  <g transform={`translate(${x}, ${topY - 7}) scale(0.92)`} fill="none">
-    <path
-      d={TREBLE_CLEF_PATHS.spiral}
-      stroke="#1c1d22"
-      strokeWidth="3.1"
-      strokeLinecap="round"
-    />
-    <path
-      d={TREBLE_CLEF_PATHS.spine}
-      stroke="#1c1d22"
-      strokeWidth="2.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <path
-      d={TREBLE_CLEF_PATHS.tail}
-      stroke="#1c1d22"
-      strokeWidth="2.6"
-      strokeLinecap="round"
-    />
-    <circle cx={TREBLE_CLEF_PATHS.dotCx} cy={TREBLE_CLEF_PATHS.dotCy} r="3.4" fill="#1c1d22" />
-  </g>
+  <path
+    d={BRAVURA_GLYPHS.gClef.d}
+    transform={`translate(${x + 4}, ${topY + 30})`}
+    fill="#1c1d22"
+  />
 );
 
 const BassClefGlyph: React.FC<{ x: number; topY: number }> = ({ x, topY }) => (
-  <g transform={`translate(${x}, ${topY - 1})`} fill="#1c1d22">
-    <circle cx="10" cy="11" r="4.5" />
-    <path
-      d={BASS_CLEF_PATH}
-      fill="none"
-      stroke="#1c1d22"
-      strokeWidth="3.2"
-      strokeLinecap="round"
-    />
-    <circle cx="33.5" cy="6.2" r="2.2" />
-    <circle cx="33.5" cy="15.8" r="2.2" />
-  </g>
+  <path
+    d={BRAVURA_GLYPHS.fClef.d}
+    transform={`translate(${x + 2}, ${topY + 10})`}
+    fill="#1c1d22"
+  />
 );
 
 const GrandBraceGlyph: React.FC<{ x: number; topY: number; bottomY: number }> = ({
   x,
   topY,
   bottomY,
-}) => <path d={buildGrandBracePath(x, topY, bottomY)} fill="#1c1d22" />;
+}) => {
+  const g = BRAVURA_GLYPHS.brace;
+  const sy = Math.max(10, bottomY - topY) / (g.y1 - g.y0);
+  const sx = Math.min(2.8, sy);
+  const tx = (x + 12) - g.x1 * sx;
+  const ty = bottomY - g.y1 * sy;
+  return (
+    <path
+      d={g.d}
+      transform={`translate(${tx}, ${ty}) scale(${sx}, ${sy})`}
+      fill="#1c1d22"
+    />
+  );
+};
 
 interface SheetSymbol {
   anchorId: string;
@@ -477,7 +487,7 @@ function layoutSymbols(
     lastSymbol = symbol;
     lastBeat = startBeat;
     lastParsed = parsed;
-    const width = Math.ceil(ctx?.measureText(symbol).width ?? symbol.length * fontSize) + 14;
+    const width = Math.ceil(ctx?.measureText(formatChordSymbolDisplay(symbol)).width ?? symbol.length * fontSize) + 14;
     const half = width / 2;
     const x = Math.max(half + 2, Math.min(totalWidth - half - 2, beatToX(startBeat)));
     let row = 0;
@@ -490,6 +500,7 @@ function layoutSymbols(
 }
 
 interface SheetEngravedData {
+  displayDynamics: SongDefinition['dynamics'];
   harmony: ReturnType<typeof layoutSymbols>;
   boundaries: number[];
   measures: MeasureBoundary[];
@@ -610,16 +621,16 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
     const visibleDynamics = useMemo(() => {
       if (!showDynamics) return [];
       const out: { d: SongDefinition['dynamics'][number]; idx: number; dx: number; nextBeat: number }[] = [];
-      for (let idx = 0; idx < song.dynamics.length; idx++) {
-        const d = song.dynamics[idx];
+      for (let idx = 0; idx < engraved.displayDynamics.length; idx++) {
+        const d = engraved.displayDynamics[idx];
         const dx = engraved.beatToX(d.beat);
         if (dx >= winMinX - 40 && dx <= winMaxX + 40) {
-          const nextBeat = song.dynamics[idx + 1]?.beat ?? song.totalBeats + 1;
+          const nextBeat = engraved.displayDynamics[idx + 1]?.beat ?? song.totalBeats + 1;
           out.push({ d, idx, dx, nextBeat });
         }
       }
       return out;
-    }, [showDynamics, song.dynamics, song.totalBeats, engraved, winMinX, winMaxX]);
+    }, [showDynamics, song.totalBeats, engraved, winMinX, winMaxX]);
 
     const visibleCrossovers = useMemo(
       () =>
@@ -681,31 +692,22 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
         style={{ left: `${px0}px` }}
       >
         <SheetPaper x={winMinX} width={winWidth} height={engraved.svgHeight} />
-        {visibleSymbols.map(({ anchorId, hand, symbol, x, y, width }) => (
+        {visibleSymbols.map(({ anchorId, hand, symbol, x, y }) => (
           <g
             key={anchorId}
             className="sheet-chord-symbol"
             data-hand={hand}
             transform={`translate(${x}, ${y})`}
           >
-            <rect
-              x={-width / 2}
-              y={-(fontSize + 5) / 2}
-              width={width}
-              height={fontSize + 5}
-              rx="6"
-              fill="#ffedc4"
-              stroke="#d9a34a"
-            />
             <text
               y={fontSize * 0.35}
               textAnchor="middle"
               fontFamily="Arial, sans-serif"
               fontSize={fontSize}
               fontWeight="700"
-              fill="#844007"
+              fill="#2b2117"
             >
-              {symbol}
+              {formatChordSymbolDisplay(symbol)}
             </text>
           </g>
         ))}
@@ -804,26 +806,8 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
                       fill="#faf7f0"
                       opacity="0.92"
                     />
-                    <g
-                      fill="#1c1d22"
-                      fontFamily="var(--font-serif)"
-                      fontWeight="700"
-                      fontSize="24"
-                      textAnchor="middle"
-                    >
-                      <text x={sigX} y={TREBLE_TOP_Y + 18}>
-                        {ts.numerator}
-                      </text>
-                      <text x={sigX} y={TREBLE_TOP_Y + 38}>
-                        {ts.denominator}
-                      </text>
-                      <text x={sigX} y={BASS_TOP_Y + 18}>
-                        {ts.numerator}
-                      </text>
-                      <text x={sigX} y={BASS_TOP_Y + 38}>
-                        {ts.denominator}
-                      </text>
-                    </g>
+                    <StaffMeter meter={ts} x={sigX} top={TREBLE_TOP_Y} scale={TIME_SIG_INLINE_SCALE} />
+                    <StaffMeter meter={ts} x={sigX} top={BASS_TOP_Y} scale={TIME_SIG_INLINE_SCALE} />
                   </g>
                 )}
                 {m.measureNumber > 0 && (
@@ -868,6 +852,7 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
           {visiblePedals.map((p, idx) => {
             const x1 = engraved.beatToX(p.startBeat);
             const x2 = engraved.beatToX(p.endBeat);
+            const bracket = livePedalBracket(x1, x2);
             return (
               <g
                 key={`ped-${p.startBeat}-${idx}`}
@@ -876,50 +861,65 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
                 data-end={p.endBeat}
               >
                 <title>{getPedalLabel('sustain', lang, true)}</title>
-                <text
-                  x={x1}
-                  y={engraved.pedalY + 4}
-                  fontFamily="var(--font-serif)"
-                  fontStyle="italic"
-                  fontWeight="700"
-                  fontSize="12"
-                >
-                  Ped.
-                </text>
-                <line
-                  x1={x1 + 26}
-                  x2={Math.max(x1 + 30, x2 - 4)}
-                  y1={engraved.pedalY + 2}
-                  y2={engraved.pedalY + 2}
-                />
-                <line
-                  x1={Math.max(x1 + 30, x2 - 4)}
-                  x2={Math.max(x1 + 30, x2 - 4)}
-                  y1={engraved.pedalY + 2}
-                  y2={engraved.pedalY - 5}
+                {bracket.showLabel && (
+                  <text
+                    x={x1 + 1}
+                    y={engraved.pedalY + 1.5}
+                    fontFamily={PEDAL_FONT_FAMILY}
+                    fontStyle="italic"
+                    fontWeight="700"
+                    fontSize="11"
+                  >
+                    Ped.
+                  </text>
+                )}
+                <path
+                  className="sheet-pedal-bracket"
+                  d={`M ${bracket.start} ${engraved.pedalY + 2} L ${bracket.end} ${engraved.pedalY + 2} L ${bracket.end} ${engraved.pedalY - 5}`}
+                  fill="none"
+                  strokeLinejoin="miter"
                 />
               </g>
             );
           })}
 
-          {/* Dynamic Markings */}
-          {visibleDynamics.map(({ d, idx, dx, nextBeat }) => (
-            <text
-              key={`${d.beat}-${idx}`}
-              className="sheet-dynamic-mark"
-              data-start={d.beat}
-              data-end={nextBeat}
-              x={dx}
-              y={engraved.dynamicYForBeat(d.beat)}
-              fontFamily="var(--font-serif)"
-              fontStyle="italic"
-              fontWeight="700"
-              textAnchor="middle"
-            >
-              <title>{dynamicToLabel(d.marking, lang)}</title>
-              {d.marking}
-            </text>
-          ))}
+          {/* Dynamic Markings (Bravura SMuFL) */}
+          {visibleDynamics.map(({ d, idx, dx, nextBeat }) => {
+            const dg = smuflDynamicGlyph(d.marking);
+            const dy = engraved.dynamicYForBeat(d.beat);
+            if (dg) {
+              const gm = BRAVURA_GLYPHS[dg];
+              return (
+                <path
+                  key={`${d.beat}-${idx}`}
+                  className="sheet-dynamic-mark"
+                  data-start={d.beat}
+                  data-end={nextBeat}
+                  d={gm.d}
+                  transform={`translate(${dx - gm.cx * 0.62}, ${dy}) scale(0.62)`}
+                >
+                  <title>{dynamicToLabel(d.marking, lang)}</title>
+                </path>
+              );
+            }
+            return (
+              <text
+                key={`${d.beat}-${idx}`}
+                className="sheet-dynamic-mark"
+                data-start={d.beat}
+                data-end={nextBeat}
+                x={dx}
+                y={dy}
+                fontFamily="var(--font-serif)"
+                fontStyle="italic"
+                fontWeight="700"
+                textAnchor="middle"
+              >
+                <title>{dynamicToLabel(d.marking, lang)}</title>
+                {d.marking}
+              </text>
+            );
+          })}
 
           {/* Expressive Tempo Markings (rit., a tempo, Presto, ...) */}
           {visibleTempoLabels.map((t, idx) => (
@@ -940,27 +940,22 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
             </text>
           ))}
 
-          {/* Fermata Glyphs (upright above treble, inverted below bass) */}
+          {/* Fermata Glyphs (Bravura SMuFL) */}
           {visibleFermatas.map((f, idx) => {
             const muted = handMode !== 'both' && handMode !== f.hand;
+            const fg = BRAVURA_GLYPHS[f.inverted ? 'fermataBelow' : 'fermataAbove'];
             return (
-              <g
+              <path
                 key={`fermata-${f.beat}-${f.hand}-${idx}`}
                 className="sheet-fermata-mark"
                 data-beat={f.beat}
                 data-hand={f.hand}
-                transform={`translate(${f.x}, ${f.y})`}
+                data-orientation={f.inverted ? 'below' : 'above'}
+                d={fg.d}
+                transform={`translate(${f.x - fg.cx * 0.78}, ${f.y}) scale(0.78)`}
+                fill="#1c1d22"
                 opacity={muted ? 0.25 : 0.92}
-              >
-                <path
-                  d={f.inverted ? 'M -8.5 0 Q 0 10.5 8.5 0' : 'M -8.5 0 Q 0 -10.5 8.5 0'}
-                  fill="none"
-                  stroke="#1c1d22"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                />
-                <circle cx="0" cy={f.inverted ? 2.2 : -2.2} r="1.55" fill="#1c1d22" />
-              </g>
+              />
             );
           })}
 
@@ -999,25 +994,24 @@ const SheetSvgTile: React.FC<SheetSvgTileProps> = React.memo(
             const beamColor = '#1d1f26';
             return (
               <g key={beam.key} opacity={mutedHand ? 0.25 : 0.96}>
-                <line
-                  x1={beam.primary.x1}
-                  y1={beam.primary.y1}
-                  x2={beam.primary.x2}
-                  y2={beam.primary.y2}
-                  stroke={beamColor}
-                  strokeWidth="3.8"
-                  strokeLinecap="butt"
+                <path
+                  className="sheet-beam-primary"
+                  data-hand={beam.hand}
+                  d={buildBeamPolygonPath(beam.primary, PIANO_BEAM.primary, 0.65)}
+                  fill={beamColor}
                 />
                 {beam.secondary.map((sec, sIdx) => (
-                  <line
+                  <path
                     key={sIdx}
-                    x1={sec.x1}
-                    y1={sec.y1}
-                    x2={sec.x2}
-                    y2={sec.y2}
-                    stroke={beamColor}
-                    strokeWidth="3"
-                    strokeLinecap="butt"
+                    d={buildBeamPolygonPath(sec, PIANO_BEAM.secondary, 0.65)}
+                    fill={beamColor}
+                  />
+                ))}
+                {beam.tertiary.map((sec, sIdx) => (
+                  <path
+                    key={`third-${sIdx}`}
+                    d={buildBeamPolygonPath(sec, PIANO_BEAM.tertiary, 0.65)}
+                    fill={beamColor}
                   />
                 ))}
               </g>
@@ -1074,6 +1068,7 @@ const SheetChord = React.memo(
         {chord.hasStem && (
           <line
             className="sheet-chord-stem"
+            data-beamed={isBeamed || undefined}
             x1={chord.stemX}
             x2={chord.stemX}
             y1={chord.stemBaseY}
@@ -1081,31 +1076,27 @@ const SheetChord = React.memo(
           />
         )}
 
-        {!isBeamed && chord.flags >= 1 && (
-          <path
-            className="sheet-chord-flag"
-            d={buildPianoFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 1)}
-          />
-        )}
-        {!isBeamed && chord.flags >= 2 && (
-          <path
-            className="sheet-chord-flag"
-            d={buildPianoFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2)}
-          />
-        )}
+        {!isBeamed && chord.flags >= 1 && (() => {
+          const flagName = flagGlyph(chord.flags, chord.stemDir);
+          return (
+            <path
+              className="sheet-chord-flag"
+              d={BRAVURA_GLYPHS[flagName].d}
+              transform={`translate(${chord.stemX - 0.6}, ${chord.stemTipY})`}
+            />
+          );
+        })()}
 
         {chord.isRolled && chord.arpeggioX !== undefined && chord.segments.length >= 2 && (
-          <path
-            className="sheet-chord-arpeggio"
-            d={buildArpeggioPath(
+          <g className="sheet-chord-arpeggio">
+            {arpeggioTransforms(
               chord.arpeggioX,
               Math.min(...chord.segments.map((s) => s.y)),
               Math.max(...chord.segments.map((s) => s.y)),
-            )}
-            fill="none"
-            strokeWidth="1.45"
-            strokeLinecap="round"
-          />
+            ).map((transform, i) => (
+              <path key={i} d={BRAVURA_GLYPHS.wiggleArpeggiatoUp.d} transform={transform} />
+            ))}
+          </g>
         )}
 
         {chord.segments.map((seg) => {
@@ -1119,7 +1110,6 @@ const SheetChord = React.memo(
               className="sheet-note-seg"
               data-note-id={seg.note.id}
               data-hand={chord.hand}
-              data-hollow={chord.isHollow ? '1' : '0'}
             >
               {ledgers.map((ls) => {
                 const ly = stepToY(ls, chord.hand);
@@ -1145,37 +1135,43 @@ const SheetChord = React.memo(
                 transform={`rotate(-18 ${nx} ${ny})`}
               />
 
-              {seg.accidentalSymbol && (
-                <text
-                  className="sheet-note-accidental"
-                  x={nx + seg.accidentalOffsetX}
-                  y={ny + 4.8}
-                  fontSize="14.5"
-                  fontWeight="700"
-                  textAnchor="middle"
-                >
-                  {seg.accidentalSymbol}
-                </text>
-              )}
+              {seg.accidentalSymbol && (() => {
+                const ag = BRAVURA_GLYPHS[accidentalGlyph(seg.accidentalSymbol)];
+                return (
+                  <path
+                    className="sheet-note-accidental"
+                    data-accidental={seg.accidentalSymbol}
+                    d={ag.d}
+                    transform={`translate(${nx + seg.accidentalOffsetX - ag.cx * 0.82}, ${ny}) scale(0.82)`}
+                  />
+                );
+              })()}
 
-              <ellipse
-                className="sheet-note-head"
-                cx={nx}
-                cy={ny}
-                rx={5.7}
-                ry={4.1}
-                transform={`rotate(-18 ${nx} ${ny})`}
-                strokeWidth={chord.isHollow ? 1.85 : 1}
-              />
+              {(() => {
+                const headName = noteheadGlyph(chord.isHollow, chord.hasStem);
+                const hg = BRAVURA_GLYPHS[headName];
+                const hScale = headName === 'noteheadWhole' ? 0.92 : 1;
+                return (
+                  <path
+                    className="sheet-note-head"
+                    data-cx={nx}
+                    d={hg.d}
+                    transform={`translate(${nx - hg.cx * hScale}, ${ny}) scale(${hScale})`}
+                  />
+                );
+              })()}
 
-              {chord.hasDot && (
-                <circle
-                  className="sheet-note-dot"
-                  cx={nx + 9.5}
-                  cy={ny % 10 === 8 || ny % 10 === 2 ? ny - 3 : ny}
-                  r="1.9"
-                />
-              )}
+              {chord.hasDot && (() => {
+                const dg = BRAVURA_GLYPHS.augmentationDot;
+                const dotY = ny % 10 === 8 || ny % 10 === 2 ? ny - 3 : ny;
+                return (
+                  <path
+                    className="sheet-note-dot"
+                    d={dg.d}
+                    transform={`translate(${nx + 9.5 - dg.cx * 0.95}, ${dotY}) scale(0.95)`}
+                  />
+                );
+              })()}
             </g>
           );
         })}
@@ -1206,36 +1202,40 @@ const SheetChord = React.memo(
         )}
 
         {noteBadgeMode !== 'none' &&
-          badgeLines.length > 0 &&
-          !chord.segments[0].isContinuation && (
+          badgeLines.length > 0 && (
             <g className={noteBadgeMode === 'finger' && chord.hasShift ? 'sheet-shift-badge-group' : undefined}>
               {noteBadgeMode === 'finger' && chord.hasShift && (() => {
-                const label = badgeLines[0];
-                const ringCenterY = badgeAnchorY - engraved.badgeFontSize * 0.34;
-                if (label.length <= 1) {
+                const baseY =
+                  chord.hand === 'right'
+                    ? badgeAnchorY - (badgeLines.length - 1) * engraved.badgeLineGap
+                    : badgeAnchorY;
+                const topCenterY = baseY - engraved.badgeFontSize * FINGERING_CENTER_RATIO;
+                const botCenterY = baseY + (badgeLines.length - 1) * engraved.badgeLineGap - engraved.badgeFontSize * FINGERING_CENTER_RATIO;
+                if (badgeLines.length === 1 && badgeLines[0].length <= 1) {
                   return (
                     <circle
                       className="sheet-shift-ring"
                       cx={chord.x}
-                      cy={ringCenterY}
-                      r={7.4}
+                      cy={topCenterY}
+                      r={7.2}
                     />
                   );
                 }
-                const pillW = Math.max(15.2, label.length * 6.0 + 7.5);
+                const capR = 6.7;
+                const capH = (botCenterY - topCenterY) + capR * 2;
                 return (
                   <rect
                     className="sheet-shift-ring"
-                    x={chord.x - pillW / 2}
-                    y={ringCenterY - 7.1}
-                    width={pillW}
-                    height={14.2}
-                    rx={7.1}
+                    x={chord.x - capR}
+                    y={topCenterY - capR}
+                    width={capR * 2}
+                    height={capH}
+                    rx={capR}
                   />
                 );
               })()}
               <text
-                className="sheet-chord-badge"
+                className={`sheet-chord-badge${noteBadgeMode === 'finger' ? ' sheet-finger-badge' : ''}`}
                 x={chord.x}
                 y={
                   chord.hand === 'right'
@@ -1246,7 +1246,7 @@ const SheetChord = React.memo(
                 fontWeight="700"
                 fontFamily={
                   noteBadgeMode === 'finger'
-                    ? 'var(--font-serif)'
+                    ? FINGERING_FONT_FAMILY
                     : 'var(--font-sans)'
                 }
                 textAnchor="middle"
@@ -1506,8 +1506,9 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     (chordLookup.byNoteId.size > 0 || chordLookup.singleHandByNoteId.size > 0 || chordLookup.combined.length > 0);
   // More horizontal room on short screens keeps inversions legible after scaling.
   const symbolFontSize = viewportHeight < 160 ? 32 : 19;
+  const meter = sheetMeter(song.timeSignature);
   const normalSpacing = Math.max(
-    song.timeSignature.denominator === 8 ? 116 : 78,
+    meter.denominator === 8 ? 116 : 78,
     showSymbols ? symbolFontSize * 6 : 0,
   );
   // Keep a four-beat bar together on phones without scaling down the glyphs.
@@ -1638,7 +1639,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       else groupMap.set(key, [seg]);
     }
 
-    const defaultBeamUnit = getMeasureBeamUnit(song.timeSignature, true);
+    const defaultBeamUnit = getMeasureBeamUnit(timeSignatureAtBeat(0), true);
 
     const shiftResult = detectHandPositionShifts(song.notes, settings.handMode);
     const chords: ChordGroup[] = [];
@@ -1657,7 +1658,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       const minDur = Math.min(
         ...segs.map((s) => s.durationBeats + (s.startBeat - startBeat)),
       );
-      const { isHollow, hasStem, hasDot, flags } = classifyDurationBeats(minDur);
+      const { isHollow, hasStem, hasDot, flags: baseFlags } = classifyDurationBeats(minDur);
+      const flags = minDur <= 0.15 ? 3 : baseFlags;
 
       const midStep = hand === 'right' ? 6 : -6; // B4 / D3
       const avgStep =
@@ -1719,7 +1721,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       const stemX = stemDir === -1 ? x + 5.2 : x - 5.2;
       const stemBaseY = stemDir === -1 ? bottomY : topY;
       // Leave clearance between the innermost flag and the notehead.
-      const stemLength = flags ? 7 * STEP : STEM_LEN;
+      const stemLength = flags === 3 ? 8 * STEP : flags ? 7 * STEP : STEM_LEN;
       const stemTipY =
         stemDir === -1
           ? Math.min(topY - stemLength, hand === 'right' ? TREBLE_TOP_Y + 20 : BASS_TOP_Y + 20)
@@ -1824,11 +1826,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           noteYs: c.segments.map((s) => s.y),
         })),
         {
-          stemLength: STEM_LEN,
-          minStemLength: 22,
           stemOffsetX: 5.2,
           maxSlope: 0.18,
-          secondaryGap: 5.2,
           stubLength: 10,
         },
       );
@@ -1848,6 +1847,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         stemDir: geom.stemDir,
         primary: geom.primary,
         secondary: geom.secondary,
+        tertiary: geom.tertiary,
         chordKeys: new Set(group.map((g) => g.key)),
       });
     }
@@ -1917,7 +1917,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         }
       }
     } else {
-      const tickStep = song.timeSignature.denominator === 8 ? 0.5 : 1;
+      const tickStep = meter.denominator === 8 ? 0.5 : 1;
       for (let b = 0; b < song.totalBeats; b += tickStep) {
         beatTicks.push(beatToX(b));
       }
@@ -1929,7 +1929,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     const showBadge = badgeMode !== 'none';
     const badgeFontSize =
       badgeMode === 'finger' ? 10.2 : badgeMode === 'jianpu' ? 9.4 : 8.4;
-    const badgeLineGap = badgeMode === 'jianpu' ? 10.2 : 9.4;
+    const badgeLineGap = badgeMode === 'jianpu' ? 10.2 : badgeMode === 'finger' ? FINGER_LINE_GAP : 9.4;
 
     let maxBassClearY = BASS_BOTTOM_Y + 24;
     let minTrebleClearY = showSymbols ? TREBLE_TOP_Y - 10 : 22;
@@ -1951,15 +1951,8 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
       const badgeLines: string[] = (() => {
         if (!showBadge) return [];
-        if (badgeMode === 'finger') {
-          const joined = chord.segments
-            .map((s) =>
-              formatNoteBadgeText(s.note.midi, s.note.finger, 'finger', song.keySignature),
-            )
-            .filter((v, idx, arr) => v !== '' && arr.indexOf(v) === idx)
-            .join('·');
-          return joined ? [joined] : [];
-        }
+        if (badgeMode === 'finger') return fingerBadgeLines(chord.segments);
+        if (chord.segments[0].isContinuation) return [];
 
         // Engraving still uses exact attacks for stems and ties. Suppress badges
         // across the whole onset window, even when it spans several stem groups.
@@ -2000,31 +1993,44 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
 
       const extraStackHeight =
         badgeLines.length > 1 ? (badgeLines.length - 1) * badgeLineGap : 0;
+      const isShiftFinger = showBadge && badgeMode === 'finger' && chord.hasShift;
 
       if (chord.hand === 'right') {
         const stemTop = chord.hasStem && chord.stemDir === -1 ? chord.stemTipY : topMostY;
-        const badgeAnchorY = Math.min(TREBLE_TOP_Y - 10, stemTop - 9) - (showBadge && badgeMode === 'finger' && chord.hasShift ? 2 : 0);
+        const obstacleTop = Math.min(TREBLE_TOP_Y, topMostY - 4.5, stemTop);
+        const shift = shiftFingerBadgeGeometry(chord.hand, badgeLines, badgeFontSize, badgeLineGap, obstacleTop, 7.2, 6.7);
+        const badgeAnchorY = isShiftFinger
+          ? shift.anchorY
+          : Math.min(TREBLE_TOP_Y - 10, stemTop - 9);
         const topBadgeY = badgeAnchorY - extraStackHeight;
         const visualTop =
-          showBadge && badgeLines.length > 0 && !chord.segments[0].isContinuation
-            ? topBadgeY - (badgeFontSize * 0.85) - (badgeMode === 'finger' && chord.hasShift ? 2 : 0)
+          showBadge && badgeLines.length > 0
+            ? (isShiftFinger
+              ? shift.visualTop
+              : topBadgeY - badgeFontSize * 0.85)
             : Math.min(TREBLE_TOP_Y - 7, stemTop - 5);
         const crossoverY = visualTop - 9;
         // Always reserve vertical space for extreme high notes, stems, and badges
         minTrebleClearY = Math.min(minTrebleClearY, topMostY - 12, stemTop - 10);
         if (chord.hasCrossover) {
           minTrebleClearY = Math.min(minTrebleClearY, crossoverY - 8);
-        } else if (showBadge && badgeLines.length > 0 && !chord.segments[0].isContinuation) {
-          minTrebleClearY = Math.min(minTrebleClearY, topBadgeY - (badgeMode === 'finger' && chord.hasShift ? 13 : 11));
+        } else if (showBadge && badgeLines.length > 0) {
+          minTrebleClearY = Math.min(minTrebleClearY, isShiftFinger ? visualTop - 4 : topBadgeY - 11);
         }
         chordLayouts.set(chord.key, { badgeLines, badgeAnchorY, crossoverY });
       } else {
         const stemBot = chord.hasStem && chord.stemDir === 1 ? chord.stemTipY : bottomMostY;
-        const badgeAnchorY = Math.max(BASS_BOTTOM_Y + 13, stemBot + 12) + (showBadge && badgeMode === 'finger' && chord.hasShift ? 2 : 0);
+        const obstacleBot = Math.max(BASS_BOTTOM_Y, bottomMostY + 4.5, stemBot);
+        const shift = shiftFingerBadgeGeometry(chord.hand, badgeLines, badgeFontSize, badgeLineGap, obstacleBot, 7.2, 6.7);
+        const badgeAnchorY = isShiftFinger
+          ? shift.anchorY
+          : Math.max(BASS_BOTTOM_Y + 13, stemBot + 12);
         const bottomBadgeY = badgeAnchorY + extraStackHeight;
         const visualBot =
-          showBadge && badgeLines.length > 0 && !chord.segments[0].isContinuation
-            ? bottomBadgeY + (badgeMode === 'finger' && chord.hasShift ? 6 : 4)
+          showBadge && badgeLines.length > 0
+            ? (isShiftFinger
+              ? shift.visualBottom
+              : bottomBadgeY + 4)
             : Math.max(BASS_BOTTOM_Y + 7, stemBot + 6);
         const crossoverY = visualBot + 10;
         const chordClearBottom = Math.max(
@@ -2060,15 +2066,15 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       const topMostY = Math.min(...chord.segments.map((s) => s.y));
       const stemTop = chord.hasStem && chord.stemDir === -1 ? chord.stemTipY : topMostY;
       const layout = chordLayouts.get(chord.key);
-      if (
-        layout &&
-        showBadge &&
-        layout.badgeLines.length > 0 &&
-        !chord.segments[0].isContinuation
-      ) {
+      if (layout && chord.hasCrossover && badgeMode === 'finger') return layout.crossoverY - 7;
+      if (layout && showBadge && layout.badgeLines.length > 0) {
         const extraStackHeight =
           layout.badgeLines.length > 1 ? (layout.badgeLines.length - 1) * badgeLineGap : 0;
         const topBadgeY = layout.badgeAnchorY - extraStackHeight;
+        if (badgeMode === 'finger' && chord.hasShift) {
+          const radius = layout.badgeLines.length === 1 && layout.badgeLines[0].length <= 1 ? 7.2 : 6.7;
+          return topBadgeY - badgeFontSize * FINGERING_CENTER_RATIO - radius - 1.15 / 2;
+        }
         return topBadgeY - badgeFontSize;
       }
       return Math.min(TREBLE_TOP_Y - 7, stemTop - 5);
@@ -2157,6 +2163,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       beatTicks,
       chordLayouts,
       harmony,
+      displayDynamics: simplifyDisplayDynamics(song.dynamics, getBeatsPerMeasure(timeSignatureAtBeat(0))),
       badgeFontSize,
       badgeLineGap,
       topShift,
@@ -2166,7 +2173,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       hasAnyCrossover: crossovers.length > 0 || chords.some((c) => c.hasCrossover),
     };
   }, [
-    song, chordLookup, showSymbols, symbolFontSize, pxPerBeat,
+    song, meter.numerator, meter.denominator, chordLookup, showSymbols, symbolFontSize, pxPerBeat,
     settings.handMode, settings.noteBadgeMode, settings.solfegeSystem,
   ]);
 
@@ -2240,11 +2247,11 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
     }
     const dynamicRanges: Array<{ startBeat: number; endBeat: number; dx: number; dy: number; marking: string }> = [];
     if (settings.showDynamics) {
-      for (let i = 0; i < song.dynamics.length; i++) {
-        const d = song.dynamics[i];
+      for (let i = 0; i < engraved.displayDynamics.length; i++) {
+        const d = engraved.displayDynamics[i];
         dynamicRanges.push({
           startBeat: d.beat,
-          endBeat: song.dynamics[i + 1]?.beat ?? song.totalBeats + 1,
+          endBeat: engraved.displayDynamics[i + 1]?.beat ?? song.totalBeats + 1,
           dx: engraved.beatToX(d.beat),
           dy: engraved.dynamicYForBeat(d.beat),
           marking: d.marking,
@@ -2252,7 +2259,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
       }
     }
     return { chordsByNoteId, pedalRanges, dynamicRanges };
-  }, [engraved, song.pedalEvents, song.dynamics, song.totalBeats, settings.showPedal, settings.showDynamics]);
+  }, [engraved, song.pedalEvents, song.totalBeats, settings.showPedal, settings.showDynamics]);
 
   // A slash chord must enter the viewport as a unit, never as a lone bass or
   // root peeking out from under the sticky clefs. Only observe the virtual window.
@@ -2442,30 +2449,39 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         const p = activePedals[i];
         const g = createSvgEl('g');
         g.setAttribute('class', 'sheet-pedal-group is-active');
-        if (p.x1 >= bx0 - 4 && p.x1 <= bx1 + 4) {
-          const txt = createSvgEl('text');
-          txt.setAttribute('x', String(p.x1));
-          txt.setAttribute('y', String(engraved.pedalY + 4));
-          txt.setAttribute('font-family', fonts.serif);
-          txt.setAttribute('font-style', 'italic');
-          txt.setAttribute('font-weight', '700');
-          txt.setAttribute('font-size', '12');
-          txt.textContent = 'Ped.';
-          applyTextBacking(txt);
-          g.appendChild(txt);
+        const { showLabel, start, end: rawEnd } = livePedalBracket(p.x1, p.x2);
+        if (showLabel && p.x1 >= bx0 - 4 && p.x1 <= bx1 + 4) {
+          const ped = createSvgEl('text');
+          ped.setAttribute('x', String(p.x1 + 1));
+          ped.setAttribute('y', String(engraved.pedalY + 1.5));
+          ped.setAttribute('font-family', PEDAL_FONT_FAMILY);
+          ped.setAttribute('font-style', 'italic');
+          ped.setAttribute('font-weight', '700');
+          ped.setAttribute('font-size', '11');
+          ped.textContent = 'Ped.';
+          g.appendChild(ped);
         }
-        const rawEnd = Math.max(p.x1 + 30, p.x2 - 4);
-        const segStart = Math.max(bx0, p.x1 + 26);
+        const segStart = Math.max(bx0, start);
         const segEnd = Math.min(bx1, rawEnd);
-        if (segEnd > segStart) {
+        const showHook = rawEnd >= bx0 && rawEnd <= bx1;
+        if (segEnd > segStart && showHook) {
+          const br = createSvgEl('path');
+          br.setAttribute('class', 'sheet-pedal-bracket');
+          br.setAttribute(
+            'd',
+            `M ${segStart} ${engraved.pedalY + 2} L ${segEnd} ${engraved.pedalY + 2} L ${segEnd} ${engraved.pedalY - 5}`,
+          );
+          br.setAttribute('fill', 'none');
+          br.setAttribute('stroke-linejoin', 'miter');
+          g.appendChild(br);
+        } else if (segEnd > segStart) {
           const hLine = createSvgEl('line');
           hLine.setAttribute('x1', String(segStart));
           hLine.setAttribute('x2', String(segEnd));
           hLine.setAttribute('y1', String(engraved.pedalY + 2));
           hLine.setAttribute('y2', String(engraved.pedalY + 2));
           g.appendChild(hLine);
-        }
-        if (rawEnd >= bx0 && rawEnd <= bx1) {
+        } else if (showHook) {
           const vLine = createSvgEl('line');
           vLine.setAttribute('x1', String(rawEnd));
           vLine.setAttribute('x2', String(rawEnd));
@@ -2476,26 +2492,36 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         rootG.appendChild(g);
       }
 
-      // Active dynamic markings
+      // Active dynamic markings (Bravura SMuFL)
       for (let i = 0; i < activeDynamics.length; i++) {
         const d = activeDynamics[i];
-        const txt = createSvgEl('text');
-        txt.setAttribute('class', 'sheet-dynamic-mark is-active');
-        txt.setAttribute('x', String(d.dx));
-        txt.setAttribute('y', String(d.dy));
-        txt.setAttribute('font-family', fonts.serif);
-        txt.setAttribute('font-style', 'italic');
-        txt.setAttribute('font-weight', '700');
-        txt.setAttribute('text-anchor', 'middle');
-        txt.textContent = d.marking;
-        applyTextBacking(txt);
-        rootG.appendChild(txt);
+        const dgName = smuflDynamicGlyph(d.marking);
+        if (dgName) {
+          const dg = BRAVURA_GLYPHS[dgName];
+          const pathEl = createSvgEl('path');
+          pathEl.setAttribute('class', 'sheet-dynamic-mark is-active');
+          pathEl.setAttribute('d', dg.d);
+          pathEl.setAttribute('transform', `translate(${d.dx - dg.cx * 0.62}, ${d.dy}) scale(0.62)`);
+          rootG.appendChild(pathEl);
+        } else {
+          const txt = createSvgEl('text');
+          txt.setAttribute('class', 'sheet-dynamic-mark is-active');
+          txt.setAttribute('x', String(d.dx));
+          txt.setAttribute('y', String(d.dy));
+          txt.setAttribute('font-family', fonts.serif);
+          txt.setAttribute('font-style', 'italic');
+          txt.setAttribute('font-weight', '700');
+          txt.setAttribute('text-anchor', 'middle');
+          txt.textContent = d.marking;
+          applyTextBacking(txt);
+          rootG.appendChild(txt);
+        }
       }
 
       // Active chords & notes
       const noteBadgeMode = settings.noteBadgeMode;
       const handMode = settings.handMode;
-      const badgeFontFamily = noteBadgeMode === 'finger' ? fonts.serif : fonts.sans;
+      const badgeFontFamily = noteBadgeMode === 'finger' ? FINGERING_FONT_FAMILY : fonts.sans;
       for (let i = 0; i < activeChords.length; i++) {
         const chord = activeChords[i];
         const isMuted = handMode !== 'both' && handMode !== chord.hand;
@@ -2509,6 +2535,7 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         if (chord.hasStem) {
           const stem = createSvgEl('line');
           stem.setAttribute('class', 'sheet-chord-stem');
+          if (isBeamed) stem.setAttribute('data-beamed', 'true');
           stem.setAttribute('x1', String(chord.stemX));
           stem.setAttribute('x2', String(chord.stemX));
           stem.setAttribute('y1', String(chord.stemBaseY));
@@ -2517,16 +2544,12 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         }
 
         if (!isBeamed && chord.flags >= 1) {
+          const flagName = flagGlyph(chord.flags, chord.stemDir);
           const f1 = createSvgEl('path');
           f1.setAttribute('class', 'sheet-chord-flag');
-          f1.setAttribute('d', buildPianoFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 1));
+          f1.setAttribute('d', BRAVURA_GLYPHS[flagName].d);
+          f1.setAttribute('transform', `translate(${chord.stemX - 0.6}, ${chord.stemTipY})`);
           cg.appendChild(f1);
-        }
-        if (!isBeamed && chord.flags >= 2) {
-          const f2 = createSvgEl('path');
-          f2.setAttribute('class', 'sheet-chord-flag');
-          f2.setAttribute('d', buildPianoFlagPath(chord.stemX, chord.stemTipY, chord.stemDir, 2));
-          cg.appendChild(f2);
         }
 
         if (chord.isRolled && chord.arpeggioX !== undefined && chord.segments.length >= 2) {
@@ -2537,13 +2560,13 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             if (sy < minY) minY = sy;
             if (sy > maxY) maxY = sy;
           }
-          const arp = createSvgEl('path');
-          arp.setAttribute('class', 'sheet-chord-arpeggio');
-          arp.setAttribute('d', buildArpeggioPath(chord.arpeggioX, minY, maxY));
-          arp.setAttribute('fill', 'none');
-          arp.setAttribute('stroke-width', '1.45');
-          arp.setAttribute('stroke-linecap', 'round');
-          cg.appendChild(arp);
+          for (const transform of arpeggioTransforms(chord.arpeggioX, minY, maxY)) {
+            const arp = createSvgEl('path');
+            arp.setAttribute('class', 'sheet-chord-arpeggio');
+            arp.setAttribute('d', BRAVURA_GLYPHS.wiggleArpeggiatoUp.d);
+            arp.setAttribute('transform', transform);
+            cg.appendChild(arp);
+          }
         }
 
         for (let sIdx = 0; sIdx < chord.segments.length; sIdx++) {
@@ -2555,7 +2578,6 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           ng.setAttribute('class', 'sheet-note-seg is-active');
           ng.setAttribute('data-note-id', seg.note.id);
           ng.setAttribute('data-hand', chord.hand);
-          ng.setAttribute('data-hollow', chord.isHollow ? '1' : '0');
 
           const halo = createSvgEl('ellipse');
           halo.setAttribute('class', 'sheet-note-halo');
@@ -2567,34 +2589,30 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
           ng.appendChild(halo);
 
           if (seg.accidentalSymbol) {
-            const acc = createSvgEl('text');
+            const ag = BRAVURA_GLYPHS[accidentalGlyph(seg.accidentalSymbol)];
+            const acc = createSvgEl('path');
             acc.setAttribute('class', 'sheet-note-accidental');
-            acc.setAttribute('x', String(nx + seg.accidentalOffsetX));
-            acc.setAttribute('y', String(ny + 4.8));
-            acc.setAttribute('font-size', '14.5');
-            acc.setAttribute('font-weight', '700');
-            acc.setAttribute('text-anchor', 'middle');
-            acc.textContent = seg.accidentalSymbol;
-            applyTextBacking(acc);
+            acc.setAttribute('d', ag.d);
+            acc.setAttribute('transform', `translate(${nx + seg.accidentalOffsetX - ag.cx * 0.82}, ${ny}) scale(0.82)`);
             ng.appendChild(acc);
           }
 
-          const head = createSvgEl('ellipse');
+          const headName = noteheadGlyph(chord.isHollow, chord.hasStem);
+          const hg = BRAVURA_GLYPHS[headName];
+          const hScale = headName === 'noteheadWhole' ? 0.92 : 1;
+          const head = createSvgEl('path');
           head.setAttribute('class', 'sheet-note-head');
-          head.setAttribute('cx', String(nx));
-          head.setAttribute('cy', String(ny));
-          head.setAttribute('rx', '5.7');
-          head.setAttribute('ry', '4.1');
-          head.setAttribute('transform', `rotate(-18 ${nx} ${ny})`);
-          head.setAttribute('stroke-width', chord.isHollow ? '1.85' : '1');
+          head.setAttribute('d', hg.d);
+          head.setAttribute('transform', `translate(${nx - hg.cx * hScale}, ${ny}) scale(${hScale})`);
           ng.appendChild(head);
 
           if (chord.hasDot) {
-            const dot = createSvgEl('circle');
+            const dg = BRAVURA_GLYPHS.augmentationDot;
+            const dotY = ny % 10 === 8 || ny % 10 === 2 ? ny - 3 : ny;
+            const dot = createSvgEl('path');
             dot.setAttribute('class', 'sheet-note-dot');
-            dot.setAttribute('cx', String(nx + 9.5));
-            dot.setAttribute('cy', String(ny % 10 === 8 || ny % 10 === 2 ? ny - 3 : ny));
-            dot.setAttribute('r', '1.9');
+            dot.setAttribute('d', dg.d);
+            dot.setAttribute('transform', `translate(${nx + 9.5 - dg.cx * 0.95}, ${dotY}) scale(0.95)`);
             ng.appendChild(dot);
           }
 
@@ -2602,38 +2620,39 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
         }
 
         const layout = engraved.chordLayouts.get(chord.key);
-        if (noteBadgeMode !== 'none' && layout && layout.badgeLines.length > 0 && !chord.segments[0].isContinuation) {
+        if (noteBadgeMode !== 'none' && layout && layout.badgeLines.length > 0) {
           const isShift = noteBadgeMode === 'finger' && chord.hasShift;
-          const bg = createSvgEl('g');
-          if (isShift) {
-            bg.setAttribute('class', 'sheet-shift-badge-group');
-            const label = layout.badgeLines[0];
-            const ringCenterY = layout.badgeAnchorY - engraved.badgeFontSize * 0.34;
-            if (label.length <= 1) {
-              const circ = createSvgEl('circle');
-              circ.setAttribute('class', 'sheet-shift-ring');
-              circ.setAttribute('cx', String(chord.x));
-              circ.setAttribute('cy', String(ringCenterY));
-              circ.setAttribute('r', '7.4');
-              bg.appendChild(circ);
-            } else {
-              const pillW = Math.max(15.2, label.length * 6.0 + 7.5);
-              const rect = createSvgEl('rect');
-              rect.setAttribute('class', 'sheet-shift-ring');
-              rect.setAttribute('x', String(chord.x - pillW * 0.5));
-              rect.setAttribute('y', String(ringCenterY - 7.1));
-              rect.setAttribute('width', String(pillW));
-              rect.setAttribute('height', '14.2');
-              rect.setAttribute('rx', '7.1');
-              bg.appendChild(rect);
-            }
-          }
-          const badge = createSvgEl('text');
-          badge.setAttribute('class', 'sheet-chord-badge');
           const baseY =
             chord.hand === 'right'
               ? layout.badgeAnchorY - (layout.badgeLines.length - 1) * engraved.badgeLineGap
               : layout.badgeAnchorY;
+          const bg = createSvgEl('g');
+          if (isShift) {
+            bg.setAttribute('class', 'sheet-shift-badge-group');
+            const topCenterY = baseY - engraved.badgeFontSize * FINGERING_CENTER_RATIO;
+            const botCenterY = baseY + (layout.badgeLines.length - 1) * engraved.badgeLineGap - engraved.badgeFontSize * FINGERING_CENTER_RATIO;
+            if (layout.badgeLines.length === 1 && layout.badgeLines[0].length <= 1) {
+              const circ = createSvgEl('circle');
+              circ.setAttribute('class', 'sheet-shift-ring');
+              circ.setAttribute('cx', String(chord.x));
+              circ.setAttribute('cy', String(topCenterY));
+              circ.setAttribute('r', '7.2');
+              bg.appendChild(circ);
+            } else {
+              const capR = 6.7;
+              const capH = (botCenterY - topCenterY) + capR * 2;
+              const rect = createSvgEl('rect');
+              rect.setAttribute('class', 'sheet-shift-ring');
+              rect.setAttribute('x', String(chord.x - capR));
+              rect.setAttribute('y', String(topCenterY - capR));
+              rect.setAttribute('width', String(capR * 2));
+              rect.setAttribute('height', String(capH));
+              rect.setAttribute('rx', String(capR));
+              bg.appendChild(rect);
+            }
+          }
+          const badge = createSvgEl('text');
+          badge.setAttribute('class', `sheet-chord-badge${noteBadgeMode === 'finger' ? ' sheet-finger-badge' : ''}`);
           badge.setAttribute('x', String(chord.x));
           badge.setAttribute('y', String(baseY));
           badge.setAttribute('font-size', String(engraved.badgeFontSize));
@@ -3357,7 +3376,6 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
   })();
 
   const sharpsCount = song.keySignature.sharps;
-  const sigSymbol = sharpsCount >= 0 ? ACCIDENTAL_GLYPHS.sharp : ACCIDENTAL_GLYPHS.flat;
   const sigCount = Math.abs(sharpsCount);
   const trebleSigSteps = sharpsCount >= 0 ? TREBLE_SHARP_STEPS : TREBLE_FLAT_STEPS;
   const bassSigSteps = sharpsCount >= 0 ? BASS_SHARP_STEPS : BASS_FLAT_STEPS;
@@ -3470,60 +3488,35 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
             <TrebleClefGlyph x={17} topY={TREBLE_TOP_Y} />
             <BassClefGlyph x={20} topY={BASS_TOP_Y} />
 
-            {/* Key Signature Accidentals */}
+            {/* Key Signature Accidentals (Bravura SMuFL) */}
             {Array.from({ length: sigCount }).map((_, idx) => {
               const ax = 56 + idx * 11.5;
-              const ty = stepToY(trebleSigSteps[idx], 'right') + 6.4;
-              const by = stepToY(bassSigSteps[idx], 'left') + 6.4;
+              const ty = stepToY(trebleSigSteps[idx], 'right');
+              const by = stepToY(bassSigSteps[idx], 'left');
+              const ag = BRAVURA_GLYPHS[sharpsCount >= 0 ? 'accidentalSharp' : 'accidentalFlat'];
               return (
                 <React.Fragment key={idx}>
-                  <text
-                    x={ax}
-                    y={ty}
-                    fontSize="18.5"
-                    fontWeight="700"
+                  <path
+                    d={ag.d}
+                    transform={`translate(${ax - ag.cx * 0.82}, ${ty}) scale(0.82)`}
                     fill="#1c1d22"
-                    textAnchor="middle"
-                  >
-                    {sigSymbol}
-                  </text>
-                  <text
-                    x={ax}
-                    y={by}
-                    fontSize="18.5"
-                    fontWeight="700"
+                  />
+                  <path
+                    d={ag.d}
+                    transform={`translate(${ax - ag.cx * 0.82}, ${by}) scale(0.82)`}
                     fill="#1c1d22"
-                    textAnchor="middle"
-                  >
-                    {sigSymbol}
-                  </text>
+                  />
                 </React.Fragment>
               );
             })}
 
-            {/* Stacked Time Signature */}
+            {/* Stacked Time Signature (Bravura SMuFL) */}
             {(() => {
               const tsX = 72 + sigCount * 11.5;
               return (
-                <g
-                  fill="#1c1d22"
-                  fontFamily="var(--font-serif)"
-                  fontWeight="700"
-                  fontSize="24"
-                  textAnchor="middle"
-                >
-                  <text x={tsX} y={TREBLE_TOP_Y + 18}>
-                    {song.timeSignature.numerator}
-                  </text>
-                  <text x={tsX} y={TREBLE_TOP_Y + 38}>
-                    {song.timeSignature.denominator}
-                  </text>
-                  <text x={tsX} y={BASS_TOP_Y + 18}>
-                    {song.timeSignature.numerator}
-                  </text>
-                  <text x={tsX} y={BASS_TOP_Y + 38}>
-                    {song.timeSignature.denominator}
-                  </text>
+                <g>
+                  <StaffMeter meter={meter} x={tsX} top={TREBLE_TOP_Y} />
+                  <StaffMeter meter={meter} x={tsX} top={BASS_TOP_Y} />
                 </g>
               );
             })()}
@@ -3606,31 +3599,22 @@ const SheetMusicViewInner: React.FC<SheetMusicViewProps> = ({
                       style={{ left: `${Math.round(winMinX * safeScale)}px` }}
                       aria-hidden="true"
                     >
-                      {visibleSyms.map(({ anchorId, hand, symbol, x, y, width }) => (
+                      {visibleSyms.map(({ anchorId, hand, symbol, x, y }) => (
                         <g
                           key={anchorId}
                           className="sheet-chord-symbol"
                           data-hand={hand}
                           transform={`translate(${x}, ${y})`}
                         >
-                          <rect
-                            x={-width / 2}
-                            y={-(fontSize + 5) / 2}
-                            width={width}
-                            height={fontSize + 5}
-                            rx="6"
-                            fill="#ffedc4"
-                            stroke="#d9a34a"
-                          />
                           <text
                             y={fontSize * 0.35}
                             textAnchor="middle"
                             fontFamily="Arial, sans-serif"
                             fontSize={fontSize}
                             fontWeight="700"
-                            fill="#844007"
+                            fill="#2b2117"
                           >
-                            {symbol}
+                            {formatChordSymbolDisplay(symbol)}
                           </text>
                         </g>
                       ))}

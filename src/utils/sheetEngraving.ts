@@ -17,6 +17,32 @@ export const ACCIDENTAL_GLYPHS = {
   natural: '♮',
 } as const;
 
+export const FINGER_LINE_GAP = 9.5;
+export const FINGERING_FONT_FAMILY =
+  "'Times New Roman', Times, 'Liberation Serif', 'Noto Serif', 'Songti SC', serif";
+export const FINGERING_CENTER_RATIO = 0.335;
+
+export function shiftFingerBadgeGeometry(
+  hand: Hand, lines: readonly string[], fontSize: number, lineGap: number,
+  obstacleY: number, circleRadius: number, capsuleRadius: number,
+): { anchorY: number; visualTop: number; visualBottom: number } {
+  const outerRadius = (lines.length === 1 && lines[0].length <= 1 ? circleRadius : capsuleRadius) + 1.15 / 2;
+  const centerOffset = fontSize * FINGERING_CENTER_RATIO;
+  const span = Math.max(0, lines.length - 1) * lineGap;
+  const centerY = obstacleY + (hand === 'right' ? -1 : 1) * (5 + outerRadius);
+  return {
+    anchorY: centerY + centerOffset,
+    visualTop: centerY - outerRadius - (hand === 'right' ? span : 0),
+    visualBottom: centerY + outerRadius + (hand === 'left' ? span : 0),
+  };
+}
+
+export function fingerBadgeLines(segments: readonly { note: NoteEvent; isContinuation: boolean }[]): string[] {
+  const attacks = segments.filter(s => !s.isContinuation && s.note.finger > 0);
+  attacks.sort((a, b) => b.note.midi - a.note.midi);
+  return [...new Set(attacks.map(s => String(s.note.finger)))];
+}
+
 export const STAFF_STEP_PX = 5; // 5px per diatonic step -> 10px between adjacent staff lines
 
 // Standard circle-of-fifths letter indices (0=C, 1=D, 2=E, 3=F, 4=G, 5=A, 6=B)
@@ -28,64 +54,6 @@ export const TREBLE_SHARP_STEPS = [10, 7, 11, 8, 5, 9, 6] as const; // F5 C5 G5 
 export const BASS_SHARP_STEPS = [-4, -7, -3, -6, -9, -5, -8] as const; // F3 C3 G3 D3 A2 E3 B2
 export const TREBLE_FLAT_STEPS = [6, 9, 5, 8, 4, 7, 3] as const; // B4 E5 A4 D5 G4 C5 F4
 export const BASS_FLAT_STEPS = [-8, -5, -9, -6, -10, -7, -11] as const; // B2 E3 A2 D3 G2 C3 F2
-
-// Shared SVG clef & brace vector paths
-export const TREBLE_CLEF_PATHS = {
-  spiral:
-    'M21 56 C13 56 8 49 9 41 C10 32 19 25 27 25 C34 25 38 30 38 36 C38 43 32 48 25 48 C19 48 16 44 16 39 C16 35 19 32 23 32 C26 32 28 34 28 37',
-  spine:
-    'M25 63 C25 63 23 14 23 7 C23 -2 29 -7 33 -5 C37 -2 35 9 25 18 C16 26 9 33 9 43 C9 52 16 58 24 57 C32 56 38 48 38 39',
-  tail: 'M25 57 L25 68 C25 73 21 76 16 75 C12 74 11 70 13 68',
-  dotCx: 13.5,
-  dotCy: 69,
-} as const;
-
-export const TREBLE_CLEF_PATH = TREBLE_CLEF_PATHS.spine;
-export const BASS_CLEF_PATH = 'M9 9 C11 2 22 0 26 8 C30 16 24 29 10 35';
-
-export function buildGrandBracePath(x: number, topY: number, bottomY: number): string {
-  const mid = (topY + bottomY) / 2;
-  return `M ${x + 12} ${topY}
-          C ${x + 2} ${topY + 4}, ${x + 2} ${topY + 26}, ${x + 6} ${mid - 18}
-          C ${x + 8} ${mid - 8}, ${x + 3} ${mid - 2}, ${x} ${mid}
-          C ${x + 3} ${mid + 2}, ${x + 8} ${mid + 8}, ${x + 6} ${mid + 18}
-          C ${x + 2} ${bottomY - 26}, ${x + 2} ${bottomY - 4}, ${x + 12} ${bottomY}
-          C ${x + 6} ${bottomY - 6}, ${x + 7} ${bottomY - 26}, ${x + 10} ${mid + 18}
-          C ${x + 12} ${mid + 6}, ${x + 7} ${mid + 1}, ${x + 3} ${mid}
-          C ${x + 7} ${mid - 1}, ${x + 12} ${mid - 6}, ${x + 10} ${mid - 18}
-          C ${x + 7} ${topY + 26}, ${x + 6} ${topY + 6}, ${x + 12} ${topY} Z`;
-}
-
-// Piano flags have a thick root at the stem tip and taper to an open end.
-// Both directions extend to the right. Mirror only the vertical coordinates.
-export function buildPianoFlagPath(
-  stemX: number,
-  stemTipY: number,
-  stemDir: 1 | -1,
-  flagIndex: 1 | 2,
-): string {
-  const y = stemTipY - stemDir * (flagIndex === 1 ? 0 : 7);
-  const d = -stemDir;
-  return `M ${stemX - 0.6} ${y} h 1.2
-    c 1 ${7 * d} 13 ${8 * d} 7 ${21 * d}
-    c 2 ${-11 * d} -4 ${-11 * d} -8.2 ${-15 * d} Z`;
-}
-
-export function buildStemFlagPath(
-  stemX: number,
-  stemTipY: number,
-  stemDir: 1 | -1,
-  flagIndex: 1 | 2,
-): string {
-  if (flagIndex === 1) {
-    return stemDir === -1
-      ? `M ${stemX} ${stemTipY} C ${stemX + 8} ${stemTipY + 5}, ${stemX + 9.8} ${stemTipY + 13.8}, ${stemX + 3.9} ${stemTipY + 20.5}`
-      : `M ${stemX} ${stemTipY} C ${stemX + 8} ${stemTipY - 5}, ${stemX + 9.8} ${stemTipY - 13.8}, ${stemX + 3.9} ${stemTipY - 20.5}`;
-  }
-  return stemDir === -1
-    ? `M ${stemX} ${stemTipY + 6} C ${stemX + 8} ${stemTipY + 11}, ${stemX + 9.8} ${stemTipY + 18.8}, ${stemX + 3.9} ${stemTipY + 25.5}`
-    : `M ${stemX} ${stemTipY - 6} C ${stemX + 8} ${stemTipY - 11}, ${stemX + 9.8} ${stemTipY - 18.8}, ${stemX + 3.9} ${stemTipY - 25.5}`;
-}
 
 /**
  * Returns a map from diatonic letter index (0=C .. 6=B) to the active key-signature accidental.
@@ -219,6 +187,15 @@ export function sameTimeSignature(a: TimeSignature, b: TimeSignature): boolean {
   return a.numerator === b.numerator && a.denominator === b.denominator;
 }
 
+function validMeter(ts: TimeSignature | null | undefined): ts is TimeSignature {
+  return !!ts && Number.isSafeInteger(ts.numerator) && ts.numerator > 0 &&
+    Number.isSafeInteger(ts.denominator) && ts.denominator > 0 && getBeatsPerMeasure(ts) > 0.02;
+}
+
+export function sheetMeter(ts: TimeSignature | null | undefined): TimeSignature {
+  return validMeter(ts) ? ts : { numerator: 4, denominator: 4 };
+}
+
 export function normalizeTimeSignatureChanges(
   base: TimeSignature,
   changes: TimeSignatureChange[] | undefined,
@@ -227,7 +204,7 @@ export function normalizeTimeSignatureChanges(
   startTimeSignature: TimeSignature;
   inlineChanges: { beat: number; numerator: number; denominator: number }[];
 } {
-  let startTimeSignature: TimeSignature = base;
+  let startTimeSignature = sheetMeter(base);
   const inlineChanges: { beat: number; numerator: number; denominator: number }[] = [];
   if (!changes || changes.length === 0) {
     return { startTimeSignature, inlineChanges };
@@ -239,12 +216,11 @@ export function normalizeTimeSignatureChanges(
         Number.isFinite(c.beat) &&
         c.beat >= -1e-6 &&
         c.beat < totalBeats - 0.02 &&
-        c.numerator > 0 &&
-        c.denominator > 0,
+        validMeter(c),
     )
     .sort((a, b) => a.beat - b.beat);
 
-  let current: TimeSignature = base;
+  let current = startTimeSignature;
   for (const ch of sorted) {
     const nextTs: TimeSignature = { numerator: ch.numerator, denominator: ch.denominator };
     if (ch.beat <= 1e-6) {
@@ -369,11 +345,24 @@ export function packChordAccidentals2D(
   return { accidentalOffsets, maxLeftAccReach };
 }
 
+export const PIANO_BEAM = {
+  primary: 4.3, secondary: 3.6, tertiary: 3, gap: 6.2,
+  stem: 26, tripleStem: 33, minStem: 23, minTripleStem: 29,
+} as const;
+
 export interface BeamGroupChordInput {
   x: number;
   stemDir: 1 | -1;
-  flags: 0 | 1 | 2;
+  flags: 0 | 1 | 2 | 3;
   noteYs: readonly number[];
+}
+
+export interface BeamSegment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  stub?: 'left' | 'right';
 }
 
 export interface ComputedBeamGroupGeometry {
@@ -381,8 +370,61 @@ export interface ComputedBeamGroupGeometry {
   stemXs: number[];
   stemBaseYs: number[];
   stemTipYs: number[];
-  primary: { x1: number; y1: number; x2: number; y2: number };
-  secondary: { x1: number; y1: number; x2: number; y2: number }[];
+  primary: BeamSegment;
+  secondary: BeamSegment[];
+  tertiary: BeamSegment[];
+}
+
+export function computeBeamQuad(
+  seg: BeamSegment,
+  thickness: number,
+  halfStemWidth: number,
+): [[number, number], [number, number], [number, number], [number, number]] {
+  const swap = seg.x1 > seg.x2;
+  const ax = swap ? seg.x2 : seg.x1;
+  const ay = swap ? seg.y2 : seg.y1;
+  const bx = swap ? seg.x1 : seg.x2;
+  const by = swap ? seg.y1 : seg.y2;
+  const dx = bx - ax;
+  const slope = Math.abs(dx) > 1e-6 ? (by - ay) / dx : 0;
+  const extL = seg.stub === 'left' ? 0 : halfStemWidth;
+  const extR = seg.stub === 'right' ? 0 : halfStemWidth;
+  const lx = ax - extL;
+  const rx = bx + extR;
+  const ly = ay + slope * (lx - ax);
+  const ry = by + slope * (rx - bx);
+  const halfT = thickness * 0.5;
+  return [
+    [lx, ly - halfT],
+    [rx, ry - halfT],
+    [rx, ry + halfT],
+    [lx, ly + halfT],
+  ];
+}
+
+export function buildBeamPolygonPath(
+  seg: BeamSegment,
+  thickness: number,
+  halfStemWidth: number,
+): string {
+  const q = computeBeamQuad(seg, thickness, halfStemWidth);
+  return `M ${q[0].join(' ')} L ${q[1].join(' ')} L ${q[2].join(' ')} L ${q[3].join(' ')} Z`;
+}
+
+export function fillBeamQuad(
+  ctx: CanvasRenderingContext2D,
+  seg: BeamSegment,
+  thickness: number,
+  halfStemWidth: number,
+): void {
+  const q = computeBeamQuad(seg, thickness, halfStemWidth);
+  ctx.beginPath();
+  ctx.moveTo(...q[0]);
+  ctx.lineTo(...q[1]);
+  ctx.lineTo(...q[2]);
+  ctx.lineTo(...q[3]);
+  ctx.closePath();
+  ctx.fill();
 }
 
 export function computeBeamGroupGeometry(
@@ -396,11 +438,12 @@ export function computeBeamGroupGeometry(
     stubLength?: number;
   },
 ): ComputedBeamGroupGeometry {
-  const stemLength = opts?.stemLength ?? 25;
-  const minStemLength = opts?.minStemLength ?? 21;
+  const triple = group.some(c => c.flags === 3);
+  const stemLength = opts?.stemLength ?? (triple ? PIANO_BEAM.tripleStem : PIANO_BEAM.stem);
+  const minStemLength = opts?.minStemLength ?? (triple ? PIANO_BEAM.minTripleStem : PIANO_BEAM.minStem);
   const stemOffsetX = opts?.stemOffsetX ?? 5.15;
   const maxSlope = opts?.maxSlope ?? 0.175;
-  const secondaryGap = opts?.secondaryGap ?? 5.2;
+  const secondaryGap = opts?.secondaryGap ?? PIANO_BEAM.gap;
   const stubLength = opts?.stubLength ?? 9.8;
 
   const avgDirScore = group.reduce((acc, c) => acc + c.stemDir, 0);
@@ -439,28 +482,32 @@ export function computeBeamGroupGeometry(
     stemTipYs.push(baseAtFirst + slope * (c.x - first.x));
   }
 
-  const secondary: { x1: number; y1: number; x2: number; y2: number }[] = [];
-  const secOffset = stemDir === -1 ? secondaryGap : -secondaryGap;
-  for (let i = 0; i < group.length; i++) {
-    if (group[i].flags < 2) continue;
-    if (i + 1 < group.length && group[i + 1].flags >= 2) {
-      secondary.push({
-        x1: stemXs[i],
-        y1: stemTipYs[i] + secOffset,
-        x2: stemXs[i + 1],
-        y2: stemTipYs[i + 1] + secOffset,
-      });
-    } else if (i === 0 || group[i - 1].flags < 2) {
-      const dir = i + 1 < group.length ? 1 : -1;
-      const x1 = stemXs[i];
-      const x2 = x1 + dir * stubLength;
-      secondary.push({
-        x1,
-        y1: stemTipYs[i] + secOffset,
-        x2,
-        y2: stemTipYs[i] + secOffset + slope * (x2 - x1),
-      });
+  function beamLevel(level: 2 | 3) {
+    const segments: BeamSegment[] = [];
+    const offset = -stemDir * secondaryGap * (level - 1);
+    for (let i = 0; i < group.length; i++) {
+      if (group.length < 2 || group[i].flags < level) continue;
+      if (i + 1 < group.length && group[i + 1].flags >= level) {
+        segments.push({
+          x1: stemXs[i],
+          y1: stemTipYs[i] + offset,
+          x2: stemXs[i + 1],
+          y2: stemTipYs[i + 1] + offset,
+        });
+      } else if (i === 0 || group[i - 1].flags < level) {
+        const dir = i + 1 < group.length ? 1 : -1;
+        const x1 = stemXs[i];
+        const x2 = x1 + dir * Math.min(stubLength, Math.abs(stemXs[i + dir] - x1) / 2);
+        segments.push({
+          x1,
+          y1: stemTipYs[i] + offset,
+          x2,
+          y2: stemTipYs[i] + offset + slope * (x2 - x1),
+          stub: dir > 0 ? 'right' : 'left',
+        });
+      }
     }
+    return segments;
   }
 
   return {
@@ -474,7 +521,8 @@ export function computeBeamGroupGeometry(
       x2: stemXs[stemXs.length - 1],
       y2: stemTipYs[stemTipYs.length - 1],
     },
-    secondary,
+    secondary: beamLevel(2),
+    tertiary: triple ? beamLevel(3) : [],
   };
 }
 
@@ -547,31 +595,6 @@ export function detectRolledChordAnchors(
 }
 
 /**
- * Builds a vertical wavy arpeggio SVG path spanning `[topY - 4, bottomY + 4]`
- * placed to the left of a rolled chord.
- */
-export function buildArpeggioPath(
-  x: number,
-  topY: number,
-  bottomY: number,
-): string {
-  const yStart = topY - 4;
-  const yEnd = bottomY + 4;
-  const span = Math.max(16.5, yEnd - yStart);
-  const halfWaves = Math.max(3, Math.round(span / 5.5));
-  const stepY = span / halfWaves;
-  const amp = 2.1;
-  let d = `M ${x.toFixed(2)} ${yStart.toFixed(2)}`;
-  for (let i = 0; i < halfWaves; i++) {
-    const dir = i % 2 === 0 ? -1 : 1;
-    const cy = yStart + (i + 0.5) * stepY;
-    const ny = yStart + (i + 1) * stepY;
-    d += ` Q ${(x + dir * amp).toFixed(2)} ${cy.toFixed(2)}, ${x.toFixed(2)} ${ny.toFixed(2)}`;
-  }
-  return d;
-}
-
-/**
  * Determines tie arc direction (`-1` = upward, `1` = downward) following
  * standard grand-staff engraving rules:
  * - Single bass note arches up to clear bass badges and pedal lines.
@@ -598,6 +621,44 @@ export function computeTieCurveDirection(
   if (gapUp > gapDown) return -1;
   if (gapDown > gapUp) return 1;
   return segIdxInChord >= n / 2 ? -1 : 1;
+}
+
+const dynamicLevels = ['pp', 'p', 'mp', 'mf', 'f', 'ff'];
+
+// Filter only the display sequence. Compare with the source as well as the
+// last visible mark so a short, large contrast survives a hidden neighbour.
+export function simplifyDisplayDynamics<T extends { beat: number; marking: string }>(
+  dynamics: readonly T[],
+  beatsPerMeasure = 4,
+): T[] {
+  if (dynamics.length < 2) return [...dynamics];
+  const sorted = [...dynamics].sort((a, b) => a.beat - b.beat);
+  const bar = Number.isFinite(beatsPerMeasure) && beatsPerMeasure > 0 ? beatsPerMeasure : 4;
+  const gap = Math.max(4, Math.min(6, 2 * bar));
+  const hold = Math.max(2.5, Math.min(4, 1.5 * bar));
+  if (sorted.every((d, i) => !i || d.beat - sorted[i - 1].beat >= hold)) return sorted;
+  const levels = sorted.map(d => dynamicLevels.indexOf(d.marking.trim().toLowerCase()));
+  let last = 0;
+  return sorted.filter((d, i) => {
+    if (!i) return true;
+    const level = levels[i];
+    const prev = levels[last];
+    const source = levels[i - 1];
+    const next = levels[i + 1];
+    if (d.beat === sorted[last].beat) {
+      if (level >= 0 && prev >= 0) return false;
+      if (d.marking.trim() === sorted[last].marking.trim()) return false;
+    }
+    if (level >= 0 && prev >= 0 && source >= 0 && Math.abs(level - source) < 3) {
+      const step = Math.abs(level - prev);
+      const close = d.beat - sorted[last].beat < gap;
+      if (step === 0 && (close || source !== level)) return false;
+      if (step === 1 && close) return false;
+      if (step < 3 && next >= 0 && sorted[i + 1].beat - d.beat < hold && Math.abs(next - prev) < step) return false;
+    }
+    last = i;
+    return true;
+  });
 }
 
 export function buildTiePath(

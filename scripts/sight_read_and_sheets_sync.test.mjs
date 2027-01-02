@@ -542,7 +542,8 @@ function loadRealDrumSong() {
     keySignature: { tonic: 'C', mode: 'major', sharps: 0, labelZh: 'C', labelEn: 'C' },
     notes: raw.notes,
   };
-  const plans = ui.planDrumPerformance(song.notes);
+  const plans = ui.planDrumPerformance(song);
+  assert.ok(plans.length > 0, 'drum sheet must exercise actual hits');
   return { song, plans };
 }
 

@@ -1,4 +1,6 @@
 import CoreGraphics
+import CoreText
+import UIKit
 import Foundation
 
 // MARK: - Shared A4 Engraving Constants
@@ -15,8 +17,13 @@ enum A4PageMetrics {
     static let staffHeight: CGFloat = 40
     static let stepPx: CGFloat = 5 // 5px per diatonic step -> 10px between staff lines
     static let secondOffsetPx: CGFloat = 11.0 // zero rotated-ellipse + stroke overlap
-    static let pedalLabelWidth: CGFloat = 21
-    static let pedalMinLabelSliceWidth: CGFloat = 28
+    static let fingerFont: CTFont = {
+        let descriptor = UIFont.systemFont(ofSize: 9.8, weight: .bold).fontDescriptor
+        return CTFontCreateWithFontDescriptor(descriptor.withDesign(.serif) ?? descriptor, 9.8, nil)
+    }()
+    static let fingerLineGap: CGFloat = 9.5
+    static let pedalLabelWidth: CGFloat = 29
+    static let pedalMinLabelSliceWidth = pedalLabelWidth + 7
 }
 
 enum A4SheetDensity: String, CaseIterable, Identifiable, Sendable {
@@ -138,11 +145,26 @@ struct A4TupletLabelLayout: Sendable {
     let stemDir: Int // 1 = down, -1 = up
 }
 
+enum PianoBeam {
+    static let primary: CGFloat = 4.3
+    static let secondary: CGFloat = 3.6
+    static let tertiary: CGFloat = 3
+    static let gap: CGFloat = 6.2
+    static let stem: CGFloat = 26
+    static let tripleStem: CGFloat = 33
+}
+
+enum BeamStubSide: Sendable {
+    case left
+    case right
+}
+
 struct A4BeamSegment: Sendable {
     let x1: CGFloat
     let y1: CGFloat
     let x2: CGFloat
     let y2: CGFloat
+    var stub: BeamStubSide? = nil
 }
 
 struct A4ChordLayout: Sendable {
@@ -213,7 +235,8 @@ struct A4PedalSliceLayout: Sendable {
 
 struct A4DynamicLayout: Sendable {
     let id: String
-    let marking: String
+    let marking: DynamicMarking
+    let displayText: String?
     var x: CGFloat
     var y: CGFloat
 }
@@ -326,6 +349,40 @@ struct A4ScoreDocument: Sendable {
 // MARK: - Engraving Geometry Helpers
 
 enum A4EngravingHelpers {
+    static func validMeter(_ meter: TimeSignature) -> Bool {
+        meter.numerator > 0 && meter.denominator > 0 && MusicTheory.beatsPerMeasure(meter) > 0.02
+    }
+
+    static func simplifyDisplayDynamics(_ dynamics: [DynamicEvent], beatsPerMeasure: Double = 4) -> [DynamicEvent] {
+        guard dynamics.count > 1 else { return dynamics }
+        let sorted = dynamics.sorted { $0.beat < $1.beat }
+        let bar = beatsPerMeasure.isFinite && beatsPerMeasure > 0 ? beatsPerMeasure : 4
+        let gap = max(4, min(6, 2 * bar))
+        let hold = max(2.5, min(4, 1.5 * bar))
+        if zip(sorted, sorted.dropFirst()).allSatisfy({ $1.beat - $0.beat >= hold }) { return sorted }
+        let scale: [DynamicMarking] = [.pp, .p, .mp, .mf, .f, .ff]
+        let levels = sorted.map { $0.displayText == nil ? scale.firstIndex(of: $0.marking) : nil }
+        var last = 0
+        var result = [sorted[0]]
+        for i in 1..<sorted.count {
+            let d = sorted[i]
+            let visible = sorted[last]
+            if d.beat == visible.beat && (d == visible || (levels[i] != nil && levels[last] != nil)) { continue }
+            // Preserve abrupt changes relative to either the source or the last visible mark.
+            if let level = levels[i], let prev = levels[last], let source = levels[i - 1], abs(level - source) < 3 {
+                let step = abs(level - prev)
+                let close = d.beat - visible.beat < gap
+                if step == 0 && (close || source != level) { continue }
+                if step == 1 && close { continue }
+                if step < 3, i + 1 < sorted.count, let next = levels[i + 1],
+                   sorted[i + 1].beat - d.beat < hold, abs(next - prev) < step { continue }
+            }
+            last = i
+            result.append(d)
+        }
+        return result
+    }
+
     static let sharpOrder = [3, 0, 4, 1, 5, 2, 6] // F C G D A E B
     static let flatOrder = [6, 2, 5, 1, 4, 0, 3] // B E A D G C F
 
@@ -756,13 +813,13 @@ enum SheetA4LayoutBuilder {
         changes: [TimeSignatureChange]?,
         totalBeats: Double
     ) -> (start: TimeSignature, inline: [(beat: Double, ts: TimeSignature)]) {
-        var start = base
+        var start = A4EngravingHelpers.validMeter(base) ? base : .commonTime
         var inline: [(beat: Double, ts: TimeSignature)] = []
         guard let changes, !changes.isEmpty else { return (start, inline) }
         let sorted = changes
-            .filter { $0.beat.isFinite && $0.beat >= -1e-6 && $0.beat < totalBeats - 0.02 && $0.numerator > 0 && $0.denominator > 0 }
+            .filter { $0.beat.isFinite && $0.beat >= -1e-6 && $0.beat < totalBeats - 0.02 && A4EngravingHelpers.validMeter($0.timeSignature) }
             .sorted { $0.beat < $1.beat }
-        var current = base
+        var current = start
         for ch in sorted {
             let nextTs = ch.timeSignature
             if ch.beat <= 1e-6 {
@@ -853,32 +910,61 @@ enum SheetA4LayoutBuilder {
         return max(0, boundaries.count - 2)
     }
 
-    private static func emitRestsForGap(out: inout [RawRestSpec], hand: Hand, measureIndex: Int, start: Double, end: Double) {
+    private static func emitRestsForGap(
+        out: inout [RawRestSpec],
+        hand: Hand,
+        measure: MeasureSpec,
+        start: Double,
+        end: Double
+    ) {
+        let measureIndex = measure.measureIndex
+        let ts = measure.timeSignature
+        let origin = measure.isPickupStart ? measure.endBeat - MusicTheory.beatsPerMeasure(ts) : measure.beat
+        let eighths = ts.denominator == 8 && [3, 6, 9, 12].contains(ts.numerator)
+        let quarters = ts.denominator == 4 && [2, 3, 4].contains(ts.numerator)
+        let eps = 1e-4
         var cursor = start
-        var remaining = end - start
         var idx = 0
-        while remaining >= 0.24 {
+        while end - cursor >= 0.24 {
+            let rel = cursor - origin
+            let remaining = end - cursor
+            var chunk = remaining
+            if eighths || quarters {
+                // Combine only complete compound beats or a complete half of 4/4.
+                let group = eighths ? 1.5 : 2.0
+                let aligned = abs(rel - (rel / group).rounded() * group) <= eps
+                let combine = (eighths ? ts.numerator > 3 : ts.numerator == 4) && aligned && remaining >= group - eps
+                let unit = combine ? group : (eighths ? 0.5 : 1.0)
+                let boundary = origin + (floor((rel + eps) / unit) + 1) * unit
+                chunk = min(remaining, boundary - cursor)
+                if chunk < 0.24 {
+                    guard boundary > cursor else { break }
+                    cursor = boundary
+                    continue
+                }
+            }
             let kind: A4RestKind
             let dur: Double
             var hasDot = false
-            if remaining >= 3.8 {
+            if chunk >= 3.8 {
                 kind = .whole; dur = 4.0
-            } else if remaining >= 2.85 {
+            } else if chunk >= 2.85 {
                 kind = .half; dur = 3.0; hasDot = true
-            } else if remaining >= 1.9 {
+            } else if chunk >= 1.9 {
                 kind = .half; dur = 2.0
-            } else if remaining >= 1.4 {
+            } else if chunk >= 1.4 {
                 kind = .quarter; dur = 1.5; hasDot = true
-            } else if remaining >= 0.9 {
+            } else if chunk >= 0.9 {
                 kind = .quarter; dur = 1.0
-            } else if remaining >= 0.7 {
+            } else if chunk >= 0.7 {
                 kind = .eighth; dur = 0.75; hasDot = true
-            } else if remaining >= 0.45 {
+            } else if chunk >= 0.45 {
                 kind = .eighth; dur = 0.5
             } else {
                 kind = .sixteenth; dur = 0.25
             }
-            let actual = min(dur, remaining)
+            let actual = min(dur, chunk)
+            guard cursor + actual > cursor else { break }
             out.append(RawRestSpec(
                 id: "r-\(hand.rawValue)-\(measureIndex)-\(Int((cursor * 100).rounded()))-\(idx)",
                 hand: hand,
@@ -891,7 +977,6 @@ enum SheetA4LayoutBuilder {
             ))
             idx += 1
             cursor += actual
-            remaining = end - cursor
         }
     }
 
@@ -916,7 +1001,7 @@ enum SheetA4LayoutBuilder {
             for m in specs {
                 guard var intervals = byMeasure[m.measureIndex], !intervals.isEmpty else {
                     if m.isPickupStart {
-                        emitRestsForGap(out: &rests, hand: hand, measureIndex: m.measureIndex, start: m.beat, end: m.endBeat)
+                        emitRestsForGap(out: &rests, hand: hand, measure: m, start: m.beat, end: m.endBeat)
                     } else {
                         rests.append(RawRestSpec(
                             id: "rw-\(hand.rawValue)-\(m.measureIndex)",
@@ -942,10 +1027,10 @@ enum SheetA4LayoutBuilder {
                 }
                 var cursor = m.beat
                 for (s, e) in merged {
-                    emitRestsForGap(out: &rests, hand: hand, measureIndex: m.measureIndex, start: cursor, end: s)
+                    emitRestsForGap(out: &rests, hand: hand, measure: m, start: cursor, end: s)
                     cursor = max(cursor, e)
                 }
-                emitRestsForGap(out: &rests, hand: hand, measureIndex: m.measureIndex, start: cursor, end: m.endBeat)
+                emitRestsForGap(out: &rests, hand: hand, measure: m, start: cursor, end: m.endBeat)
             }
         }
         return rests
@@ -1058,10 +1143,10 @@ enum SheetA4LayoutBuilder {
         maxSlope: CGFloat = 0.165
     ) -> SolvedBeam {
         let hasTriple = run.contains { $0.flags >= 3 }
-        let stemLength: CGFloat = hasTriple ? 30 : 25
-        let minStemLength: CGFloat = hasTriple ? 27 : 22
+        let stemLength: CGFloat = hasTriple ? PianoBeam.tripleStem : PianoBeam.stem
+        let minStemLength: CGFloat = hasTriple ? 29 : 23
         let stemOffsetX: CGFloat = 5.15
-        let secondaryGap: CGFloat = 4.9
+        let secondaryGap = PianoBeam.gap
 
         let avgScore = run.reduce(0) { $0 + (forceStemDir ?? $1.stemDir) }
         let stemDir = avgScore > 0 ? 1 : -1
@@ -1094,7 +1179,7 @@ enum SheetA4LayoutBuilder {
         // Push beams clear of high/low ledger-line regions (e.g., Bars 81-82 high E7 triplets).
         let staffBottomY = staffTopY + A4PageMetrics.staffHeight
         let hasSecondary = run.contains { $0.flags >= 2 }
-        let beamClearance: CGFloat = hasTriple ? 17.5 : (hasSecondary ? 13.0 : 8.5)
+        let beamClearance: CGFloat = hasTriple ? 20.5 : (hasSecondary ? 14.5 : 9.0)
         var shiftY: CGFloat = 0
         if stemDir == 1 {
             let hasHighAbove = run.contains { ($0.noteYs.min() ?? 0) < staffTopY - 10 }
@@ -1135,7 +1220,8 @@ enum SheetA4LayoutBuilder {
             x1: stemXs[0], y1: stemTipYs[0],
             x2: stemXs[stemXs.count - 1], y2: stemTipYs[stemTipYs.count - 1]
         )
-        let effSlope = (primary.y2 - primary.y1) / max(1, primary.x2 - primary.x1)
+        let dx = primary.x2 - primary.x1
+        let effSlope = abs(dx) > 1e-6 ? (primary.y2 - primary.y1) / dx : 0
         let secOffset = stemDir == -1 ? secondaryGap : -secondaryGap
         let tertOffset = stemDir == -1 ? secondaryGap * 2 : -secondaryGap * 2
         let subBeatOf: (Double) -> Int = { Int(floor((($0 - measureStartBeat) + 1e-4) / 0.5)) }
@@ -1155,12 +1241,13 @@ enum SheetA4LayoutBuilder {
                     ))
                 } else if !joinedPrev {
                     let hasNextInSub = i + 1 < run.count && (!hasTriple || subBeatOf(run[i + 1].startBeat) == bCur)
-                    let dir: CGFloat = hasNextInSub ? 1 : -1
+                    let dir = i == 0 || hasNextInSub ? 1 : -1
                     let x1 = stemXs[i]
-                    let x2 = x1 + dir * stubLen
+                    let x2 = x1 + CGFloat(dir) * min(stubLen, abs(stemXs[i + dir] - x1) / 2)
                     out.append(A4BeamSegment(
                         x1: x1, y1: stemTipYs[i] + offset,
-                        x2: x2, y2: stemTipYs[i] + offset + effSlope * (x2 - x1)
+                        x2: x2, y2: stemTipYs[i] + offset + effSlope * (x2 - x1),
+                        stub: dir > 0 ? .right : .left
                     ))
                 }
             }
@@ -1289,7 +1376,7 @@ enum SheetA4LayoutBuilder {
         let badgeMode = options.noteBadgeMode
         let showBadge = badgeMode != .none
         let badgeFontSize: CGFloat = badgeMode == .finger ? 9.8 : (badgeMode == .jianpu ? 9.0 : 8.2)
-        let badgeLineGap: CGFloat = badgeMode == .jianpu ? 9.8 : 9.0
+        let badgeLineGap: CGFloat = badgeMode == .jianpu ? 9.8 : (badgeMode == .finger ? A4PageMetrics.fingerLineGap : 9.0)
         let chordSymFontSize: CGFloat = 11.5
 
         let chordLookup = ChordSymbolDetector.buildLookup(
@@ -1402,7 +1489,8 @@ enum SheetA4LayoutBuilder {
             groupMap[key, default: []].append(seg)
         }
 
-        let defaultBeamUnit = A4EngravingHelpers.measureBeamUnit(song.meta.timeSignature)
+        let initialMeter = specs.first?.timeSignature ?? song.meta.timeSignature
+        let defaultBeamUnit = A4EngravingHelpers.measureBeamUnit(initialMeter)
         let pickup = max(0, song.pickupBeats)
         let shiftResult = options.showShiftAndCrossover ? HandPositionShift.detect(activeNotes, handMode: options.handMode) : nil
 
@@ -1442,15 +1530,15 @@ enum SheetA4LayoutBuilder {
             let hasShift = shiftResult != nil && arranged.contains { !$0.base.isContinuation && shiftResult!.shiftedNoteIds.contains($0.base.note.id) }
 
             let badgeLines: [String]
-            if !showBadge || arranged[0].base.isContinuation {
+            if !showBadge || (badgeMode != .finger && arranged[0].base.isContinuation) {
                 badgeLines = []
             } else if badgeMode == .finger {
-                var uniq: [String] = []
-                for s in arranged {
-                    let lbl = MusicTheory.formatNoteBadge(note: s.base.note, mode: .finger, keySignature: song.meta.keySignature, solfegeSystem: options.solfegeSystem)
-                    if !lbl.isEmpty && !uniq.contains(lbl) { uniq.append(lbl) }
+                var lines: [String] = []
+                for s in arranged.sorted(by: { $0.base.note.midi > $1.base.note.midi }) where !s.base.isContinuation {
+                    let finger = s.base.note.finger
+                    if finger > 0 && !lines.contains(String(finger)) { lines.append(String(finger)) }
                 }
-                badgeLines = uniq.isEmpty ? [] : [uniq.joined(separator: "·")]
+                badgeLines = lines
             } else if options.showChords && arranged.contains(where: { !$0.base.isContinuation && (options.handMode == .both ? chordLookup.byNoteId : chordLookup.singleHandByNoteId)[$0.base.note.id] != nil }) {
                 badgeLines = []
             } else {
@@ -1749,6 +1837,11 @@ enum SheetA4LayoutBuilder {
             let hand: Hand
             let localRelY: CGFloat
         }
+        let nominalBeatsPerMeasure = MusicTheory.beatsPerMeasure(initialMeter)
+        let displayDynamics = options.showDynamics
+            ? A4EngravingHelpers.simplifyDisplayDynamics(song.dynamics, beatsPerMeasure: nominalBeatsPerMeasure)
+            : []
+
         var segPosById: [String: SegPos] = [:]
         var systems: [A4SystemLayout] = []
 
@@ -1778,8 +1871,8 @@ enum SheetA4LayoutBuilder {
                 sysSymbolsRaw.append(contentsOf: pm.symbols)
             }
 
-            let sysHasDynamics = options.showDynamics && song.dynamics.contains {
-                $0.beat >= sysStartBeat - 0.02 && $0.beat < sysEndBeat + 0.02
+            let sysHasDynamics = options.showDynamics && displayDynamics.contains {
+                $0.beat >= sysStartBeat - 0.02 && $0.beat < sysEndBeat - 0.001
             }
 
             // Staff-local beam tip extremes for inter-staff gap & dynamics centering
@@ -1788,7 +1881,9 @@ enum SheetA4LayoutBuilder {
             for c in sysChordsRaw {
                 let isTreble = c.hand == .right
                 let relYs = c.segments.map { A4EngravingHelpers.staffStepToY(diatonicStep: $0.base.diatonicStep, staffTopY: 0, isTreble: isTreble) }
-                let stemLen: CGFloat = c.flags >= 3 ? 39 : (c.flags == 2 ? 34 : (c.flags == 1 ? 30 : 25))
+                let stemLen: CGFloat = beamedKeysPreview.contains(c.key)
+                    ? (c.flags >= 3 ? PianoBeam.tripleStem : PianoBeam.stem)
+                    : (c.flags >= 3 ? 40 : (c.flags > 0 ? 35 : 25))
                 if isTreble {
                     let bottom = relYs.max() ?? 0
                     trebleMaxRelY = max(trebleMaxRelY, bottom + ((c.hasStem && c.stemDir == 1) ? stemLen + 2 : 8))
@@ -1826,7 +1921,7 @@ enum SheetA4LayoutBuilder {
                         }
                         let geom = solveBeamGroup(run: inputs, staffTopY: 0, measureStartBeat: mStart)
                         let tupletExtra: CGFloat = activeRun.allSatisfy({ $0.tuplet == 3 }) ? 14 : 0
-                        let extra: CGFloat = !geom.tertiary.isEmpty ? 10 : (!geom.secondary.isEmpty ? 5 : 0)
+                        let extra = ceil(PianoBeam.gap * (!geom.tertiary.isEmpty ? 2 : (!geom.secondary.isEmpty ? 1 : 0)))
                         if isTreble && geom.stemDir == 1 {
                             trebleMaxRelY = max(trebleMaxRelY, max(geom.primary.y1, geom.primary.y2) + extra + tupletExtra + 4)
                         } else if !isTreble && geom.stemDir == -1 {
@@ -1883,7 +1978,9 @@ enum SheetA4LayoutBuilder {
                 let botY = ys.max() ?? staffTop
                 let stemX = c.stemDir == -1 ? x + 5.15 : x - 5.15
                 let stemBaseY = c.stemDir == -1 ? botY : topY
-                let stemLen: CGFloat = c.flags >= 3 ? 39 : (c.flags == 2 ? 34 : (c.flags == 1 ? 30 : 25))
+                let stemLen: CGFloat = beamedKeysPreview.contains(c.key)
+                    ? (c.flags >= 3 ? PianoBeam.tripleStem : PianoBeam.stem)
+                    : (c.flags >= 3 ? 40 : (c.flags > 0 ? 35 : 25))
                 let stemTipY = c.stemDir == -1 ? min(topY - stemLen, staffTop + 20) : max(botY + stemLen, staffTop + 20)
                 let arpeggioX = (c.isRolled && c.arpeggioOffset != nil) ? x + c.arpeggioOffset! : nil
                 let dots = A4EngravingHelpers.computeChordDots(segments: segs.map { ($0.diatonicStep, $0.headOffsetX, $0.y) }, chordX: x, hasDot: c.hasDot)
@@ -2041,6 +2138,7 @@ enum SheetA4LayoutBuilder {
                 }
             }
 
+            let fingerCenterOffset = CTFontGetCapHeight(A4PageMetrics.fingerFont) * 0.5
             // Badge & crossover anchors + vertical bounds
             var minTopY: CGFloat = A4PageMetrics.trebleTopY - 12
             var maxBotY: CGFloat = bassBottomY + 14
@@ -2049,14 +2147,24 @@ enum SheetA4LayoutBuilder {
                 let topMostY = ys.min() ?? 0
                 let botMostY = ys.max() ?? 0
                 let extraStack = chords[i].badgeLines.count > 1 ? CGFloat(chords[i].badgeLines.count - 1) * badgeLineGap : 0
+                let isShiftFinger = showBadge && badgeMode == .finger && chords[i].hasShift
+                let isSingleDigitShift = isShiftFinger && chords[i].badgeLines.count == 1 && (chords[i].badgeLines.first?.count ?? 0) <= 1
+                let ringOuterR: CGFloat = (isSingleDigitShift ? 7.2 : 6.6) + 1.15 / 2
                 if chords[i].hand == .right {
                     let stemTop = (chords[i].hasStem && chords[i].stemDir == -1) ? chords[i].stemTipY : topMostY
-                    let shiftExtra: CGFloat = (showBadge && badgeMode == .finger && chords[i].hasShift) ? 2.5 : 0
-                    let badgeAnchorY = min(A4PageMetrics.trebleTopY - 9, stemTop - 8) - shiftExtra
+                    let obstacleTop = min(A4PageMetrics.trebleTopY, topMostY - 4.5, stemTop)
+                    let badgeAnchorY: CGFloat = isShiftFinger
+                        ? obstacleTop - 5 - ringOuterR + fingerCenterOffset
+                        : min(A4PageMetrics.trebleTopY - 9, stemTop - 8)
                     let topBadgeY = badgeAnchorY - extraStack
-                    let visualTop = !chords[i].badgeLines.isEmpty
-                        ? topBadgeY - badgeFontSize * 0.9 - shiftExtra
-                        : min(A4PageMetrics.trebleTopY - 6, stemTop - 4)
+                    let visualTop: CGFloat
+                    if !chords[i].badgeLines.isEmpty {
+                        visualTop = isShiftFinger
+                            ? topBadgeY - fingerCenterOffset - ringOuterR
+                            : topBadgeY - badgeFontSize * 0.9
+                    } else {
+                        visualTop = min(A4PageMetrics.trebleTopY - 6, stemTop - 4)
+                    }
                     let crossoverY = visualTop - 9
                     chords[i].badgeAnchorY = badgeAnchorY
                     chords[i].crossoverY = crossoverY
@@ -2065,12 +2173,19 @@ enum SheetA4LayoutBuilder {
                     else if !chords[i].badgeLines.isEmpty { minTopY = min(minTopY, visualTop - 5) }
                 } else {
                     let stemBot = (chords[i].hasStem && chords[i].stemDir == 1) ? chords[i].stemTipY : botMostY
-                    let shiftExtra: CGFloat = (showBadge && badgeMode == .finger && chords[i].hasShift) ? 2.5 : 0
-                    let badgeAnchorY = max(bassBottomY + 13, stemBot + 12) + shiftExtra
+                    let obstacleBot = max(bassBottomY, botMostY + 4.5, stemBot)
+                    let badgeAnchorY: CGFloat = isShiftFinger
+                        ? obstacleBot + 5 + ringOuterR + fingerCenterOffset
+                        : max(bassBottomY + 13, stemBot + 12)
                     let botBadgeY = badgeAnchorY + extraStack
-                    let visualBot = !chords[i].badgeLines.isEmpty
-                        ? botBadgeY + ((badgeMode == .finger && chords[i].hasShift) ? 6.5 : 4.5)
-                        : max(bassBottomY + 6, stemBot + 5)
+                    let visualBot: CGFloat
+                    if !chords[i].badgeLines.isEmpty {
+                        visualBot = isShiftFinger
+                            ? botBadgeY - fingerCenterOffset + ringOuterR
+                            : botBadgeY + 4.5
+                    } else {
+                        visualBot = max(bassBottomY + 6, stemBot + 5)
+                    }
                     let crossoverY = visualBot + 9.5
                     chords[i].badgeAnchorY = badgeAnchorY
                     chords[i].crossoverY = crossoverY
@@ -2107,14 +2222,14 @@ enum SheetA4LayoutBuilder {
             // Dynamics (clamped away from barlines and spaced >= 18px apart)
             var dynamics: [A4DynamicLayout] = []
             if options.showDynamics {
-                for (di, d) in song.dynamics.enumerated() {
+                for (di, d) in displayDynamics.enumerated() {
                     if d.beat < sysStartBeat - 0.02 || d.beat >= sysEndBeat - 0.001 { continue }
                     let mIdx = measureIndexOfBeat(d.beat, boundaries: boundaries)
                     guard let bx = beatToX(mIdx, d.beat) else { continue }
                     let mStartX = sysMeasureStartX[mIdx] ?? headerEndX
                     let dx = max(mStartX + 12, min(localWidth - 10, bx))
                     let dy = max(trebleMaxRelY + 11, min(bassTopY + bassMinRelY - 5, dynamicsMidY))
-                    dynamics.append(A4DynamicLayout(id: "dyn-\(sysIdx)-\(di)", marking: d.marking.rawValue, x: dx, y: dy))
+                    dynamics.append(A4DynamicLayout(id: "dyn-\(sysIdx)-\(di)", marking: d.marking, displayText: d.displayText, x: dx, y: dy))
                 }
                 dynamics.sort { $0.x < $1.x }
                 if dynamics.count > 1 {

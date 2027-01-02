@@ -237,6 +237,19 @@ def generate_pbxproj(ui_tests: bool = False) -> tuple[str, str, str]:
     )
     resource_build_entries.append(f'{strings_bfile} /* InfoPlist.strings in Resources */')
 
+    license_name = "BRAVURA_OFL.txt"
+    license_ref = stable_id("fref:" + license_name)
+    license_build = stable_id("bfile:" + license_name)
+    license_path = "../../../docs/licenses/" + license_name
+    file_refs.append(
+        f'\t\t{license_ref} /* {license_name} */ = {{isa = PBXFileReference; lastKnownFileType = text; '
+        f'path = "{license_path}"; sourceTree = "<group>"; }};'
+    )
+    build_files.append(
+        f'\t\t{license_build} /* {license_name} in Resources */ = {{isa = PBXBuildFile; fileRef = {license_ref}; }};'
+    )
+    resource_build_entries.append(f'{license_build} /* {license_name} in Resources */')
+
     # NativeData folder reference
     native_data_fref = stable_id("fref:Resources/NativeData")
     native_data_bfile = stable_id("bfile:Resources/NativeData")
@@ -312,6 +325,7 @@ def generate_pbxproj(ui_tests: bool = False) -> tuple[str, str, str]:
         f'\t\t{resources_group_id} /* Resources */ = {{\n'
         f'\t\t\tisa = PBXGroup;\n'
         f'\t\t\tchildren = (\n'
+        f'\t\t\t\t{license_ref} /* {license_name} */,\n'
         f'\t\t\t\t{native_data_fref} /* NativeData */,\n'
         f'\t\t\t);\n'
         f'\t\t\tpath = Resources;\n'
@@ -371,7 +385,7 @@ def generate_pbxproj(ui_tests: bool = False) -> tuple[str, str, str]:
         '\t\t\t\tASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";\n'
         '\t\t\t\tCODE_SIGN_ENTITLEMENTS = PianoVis/PianoVis.entitlements;\n'
         '\t\t\t\tCODE_SIGN_STYLE = Automatic;\n'
-        '\t\t\t\tCURRENT_PROJECT_VERSION = 20;\n'
+        '\t\t\t\tCURRENT_PROJECT_VERSION = 23;\n'
         '\t\t\t\tDEVELOPMENT_TEAM = W26WBSVK66;\n'
         '\t\t\t\tENABLE_DEBUG_DYLIB = NO;\n'
         '\t\t\t\tENABLE_PREVIEWS = NO;\n'
@@ -383,7 +397,7 @@ def generate_pbxproj(ui_tests: bool = False) -> tuple[str, str, str]:
         '\t\t\t\t\t"$(inherited)",\n'
         '\t\t\t\t\t"@executable_path/Frameworks",\n'
         '\t\t\t\t);\n'
-        '\t\t\t\tMARKETING_VERSION = 1.2.1;\n'
+        '\t\t\t\tMARKETING_VERSION = 1.2.2;\n'
         '\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.ypw.pianovis;\n'
         '\t\t\t\tPRODUCT_NAME = "$(TARGET_NAME)";\n'
         '\t\t\t\tSUPPORTED_PLATFORMS = "iphoneos iphonesimulator";\n'
@@ -402,7 +416,7 @@ def generate_pbxproj(ui_tests: bool = False) -> tuple[str, str, str]:
     common_test_target_settings = (
         ('\t\t\t\tTEST_TARGET_NAME = PianoVis;\n' if ui_tests else '\t\t\t\tBUNDLE_LOADER = "$(TEST_HOST)";\n')
         + '\t\t\t\tCODE_SIGN_STYLE = Automatic;\n'
-        '\t\t\t\tCURRENT_PROJECT_VERSION = 20;\n'
+        '\t\t\t\tCURRENT_PROJECT_VERSION = 23;\n'
         '\t\t\t\tDEVELOPMENT_TEAM = W26WBSVK66;\n'
         '\t\t\t\tENABLE_TESTABILITY = YES;\n'
         '\t\t\t\tGENERATE_INFOPLIST_FILE = YES;\n'
@@ -412,7 +426,7 @@ def generate_pbxproj(ui_tests: bool = False) -> tuple[str, str, str]:
         '\t\t\t\t\t"@executable_path/Frameworks",\n'
         '\t\t\t\t\t"@loader_path/Frameworks",\n'
         '\t\t\t\t);\n'
-        '\t\t\t\tMARKETING_VERSION = 1.2.1;\n'
+        '\t\t\t\tMARKETING_VERSION = 1.2.2;\n'
         '\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.ypw.pianovis.tests;\n'
         '\t\t\t\tPRODUCT_NAME = "$(TARGET_NAME)";\n'
         '\t\t\t\tSUPPORTED_PLATFORMS = "iphoneos iphonesimulator";\n'

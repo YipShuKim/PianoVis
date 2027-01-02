@@ -39,7 +39,6 @@ const catalogMod = await loadBundledModule(
 
 const { buildMeasureTimeline, normalizeTimeSignatureChanges } = sheetMod;
 const {
-  buildArpeggioPath,
   buildTiePath,
   computeTieCurveDirection,
   detectRolledChordAnchors,
@@ -254,12 +253,15 @@ test('detectRolledChordAnchors aligns Fushishanxia Bar 106 rolled Fmaj7 and igno
   assert.deepEqual(tailPedals, [{ startBeat: 422, endBeat: 429.9 }]);
 });
 
-test('buildArpeggioPath, computeTieCurveDirection, and adaptive buildTiePath follow grand-staff engraving', () => {
-  const arp = buildArpeggioPath(40, 87, 112);
-  assert.match(arp, /^M 40\.00 83\.00 Q /);
-  assert.ok(arp.endsWith('40.00 116.00'), `expected arpeggio path to end at y=116.00, got ${arp}`);
-  const qCount = (arp.match(/ Q /g) || []).length;
-  assert.ok(qCount >= 3, `expected at least 3 wavy half-waves, got ${qCount}`);
+test('SMuFL arpeggios, tie direction and adaptive ties follow grand-staff engraving', async () => {
+  const { arpeggioSegments, BRAVURA_GLYPHS } = await loadBundledModule('src/utils/bravuraSmufl.ts', 'glyphs.mjs');
+  const arp = arpeggioSegments(40, 87, 112);
+  assert.equal(arp[0].y, 116);
+  assert.ok(arp.length >= 3);
+  const advance = BRAVURA_GLYPHS.wiggleArpeggiatoUp.adv;
+  for (const [i, seg] of arp.entries()) {
+    assert.ok(Math.abs(seg.y - seg.scaleX * advance - (arp[i + 1]?.y ?? 83)) < 1e-6);
+  }
 
   // C4 (y=112), E4 (y=102), A4 (y=87) sorted ascending by diatonicStep
   const ys = [112, 102, 87];
@@ -280,4 +282,94 @@ test('buildArpeggioPath, computeTieCurveDirection, and adaptive buildTiePath fol
   const cyLong = Number(longTie.match(/C [\d.]+ ([\d.]+)/)[1]);
   assert.ok(cyLong > cyShort, `expected longer tie bulge (${cyLong}) > shorter tie bulge (${cyShort})`);
   assert.ok(cyLong - 104 >= 17, `expected 450px tie bulge near 18px, got ${cyLong - 104}`);
+});
+
+test('beam quads keep vertical edges, stem overlap and free stub ends', () => {
+  const { computeBeamQuad, buildBeamPolygonPath } = engravingMod;
+  const q = computeBeamQuad({ x1: 100, y1: 80, x2: 140, y2: 72 }, 3.8, 0.65);
+  assert.equal(q[0][0], q[3][0], 'left edge must be strictly vertical');
+  assert.equal(q[1][0], q[2][0], 'right edge must be strictly vertical');
+  assert.ok(Math.abs(q[0][0] - 99.35) < 1e-6);
+  assert.ok(Math.abs(q[1][0] - 140.65) < 1e-6);
+  assert.ok(Math.abs((q[3][1] - q[0][1]) - 3.8) < 1e-6);
+  assert.ok(Math.abs((q[2][1] - q[1][1]) - 3.8) < 1e-6);
+  const slope = (72 - 80) / (140 - 100);
+  assert.ok(Math.abs((q[1][1] - q[0][1]) / (q[1][0] - q[0][0]) - slope) < 1e-6);
+
+  const stubR = computeBeamQuad({ x1: 100, y1: 80, x2: 109.2, y2: 78.16, stub: 'right' }, 2.9, 0.625);
+  assert.ok(Math.abs(stubR[0][0] - 99.375) < 1e-6, 'stem end extends by halfStemWidth');
+  assert.ok(Math.abs(stubR[1][0] - 109.2) < 1e-6, 'free right stub end does not overshoot');
+  const path = buildBeamPolygonPath({ x1: 100, y1: 80, x2: 140, y2: 72 }, 3.6, 0.625);
+  assert.match(path, /^M 99\.375 .* L 140\.625 .* L 140\.625 .* L 99\.375 .* Z$/);
+  for (const dx of [0, 1e-9]) {
+    const tiny = computeBeamQuad({ x1: 2, y1: 5, x2: 2 + dx, y2: 5 }, 3, 0.65);
+    assert.ok(tiny.flat().every(Number.isFinite));
+    assert.equal(tiny[1][1], 3.5);
+  }
+  for (const stemDir of [1, -1]) {
+    for (const side of ['left', 'right']) {
+      const i = side === 'left' ? 1 : 0;
+      const group = [0, 1].map(j => ({ x: 100 + 6 * j, flags: i === j ? 2 : 1, stemDir, noteYs: [70 + j] }));
+      const geom = engravingMod.computeBeamGroupGeometry(group);
+      const [stub] = geom.secondary;
+      assert.equal(stub.stub, side);
+      assert.ok(Math.abs(stub.y1 - geom.stemTipYs[i] + stemDir * 6.2) < 1e-6);
+      assert.ok(Math.abs(stub.x2 - stub.x1) <= 3);
+      const quad = computeBeamQuad(stub, 3, 0.65);
+      assert.equal(quad[i][0], stub.x1 + (i ? 0.65 : -0.65));
+      assert.equal(quad[1 - i][0], stub.x2);
+    }
+  }
+});
+
+test('Bravura meters keep a clear middle-line gap', async () => {
+  const {
+    BRAVURA_GLYPHS,
+    TIME_SIG_INITIAL_SCALE,
+    TIME_SIG_INLINE_SCALE,
+    TIME_SIG_NUM_OFFSET_Y,
+    TIME_SIG_DEN_OFFSET_Y,
+  } = await loadBundledModule('src/utils/bravuraSmufl.ts', 'glyphs-meter.mjs');
+  assert.deepEqual([TIME_SIG_INITIAL_SCALE, TIME_SIG_INLINE_SCALE, TIME_SIG_NUM_OFFSET_Y, TIME_SIG_DEN_OFFSET_Y],
+    [0.92, 0.86, 9.5, 30.5]);
+  for (const [num, den] of [[2, 4], [3, 8], [2, 8], [4, 4], [6, 8]]) {
+    const gn = BRAVURA_GLYPHS[`timeSig${num}`];
+    const gd = BRAVURA_GLYPHS[`timeSig${den}`];
+    const numTop = TIME_SIG_NUM_OFFSET_Y + gn.y0 * TIME_SIG_INITIAL_SCALE;
+    const numBot = TIME_SIG_NUM_OFFSET_Y + gn.y1 * TIME_SIG_INITIAL_SCALE;
+    const denTop = TIME_SIG_DEN_OFFSET_Y + gd.y0 * TIME_SIG_INITIAL_SCALE;
+    const denBot = TIME_SIG_DEN_OFFSET_Y + gd.y1 * TIME_SIG_INITIAL_SCALE;
+    assert.ok(numTop >= -0.05, `${num}/${den} numerator top clipped: ${numTop}`);
+    assert.ok(denBot <= 40.05, `${num}/${den} denominator bottom clipped: ${denBot}`);
+    assert.ok(denTop - numBot >= 2.0, `${num}/${den} middle-line gap too tight: ${denTop - numBot}`);
+  }
+});
+
+test('piano dynamics keep sparse repeats, unknown text and brief contrasts without mutating the source', () => {
+  const simplify = engravingMod.simplifyDisplayDynamics;
+  const d = (beat, marking) => Object.freeze({ beat, marking });
+  const events = Object.freeze([d(0, 'pp'), d(0, 'p'), d(0.1, 'ff'), d(0.2, 'pp'),
+    d(0.3, 'sfz'), d(0.3, 'constructor'), d(0.4, 'sfz'), d(10, 'p'), d(48, 'p')]);
+  for (const bar of [1e-9, 1.5, 4, 1e9, NaN, Infinity]) {
+    assert.deepEqual(simplify([], bar), []);
+    assert.deepEqual(simplify(events.slice(0, 1), bar), [events[0]]);
+    assert.deepEqual(simplify([events.at(-1), ...events.slice(0, -1)], bar), [events[0], ...events.slice(2)]);
+    assert.deepEqual(simplify([d(0, 'p'), d(0, 'p'), d(1, ' P '), d(48, 'p')], bar), [d(0, 'p'), d(48, 'p')]);
+  }
+  for (const timeSignature of [null, {}, '3/8', { numerator: 0, denominator: 4 }, { numerator: 3, denominator: 0 }]) {
+    assert.deepEqual(buildMeasureTimeline({ totalBeats: 8, timeSignature }, 78).boundaries, [0, 4, 8]);
+  }
+});
+
+test('live piano beams leave clear white space on both sides of the staff', () => {
+  const { PIANO_BEAM: b, computeBeamGroupGeometry } = engravingMod;
+  for (const stemDir of [1, -1]) {
+    const g = computeBeamGroupGeometry([3, 3, 2].map((flags, i) =>
+      ({ flags, stemDir, x: 20 * i, noteYs: [50 + 4 * i] })));
+    assert.equal(g.tertiary.length, 1);
+    assert.equal(g.secondary.length, 2);
+    assert.ok(Math.abs(g.primary.y1 - g.secondary[0].y1) - (b.primary + b.secondary) / 2 >= 2.24);
+    assert.ok(Math.abs(g.secondary[0].y1 - g.tertiary[0].y1) - (b.secondary + b.tertiary) / 2 >= 2.89);
+    assert.ok(g.stemTipYs.every((y, i) => (y - g.stemBaseYs[i]) * stemDir >= 29 - 1e-6));
+  }
 });
